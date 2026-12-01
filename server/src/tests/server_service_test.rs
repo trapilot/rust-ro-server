@@ -981,4 +981,36 @@ mod tests {
         assert_eq!(map_instance.view_reads() - view_reads, 1);
         assert_eq!(status.map(|status| status.hp()), Some(33));
     }
+
+    // The warp is queued one tick after its request, so these can now run after
+    // a `CharacterLeaveGame` that was already pending.
+    #[test]
+    fn off_loop_warp_steps_after_character_left_are_ignored() {
+        // Given
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        context.server.add_to_next_tick(GameEvent::CharacterClearFov(CHAR_ID));
+        context
+            .server
+            .add_to_next_tick(GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
+                char_id: CHAR_ID,
+                map_name: "empty.gat".to_string(),
+                instance_id: 0,
+            }));
+        context.server.add_to_next_tick(GameEvent::CharacterChangeMap(CharacterChangeMap {
+            char_id: CHAR_ID,
+            new_map_name: "empty".to_string(),
+            new_instance_id: 0,
+            new_position: Some(Position { x: 10, y: 12, dir: 3 }),
+        }));
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then only the loop's own mob FOV update reached the instance
+        let map_events = map_instance.pop_task().unwrap_or_default();
+        assert!(
+            matches!(map_events.as_slice(), [MapEvent::UpdateMobsFov(characters)] if characters.is_empty()),
+            "{map_events:?}"
+        );
+        assert_eq!(context.server_task_queue.pop(), None);
+    }
 }
