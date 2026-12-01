@@ -41,7 +41,7 @@ use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec
 use crate::util::tick::{delayed_tick, get_tick};
 
 pub mod boot;
-mod game_loop;
+pub(crate) mod game_loop;
 pub mod map_instance_loop;
 pub mod model;
 pub mod persistence;
@@ -78,6 +78,10 @@ impl Server {
 
     pub fn state_mut(&self) -> MyRefMut<'_, ServerState> {
         self.state.borrow_mut()
+    }
+
+    pub(crate) fn claim_state_owner(&self) {
+        todo!()
     }
 
     pub(crate) fn pop_task(&self) -> Option<Vec<GameEvent>> {

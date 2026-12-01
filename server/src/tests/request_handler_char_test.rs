@@ -120,12 +120,19 @@ mod enter_server {
     use std::sync::mpsc::{TryRecvError, sync_channel};
     use std::time::{Duration, Instant};
 
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::thread::{self, JoinHandle};
+
     use crate::server::Server;
-    use crate::server::model::events::game_event::{CharacterEnterServer, GameEvent, NewCharacter};
+    use crate::server::model::events::game_event::{CharacterEnterServer, GameEvent, LoopBarrier, NewCharacter};
     use crate::server::model::tasks_queue::TasksQueue;
-    use crate::server::request_handler::char::{ENTER_SERVER_TICK_INDEX, leave_game_events, wait_enter_server_ack};
+    use crate::server::request_handler::char::{
+        ENTER_SERVER_TICK_INDEX, enter_server_after_pending_leave, leave_game_events, wait_enter_server, wait_enter_server_ack,
+    };
     use crate::tests::common::character_helper::create_character;
     use crate::tests::server_service_test::before_each;
+    use crate::tests::world_loop_test::{insert_idle_character, saving_server};
 
     const CHAR_ID: u32 = 150000;
 
@@ -250,5 +257,126 @@ mod enter_server {
         assert_eq!(character.status.str, 7);
         assert!(!character.loaded_from_client_side);
         assert_eq!(ack.try_recv(), Ok(()));
+    }
+
+    /// Plays the game loop until the selecting thread returns.
+    fn run_game_loop_until_finished<T>(server: &Server, selection: &JoinHandle<T>, mut after_tick: impl FnMut()) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !selection.is_finished() {
+            assert!(Instant::now() < deadline, "the selection never returned");
+            Server::game_loop_iteration(server, 0);
+            after_tick();
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    fn select_char_without_pending_leave_enters() {
+        // Given
+        let context = saving_server();
+        let loads = Arc::new(AtomicUsize::new(0));
+        // When
+        let selection = {
+            let (server, loads) = (context.server.clone(), loads.clone());
+            thread::spawn(move || {
+                enter_server_after_pending_leave(&server, Duration::from_secs(5), || {
+                    loads.fetch_add(1, Ordering::SeqCst);
+                    selected_character(42)
+                })
+            })
+        };
+        run_game_loop_until_finished(&context.server, &selection, || {});
+        // Then
+        assert!(selection.join().unwrap());
+        assert_eq!(loads.load(Ordering::SeqCst), 1);
+        assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(42));
+    }
+
+    #[test]
+    fn select_char_barrier_timeout_skips_load() {
+        // Given nobody runs the game loop
+        let context = before_each();
+        let mut loaded = false;
+        // When
+        let entered = enter_server_after_pending_leave(&context.server, Duration::from_millis(20), || {
+            loaded = true;
+            selected_character(42)
+        });
+        for tick in 0..=ENTER_SERVER_TICK_INDEX as u128 + 1 {
+            Server::game_loop_iteration(&context.server, tick * 40);
+        }
+        // Then
+        assert!(!entered);
+        assert!(!loaded, "the database must not be read");
+        assert!(context.server.state().get_character(CHAR_ID).is_none());
+    }
+
+    #[test]
+    fn loop_barrier_runs_after_pending_leave_game() {
+        // Given
+        let queue = TasksQueue::new();
+        for (event, tick) in leave_game_events(CHAR_ID, "prontera".to_string(), 0, 1) {
+            queue.add_to_index(event, tick);
+        }
+        let (barrier, _passed) = LoopBarrier::new();
+        queue.add_to_index(GameEvent::LoopBarrier(barrier), ENTER_SERVER_TICK_INDEX);
+        // When
+        let ticks: Vec<Vec<GameEvent>> = std::iter::from_fn(|| queue.pop()).collect();
+        // Then
+        let tick_of = |matches_event: fn(&GameEvent) -> bool| {
+            ticks
+                .iter()
+                .position(|events| events.iter().any(matches_event))
+                .expect("event should be queued")
+        };
+        let leave_tick = tick_of(|event| matches!(event, GameEvent::CharacterLeaveGame(_)));
+        let barrier_tick = tick_of(|event| matches!(event, GameEvent::LoopBarrier(_)));
+        assert!(leave_tick < barrier_tick, "leave tick {leave_tick}, barrier tick {barrier_tick}");
+    }
+
+    #[test]
+    fn loop_barrier_ack_without_receiver_does_not_panic() {
+        // Given
+        let context = before_each();
+        insert_idle_character(&context.server, 1);
+        let (barrier, passed) = LoopBarrier::new();
+        drop(passed);
+        context.server.add_to_next_tick(GameEvent::LoopBarrier(barrier));
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then
+        assert_eq!(context.server.state().characters().len(), 1);
+        assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(1));
+    }
+
+    #[test]
+    fn enter_server_taken_and_dropped_does_not_hang() {
+        // Given
+        let (event, ack) = CharacterEnterServer::new(selected_character(42));
+        let cancel = event.cancel_handle();
+        assert!(event.take().is_some());
+        drop(event);
+        // When
+        let started = Instant::now();
+        let entered = wait_enter_server(&ack, &cancel, Duration::from_millis(20));
+        // Then
+        assert!(!entered);
+        assert!(started.elapsed() < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn enter_server_acked_is_not_cancelled() {
+        // Given
+        let context = before_each();
+        let (event, ack) = CharacterEnterServer::new(selected_character(42));
+        let cancel = event.cancel_handle();
+        context.server.add_to_next_tick(GameEvent::CharacterEnterServer(event));
+        Server::game_loop_iteration(&context.server, 0);
+        // When
+        let entered = wait_enter_server(&ack, &cancel, Duration::from_millis(20));
+        // Then
+        assert!(entered);
+        assert!(!cancel.cancel());
+        assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(42));
     }
 }

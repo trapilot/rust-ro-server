@@ -34,3 +34,6 @@ mod skill_tree_service_test;
 mod status_service_test;
 #[cfg(test)]
 mod test_context_tests;
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+pub(crate) mod world_loop_test;

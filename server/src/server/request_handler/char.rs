@@ -20,7 +20,9 @@ use packets::packets::{
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
-use crate::server::model::events::game_event::{CharacterEnterServer, CharacterRemoveFromMap, GameEvent, NewCharacter};
+use crate::server::model::events::game_event::{
+    CharacterEnterServer, CharacterRemoveFromMap, EnterServerCancel, GameEvent, NewCharacter,
+};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstanceKey;
@@ -38,6 +40,14 @@ pub(crate) const ENTER_SERVER_ACK_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) fn wait_enter_server_ack(ack: &Receiver<()>, timeout: Duration) -> bool {
     ack.recv_timeout(timeout).is_ok()
+}
+
+pub(crate) fn wait_enter_server(_ack: &Receiver<()>, _cancel: &EnterServerCancel, _timeout: Duration) -> bool {
+    todo!()
+}
+
+pub(crate) fn enter_server_after_pending_leave(_server: &Server, _timeout: Duration, _load: impl FnOnce() -> NewCharacter) -> bool {
+    todo!()
 }
 
 /// Maps offered as a starting point when creating a character, in display

@@ -22,6 +22,17 @@ use crate::server::state::character::Character;
 const MOVEMENT_TICK_RATE: u128 = 20;
 pub const GAME_TICK_RATE: u128 = 40;
 
+#[derive(Default)]
+pub(crate) struct WorldClock {
+    next_game_tick: Option<u128>,
+}
+
+impl WorldClock {
+    pub(crate) fn game_tick_due(&mut self, _tick: u128) -> bool {
+        todo!()
+    }
+}
+
 impl Server {
     pub(crate) fn game_loop(server_ref: Arc<Server>) {
         loop {
@@ -384,6 +395,7 @@ impl Server {
                         ));
                         event.acknowledge();
                     }
+                    GameEvent::LoopBarrier(_) => {}
                     GameEvent::CharacterWarp(event) => server_ref.server_service.schedule_warp_to_walkable_cell(
                         server_state_mut.as_mut(),
                         &event.map_name,
@@ -431,6 +443,25 @@ impl Server {
                 ));
             }
         }
+    }
+
+    pub(crate) fn character_movement_iteration(
+        _server_ref: &Server,
+        _tick: u128,
+        _client_notification_sender: &SyncSender<Notification>,
+        _persistence_event_sender: &SyncSender<PersistenceEvent>,
+    ) {
+        todo!()
+    }
+
+    pub(crate) fn world_loop_iteration(
+        _server_ref: &Server,
+        _tick: u128,
+        _clock: &mut WorldClock,
+        _client_notification_sender: &SyncSender<Notification>,
+        _persistence_event_sender: &SyncSender<PersistenceEvent>,
+    ) {
+        todo!()
     }
 
     pub(crate) fn character_movement_loop(
