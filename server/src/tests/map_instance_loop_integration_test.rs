@@ -108,8 +108,10 @@ mod loop_thread_tests {
     use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 
     use crate::server::map_instance_loop::MapInstanceLoop;
+    use crate::repository::model::item_model::InventoryItemModel;
     use crate::server::model::events::client_notification::Notification;
-    use crate::server::model::events::map_event::MapEvent;
+    use crate::server::model::events::game_event::CharacterRemoveItem;
+    use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
     use crate::server::model::map::Map;
     use crate::server::model::map_instance::MapInstance;
     use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems};
@@ -406,5 +408,45 @@ mod loop_thread_tests {
         assert!(view.mobs().is_empty());
         assert!(view.dropped_items().is_empty());
         assert!(!view.mob_movement_paused());
+    }
+
+    // PL-52 S4
+    #[test]
+    fn view_follows_items_dropped_by_the_running_loop() {
+        // Given
+        let running = RunningMapInstance::start(empty_map_instance("v4_s4"));
+        let item = InventoryItemModel::from_item_model(GlobalConfigService::instance().get_item(501), 3, true);
+        // When
+        running.0.add_to_next_tick(MapEvent::CharDropItems(CharacterDropItems {
+            owner_id: 150000,
+            char_x: 50,
+            char_y: 50,
+            item_removal_info: vec![(
+                item,
+                CharacterRemoveItem {
+                    char_id: 150000,
+                    index: 0,
+                    amount: 3,
+                    price: 0,
+                },
+            )],
+        }));
+        // Then
+        wait_until("dropped item in the view", Duration::from_secs(10), || {
+            !running.0.view().dropped_items().is_empty()
+        });
+        let view = running.0.view();
+        assert_eq!(view.dropped_items().len(), 1);
+        let id = view.dropped_items().keys().next().unwrap();
+        let dropped = view.get_dropped_item(*id).unwrap();
+        assert_eq!(dropped.map_item_id, *id);
+        assert_eq!(dropped.item_id, 501);
+        assert_eq!(dropped.amount, 3);
+        assert_eq!(dropped.owner_id, Some(150000));
+        // The loop drops on a cell next to the character, towards the origin.
+        assert!((49..=50).contains(&dropped.location.x), "x: {}", dropped.location.x);
+        assert!((49..=50).contains(&dropped.location.y), "y: {}", dropped.location.y);
+        let map_item = view.get_map_item(*id).unwrap();
+        assert_eq!(*map_item.object_type(), MapItemType::DroppedItem);
     }
 }
