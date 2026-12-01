@@ -122,7 +122,10 @@ fn server_state_reads_mobs_and_dropped_items_from_the_published_view() {
     let mut server_state = create_empty_server_state();
     let (client_notification_sender, receiver) = create_mpsc();
     thread::spawn(move || receiver.iter().for_each(drop));
-    let map_instance = Arc::new(create_empty_map_instance(client_notification_sender, Arc::new(TasksQueue::new())));
+    let map_instance = Arc::new(create_empty_map_instance(
+        client_notification_sender,
+        Arc::new(TasksQueue::new()),
+    ));
     let mut mob = create_mob(MOB_ID, "PORING");
     mob.x = 10;
     mob.y = 12;

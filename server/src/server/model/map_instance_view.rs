@@ -8,8 +8,8 @@ use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobAction};
 use crate::util::hasher::NoopHasherU32;
 
-/// Immutable copy of a map instance, published by its loop thread for every other
-/// thread.
+/// Immutable copy of a map instance, published by its loop thread for every
+/// other thread.
 #[derive(Default)]
 pub struct MapInstanceView {
     map_items: HashMap<u32, MapItem, NoopHasherU32>,

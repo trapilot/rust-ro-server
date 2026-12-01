@@ -499,8 +499,8 @@ impl MapInstanceService {
         }
     }
 
-    /// Lets the game loop unlock the item, so only call it once a view without the
-    /// item is published, otherwise it can be picked up twice.
+    /// Lets the game loop unlock the item, so only call it once a view without
+    /// the item is published, otherwise it can be picked up twice.
     pub fn notify_item_removed(&self, dropped_item_id: u32) {
         self.server_task_queue
             .add_to_first_index(GameEvent::MapNotifyItemRemoved(dropped_item_id));

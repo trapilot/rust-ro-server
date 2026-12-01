@@ -82,8 +82,8 @@ mod tests {
     use models::status::KnownSkill;
     use movement::position::Position;
     use packets::packets::{
-        PacketZcItemEntry, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyStandEntry,
-        PacketZcNotifyVanish, PacketZcParChange, PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck,
+        PacketZcItemEntry, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyStandEntry, PacketZcNotifyVanish,
+        PacketZcParChange, PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck,
     };
     use sqlx::Error;
 
@@ -108,8 +108,8 @@ mod tests {
     use crate::tests::common::map_instance_helper::create_empty_map_instance;
     use crate::tests::common::mob_helper::create_mob_at_position;
     use crate::tests::common::server_helper::create_empty_server_state;
-    use crate::tests::common::{create_mpsc, mocked_repository};
     use crate::tests::common::sync_helper::LATCH_TIMEOUT;
+    use crate::tests::common::{create_mpsc, mocked_repository};
     use crate::util::tick::get_tick;
     use crate::{
         assert_sent_packet_in_current_packetver, assert_sent_persistence_event, assert_task_queue_contains_event,

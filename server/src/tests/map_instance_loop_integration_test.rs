@@ -115,8 +115,8 @@ mod loop_thread_tests {
     use movement::position::Position;
     use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 
-    use crate::server::map_instance_loop::MapInstanceLoop;
     use crate::repository::model::item_model::InventoryItemModel;
+    use crate::server::map_instance_loop::MapInstanceLoop;
     use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{CharacterRemoveItem, GameEvent};
     use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};

@@ -1454,12 +1454,7 @@ impl CharacterService {
         character.map_view = new_map_view;
     }
 
-    fn position_in_view(
-        server_state: &ServerState,
-        character: &Character,
-        view: &MapInstanceView,
-        map_item: &MapItem,
-    ) -> Option<Position> {
+    fn position_in_view(server_state: &ServerState, character: &Character, view: &MapInstanceView, map_item: &MapItem) -> Option<Position> {
         match map_item.object_type() {
             MapItemType::Mob | MapItemType::DroppedItem => view.position_of(map_item),
             _ => server_state.map_item_x_y(map_item, character.current_map_name(), character.current_map_instance()),
