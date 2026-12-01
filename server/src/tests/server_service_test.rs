@@ -940,4 +940,27 @@ mod tests {
         );
         assert_eq!(context.server_task_queue.pop(), None);
     }
+
+    #[test]
+    fn attack_view_character_attack_reads_view_once() {
+        // Given
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        publish_mob(&map_instance, 51, 50);
+        let mut character = character_on_map("empty");
+        character.set_attack(MOB_ID, false, 0);
+        let view_reads = map_instance.view_reads();
+        // When
+        context
+            .server
+            .server_service()
+            .character_attack(context.server.state(), ATTACK_TICK, &mut character);
+        // Then
+        assert_eq!(map_instance.view_reads() - view_reads, 1);
+        let tasks = map_instance.pop_task().expect("damage should be queued");
+        assert!(
+            matches!(tasks.as_slice(), [MapEvent::MobDamage(damage)] if damage.target_id == MOB_ID && damage.attacker_id == CHAR_ID),
+            "{tasks:?}"
+        );
+    }
 }
