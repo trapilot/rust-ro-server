@@ -1,11 +1,14 @@
 mod packet_db_parser;
 mod packet_struct_generator;
+#[path = "../generated_fmt.rs"]
+mod generated_fmt;
 
 use std::fmt::Debug;
 use std::path::Path;
 
 use crate::packet_db_parser::parse;
 use crate::packet_struct_generator::write_packets_struct;
+use crate::generated_fmt::format_generated_files;
 
 #[derive(Debug)]
 pub struct PacketStructDefinition<'a> {
@@ -67,4 +70,5 @@ fn main() {
     let output_path = Path::new("lib/packets/src");
     let (packets, nested_structs) = parse(packet_db_path);
     write_packets_struct(packets, &nested_structs, output_path);
+    format_generated_files(&[&output_path.join("lib.rs")]);
 }
