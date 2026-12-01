@@ -17,6 +17,7 @@ use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
+use crate::server::state::character::Character;
 
 const MOVEMENT_TICK_RATE: u128 = 20;
 pub const GAME_TICK_RATE: u128 = 40;
@@ -362,7 +363,24 @@ impl Server {
                             .inventory_service()
                             .slot_card(server_ref.runtime(), character, character_slot_card);
                     }
-                    GameEvent::CharacterEnterServer(_event) => todo!("CharacterEnterServer arm"),
+                    GameEvent::CharacterEnterServer(event) => {
+                        let Some(new) = event.take() else {
+                            continue;
+                        };
+                        server_state_mut.insert_character(Character::new(
+                            new.name,
+                            new.char_id,
+                            new.account_id,
+                            new.status,
+                            new.x,
+                            new.y,
+                            new.dir,
+                            new.map_name,
+                            new.sex,
+                            new.hotkeys,
+                        ));
+                        event.acknowledge();
+                    }
                     GameEvent::CharacterWarp(event) => server_ref.server_service.schedule_warp_to_walkable_cell(
                         server_state_mut.as_mut(),
                         &event.map_name,
