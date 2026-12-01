@@ -963,4 +963,22 @@ mod tests {
             "{tasks:?}"
         );
     }
+
+    #[test]
+    fn attack_view_target_status_reads_view_once() {
+        // Given
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        publish_mob(&map_instance, 51, 50);
+        let character = character_on_map("empty");
+        let view_reads = map_instance.view_reads();
+        // When
+        let status = context
+            .server
+            .server_service()
+            .get_target_status(context.server.state(), &character, Some(MOB_ID), ATTACK_TICK);
+        // Then
+        assert_eq!(map_instance.view_reads() - view_reads, 1);
+        assert_eq!(status.map(|status| status.hp()), Some(33));
+    }
 }
