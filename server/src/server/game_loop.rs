@@ -1,4 +1,3 @@
-use std::borrow::Borrow;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 use std::thread::sleep;

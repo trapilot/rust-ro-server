@@ -123,6 +123,24 @@ impl MapInstanceView {
         self.dropped_items.get(&id)
     }
 
+    /// Position of a mob or a dropped item, the map items that only live in the
+    /// instance state.
+    pub fn position_of(&self, map_item: &MapItem) -> Option<Position> {
+        match map_item.object_type() {
+            MapItemType::Mob => self.get_mob(map_item.id()).map(|mob| Position {
+                x: mob.x,
+                y: mob.y,
+                dir: 3, // TODO add dir to mob
+            }),
+            MapItemType::DroppedItem => self.get_dropped_item(map_item.id()).map(|dropped_item| Position {
+                x: dropped_item.x(),
+                y: dropped_item.y(),
+                dir: 0,
+            }),
+            _ => None,
+        }
+    }
+
     pub fn mob_movement_paused(&self) -> bool {
         self.mob_movement_paused
     }
