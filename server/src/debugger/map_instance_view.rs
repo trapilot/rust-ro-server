@@ -96,8 +96,7 @@ impl MapInstanceView {
                 let mut cell_color;
                 for j in start_j..end_j {
                     let index = coordinate::get_cell_index_of(j, i, map_instance.x_size());
-                    let state = map_instance.state();
-                    let cell = state.cells().get(index).unwrap();
+                    let cell = map_instance.cells().get(index).unwrap();
                     let cell_pos = emath::Rect {
                         min: Pos2 {
                             x: absolute_draw_rect.min.x + margin + (shape_x_size * (j - start_j) as f32),

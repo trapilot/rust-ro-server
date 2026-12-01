@@ -1,15 +1,20 @@
 #![allow(dead_code)]
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+use std::thread;
+use std::thread::ThreadId;
 
+use models::enums::EnumWithMaskValueU16;
+use models::enums::cell::CellType;
 use rathena_script_lang_interpreter::lang::vm::Vm;
 
 use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::map::{MAP_EXT, Map};
+use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItems, ToMapItem};
 use crate::server::model::script::Script;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -17,6 +22,7 @@ use crate::server::model::warp::Warp;
 use crate::server::script::MapScriptHandler;
 use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack};
 use crate::util::cell::{MyRef, MyRefMut, MyUnsafeCell};
+use crate::util::coordinate;
 use crate::util::string::StringUtil;
 use crate::util::tick::delayed_tick;
 
@@ -70,7 +76,11 @@ pub struct MapInstance {
     tasks_queue: Arc<TasksQueue<MapEvent>>,
     map: &'static Map,
     scripts: Vec<Arc<Script>>,
+    /// Never written after construction, so every thread may read it.
+    cells: Arc<[u16]>,
     state: MyUnsafeCell<MapInstanceState>,
+    view: RwLock<Arc<MapInstanceView>>,
+    loop_thread: OnceLock<ThreadId>,
     shutdown: AtomicBool,
 }
 unsafe impl Sync for MapInstance {}
@@ -102,23 +112,28 @@ impl MapInstance {
             scripts.push(script_arc);
         });
         let key = MapInstanceKey::new(map.name().to_string(), id);
+        let cells: Arc<[u16]> = cells.into();
+        let state = MapInstanceState::new(
+            key.clone(),
+            map.x_size(),
+            map.y_size(),
+            cells.clone(),
+            map_items,
+            map.mob_spawns()
+                .iter()
+                .map(|spawn| (spawn.id, MobSpawnTrack::default(spawn.id)))
+                .collect::<HashMap<u32, MobSpawnTrack>>(),
+        );
         MapInstance {
-            key: key.clone(),
+            key,
             client_notification_channel,
             tasks_queue,
             map,
             scripts,
-            state: MyUnsafeCell::new(MapInstanceState::new(
-                key,
-                map.x_size(),
-                map.y_size(),
-                cells,
-                map_items,
-                map.mob_spawns()
-                    .iter()
-                    .map(|spawn| (spawn.id, MobSpawnTrack::default(spawn.id)))
-                    .collect::<HashMap<u32, MobSpawnTrack>>(),
-            )),
+            cells,
+            view: RwLock::new(Arc::new(MapInstanceView::from_state(&state))),
+            state: MyUnsafeCell::new(state),
+            loop_thread: OnceLock::new(),
             shutdown: AtomicBool::new(false),
         }
     }
@@ -244,11 +259,63 @@ impl MapInstance {
         self.map().y_size()
     }
 
+    pub fn cells(&self) -> &[u16] {
+        &self.cells
+    }
+
+    pub(crate) fn cells_arc(&self) -> Arc<[u16]> {
+        self.cells.clone()
+    }
+
+    pub fn is_warp_cell(&self, x: u16, y: u16) -> bool {
+        if self.cells.is_empty() {
+            warn!("Cannot call is_warp_cell as cells are not initialized, returning false");
+            return false;
+        }
+        match self.cells.get(coordinate::get_cell_index_of(x, y, self.x_size())) {
+            Some(value) => (value & CellType::Warp.as_flag()) == CellType::Warp.as_flag(),
+            None => false,
+        }
+    }
+
+    /// Latest published snapshot. The lock is released before returning, so
+    /// callers may nest calls.
+    pub fn view(&self) -> Arc<MapInstanceView> {
+        self.view.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn view_lock(&self) -> &RwLock<Arc<MapInstanceView>> {
+        &self.view
+    }
+
+    /// Hands `MapInstanceState` over to the calling thread for good.
+    pub(crate) fn bind_loop_thread(&self) {
+        self.loop_thread.set(thread::current().id()).ok();
+    }
+
+    /// `MapInstanceState` has no lock, debug builds catch any other thread
+    /// reaching for it.
+    #[inline]
+    fn assert_on_loop_thread(&self) {
+        if cfg!(debug_assertions) && self.loop_thread.get().is_some_and(|owner| *owner != thread::current().id()) {
+            panic!("MapInstanceState of {} accessed off its loop thread", self.name());
+        }
+    }
+
+    /// Only the loop thread may call this once it runs.
+    pub(crate) fn publish_view(&self) {
+        let view = Arc::new(MapInstanceView::from_state(&self.state()));
+        *self.view.write().unwrap_or_else(PoisonError::into_inner) = view;
+    }
+
     pub fn state(&self) -> MyRef<'_, MapInstanceState> {
+        self.assert_on_loop_thread();
         self.state.borrow()
     }
 
     pub fn state_mut(&self) -> MyRefMut<'_, MapInstanceState> {
+        self.assert_on_loop_thread();
         self.state.borrow_mut()
     }
 }

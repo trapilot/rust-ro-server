@@ -18,10 +18,11 @@ impl MapInstanceLoop {
     pub fn start_map_instance_thread(map_instance: Arc<MapInstance>, map_instance_service: MapInstanceService) {
         info!("Start thread for {}", map_instance.name());
         // MapInstanceState has no lock: this must stay the only thread of the instance
-        // writing it.
+        // touching it, others read the published view.
         thread::Builder::new()
             .name(format!("map_instance_{}_loop_thread", map_instance.name()))
             .spawn(move || {
+                map_instance.bind_loop_thread();
                 let mut last_mobs_spawn = Instant::now();
                 let mut last_mobs_action = Instant::now();
                 let mut last_task_pop: Option<Instant> = None;
@@ -57,58 +58,10 @@ impl MapInstanceLoop {
                     };
                     if let Some(tasks) = tasks {
                         for task in tasks {
-                            match task {
-                                MapEvent::UpdateMobsFov(characters) => {
-                                    let map_instance_state = map_instance.state_mut().as_mut();
-                                    map_instance_service.update_mobs_fov(map_instance_state, characters);
-                                }
-                                MapEvent::MobDamage(damage) => {
-                                    let mut map_instance_state = map_instance.state_mut();
-                                    map_instance_service.mob_being_attacked(
-                                        map_instance_state.as_mut(),
-                                        damage,
-                                        map_instance.task_queue(),
-                                        tick,
-                                    );
-                                }
-                                MapEvent::MobDeathClientNotification(mob_location) => {
-                                    let map_instance_state = map_instance.state();
-                                    map_instance_service.mob_die_client_notification(map_instance_state.as_ref(), mob_location);
-                                }
-                                MapEvent::RemoveCharFromMap(char_id) => {
-                                    map_instance.state_mut().remove_item_with_id(char_id);
-                                }
-                                MapEvent::InsertCharToMap(map_item) => {
-                                    map_instance.state_mut().insert_item(map_item);
-                                }
-                                MapEvent::MobDropItems(mob_drop_items) => {
-                                    map_instance_service.mob_drop_items_and_send_packet(map_instance.state_mut().as_mut(), mob_drop_items);
-                                }
-                                MapEvent::RemoveDroppedItemFromMap(dropped_item_id) => {
-                                    map_instance_service.remove_dropped_item_from_map(map_instance.state_mut().as_mut(), dropped_item_id);
-                                }
-                                MapEvent::CharDropItems(character_drop_items) => {
-                                    map_instance_service
-                                        .character_drop_items_and_send_packet(map_instance.state_mut().as_mut(), character_drop_items);
-                                }
-                                MapEvent::AdminKillAllMobs(char_id) => {
-                                    map_instance_service.kill_all_mobs(
-                                        map_instance.state_mut().as_mut(),
-                                        map_instance.task_queue(),
-                                        char_id,
-                                    );
-                                }
-                                MapEvent::AdminTogglePauseMobMovement => {
-                                    let map_instance_state = map_instance.state_mut().as_mut();
-                                    map_instance_state.set_mob_movement_paused(!map_instance_state.mob_movement_paused());
-                                }
-                                MapEvent::MobAttackCharacter(attack) => {
-                                    let map_instance_state = map_instance.state();
-                                    map_instance_service.mob_attack_character(map_instance_state.as_ref(), attack, tick);
-                                }
-                            }
+                            Self::handle_event(&map_instance, &map_instance_service, task, tick);
                         }
                     }
+                    map_instance.publish_view();
                     let time_spent = now.elapsed();
                     // Sub-millisecond precision: a short iteration would make the pop gate above
                     // skip a turn.
@@ -126,5 +79,50 @@ impl MapInstanceLoop {
                 info!("Shutdown map_instance_{}_loop_thread", map_instance.name());
             })
             .unwrap();
+    }
+
+    pub(crate) fn handle_event(map_instance: &MapInstance, map_instance_service: &MapInstanceService, event: MapEvent, tick: u128) {
+        match event {
+            MapEvent::UpdateMobsFov(characters) => {
+                let map_instance_state = map_instance.state_mut().as_mut();
+                map_instance_service.update_mobs_fov(map_instance_state, characters);
+            }
+            MapEvent::MobDamage(damage) => {
+                let mut map_instance_state = map_instance.state_mut();
+                map_instance_service.mob_being_attacked(map_instance_state.as_mut(), damage, map_instance.task_queue(), tick);
+            }
+            MapEvent::MobDeathClientNotification(mob_location) => {
+                let map_instance_state = map_instance.state();
+                map_instance_service.mob_die_client_notification(map_instance_state.as_ref(), mob_location);
+            }
+            MapEvent::RemoveCharFromMap(char_id) => {
+                map_instance.state_mut().remove_item_with_id(char_id);
+            }
+            MapEvent::InsertCharToMap(map_item) => {
+                map_instance.state_mut().insert_item(map_item);
+            }
+            MapEvent::MobDropItems(mob_drop_items) => {
+                map_instance_service.mob_drop_items_and_send_packet(map_instance.state_mut().as_mut(), mob_drop_items);
+            }
+            MapEvent::RemoveDroppedItemFromMap(dropped_item_id) => {
+                map_instance_service.remove_dropped_item_from_map(map_instance.state_mut().as_mut(), dropped_item_id);
+                map_instance.publish_view();
+                map_instance_service.notify_item_removed(dropped_item_id);
+            }
+            MapEvent::CharDropItems(character_drop_items) => {
+                map_instance_service.character_drop_items_and_send_packet(map_instance.state_mut().as_mut(), character_drop_items);
+            }
+            MapEvent::AdminKillAllMobs(char_id) => {
+                map_instance_service.kill_all_mobs(map_instance.state_mut().as_mut(), map_instance.task_queue(), char_id);
+            }
+            MapEvent::AdminTogglePauseMobMovement => {
+                let map_instance_state = map_instance.state_mut().as_mut();
+                map_instance_state.set_mob_movement_paused(!map_instance_state.mob_movement_paused());
+            }
+            MapEvent::MobAttackCharacter(attack) => {
+                let map_instance_state = map_instance.state();
+                map_instance_service.mob_attack_character(map_instance_state.as_ref(), attack, tick);
+            }
+        }
     }
 }

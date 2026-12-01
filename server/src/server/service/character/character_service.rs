@@ -34,6 +34,7 @@ use crate::server::model::events::persistence_event::{
 };
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
+use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemType};
 use crate::server::model::movement::Movable;
 use crate::server::model::path::manhattan_distance;
@@ -42,7 +43,6 @@ use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
-use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::server::ServerState;
 use crate::util::packet::{NotifyAct, build_notify_act, chain_packets, chain_packets_raws_by_value};
 use crate::util::string::StringUtil;
@@ -1265,10 +1265,12 @@ impl CharacterService {
         character.hotkeys.push(new_hotkey);
     }
 
-    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, map_instance_state: &MapInstanceState) {
+    /// Mobs and dropped items are only read from `view`: the loop may publish a
+    /// newer one, without them, while this runs.
+    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, view: &MapInstanceView) {
         let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
-        for (_, item) in map_instance_state.map_items().iter() {
-            if let Some(position) = server_state.map_item_x_y(item, character.current_map_name(), character.current_map_instance()) {
+        for (_, item) in view.map_items().iter() {
+            if let Some(position) = Self::position_in_view(server_state, character, view, item) {
                 if item.id() != character.char_id && manhattan_distance(character.x(), character.y(), position.x, position.y) <= PLAYER_FOV
                 {
                     // info!("seeing {}", item.object_type());
@@ -1284,14 +1286,12 @@ impl CharacterService {
                 let map_item_name = server_state
                     .map_item_name(map_item, character.current_map_name(), character.current_map_instance())
                     .unwrap_or(default_name);
-                let position = server_state
-                    .map_item_x_y(map_item, character.current_map_name(), character.current_map_instance())
-                    .unwrap();
+                let position = Self::position_in_view(server_state, character, view, map_item).unwrap();
                 debug!("See map_item {} at {},{}", map_item.object_type(), position.x(), position.y());
                 let mut name = [0 as char; 24];
                 map_item_name.fill_char_array(name.as_mut());
                 if matches!(map_item.object_type(), MapItemType::DroppedItem) {
-                    if let Some(item) = map_instance_state.get_dropped_item(map_item.id()) {
+                    if let Some(item) = view.get_dropped_item(map_item.id()) {
                         let mut packet_zc_item_entry = PacketZcItemEntry::new(self.configuration_service.packetver());
                         packet_zc_item_entry.set_itid(item.item_id as u16);
                         packet_zc_item_entry.set_itaid(item.map_item_id);
@@ -1304,7 +1304,7 @@ impl CharacterService {
                         packets.extend(packet_zc_item_entry.raw);
                     }
                 } else if matches!(map_item.object_type(), MapItemType::Mob) {
-                    if let Some(mob) = map_instance_state.get_mob(map_item.id()) {
+                    if let Some(mob) = view.get_mob(map_item.id()) {
                         let mut packet_zc_notify_standentry = PacketZcNotifyStandEntry::new(self.configuration_service.packetver());
                         packet_zc_notify_standentry.set_job(map_item.client_item_class());
                         packet_zc_notify_standentry
@@ -1320,10 +1320,10 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_max_hp(mob.status.max_hp());
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
-                        if mob.is_moving() {
+                        if let Some(next_step) = mob.next_step {
                             let mut packet_zc_notify_move = PacketZcNotifyMove::new(self.configuration_service.packetver());
                             packet_zc_notify_move.set_gid(mob.id);
-                            packet_zc_notify_move.move_data = mob.position().to_move_data(mob.movements.first().unwrap().position());
+                            packet_zc_notify_move.move_data = mob.position().to_move_data(&next_step);
                             // packet_zc_notify_move.move_data =
                             // mob_movement.from.to_move_data(&mob_movement.to);
                             packet_zc_notify_move.set_move_start_time(get_tick_client());
@@ -1334,7 +1334,7 @@ impl CharacterService {
                                     "A moving mob appeared! {} moving from {} to {}.",
                                     mob.id,
                                     mob.position(),
-                                    mob.movements.first().unwrap().position()
+                                    next_step
                                 );
                             }
                             packets.extend(packet_zc_notify_move.raw);
@@ -1425,8 +1425,7 @@ impl CharacterService {
         let mut packets = vec![];
         for map_item in character.map_view.iter() {
             if !new_map_view.contains(map_item) {
-                if let Some(position) = server_state.map_item_x_y(map_item, character.current_map_name(), character.current_map_instance())
-                {
+                if let Some(position) = Self::position_in_view(server_state, character, view, map_item) {
                     debug!(
                         "Vanish map_item {} at {},{}",
                         map_item.object_type(),
@@ -1453,6 +1452,13 @@ impl CharacterService {
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_notify_vanish(load unit in fov) to client"));
         }
         character.map_view = new_map_view;
+    }
+
+    fn position_in_view(server_state: &ServerState, character: &Character, view: &MapInstanceView, map_item: &MapItem) -> Option<Position> {
+        match map_item.object_type() {
+            MapItemType::Mob | MapItemType::DroppedItem => view.position_of(map_item),
+            _ => server_state.map_item_x_y(map_item, character.current_map_name(), character.current_map_instance()),
+        }
     }
 
     fn send_status_update_and_defer_db_update(&self, char_id: u32, status_type: StatusTypes, new_value: u32) {

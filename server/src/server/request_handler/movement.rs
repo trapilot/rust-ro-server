@@ -39,15 +39,14 @@ pub fn handle_char_move(server: &Server, context: Request) {
     let path = path_search_client_side_algorithm(
         map_instance.x_size(),
         map_instance.y_size(),
-        map_instance.state().cells().as_ref(),
+        map_instance.cells(),
         current_position.x(),
         current_position.y(),
         destination.x,
         destination.y,
     );
     if path.is_empty() {
-        let state = map_instance.state();
-        let cells = state.cells();
+        let cells = map_instance.cells();
         let is_walkable = |x: u16, y: u16| {
             cells
                 .get(get_cell_index_of(x, y, map_instance.x_size()))

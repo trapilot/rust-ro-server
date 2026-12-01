@@ -1,4 +1,3 @@
-use std::borrow::Borrow;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 use std::thread::sleep;
@@ -373,7 +372,7 @@ impl Server {
             if let Some(map_instance) = map_instance {
                 server_ref
                     .character_service()
-                    .load_units_in_fov(server_ref.state(), character, map_instance.state().borrow().as_ref());
+                    .load_units_in_fov(server_ref.state(), character, map_instance.view().as_ref());
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
             server_ref
@@ -530,7 +529,7 @@ impl Server {
                         character.update_position(movement.position().x, movement.position().y);
                         let map_ref = server_ref.state().get_map_instance_from_character(character);
                         if let Some(map_ref) = map_ref {
-                            if map_ref.state().is_warp_cell(movement.position().x, movement.position().y) {
+                            if map_ref.is_warp_cell(movement.position().x, movement.position().y) {
                                 let warp = map_ref.get_warp_at(movement.position().x, movement.position().y).unwrap();
                                 server_ref.server_service.schedule_warp_to_walkable_cell(
                                     server_ref.state_mut().as_mut(),

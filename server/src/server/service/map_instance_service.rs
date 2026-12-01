@@ -1,4 +1,3 @@
-use std::ops::Deref;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
@@ -68,7 +67,7 @@ impl MapInstanceService {
                 } else {
                     // if mob_spawn.is_zone_constraint() {
                     // TODO implement constraint zone
-                    cell = Map::find_random_walkable_cell(map_instance_state.cells_mut().deref(), map.x_size());
+                    cell = Map::find_random_walkable_cell(map_instance_state.cells(), map.x_size());
                 }
                 let mob_map_item_id = map_instance_state.map_items_mut().generate_id();
                 let mob = Mob::new(
@@ -107,7 +106,7 @@ impl MapInstanceService {
         let start_time = get_tick_client();
         let mut mob_movements: Vec<MobMovement> = Vec::with_capacity(map_instance_state.mobs().len() / 2);
         let mut mob_attacks: Vec<MobAttackCharacter> = Vec::new();
-        let cells = map_instance_state.cells().clone();
+        let cells = map_instance_state.cells_arc();
         let characters: Vec<MapItemSnapshot> = map_instance_state.characters().to_vec();
         let x_size = map_instance_state.x_size();
         let y_size = map_instance_state.y_size();
@@ -498,6 +497,11 @@ impl MapInstanceService {
                 )))
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_item_disappear to client"));
         }
+    }
+
+    /// Lets the game loop unlock the item, so only call it once a view without
+    /// the item is published, otherwise it can be picked up twice.
+    pub fn notify_item_removed(&self, dropped_item_id: u32) {
         self.server_task_queue
             .add_to_first_index(GameEvent::MapNotifyItemRemoved(dropped_item_id));
     }
