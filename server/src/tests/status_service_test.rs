@@ -41,10 +41,8 @@ fn before_each_with_latch(latch_size: usize) -> StatusServiceTestContext {
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
-    #[macro_use]
-    use crate::format_result;
     use std::fs::File;
-    use std::io::{Seek, SeekFrom, Write};
+    use std::io::{Seek, Write};
     use std::mem;
     use std::path::Path;
 
@@ -64,8 +62,8 @@ mod tests {
         equip_item_with_cards_and_refinement,
     };
     use crate::tests::common::fixtures::TestResult;
-    use crate::tests::common::fixtures::battle_fixture::{BattleFixture, Equipment};
-    use crate::{eq_with_variance, status_snapshot};
+    use crate::tests::common::fixtures::battle_fixture::BattleFixture;
+    use crate::{eq_with_variance, format_result, status_snapshot};
 
     #[test]
     fn test_right_hand_weapon_type_is_returning_the_right_hand_weapon_when_character_has_one() {
@@ -722,7 +720,7 @@ mod tests {
                 e.cards().iter().map(|c| c.item_id()).collect::<Vec<i16>>(),
             );
         });
-        let mut character_status = &mut character.status;
+        let character_status = &mut character.status;
         let job = JobName::from_string(scenarii.job().as_str());
         character_status.job = job.value() as u32;
         character_status.job_level = scenarii.job_level();
@@ -735,7 +733,7 @@ mod tests {
         character_status.base_level = scenarii.base_level();
 
         bencher.iter(|| {
-            context.status_service.to_snapshot(&character_status);
+            context.status_service.to_snapshot(character_status);
         });
     }
 
@@ -744,7 +742,6 @@ mod tests {
         let context = before_each();
         let _packetver = GlobalConfigService::instance().packetver();
         let scenario = crate::tests::common::fixtures::battle_fixture::BattleFixture::load(fixture_file);
-        let mut i = -1;
 
         let mut results: Vec<TestResult> = Vec::with_capacity(scenario.len());
         // When
@@ -755,7 +752,6 @@ mod tests {
                 }
             }
             // println!("{}",scenarii.id());
-            i += 1;
             let mut character = create_character();
             scenarii.all_equipments().iter().for_each(|e| {
                 equip_item_from_id_with_cards(
@@ -765,7 +761,7 @@ mod tests {
                 );
             });
 
-            let mut character_status = &mut character.status;
+            let character_status = &mut character.status;
             let job = JobName::from_string(scenarii.job().as_str());
             character_status.job = job.value() as u32;
             character_status.job_level = scenarii.job_level();
@@ -777,7 +773,7 @@ mod tests {
             character_status.luk = scenarii.base_luk();
             character_status.base_level = scenarii.base_level();
 
-            let status_snapshot = context.status_service.to_snapshot(&character_status);
+            let status_snapshot = context.status_service.to_snapshot(character_status);
             let result = TestResult {
                 id: scenarii.id().clone(),
                 job: job.as_str().to_string(),
@@ -789,7 +785,6 @@ mod tests {
                 status: mem::take(character_status),
                 actual_combat_result: None,
             };
-            let mut passed = false;
             results.push(result);
         }
         if test_id.is_some() {
@@ -819,7 +814,7 @@ mod tests {
             let mut equipped_gears = result.status.equipped_weapons().iter().collect::<Vec<&WearWeapon>>();
             equipped_gears.sort_by(|a, b| a.item_id.cmp(&b.item_id));
             equipped_gears.iter().for_each(|weapon| {
-                let item = GlobalConfigService::instance().get_item(weapon.item_id() as i32);
+                let item = GlobalConfigService::instance().get_item(weapon.item_id());
                 if weapon.card0() > 0 {
                     let card = GlobalConfigService::instance().get_item(weapon.card0() as i32);
                     let mut bonuses = vec![];
@@ -830,7 +825,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(b.clone());
+                                actual_bonuses.push(*b);
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -844,7 +839,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(b.clone());
+                                actual_bonuses.push(*b);
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -859,7 +854,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(b.clone());
+                                actual_bonuses.push(*b);
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -870,7 +865,7 @@ mod tests {
             let mut equipped_gears = result.status.equipped_gears().iter().collect::<Vec<&WearGear>>();
             equipped_gears.sort_by(|a, b| a.item_id.cmp(&b.item_id));
             equipped_gears.iter().for_each(|equipment| {
-                let item = GlobalConfigService::instance().get_item(equipment.item_id() as i32);
+                let item = GlobalConfigService::instance().get_item(equipment.item_id());
                 if equipment.card0() > 0 {
                     let card = GlobalConfigService::instance().get_item(equipment.card0() as i32);
                     let mut bonuses = vec![];
@@ -881,7 +876,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(b.clone());
+                                actual_bonuses.push(*b);
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -895,7 +890,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(b.clone());
+                                actual_bonuses.push(*b);
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -910,7 +905,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(b.clone());
+                                actual_bonuses.push(*b);
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -919,8 +914,8 @@ mod tests {
                 }
             });
 
-            let mut fixture_equipments = result.expected.all_equipments().iter().cloned().collect::<Vec<&Equipment>>();
-            fixture_equipments.sort_by(|a, b| a.item_id().cmp(&b.item_id()));
+            let mut fixture_equipments = result.expected.all_equipments().to_vec();
+            fixture_equipments.sort_by_key(|a| a.item_id());
             fixture_equipments.iter().for_each(|e| {
                 fixtures_bonuses_desc.push(format!(
                     "{}<ul>{}</ul>",
@@ -928,7 +923,7 @@ mod tests {
                     e.bonuses()
                         .iter()
                         .map(|b| {
-                            expected_bonuses.push(b.0.clone());
+                            expected_bonuses.push(b.0);
                             format!("<li>*{:?}*</li>", b.0)
                         })
                         .collect::<Vec<String>>()
@@ -941,7 +936,7 @@ mod tests {
                         c.bonuses()
                             .iter()
                             .map(|b| {
-                                expected_bonuses.push(b.0.clone());
+                                expected_bonuses.push(b.0);
                                 format!("<li>*{:?}*</li>", b.0)
                             })
                             .collect::<Vec<String>>()
@@ -984,7 +979,7 @@ mod tests {
 
             let mut found_count = 0;
             for bonus in expected_bonuses.iter() {
-                if let Some(index) = actual_bonuses.iter().position(|actual_bonus| actual_bonus.clone() == bonus.clone()) {
+                if let Some(index) = actual_bonuses.iter().position(|actual_bonus| *actual_bonus == *bonus) {
                     found_count += 1;
                     actual_bonuses.swap_remove(index);
                 }
@@ -1094,12 +1089,12 @@ mod tests {
             }
         }
         markdown_rows_failed.iter().for_each(|r| {
-            result_file.write(r.as_bytes()).unwrap();
+            result_file.write_all(r.as_bytes()).unwrap();
         });
         markdown_rows_passed.iter().for_each(|r| {
-            result_file.write(r.as_bytes()).unwrap();
+            result_file.write_all(r.as_bytes()).unwrap();
         });
-        result_file.seek(SeekFrom::Start(0));
+        result_file.rewind().unwrap();
         result_file
             .write_all(format!("{}/{} tests passed\n", passed_count, results.len()).as_bytes())
             .unwrap();

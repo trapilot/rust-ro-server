@@ -23,7 +23,7 @@ use crate::server::model::map_item::MapItems;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
 use crate::server::model::response::Response;
-use crate::server::model::session::{Session, SessionRecord, SessionsIter};
+use crate::server::model::session::{SessionRecord, SessionsIter};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
@@ -76,7 +76,7 @@ impl Server {
         self.state.borrow().as_ref()
     }
 
-    pub fn state_mut(&self) -> MyRefMut<ServerState> {
+    pub fn state_mut(&self) -> MyRefMut<'_, ServerState> {
         self.state.borrow_mut()
     }
 
@@ -92,6 +92,7 @@ impl Server {
         self.configuration.server.packetver
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         configuration: &'static Config,
         repository: Arc<dyn Repository>,
@@ -341,6 +342,7 @@ impl Server {
     }
 
     #[allow(unused_lifetimes)]
+    #[allow(clippy::extra_unused_lifetimes)] // removing the lifetime would change this public signature
     pub fn start<'server>(
         server_ref: Arc<Server>,
         client_notification_sender: SyncSender<Notification>,
@@ -451,7 +453,6 @@ impl Server {
                     .unwrap();
                 // Start a thread sending response packet to client request
 
-                let server_ref_clone = server_ref.clone();
                 thread::Builder::new()
                     .name("client_response_thread".to_string())
                     .spawn_scoped(server_thread_scope, move || {
@@ -636,12 +637,7 @@ impl Server {
 
     fn buffer_packets(packets_by_session: &mut Vec<PacketsBuffer>, char_id: u32, data: &[u8]) {
         let maybe_buffer = packets_by_session.iter_mut().find(|buffer| buffer.session_id() == char_id);
-        if maybe_buffer.is_none() {
-            let mut buffer = PacketsBuffer::new(char_id, 2048);
-            buffer.push(data);
-            packets_by_session.push(buffer);
-        } else {
-            let buffer = maybe_buffer.unwrap();
+        if let Some(buffer) = maybe_buffer {
             if buffer.can_contain(data.len()) {
                 buffer.push(data);
             } else {
@@ -649,6 +645,10 @@ impl Server {
                 buffer.push(data);
                 packets_by_session.push(buffer);
             }
+        } else {
+            let mut buffer = PacketsBuffer::new(char_id, 2048);
+            buffer.push(data);
+            packets_by_session.push(buffer);
         }
     }
 

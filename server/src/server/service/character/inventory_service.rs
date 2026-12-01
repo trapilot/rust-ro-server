@@ -9,20 +9,17 @@ use models::item::{EquippedItem, Wearable};
 use packets::packets::{
     EQUIPSLOTINFO, EquipmentitemExtrainfo301, NormalitemExtrainfo3, Packet, PacketZcAckItemComposition, PacketZcAttackRange,
     PacketZcEquipArrow, PacketZcEquipmentItemList, PacketZcItemCompositionList, PacketZcItemPickupAck, PacketZcItemThrowAck,
-    PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcReqTakeoffEquipAck, PacketZcReqWearEquipAck, PacketZcSkillInfoList,
-    PacketZcSpriteChange, SKILLINFO,
+    PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcReqTakeoffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
 };
 use rand::RngCore;
 use tokio::runtime::Runtime;
 
-use crate::Server;
 use crate::repository::InventoryRepository;
 use crate::repository::model::item_model::{InventoryItemModel, ItemModel};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::GameEvent::{CharacterUpdateWeight, CharacterUpdateZeny};
 use crate::server::model::events::game_event::{
-    CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterRequestCardCompositionList,
-    CharacterSlotCard, CharacterZeny, GameEvent,
+    CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny, GameEvent,
 };
 use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
 use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
@@ -481,20 +478,20 @@ impl InventoryService {
                         equipped_item = character.wear_equip_item(index, EquipmentLocation::AccessoryLeft.as_flag(), item_to_equip_model);
                     } else if accessories.len() == 1 {
                         // When only 1 accessory slot is occupied, equip the new item in the free slot
-                        [
+                        if let Some(item_mask) = [
                             EquipmentLocation::AccessoryRight.as_flag() as i32,
                             EquipmentLocation::AccessoryLeft.as_flag() as i32,
                         ]
                         .iter()
                         .find(|item_mask| accessories[0].1.equip & **item_mask == 0)
-                        .map(|item_mask| {
+                        {
                             equipped_take_off_items.push(EquippedItem {
                                 item_id,
                                 location: *item_mask as u64,
                                 index,
                             });
                             equipped_item = character.wear_equip_item(index, *item_mask as u64, item_to_equip_model);
-                        });
+                        }
                     } else {
                         equipped_take_off_items.push(EquippedItem {
                             item_id,
@@ -544,10 +541,10 @@ impl InventoryService {
                 packet_zc_req_wear_equip_ack.set_wear_location(equipped_take_off_items[0].location as u16);
                 let mut take_off_items_packets = vec![];
                 if !equipped_take_off_items.is_empty() {
-                    for i in 1..equipped_take_off_items.len() {
+                    for equipped_take_off_item in equipped_take_off_items.iter().skip(1) {
                         let mut packet_zc_req_takeoff_equip_ack2 = PacketZcReqTakeoffEquipAck::new(self.configuration_service.packetver());
-                        packet_zc_req_takeoff_equip_ack2.set_index(equipped_take_off_items[i].index as u16);
-                        packet_zc_req_takeoff_equip_ack2.set_wear_location(equipped_take_off_items[i].location as u16);
+                        packet_zc_req_takeoff_equip_ack2.set_index(equipped_take_off_item.index as u16);
+                        packet_zc_req_takeoff_equip_ack2.set_wear_location(equipped_take_off_item.location as u16);
                         packet_zc_req_takeoff_equip_ack2.set_result(0);
                         packet_zc_req_takeoff_equip_ack2.fill_raw();
                         take_off_items_packets.push(packet_zc_req_takeoff_equip_ack2);
@@ -691,10 +688,8 @@ impl InventoryService {
         // Get card and equipment items from character inventory
         let mut card_inventory_item = None;
         let mut equipment_inventory_item = None;
-        if let Some(card) = character.inventory.get(slot_card_args.card_index) {
-            if let Some(card) = card {
-                card_inventory_item = Some(card.clone());
-            }
+        if let Some(Some(card)) = character.inventory.get(slot_card_args.card_index) {
+            card_inventory_item = Some(card.clone());
         };
         if card_inventory_item.is_none() {
             error!("Card item not found at index {}", slot_card_args.card_index);
@@ -711,10 +706,8 @@ impl InventoryService {
             return;
         }
 
-        if let Some(equipment) = character.inventory.get(slot_card_args.equip_index) {
-            if let Some(equipment) = equipment {
-                equipment_inventory_item = Some(equipment.clone());
-            }
+        if let Some(Some(equipment)) = character.inventory.get(slot_card_args.equip_index) {
+            equipment_inventory_item = Some(equipment.clone());
         }
         if equipment_inventory_item.is_none() {
             error!("Equipment item not found at index {}", slot_card_args.equip_index);
@@ -758,11 +751,10 @@ impl InventoryService {
         packet_zc_ack_item_composition.set_equip_index(slot_card_args.equip_index as i16);
         match result {
             Ok(slot_index) => {
-                self.remove_single_item_from_inventory(runtime, slot_card_args.card_index, character, false);
-                if let Some(equipment) = character.inventory.get_mut(slot_card_args.equip_index) {
-                    if let Some(equipment) = equipment {
-                        equipment.set_card_at(slot_index as usize, card.item_id as i16);
-                    }
+                // Result ignored on purpose: the card is already slotted in the database
+                let _ = self.remove_single_item_from_inventory(runtime, slot_card_args.card_index, character, false);
+                if let Some(Some(equipment)) = character.inventory.get_mut(slot_card_args.equip_index) {
+                    equipment.set_card_at(slot_index as usize, card.item_id as i16);
                 }
                 packet_zc_ack_item_composition.set_result(0);
             }

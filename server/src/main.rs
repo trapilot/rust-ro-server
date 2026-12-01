@@ -37,16 +37,18 @@ use rathena_script_lang_interpreter::lang::vm::Vm;
 use server::Server;
 use tokio::runtime::Runtime;
 use tracing_subscriber::EnvFilter;
-use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::fmt::time::ChronoLocal;
-use tracing_subscriber::fmt::{self};
 
 use self::server::model::events::client_notification::Notification;
 use self::server::model::events::persistence_event::PersistenceEvent;
 use self::server::script::MapScriptHandler;
 use crate::proxy::char::CharProxy;
-use crate::repository::model::item_model::{ItemModel, ItemModels};
-use crate::repository::model::mob_model::{MobModel, MobModels};
+use crate::repository::model::item_model::ItemModel;
+#[cfg(feature = "static_db_update")]
+use crate::repository::model::item_model::ItemModels;
+use crate::repository::model::mob_model::MobModel;
+#[cfg(feature = "static_db_update")]
+use crate::repository::model::mob_model::MobModels;
 use crate::repository::{ItemRepository, MobRepository, PgRepository, Repository};
 use crate::server::boot::map_loader::MapLoader;
 use crate::server::boot::mob_spawn_loader::MobSpawnLoader;
@@ -85,7 +87,7 @@ pub async fn main() {
     let mut map_item_ids = MapItems::new(300000);
     // Unit Tests needs items and mob db,to avoid starting an actual db, we dump
     // items and mob db into json files
-    update_item_and_mob_static_db(&mut items, &mobs);
+    update_item_and_mob_static_db(&items, &mobs);
 
     // Setup script virtual machine for NPC
     let npc_script_vm = create_script_vm("native_functions_list.txt");
@@ -97,8 +99,12 @@ pub async fn main() {
     let job_skills_tree = Config::load_jobs_skill_tree(".").unwrap();
     // Loading map-cache and warps
     let start = Instant::now();
+    // static mut singleton kept as is, refactoring is out of scope for PL-51
+    #[allow(static_mut_refs)]
     let warps = unsafe { WarpLoader::load_warps(CONFIGS.as_ref().unwrap()).await };
     let mobs_map = mobs.clone().into_iter().map(|mob| (mob.id as u32, mob)).collect();
+    // static mut singleton kept as is, refactoring is out of scope for PL-51
+    #[allow(static_mut_refs)]
     let mob_spawns = unsafe {
         MobSpawnLoader::load_mob_spawns(CONFIGS.as_ref().unwrap(), mobs_map, MOB_ROOT_PATH, runtime.clone())
             .join()
@@ -119,6 +125,8 @@ pub async fn main() {
     );
 
     // Creating global config instance, used by all services
+    // static mut singleton kept as is, refactoring is out of scope for PL-51
+    #[allow(static_mut_refs)]
     unsafe {
         GlobalConfigService::init(
             CONFIGS.clone().unwrap(),
@@ -183,17 +191,19 @@ pub async fn main() {
     char_proxy.shutdown();
 }
 
-fn update_item_and_mob_static_db(items: &mut Vec<ItemModel>, mobs: &Vec<MobModel>) {
+fn update_item_and_mob_static_db(items: &[ItemModel], mobs: &[MobModel]) {
+    #[cfg(not(feature = "static_db_update"))]
+    let _ = (items, mobs);
     #[cfg(feature = "static_db_update")]
     {
         // items.json is used in tests
-        let item_db: ItemModels = items.clone().into();
+        let item_db: ItemModels = items.to_vec().into();
         let json = serde_json::to_string_pretty(&item_db).unwrap();
         let output_path = Path::new("config");
         let mut file = File::create(output_path.join("items.json")).unwrap();
         file.write_all(json.as_bytes()).unwrap();
         // mobs.json is used in tests
-        let mob_db: MobModels = mobs.clone().into();
+        let mob_db: MobModels = mobs.to_vec().into();
         let json = serde_json::to_string_pretty(&mob_db).unwrap();
         let output_path = Path::new("config");
         let mut file = File::create(output_path.join("mobs.json")).unwrap();
@@ -201,7 +211,7 @@ fn update_item_and_mob_static_db(items: &mut Vec<ItemModel>, mobs: &Vec<MobModel
     }
 }
 
-async fn compile_item_scripts(repository_arc: &Arc<PgRepository>, items: &mut Vec<ItemModel>) {
+async fn compile_item_scripts(repository_arc: &Arc<PgRepository>, items: &mut [ItemModel]) {
     let start = Instant::now();
     let mut script_compilation_to_update: Vec<(i32, Vec<u8>, u128)> = vec![];
     let mut item_script_compiled = 0;
@@ -272,6 +282,8 @@ pub fn load_scripts(vm: Arc<Vm>) -> HashMap<String, Vec<Script>> {
     scripts
 }
 
+// static mut singleton kept as is, refactoring is out of scope for PL-51
+#[allow(static_mut_refs)]
 pub fn configs() -> &'static Config {
     unsafe { CONFIGS.as_ref().unwrap() }
 }

@@ -78,46 +78,48 @@ pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Pa
         }
     }
     let row_result = server.repository.login(username, password).await;
-    if row_result.is_ok() {
-        let account_id = row_result.unwrap();
-        if server.packetver() < 20170315 {
-            let mut ac_accept_login = PacketAcAcceptLogin::new(GlobalConfigService::instance().packetver());
-            ac_accept_login
-                .set_packet_length((PacketAcAcceptLogin::base_len(server.packetver()) + ServerAddr::base_len(server.packetver())) as i16);
-            ac_accept_login.set_aid(account_id);
-            ac_accept_login.set_auth_code(rng.gen::<i32>());
-            ac_accept_login.set_user_level(rng.gen::<u32>());
-            ac_accept_login.set_sex(1);
-            let mut server_addr = ServerAddr::new(GlobalConfigService::instance().packetver());
-            server_addr.set_ip(16777343); // 7F 00 00 01 -> to little endian -> 01 00 00 7F
-            server_addr.set_port(server.configuration.server.port as i16);
-            let mut name_chars = [0 as char; 20];
-            "Rust ragnarok".chars().enumerate().for_each(|(i, c)| name_chars[i] = c);
-            server_addr.set_name(name_chars);
-            ac_accept_login.set_server_list(vec![server_addr]);
-            ac_accept_login.fill_raw();
-            return Box::new(ac_accept_login);
-        } else {
-            let mut ac_accept_login2 = PacketAcAcceptLoginWithTwitter::new(GlobalConfigService::instance().packetver());
-            ac_accept_login2.set_packet_length(
-                (PacketAcAcceptLoginWithTwitter::base_len(server.packetver()) + ServerAddr2::base_len(server.packetver())) as i16,
-            );
-            ac_accept_login2.set_aid(account_id);
-            ac_accept_login2.set_auth_code(rng.gen::<i32>());
-            ac_accept_login2.set_user_level(rng.gen::<u32>());
-            ac_accept_login2.set_sex(1);
-            let mut server_addr = ServerAddr2::new(GlobalConfigService::instance().packetver());
-            server_addr.set_ip(16777343); // 7F 00 00 01 -> to little endian -> 01 00 00 7F
-            server_addr.set_port(server.configuration.server.port as i16);
-            let mut name_chars = [0 as char; 20];
-            "Rust ragnarok".chars().enumerate().for_each(|(i, c)| name_chars[i] = c);
-            server_addr.set_name(name_chars);
-            ac_accept_login2.set_server_list(vec![server_addr]);
-            ac_accept_login2.fill_raw();
-            return Box::new(ac_accept_login2);
+    let option = match row_result {
+        Ok(account_id) => {
+            if server.packetver() < 20170315 {
+                let mut ac_accept_login = PacketAcAcceptLogin::new(GlobalConfigService::instance().packetver());
+                ac_accept_login.set_packet_length(
+                    (PacketAcAcceptLogin::base_len(server.packetver()) + ServerAddr::base_len(server.packetver())) as i16,
+                );
+                ac_accept_login.set_aid(account_id);
+                ac_accept_login.set_auth_code(rng.gen::<i32>());
+                ac_accept_login.set_user_level(rng.gen::<u32>());
+                ac_accept_login.set_sex(1);
+                let mut server_addr = ServerAddr::new(GlobalConfigService::instance().packetver());
+                server_addr.set_ip(16777343); // 7F 00 00 01 -> to little endian -> 01 00 00 7F
+                server_addr.set_port(server.configuration.server.port as i16);
+                let mut name_chars = [0 as char; 20];
+                "Rust ragnarok".chars().enumerate().for_each(|(i, c)| name_chars[i] = c);
+                server_addr.set_name(name_chars);
+                ac_accept_login.set_server_list(vec![server_addr]);
+                ac_accept_login.fill_raw();
+                return Box::new(ac_accept_login);
+            } else {
+                let mut ac_accept_login2 = PacketAcAcceptLoginWithTwitter::new(GlobalConfigService::instance().packetver());
+                ac_accept_login2.set_packet_length(
+                    (PacketAcAcceptLoginWithTwitter::base_len(server.packetver()) + ServerAddr2::base_len(server.packetver())) as i16,
+                );
+                ac_accept_login2.set_aid(account_id);
+                ac_accept_login2.set_auth_code(rng.gen::<i32>());
+                ac_accept_login2.set_user_level(rng.gen::<u32>());
+                ac_accept_login2.set_sex(1);
+                let mut server_addr = ServerAddr2::new(GlobalConfigService::instance().packetver());
+                server_addr.set_ip(16777343); // 7F 00 00 01 -> to little endian -> 01 00 00 7F
+                server_addr.set_port(server.configuration.server.port as i16);
+                let mut name_chars = [0 as char; 20];
+                "Rust ragnarok".chars().enumerate().for_each(|(i, c)| name_chars[i] = c);
+                server_addr.set_name(name_chars);
+                ac_accept_login2.set_server_list(vec![server_addr]);
+                ac_accept_login2.fill_raw();
+                return Box::new(ac_accept_login2);
+            }
         }
-    }
-    let option = row_result.err().unwrap();
+        Err(error) => error,
+    };
     if let Some(db_error) = option.as_database_error() {
         error!("{:?}", db_error);
     } else {

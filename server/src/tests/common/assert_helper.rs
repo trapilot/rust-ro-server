@@ -24,17 +24,13 @@ pub fn task_queue_contains_event_at_tick<T: PartialEq + Debug + Clone>(task_queu
             return;
         }
     }
-    assert!(false, "Task queue does not contains event {expected_event:?}");
+    panic!("Task queue does not contains event {expected_event:?}");
 }
 pub fn task_queue_contains_event<T: PartialEq + Debug + Clone>(task_queue: Arc<TasksQueue<T>>, expected_event: T) {
     let mut events = vec![];
     let cloned_task_queue = task_queue.duplicate();
-    loop {
-        if let Some(tasks) = cloned_task_queue.pop() {
-            events.extend(tasks);
-        } else {
-            break;
-        }
+    while let Some(tasks) = cloned_task_queue.pop() {
+        events.extend(tasks);
     }
     for event in events {
         if matches!(&event, _expected_event) {
@@ -42,28 +38,19 @@ pub fn task_queue_contains_event<T: PartialEq + Debug + Clone>(task_queue: Arc<T
             return;
         }
     }
-    assert!(false, "Task queue does not contains event {expected_event:?}");
+    panic!("Task queue does not contains event {expected_event:?}");
 }
 pub fn task_queue_not_contains_event<T: PartialEq + Debug + Clone>(task_queue: Arc<TasksQueue<T>>, expected_event: T) {
     let mut events = vec![];
     let cloned_task_queue = task_queue.duplicate();
-    loop {
-        if let Some(tasks) = cloned_task_queue.pop() {
-            events.extend(tasks);
-        } else {
-            break;
-        }
+    while let Some(tasks) = cloned_task_queue.pop() {
+        events.extend(tasks);
     }
     for event in events {
         if matches!(&event, _expected_event) {
-            assert!(
-                false,
-                "Expected {event:?} to not match any event, but matched: {expected_event:?}"
-            );
-            return;
+            panic!("Expected {event:?} to not match any event, but matched: {expected_event:?}");
         }
     }
-    assert!(true, "Task queue does not contains event {expected_event:?}");
 }
 
 pub fn variance(expectation: u32, variance: usize) -> u32 {
@@ -89,15 +76,11 @@ pub fn assert_vecs_equal<T: std::fmt::Debug + std::cmp::PartialEq>(actual: Vec<T
     // Remaining elements in vec2 are extra
     missing.extend(expected.iter());
     // Print the results
-    if not_expected.is_empty() && missing.is_empty() {
-        assert!(true)
-    } else {
-        if !not_expected.is_empty() {
-            assert!(false, "Should not contain following elements: {:?}", not_expected);
-        }
-        if !missing.is_empty() {
-            assert!(false, "Missing expected elements: {:?}", missing);
-        }
+    if !not_expected.is_empty() {
+        panic!("Should not contain following elements: {:?}", not_expected);
+    }
+    if !missing.is_empty() {
+        panic!("Missing expected elements: {:?}", missing);
     }
 }
 
@@ -232,6 +215,7 @@ impl<'a> NotificationExpectation<'a> {
     }
 }
 
+#[allow(clippy::ptr_arg)] // a different type would change this public signature
 pub fn has_sent_notification(notifications: &Vec<Notification>, expectation: NotificationExpectation, packetver: u32) -> bool {
     let res = get_sent_notification(notifications, &expectation, packetver).is_some();
     if !res {
@@ -244,6 +228,7 @@ pub fn has_sent_notification(notifications: &Vec<Notification>, expectation: Not
     res
 }
 
+#[allow(clippy::ptr_arg)] // a different type would change this public signature
 pub fn get_sent_notification(
     notifications: &Vec<Notification>,
     expectation: &NotificationExpectation,
@@ -292,6 +277,7 @@ pub fn get_sent_notification(
     maybe_notification.cloned()
 }
 
+#[allow(clippy::ptr_arg)] // a different type would change this public signature
 pub fn has_sent_persistence_event(persistence_events: &Vec<PersistenceEvent>, persistence_event: PersistenceEvent) -> bool {
     let res = persistence_events.iter().any(|sent_persistence_event| {
         if matches!(&persistence_event, _sent_persistence_event) {
@@ -337,7 +323,7 @@ macro_rules! assert_sent_persistence_event {
     };
 }
 
-fn contains_packet(expectation: &NotificationExpectation, packetver: u32, bytes: &Vec<u8>) -> bool {
+fn contains_packet(expectation: &NotificationExpectation, packetver: u32, bytes: &[u8]) -> bool {
     if bytes.is_empty() {
         return false;
     }

@@ -267,9 +267,9 @@ pub struct SkillConfig {
     after_cast_act_delay: Option<u32>,
     #[serde(rename = "afterCastActDelayPerLevel", deserialize_with = "deserialize_tuples_u32", default)]
     after_cast_act_delay_per_level: Option<Vec<u32>>,
-    #[serde(rename = "afterCastActDelay", default)]
+    #[serde(rename = "afterCastActDelay", skip_deserializing)]
     after_cast_walk_delay: Option<u32>,
-    #[serde(rename = "afterCastActDelayPerLevel", deserialize_with = "deserialize_tuples_u32", default)]
+    #[serde(rename = "afterCastActDelayPerLevel", skip_deserializing)]
     after_cast_walk_delay_per_level: Option<Vec<u32>>,
     #[serde(rename = "duration1", default)]
     duration1: Option<u32>,
@@ -408,7 +408,7 @@ pub struct SkillConfig {
     plant_move_per_level: Option<Vec<i32>>,
     #[serde(rename = "delaypartyInSecPerLevel", deserialize_with = "deserialize_tuples_f32", default)]
     delayparty_in_sec_per_level: Option<Vec<f32>>,
-    #[serde(rename = "delaypartyInSecPerLevel", deserialize_with = "deserialize_tuples_f32", default)]
+    #[serde(rename = "delaypartyInSecPerLevel", skip_deserializing)]
     delayuser_in_sec_per_level: Option<Vec<f32>>,
     #[serde(rename = "guardLvPerLevel", deserialize_with = "deserialize_tuples_i32", default)]
     guard_lv_per_level: Option<Vec<i32>>,
@@ -1040,7 +1040,7 @@ impl Config {
         if defined_property_fn(current_config).is_some() {
             return defined_property_fn(current_config);
         }
-        return if let Some(inherit) = current_config.inherit.as_ref() {
+        if let Some(inherit) = current_config.inherit.as_ref() {
             let inherited_config = configs
                 .jobs
                 .get(inherit)
@@ -1068,7 +1068,7 @@ impl Config {
             )
         } else {
             defined_property_fn(current_config)
-        };
+        }
     }
 
     pub fn packetver(&self) -> u32 {

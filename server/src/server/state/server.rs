@@ -132,6 +132,7 @@ impl ServerState {
     }
 
     #[inline]
+    #[allow(clippy::ptr_arg)] // a different type would change this public signature
     pub fn get_map_instance(&self, map_name: &String, map_instance_id: u8) -> Option<Arc<MapInstance>> {
         let map_name = if map_name.ends_with(MAP_EXT) {
             &map_name[..(map_name.len() - 4)]
@@ -297,7 +298,7 @@ impl ServerState {
 
     pub fn map_item_character(&self, map_item: &MapItem) -> Option<&Character> {
         match map_item.object_type() {
-            MapItemType::Character => return Some(self.get_character_unsafe(map_item.id())),
+            MapItemType::Character => Some(self.get_character_unsafe(map_item.id())),
             _ => None,
         }
     }

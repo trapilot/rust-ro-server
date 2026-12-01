@@ -52,7 +52,7 @@ impl ItemService {
         }
     }
 
-    pub fn get_item_script(&self, item_id: i32, runtime: &Runtime) -> Option<MyRef<ClassFile>> {
+    pub fn get_item_script(&self, item_id: i32, runtime: &Runtime) -> Option<MyRef<'_, ClassFile>> {
         if !self.item_script_cache.borrow().contains_key(&(item_id as u32)) {
             if let Ok(script) = runtime.block_on(async { self.repository.get_item_script(item_id).await }) {
                 let compilation_result = Compiler::compile_script(
@@ -139,6 +139,7 @@ impl ItemService {
         // bonus + 50%
     }
 
+    #[allow(clippy::ptr_arg)] // a different type would change this public signature
     pub fn convert_script_into_bonuses(items: &mut Vec<ItemModel>, native_function_file_path: &str) -> (i32, i32) {
         let vm = Arc::new(Vm::new(
             native_function_file_path,

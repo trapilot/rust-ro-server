@@ -83,7 +83,6 @@ mod tests {
     use std::fs::File;
     use std::io::Write;
     use std::path::Path;
-    use std::time::Duration;
 
     use models::enums::bonus::BonusType;
     use models::enums::class::JobName;
@@ -706,7 +705,7 @@ mod tests {
             let skill_use_response =
                 context
                     .skill_service
-                    .do_use_skill(&mut character, Some(target.clone()), source_status, Some(&target_status), 1);
+                    .do_use_skill(&mut character, Some(target), source_status, Some(target_status), 1);
             // Then
             assert!(skill_use_response.is_some());
             let skill_use_response = skill_use_response.unwrap();
@@ -737,7 +736,6 @@ mod tests {
         let _packetver = GlobalConfigService::instance().packetver();
         let fixture_file = "src/tests/common/fixtures/data/battle-all-skills-weapon-no-passives.json";
         let scenario = common::fixtures::battle_fixture::BattleFixture::load(fixture_file);
-        let mut i = -1;
         #[derive(Clone)]
         struct TestResult {
             id: String,
@@ -758,7 +756,6 @@ mod tests {
                 // TODO basic attack
                 continue;
             }
-            i += 1;
             let mut character_status = Status::default();
             let job = JobName::from_string(scenarii.job().as_str());
             character_status.job = job.value() as u32;
@@ -990,7 +987,7 @@ mod tests {
                 scenarii.skill_to_use().level(),
             )
             .unwrap();
-            let skill_config = GlobalConfigService::instance().get_skill_config(skill.id()).clone();
+            let _skill_config = GlobalConfigService::instance().get_skill_config(skill.id()).clone();
             let offensive_skill = skill.as_offensive_skill().unwrap();
 
             let min = context

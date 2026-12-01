@@ -111,12 +111,10 @@ fn is_a_number(field_type: &Type) -> bool {
     match field_type {
         Type::Path(type_path) => {
             if let Some(segment) = type_path.path.segments.last() {
-                match segment.ident.to_string().as_str() {
-                    "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64" | "u128" | "usize" | "f32" | "f64" => {
-                        true
-                    }
-                    _ => false,
-                }
+                matches!(
+                    segment.ident.to_string().as_str(),
+                    "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64" | "u128" | "usize" | "f32" | "f64"
+                )
             } else {
                 false
             }

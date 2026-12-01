@@ -39,18 +39,22 @@ impl SkillTreeService {
             .filter(|s| s.value.to_name().starts_with("NV") && s.value.is_platinium())
             .cloned()
             .collect::<Vec<KnownSkill>>();
-        if maybe_novice_basic.is_none() {
-            platinium_novice_skills.extend(vec![KnownSkill {
-                value: SkillEnum::NvBasic,
-                level: 0,
-            }]);
-            return platinium_novice_skills;
-        } else if maybe_novice_basic.unwrap().level < 9 {
-            platinium_novice_skills.extend(vec![KnownSkill {
-                value: SkillEnum::NvBasic,
-                level: maybe_novice_basic.unwrap().level,
-            }]);
-            return platinium_novice_skills;
+        match maybe_novice_basic {
+            None => {
+                platinium_novice_skills.extend(vec![KnownSkill {
+                    value: SkillEnum::NvBasic,
+                    level: 0,
+                }]);
+                return platinium_novice_skills;
+            }
+            Some(novice_basic) if novice_basic.level < 9 => {
+                platinium_novice_skills.extend(vec![KnownSkill {
+                    value: SkillEnum::NvBasic,
+                    level: novice_basic.level,
+                }]);
+                return platinium_novice_skills;
+            }
+            Some(_) => {}
         }
         Self::available_skills_in_tree(character, skilltree.tree(), &mut skills);
         for (_, parent_skills) in skilltree.parent_skills().iter() {
@@ -104,7 +108,7 @@ impl SkillTreeService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_skillinfo_list to client"));
     }
 
-    fn available_skills_in_tree(character: &Character, skilltree: &Vec<SkillInTree>, skills: &mut Vec<KnownSkill>) {
+    fn available_skills_in_tree(character: &Character, skilltree: &[SkillInTree], skills: &mut Vec<KnownSkill>) {
         for skill_in_tree in skilltree.iter() {
             let skill = SkillEnum::from_name(skill_in_tree.name());
             let level = character

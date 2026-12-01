@@ -2,6 +2,7 @@
 // Auto generated file do not edit manually
 
 #![allow(dead_code, unused_must_use, unused_imports, unused_variables)]
+#![allow(clippy::collapsible_if, clippy::needless_ifs)]
 
 use std::any::Any;
 

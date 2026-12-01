@@ -49,3 +49,15 @@ jobs:
     - name: Check formatting
       run: ./scripts/check-fmt.sh
       shell: bash
+
+  clippy:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: rui314/setup-mold@v1
+    - name: Install toolchain from rust-toolchain.toml
+      run: rustup show
+    - name: Install clippy
+      run: rustup component add clippy
+    - name: Run clippy
+      run: cargo clippy --workspace --all-targets --features server/unit_tests -- -D warnings

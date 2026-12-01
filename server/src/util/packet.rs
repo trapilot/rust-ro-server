@@ -198,6 +198,7 @@ pub fn debug_packets(
     }
 }
 
+#[allow(clippy::borrowed_box)] // a different type would change this public signature
 pub fn print_packet(name: &Option<String>, outgoing: Option<&SocketAddr>, direction: PacketDirection, packet: &Box<dyn Packet>) {
     if packet.id(GlobalConfigService::instance().packetver()) != "0x6003"
         && packet.id(GlobalConfigService::instance().packetver()) != "0x7f00"

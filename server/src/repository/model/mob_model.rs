@@ -1,6 +1,6 @@
+use models::enums::EnumWithStringValue;
 use models::enums::element::Element;
 use models::enums::mob::{MobMode, MobRace};
-use models::enums::{EnumWithMaskValueU32, EnumWithStringValue};
 use serde::{Deserialize, Serialize};
 use sqlx::postgres::PgRow;
 use sqlx::{Error, FromRow, Row};

@@ -8,9 +8,10 @@ use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMa
 use crate::server::model::movement::{Movable, Movement};
 
 /// Mob action state machine
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub enum MobAction {
     /// Mob is idle, waiting for next action
+    #[default]
     Idle,
     /// Mob is moving along a path
     Moving,
@@ -22,12 +23,6 @@ pub enum MobAction {
     Flinching { until: u128 },
     /// Mob is returning to spawn area
     Returning,
-}
-
-impl Default for MobAction {
-    fn default() -> Self {
-        MobAction::Idle
-    }
 }
 
 pub struct MobTiming {
@@ -142,6 +137,7 @@ impl Movable for Mob {
 }
 
 impl Mob {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: u32,
         x: u16,

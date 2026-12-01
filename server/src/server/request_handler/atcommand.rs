@@ -17,7 +17,6 @@ use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::script::Value;
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::util::packet::chain_packets;
 
 lazy_static! {
     static ref COMMAND_REGEX: Regex = Regex::new(r"^([@#!])([^\s]*)\s?(.*)?").unwrap();
@@ -359,11 +358,7 @@ pub fn handle_speed_change(server: &Server, session: Arc<Session>, args: Vec<&st
         return "@speed command accept 1 parameters but received none".to_string();
     }
     let mut speed = args[0].parse::<u16>().unwrap_or(150_u16);
-    if speed < 50 {
-        speed = 50;
-    } else if speed > 500 {
-        speed = 500;
-    }
+    speed = speed.clamp(50, 500);
     server.add_to_next_tick(GameEvent::CharacterUpdateSpeed(session.char_id(), speed));
     format!("Speed has been set at {}.", speed)
 }

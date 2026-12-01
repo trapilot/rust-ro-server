@@ -45,7 +45,8 @@ struct Character {
 }
 #[derive(Debug, Deserialize)]
 struct Equipment {
-    name: String,
+    #[serde(rename = "name")]
+    _name: String,
     #[serde(rename = "itemId")]
     item_id: i16,
     #[serde(skip_deserializing)]
@@ -62,15 +63,14 @@ struct Skill {
 }
 
 fn main() {
-    let mut replace_existing_char = true;
-    let mut account_id = 2000002;
+    let replace_existing_char = true;
+    let account_id = 2000002;
     let mut char_id_start = 160100;
-    let mut char_num_start = 0;
-    let mut sex = "M".to_string();
-    let mut zeny = 11127525_i32;
+    let sex = "M".to_string();
+    let zeny = 11127525_i32;
 
     let config = Config::load("").unwrap();
-    let mut client = Client::connect(
+    let client = Client::connect(
         format!(
             "host={} port={} user={} password={} dbname={}",
             config.database.host,
@@ -94,13 +94,10 @@ fn main() {
     let json = fs::read_to_string(path).unwrap();
     let mut config_deserializer = serde_json::Deserializer::from_str(&json);
     let result: Result<Vec<Character>, _> = serde_path_to_error::deserialize(&mut config_deserializer);
-    match result {
-        Err(err) => {
-            let path = err.path().to_string();
-            println!("Path in error {}", path);
-            panic!("{}", err);
-        }
-        _ => {}
+    if let Err(err) = result {
+        let path = err.path().to_string();
+        println!("Path in error {}", path);
+        panic!("{}", err);
     }
     let mut characters = result.unwrap();
 
@@ -122,9 +119,9 @@ fn main() {
     let mut query_insert_inventory =
         "INSERT INTO \"inventory\" (char_id, nameid, amount, equip, identified, unique_id) VALUES ".to_string();
     let mut query_insert_skill = "INSERT INTO \"skill\" (char_id, id, lv) VALUES ".to_string();
-    let mut query_delete_char = "DELETE FROM \"char\" WHERE char_id = ANY($1);".to_string();
-    let mut query_delete_inventory = "DELETE FROM \"inventory\" WHERE char_id = ANY($1);".to_string();
-    let mut query_delete_skill = "DELETE FROM \"skill\" WHERE char_id = ANY($1);".to_string();
+    let query_delete_char = "DELETE FROM \"char\" WHERE char_id = ANY($1);".to_string();
+    let query_delete_inventory = "DELETE FROM \"inventory\" WHERE char_id = ANY($1);".to_string();
+    let query_delete_skill = "DELETE FROM \"skill\" WHERE char_id = ANY($1);".to_string();
     const CHAR_FIELD_COUNT: usize = 36;
     const INVENTORY_FIELD_COUNT: usize = 6;
     const SKILL_FIELD_COUNT: usize = 3;
@@ -134,7 +131,7 @@ fn main() {
         character.id = char_id_start;
         character.name = generate_player_name();
         character.class = Some(JobName::from_string(&character.job).value() as i16);
-        for (location, item) in character.equipments.iter_mut() {
+        for (_location, item) in character.equipments.iter_mut() {
             let it = items
                 .iter()
                 .find(|it| it.get("id").unwrap().as_u64().unwrap() == item.item_id as u64)
@@ -164,7 +161,7 @@ fn main() {
             query_insert_char.push_str(", ");
         }
 
-        for ((location, equipment)) in character.equipments.iter() {
+        for (_location, equipment) in character.equipments.iter() {
             if inventory_placeholder_count > 0 {
                 query_insert_inventory.push_str(", ");
             }
@@ -184,7 +181,7 @@ fn main() {
             inventory_placeholder_count += 1;
         }
 
-        for (skill) in character.skills.iter() {
+        for skill in character.skills.iter() {
             if skill_placeholder_count > 0 {
                 query_insert_skill.push_str(", ");
             }

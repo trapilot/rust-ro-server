@@ -1374,8 +1374,7 @@ pub fn load_constant(constant_name: &String) -> Option<Value> {
             // yeah in addition to lack of consistency, there are typo in job name
             return Some(Value::new_number(JobName::Swordsman.value() as i32));
         }
-        if constant_name.starts_with("Job_") {
-            let job_name = &constant_name[4..];
+        if let Some(job_name) = constant_name.strip_prefix("Job_") {
             if let Ok(job) = JobName::try_from_string(job_name) {
                 return Some(Value::new_number(job.value() as i32));
             }

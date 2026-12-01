@@ -52,9 +52,7 @@ impl Server {
                             .await
                             .unwrap();
                     }
-                    PersistenceEvent::Shutdown => {
-                        return;
-                    }
+                    PersistenceEvent::Shutdown => {}
                 }
             });
             if !server_ref.is_alive() {

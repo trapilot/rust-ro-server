@@ -158,6 +158,7 @@ impl Movable for Character {
 }
 
 impl Character {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         name: String,
         char_id: u32,
@@ -567,7 +568,7 @@ impl Character {
 
     pub fn add_in_inventory(&mut self, item: InventoryItemModel) -> usize {
         if let Some(position) = self.inventory.iter().position(|e| e.is_none()) {
-            let _ = std::mem::replace(&mut self.inventory[position], Some(item));
+            self.inventory[position] = Some(item);
             position
         } else {
             self.inventory.push(Some(item));
@@ -684,7 +685,7 @@ impl Character {
         self.inventory_iter().filter(|(_, item)| !item.item_type().is_equipment()).collect()
     }
 
-    pub(crate) fn inventory_iter(&self) -> InventoryIter {
+    pub(crate) fn inventory_iter(&self) -> InventoryIter<'_> {
         Box::new(
             self.inventory
                 .iter()

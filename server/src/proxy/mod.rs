@@ -151,7 +151,7 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
                         Some(outgoing.peer_addr().as_ref().unwrap()),
                         direction,
                         packetver,
-                        &mut buffer,
+                        &buffer,
                         bytes_read,
                         &Some(self.name.clone()),
                     );

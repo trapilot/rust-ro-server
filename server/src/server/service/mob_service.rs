@@ -103,7 +103,7 @@ impl MobService {
 
         match &mob.action {
             MobAction::Idle => self.ai_idle(mob, characters, cells, x_size, y_size, tick),
-            MobAction::Moving => self.ai_moving(mob, characters, tick),
+            MobAction::Moving => self.ai_moving(mob, characters),
             MobAction::Chasing { target_id } => self.ai_chasing(mob, *target_id, characters, cells, x_size, y_size, tick),
             MobAction::Attacking { target_id, last_attack_at } => self.ai_attacking(mob, *target_id, *last_attack_at, characters, tick),
             MobAction::Flinching { .. } => None,
@@ -161,7 +161,7 @@ impl MobService {
         self.action_move(mob, cells, x_size, y_size, tick).map(MobAIAction::Move)
     }
 
-    fn ai_moving(&self, mob: &mut Mob, characters: &[MapItemSnapshot], tick: u128) -> Option<MobAIAction> {
+    fn ai_moving(&self, mob: &mut Mob, characters: &[MapItemSnapshot]) -> Option<MobAIAction> {
         // Check if passive mob was attacked while moving
         if let Some(target_id) = mob.target_id {
             if self.find_character_by_id(characters, target_id).is_some() {
@@ -186,6 +186,7 @@ impl MobService {
         None
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn ai_chasing(
         &self,
         mob: &mut Mob,

@@ -68,6 +68,7 @@ pub struct ServerService {
 }
 
 impl ServerService {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         client_notification_sender: SyncSender<Notification>,
         configuration_service: &'static GlobalConfigService,

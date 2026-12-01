@@ -26,10 +26,17 @@ pub struct GlobalConfigService {
 }
 
 impl GlobalConfigService {
+    // static mut singleton kept as is, refactoring is out of scope for PL-51
+    #[allow(static_mut_refs)]
     pub fn instance() -> &'static GlobalConfigService {
         unsafe { SERVICE_INSTANCE.as_ref().unwrap() }
     }
 
+    /// # Safety
+    /// The caller must ensure no other reference to the service is alive while
+    /// the returned one is used.
+    // static mut singleton kept as is, refactoring is out of scope for PL-51
+    #[allow(static_mut_refs)]
     pub unsafe fn instance_mut() -> &'static mut GlobalConfigService {
         SERVICE_INSTANCE.as_mut().unwrap()
     }

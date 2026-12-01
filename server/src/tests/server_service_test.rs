@@ -145,7 +145,6 @@ fn before_each_with_latch(latch_size: usize) -> ServerServiceTestContext {
 mod tests {
     use std::mem;
     use std::sync::Arc;
-    use std::time::Duration;
 
     use models::enums::bonus::BonusType;
     use models::enums::skill_enums::SkillEnum;
@@ -170,7 +169,7 @@ mod tests {
     use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::tests::server_service_test::before_each;
     use crate::util::tick::get_tick;
-    use crate::{assert_sent_packet_in_current_packetver, assert_vec_equals, status_snapshot};
+    use crate::{assert_sent_packet_in_current_packetver, assert_vec_equals};
 
     #[test]
     fn character_pickup_item_should_add_item_to_character_inventory_when_item_in_fov() {
@@ -486,7 +485,7 @@ mod tests {
     fn character_use_support_skill_should_apply_bonuses_and_send_add_bonuses_packet() {
         // Given
         let mut context = before_each();
-        let mut character = create_character();
+        let character = create_character();
         let char_id = character.char_id;
         context.server.state_mut().insert_character(character);
         #[derive(Clone)]
@@ -527,8 +526,6 @@ mod tests {
             let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
             character.status.hp = 1000;
             character.status.sp = 1000;
-            let source_status = status_snapshot!(context, character);
-            let target_status = status_snapshot!(context, character);
             context.server.server_service().character_start_use_skill(
                 context.server.state(),
                 character,

@@ -244,11 +244,11 @@ impl MapInstance {
         self.map().y_size()
     }
 
-    pub fn state(&self) -> MyRef<MapInstanceState> {
+    pub fn state(&self) -> MyRef<'_, MapInstanceState> {
         self.state.borrow()
     }
 
-    pub fn state_mut(&self) -> MyRefMut<MapInstanceState> {
+    pub fn state_mut(&self) -> MyRefMut<'_, MapInstanceState> {
         self.state.borrow_mut()
     }
 }

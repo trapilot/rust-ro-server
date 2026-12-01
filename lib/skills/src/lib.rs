@@ -72,26 +72,32 @@ pub trait SkillBase {
     }
 
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn _validate_sp(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         Ok(0)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn _validate_hp(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         Ok(0)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn _validate_ammo(&self, _character_ammo: Option<(AmmoType, u32)>) -> SkillRequirementResult<u32> {
         Ok(0)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn _validate_state(&self, _status: &StatusSnapshot) -> SkillRequirementResult<()> {
         Ok(())
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn _validate_zeny(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         Ok(0)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         Ok(0)
     }
@@ -101,14 +107,17 @@ pub trait SkillBase {
     }
 
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn _validate_target(&self, _target_type: SkillTargetType) -> SkillRequirementResult<()> {
         Ok(())
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn _validate_weapon(&self, _status: &StatusSnapshot) -> SkillRequirementResult<()> {
         Ok(())
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn _validate_range(&self, _status: &StatusSnapshot) -> SkillRequirementResult<()> {
         Ok(())
     }
@@ -260,26 +269,32 @@ pub trait Skill: SkillBase {
     }
 
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn validate_sp(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         self._validate_sp(_status)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn validate_hp(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         self._validate_hp(_status)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn validate_ammo(&self, _character_ammo: Option<(AmmoType, u32)>) -> SkillRequirementResult<u32> {
         self._validate_ammo(_character_ammo)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn validate_state(&self, _status: &StatusSnapshot) -> SkillRequirementResult<()> {
         self._validate_state(_status)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn validate_zeny(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         self._validate_zeny(_status)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         self._validate_spirit_sphere(_status)
     }
@@ -289,14 +304,17 @@ pub trait Skill: SkillBase {
     }
 
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn validate_target(&self, _target_type: SkillTargetType) -> SkillRequirementResult<()> {
         self._validate_target(_target_type)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn validate_weapon(&self, _status: &StatusSnapshot) -> SkillRequirementResult<()> {
         self._validate_weapon(_status)
     }
     #[inline(always)]
+    #[allow(clippy::result_unit_err)] // a typed error would change this public signature
     fn validate_range(&self, _status: &StatusSnapshot) -> SkillRequirementResult<()> {
         self._validate_range(_status)
     }

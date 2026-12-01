@@ -404,9 +404,6 @@ impl BonusType {
             BonusType::SkillIdSuccessPercentage(..) => 142usize,
             BonusType::AutospellSkillIdChancePercentage(..) => 143usize,
             BonusType::DoubleCastSkillIdChancePercentage(..) => 144usize,
-            _ => {
-                panic!("Value can\'t be found for enum {:?}", self);
-            }
         }
     }
 
@@ -837,8 +834,8 @@ mod tests {
         let damage_fire = BonusType::PhysicalDamageAgainstElementPercentage(Element::Fire, 5);
         let bonuses = vec![str1, str2, damage_water1, damage_water2, damage_fire];
 
-        let merged_bonus = BonusType::merge_enums(&bonuses);
-        let bonuses_ref: Vec<&BonusType> = bonuses.iter().map(|b| b).collect();
+        let _merged_bonus = BonusType::merge_enums(&bonuses);
+        let bonuses_ref: Vec<&BonusType> = bonuses.iter().collect();
         assert_eq!(
             *BonusType::get_enum(&BonusType::Str(0), &bonuses_ref).unwrap(),
             BonusType::Str(13)

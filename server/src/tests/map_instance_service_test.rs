@@ -53,7 +53,6 @@ mod tests {
     use std::collections::HashMap;
     use std::mem;
     use std::sync::Arc;
-    use std::time::Duration;
 
     use models::item::DroppedItem;
     use movement::position::Position;
@@ -88,7 +87,7 @@ mod tests {
         map_instance_state.mobs_mut().insert(mob_item_id, mob);
         // When
         context.map_instance_service.mob_die(&mut map_instance_state, mob_item_id, 0);
-        assert_eq!(map_instance_state.get_mob(mob_item_id).unwrap().is_present(), false);
+        assert!(!map_instance_state.get_mob(mob_item_id).unwrap().is_present());
         context.map_instance_service.remove_dead_mobs(&mut map_instance_state);
         // Then
         assert_eq!(
