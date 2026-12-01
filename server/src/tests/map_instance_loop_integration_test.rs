@@ -674,4 +674,40 @@ mod loop_thread_tests {
             Some(vec![GameEvent::MapNotifyItemRemoved(setup.dropped_item_id)])
         );
     }
+
+    fn panic_message_off_the_loop_thread(access: impl FnOnce() + Send + 'static) -> String {
+        let payload = thread::spawn(access).join().expect_err("access off the loop thread did not panic");
+        payload
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| payload.downcast_ref::<&str>().map(|message| message.to_string()))
+            .expect("panic payload is not a message")
+    }
+
+    // PL-52 S10. The guard only exists in debug builds.
+    #[test]
+    #[cfg(debug_assertions)]
+    fn state_is_only_accessible_from_the_loop_thread_once_it_runs() {
+        // Given
+        let map_instance = empty_map_instance("g1_s10");
+        map_instance.state_mut().insert_mob(create_mob(88001, "PORING"));
+        assert!(map_instance.state().get_mob(88001).is_some());
+        let running = RunningMapInstance::start(map_instance.clone());
+        running.toggle_pause_and_wait();
+        // When
+        let shared = map_instance.clone();
+        let read = panic_message_off_the_loop_thread(move || {
+            shared.state();
+        });
+        let shared = map_instance.clone();
+        let write = panic_message_off_the_loop_thread(move || {
+            shared.state_mut();
+        });
+        // Then
+        assert!(read.contains("accessed off its loop thread"), "{read}");
+        assert!(write.contains("accessed off its loop thread"), "{write}");
+        assert!(read.contains("g1_s10"), "{read}");
+        // The loop thread itself still has access.
+        running.toggle_pause_and_wait();
+    }
 }
