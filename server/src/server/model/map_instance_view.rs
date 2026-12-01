@@ -3,9 +3,9 @@ use models::item::DroppedItem;
 use models::status::StatusSnapshot;
 use movement::position::Position;
 
-use crate::server::model::map_item::{MapItem, MapItemSnapshot, ToMapItem, ToMapItemSnapshot};
+use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
 use crate::server::state::map_instance::MapInstanceState;
-use crate::server::state::mob::MobAction;
+use crate::server::state::mob::{Mob, MobAction};
 use crate::util::hasher::NoopHasherU32;
 
 /// Immutable copy of a map instance, published by its loop thread for every other
@@ -18,6 +18,7 @@ pub struct MapInstanceView {
     mob_movement_paused: bool,
 }
 
+/// The part of a `Mob` other threads need.
 #[derive(Clone)]
 pub struct MobView {
     pub id: u32,
@@ -27,36 +28,64 @@ pub struct MobView {
     pub y: u16,
     pub status: StatusSnapshot,
     pub action: MobAction,
+    /// `movements.first()`, the position move packets are built with. `None`
+    /// when the mob has no path, so it also answers `Mob::is_moving`.
     pub next_step: Option<Position>,
+}
+
+impl From<&Mob> for MobView {
+    fn from(mob: &Mob) -> Self {
+        Self {
+            id: mob.id,
+            mob_id: mob.mob_id,
+            name_english: mob.name_english.clone(),
+            x: mob.x,
+            y: mob.y,
+            status: mob.status.clone(),
+            action: mob.action.clone(),
+            next_step: mob.movements.first().map(|movement| *movement.position()),
+        }
+    }
 }
 
 impl MobView {
     pub fn position(&self) -> Position {
-        todo!()
+        Position {
+            x: self.x,
+            y: self.y,
+            dir: 0,
+        }
     }
 
     pub fn is_moving(&self) -> bool {
-        todo!()
+        self.next_step.is_some()
     }
 
     pub fn is_idle(&self) -> bool {
-        todo!()
+        matches!(self.action, MobAction::Idle)
     }
 
     pub fn is_chasing(&self) -> bool {
-        todo!()
+        matches!(self.action, MobAction::Chasing { .. })
     }
 }
 
 impl ToMapItem for MobView {
     fn to_map_item(&self) -> MapItem {
-        todo!()
+        MapItem::new(self.id, self.mob_id, MapItemType::Mob)
     }
 }
 
 impl ToMapItemSnapshot for MobView {
     fn to_map_item_snapshot(&self) -> MapItemSnapshot {
-        todo!()
+        MapItemSnapshot {
+            map_item: self.to_map_item(),
+            position: Position {
+                x: self.x,
+                y: self.y,
+                dir: 3, // same as Mob
+            },
+        }
     }
 }
 
@@ -64,9 +93,9 @@ impl MapInstanceView {
     pub fn from_state(state: &MapInstanceState) -> Self {
         Self {
             map_items: state.map_items().clone(),
+            mobs: state.mobs().iter().map(|(id, mob)| (*id, MobView::from(mob))).collect(),
             dropped_items: state.dropped_items().clone(),
             mob_movement_paused: state.mob_movement_paused(),
-            ..Default::default()
         }
     }
 
