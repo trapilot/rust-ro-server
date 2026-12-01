@@ -1,13 +1,16 @@
 #[cfg(test)]
 #[cfg(feature = "integration_tests")]
 mod tests {
+    use std::sync::atomic::Ordering;
+    use std::sync::{Arc, OnceLock};
     use std::time::{Duration, Instant};
 
     use movement::position::Position;
 
     use crate::server::model::events::game_event::{CharacterChangeMap, GameEvent};
     use crate::server::model::events::map_event::MapEvent;
-    use crate::tests::common::integration_test::{before_all, character_join_game, mob_move_notification_count};
+    use crate::server::model::map_instance::MapInstance;
+    use crate::tests::common::integration_test::{before_all, character_join_game, mob_move_notification_count, server};
 
     async fn wait_until(what: &str, condition: impl Fn() -> bool) {
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -17,16 +20,23 @@ mod tests {
         }
     }
 
-    // Observes the map only through notifications and the pause flag: iterating the
-    // mobs map from here while the loop thread inserts and removes would be a race
-    // of its own.
+    // PL-52 S14: the tests run in parallel and must all play on the same single
+    // prt_fild09 instance.
+    async fn join_the_shared_instance() -> (u32, Arc<MapInstance>) {
+        static FIRST_JOINED: OnceLock<Arc<MapInstance>> = OnceLock::new();
+        let (char_id, map_instance) = character_join_game().await;
+        let first = FIRST_JOINED.get_or_init(|| map_instance.clone());
+        assert!(Arc::ptr_eq(first, &map_instance), "tests joined different map instances");
+        assert_eq!(server().state().map_instances_count().load(Ordering::Relaxed), 1);
+        (char_id, map_instance)
+    }
+
+    // Observes the map only through notifications and the published view.
     #[tokio::test]
     async fn s16_map_survives_mass_kill_while_mobs_move() {
         // Given
-        let server = before_all().await;
-        let char_id = character_join_game().await;
-        let character = server.state().get_character_unsafe(char_id);
-        let map_instance = server.state().get_map_instance_from_character(character).unwrap();
+        before_all().await;
+        let (char_id, map_instance) = join_the_shared_instance().await;
         wait_until("mobs to move", || mob_move_notification_count() > 0).await;
         // When
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -37,23 +47,20 @@ mod tests {
         // Then
         let moves_after_spam = mob_move_notification_count();
         wait_until("respawned mobs to move", || mob_move_notification_count() > moves_after_spam).await;
-        let paused = map_instance.state().mob_movement_paused();
+        let paused = map_instance.view().mob_movement_paused();
         map_instance.add_to_next_tick(MapEvent::AdminTogglePauseMobMovement);
-        wait_until("pause toggle", || map_instance.state().mob_movement_paused() != paused).await;
+        wait_until("pause toggle", || map_instance.view().mob_movement_paused() != paused).await;
         map_instance.add_to_next_tick(MapEvent::AdminTogglePauseMobMovement);
-        wait_until("pause restore", || map_instance.state().mob_movement_paused() == paused).await;
+        wait_until("pause restore", || map_instance.view().mob_movement_paused() == paused).await;
     }
 
     #[tokio::test]
     async fn concurrency_testKillMonsterWhileMoving() {
         // Given
-        let server = before_all().await;
+        before_all().await;
         // When
-        server.state();
         println!("test1");
-        let char_id = character_join_game().await;
-        let character = server.state().get_character_unsafe(char_id);
-        let map_instance = server.state().get_map_instance_from_character(character).clone().unwrap();
+        let (char_id, map_instance) = join_the_shared_instance().await;
         for _ in 0..60 {
             map_instance.add_to_delayed_tick(MapEvent::AdminKillAllMobs(char_id), 26);
             // Then
@@ -65,10 +72,9 @@ mod tests {
     #[tokio::test]
     async fn test_server2() {
         // Given
-        let server = before_all().await;
+        before_all().await;
         // When
-        server.state();
-        character_join_game().await;
+        join_the_shared_instance().await;
         println!("test2");
         // Then
     }
@@ -78,9 +84,7 @@ mod tests {
         // Given
         let server = before_all().await;
         // When
-        let char_id = character_join_game().await;
-        let mut server_mut = server.state_mut();
-        let mut character = server_mut.characters_mut().get_mut(&char_id).unwrap();
+        let (char_id, _) = join_the_shared_instance().await;
         for _ in 0..60 {
             server.add_to_next_tick(GameEvent::CharacterChangeMap(CharacterChangeMap {
                 char_id,

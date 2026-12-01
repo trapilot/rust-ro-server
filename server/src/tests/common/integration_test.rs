@@ -22,6 +22,7 @@ use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent::CharacterJoinGame;
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map::Map;
+use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::MapItems;
 use crate::server::model::status::StatusFromDb;
 use crate::server::state::character::Character;
@@ -169,7 +170,7 @@ pub fn server() -> Arc<Server> {
     unsafe { SERVER.clone().unwrap() }
 }
 
-pub async fn character_join_game() -> u32 {
+pub async fn character_join_game() -> (u32, Arc<MapInstance>) {
     let server = server();
     let repository = server.repository.clone();
     let (char_model, skills): (CharSelectModel, Vec<KnownSkill>) = SERVER_RUNTIME
@@ -207,5 +208,6 @@ pub async fn character_join_game() -> u32 {
         character.y(),
         char_id,
     );
-    char_id
+    let map_instance = server.state().get_map_instance(&"prt_fild09".to_string(), 0).unwrap();
+    (char_id, map_instance)
 }
