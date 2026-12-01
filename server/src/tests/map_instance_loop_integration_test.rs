@@ -1,13 +1,48 @@
 #[cfg(test)]
 #[cfg(feature = "integration_tests")]
 mod tests {
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use movement::position::Position;
 
     use crate::server::model::events::game_event::{CharacterChangeMap, GameEvent};
     use crate::server::model::events::map_event::MapEvent;
-    use crate::tests::common::integration_test::{before_all, character_join_game};
+    use crate::tests::common::integration_test::{before_all, character_join_game, mob_move_notification_count};
+
+    async fn wait_until(what: &str, condition: impl Fn() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !condition() {
+            assert!(Instant::now() < deadline, "timed out waiting for {what}");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
+    // Observes the map only through notifications and the pause flag: iterating the
+    // mobs map from here while the loop thread inserts and removes would be a race
+    // of its own.
+    #[tokio::test]
+    async fn s16_map_survives_mass_kill_while_mobs_move() {
+        // Given
+        let server = before_all().await;
+        let char_id = character_join_game().await;
+        let character = server.state().get_character_unsafe(char_id);
+        let map_instance = server.state().get_map_instance_from_character(character).unwrap();
+        wait_until("mobs to move", || mob_move_notification_count() > 0).await;
+        // When
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            map_instance.add_to_next_tick(MapEvent::AdminKillAllMobs(char_id));
+            tokio::time::sleep(Duration::from_millis(30)).await;
+        }
+        // Then
+        let moves_after_spam = mob_move_notification_count();
+        wait_until("respawned mobs to move", || mob_move_notification_count() > moves_after_spam).await;
+        let paused = map_instance.state().mob_movement_paused();
+        map_instance.add_to_next_tick(MapEvent::AdminTogglePauseMobMovement);
+        wait_until("pause toggle", || map_instance.state().mob_movement_paused() != paused).await;
+        map_instance.add_to_next_tick(MapEvent::AdminTogglePauseMobMovement);
+        wait_until("pause restore", || map_instance.state().mob_movement_paused() == paused).await;
+    }
 
     #[tokio::test]
     async fn concurrency_testKillMonsterWhileMoving() {
@@ -56,5 +91,261 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(30)).await;
         }
         // Then
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod loop_thread_tests {
+    use std::process::Command;
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+    use std::{env, fs, thread};
+
+    use models::enums::EnumWithMaskValueU16;
+    use models::enums::cell::CellType;
+    use movement::position::Position;
+    use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
+
+    use crate::server::map_instance_loop::MapInstanceLoop;
+    use crate::server::model::events::client_notification::Notification;
+    use crate::server::model::events::map_event::MapEvent;
+    use crate::server::model::map::Map;
+    use crate::server::model::map_instance::MapInstance;
+    use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems};
+    use crate::server::model::movement::{Movable, Movement};
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::map_instance_service::MapInstanceService;
+    use crate::server::service::mob_service::MobService;
+    use crate::server::state::mob::Mob;
+    use crate::tests::common;
+    use crate::tests::common::create_mpsc;
+    use crate::tests::common::mob_helper::create_mob;
+
+    const TIMEOUT: Duration = Duration::from_secs(5);
+
+    // Linux truncates `comm` to 15 bytes, which keeps only 2 characters of the map
+    // name after "map_instance_". Every test therefore needs its own 2
+    // character prefix.
+    fn thread_count(map_name: &str) -> usize {
+        let full_name = format!("map_instance_{map_name}_loop_thread");
+        let comm = &full_name[..15];
+        fs::read_dir("/proc/self/task")
+            .unwrap()
+            .filter_map(|task| fs::read_to_string(task.ok()?.path().join("comm")).ok())
+            .filter(|name| name.trim_end() == comm)
+            .count()
+    }
+
+    fn wait_until(what: &str, timeout: Duration, condition: impl Fn() -> bool) {
+        let deadline = Instant::now() + timeout;
+        while !condition() {
+            assert!(Instant::now() < deadline, "timed out after {timeout:?} waiting for {what}");
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn empty_map_instance(name: &str) -> Arc<MapInstance> {
+        common::before_all();
+        let map: &'static Map = Box::leak(Box::new(Map::new(
+            100,
+            100,
+            100 * 100,
+            name.to_string(),
+            format!("{name}.gat"),
+            Default::default(),
+            Default::default(),
+            Default::default(),
+        )));
+        let (sender, receiver) = create_mpsc::<Notification>();
+        thread::spawn(move || receiver.iter().for_each(drop));
+        Arc::new(MapInstance::from_map(
+            Arc::new(Vm::new("../native_functions_list.txt", DebugFlag::None.value())),
+            map,
+            0,
+            vec![CellType::Walkable.as_flag(); 100 * 100 + 1],
+            sender,
+            MapItems::new(0),
+            Arc::new(TasksQueue::new()),
+        ))
+    }
+
+    /// Shuts the map thread down on drop, so a failed assertion does not leak
+    /// it into other tests.
+    struct RunningMapInstance(Arc<MapInstance>);
+
+    impl Drop for RunningMapInstance {
+        fn drop(&mut self) {
+            self.0.shutdown();
+        }
+    }
+
+    impl RunningMapInstance {
+        fn start(map_instance: Arc<MapInstance>) -> Self {
+            let sender = map_instance.client_notification_channel().clone();
+            let service = MapInstanceService::new(
+                sender.clone(),
+                GlobalConfigService::instance(),
+                MobService::new(sender, GlobalConfigService::instance()),
+                Arc::new(TasksQueue::new()),
+            );
+            MapInstanceLoop::start_map_instance_thread(map_instance.clone(), service);
+            Self(map_instance)
+        }
+
+        fn paused(&self) -> bool {
+            self.0.state().mob_movement_paused()
+        }
+
+        fn toggle_pause_and_wait(&self) {
+            let paused = self.paused();
+            self.0.add_to_next_tick(MapEvent::AdminTogglePauseMobMovement);
+            wait_until("pause toggle", TIMEOUT, || self.paused() != paused);
+        }
+
+        /// Measures how long a delayed toggle takes to be applied by a loop
+        /// already running.
+        fn time_delayed_toggle(&self, delay: u128) -> Duration {
+            self.toggle_pause_and_wait();
+            self.toggle_pause_and_wait();
+            let start = Instant::now();
+            self.0.add_to_delayed_tick(MapEvent::AdminTogglePauseMobMovement, delay);
+            wait_until("delayed pause toggle", TIMEOUT, || self.paused());
+            start.elapsed()
+        }
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn s1_map_instance_runs_on_a_single_thread() {
+        // Given
+        let map_instance = empty_map_instance("q1_s1");
+        assert_eq!(thread_count("q1_s1"), 0);
+        // When
+        let running = RunningMapInstance::start(map_instance);
+        running.toggle_pause_and_wait();
+        // Then
+        // A thread names itself after spawning, so keep the highest count seen over a
+        // window.
+        let mut highest = 0;
+        let deadline = Instant::now() + Duration::from_millis(300);
+        while Instant::now() < deadline {
+            highest = highest.max(thread_count("q1_s1"));
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(highest, 1, "expected exactly one thread for the map instance");
+    }
+
+    #[test]
+    fn s9_delayed_event_does_not_run_early() {
+        // Given
+        let running = RunningMapInstance::start(empty_map_instance("d9_s9"));
+        // When
+        let elapsed = running.time_delayed_toggle(400);
+        // Then
+        // Lower bound is the criterion: delay minus one 40 ms queue tick.
+        assert!(elapsed >= Duration::from_millis(360), "ran early, after {elapsed:?}");
+        // Upper bound only leaves room for scheduler jitter.
+        assert!(elapsed <= Duration::from_millis(600), "ran late, after {elapsed:?}");
+    }
+
+    #[test]
+    fn s10_event_under_half_a_tick_runs_on_next_pop() {
+        // Given
+        let running = RunningMapInstance::start(empty_map_instance("e0_s10"));
+        // When
+        let elapsed = running.time_delayed_toggle(10);
+        // Then
+        assert!(elapsed <= Duration::from_millis(200), "stuck for {elapsed:?}");
+    }
+
+    #[test]
+    fn s13_pause_stops_mob_ai_but_not_current_path() {
+        const IDLE: u32 = 83001;
+        const WALKER: u32 = 83002;
+        const TARGET: u32 = 150000;
+        // Given
+        let map_instance = empty_map_instance("p3_s13");
+        let mut idle: Mob = create_mob(IDLE, "PORING");
+        // A passive mob with a target in chase range gets a path on the next AI run,
+        // with no randomness.
+        idle.target_id = Some(TARGET);
+        let mut walker = create_mob(WALKER, "PORING");
+        walker.x = 10;
+        walker.y = 10;
+        walker.status.set_speed(100);
+        walker.movements = (11..=15).rev().map(|x| Movement::new(x, 10, 0)).collect();
+        assert!(walker.transition_to_moving());
+        {
+            let mut state = map_instance.state_mut();
+            state.insert_mob(idle);
+            state.insert_mob(walker);
+            state.update_characters(vec![MapItemSnapshot {
+                map_item: MapItem::new(TARGET, 0, MapItemType::Character),
+                position: Position { x: 85, y: 90, dir: 0 },
+            }]);
+        }
+        // Queued before the thread starts, so the pause applies before the first AI run
+        // is due.
+        map_instance.add_to_next_tick(MapEvent::AdminTogglePauseMobMovement);
+        // When
+        let running = RunningMapInstance::start(map_instance.clone());
+        let mob = |id: u32| map_instance.state().as_ref().get_mob(id).unwrap();
+        wait_until("walker to finish its path", TIMEOUT, || !mob(WALKER).is_moving());
+        // Several periods of mob_action_refresh_frequency (0.2 s in the test config).
+        thread::sleep(Duration::from_millis(800));
+        // Then
+        assert!(running.paused());
+        assert_eq!((mob(WALKER).x, mob(WALKER).y), (15, 10));
+        assert!(mob(WALKER).is_idle());
+        assert!(mob(IDLE).is_idle());
+        assert!(!mob(IDLE).is_moving());
+        assert_eq!((mob(IDLE).x, mob(IDLE).y), (90, 90));
+        // When
+        running.toggle_pause_and_wait();
+        // Then
+        wait_until("AI to resume", TIMEOUT, || mob(IDLE).is_chasing());
+    }
+
+    const S14_CHILD: &str = "RO_S14_CHILD";
+
+    // The log goes to the process stdout through the global subscriber, so the
+    // scenario runs in a child test process whose output can be read.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn s14_shutdown_stops_the_thread_and_logs_once() {
+        if env::var_os(S14_CHILD).is_some() {
+            // Given
+            let running = RunningMapInstance::start(empty_map_instance("z4_s14"));
+            running.toggle_pause_and_wait();
+            assert!(thread_count("z4_s14") > 0);
+            // When
+            running.0.shutdown();
+            // Then
+            wait_until("map threads to exit", Duration::from_secs(1), || thread_count("z4_s14") == 0);
+            return;
+        }
+        let module = module_path!().split_once("::").unwrap().1;
+        let output = Command::new(env::current_exe().unwrap())
+            .args([
+                &format!("{module}::s14_shutdown_stops_the_thread_and_logs_once"),
+                "--exact",
+                "--nocapture",
+            ])
+            .env(S14_CHILD, "1")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "child failed:\n{stdout}"
+        );
+        assert_eq!(
+            stdout.matches("Shutdown map_instance_z4_s14_loop_thread").count(),
+            1,
+            "{stdout}"
+        );
+        assert!(!stdout.contains("mob_movement_thread"), "{stdout}");
     }
 }

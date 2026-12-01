@@ -307,6 +307,10 @@ impl MapInstanceService {
         });
     }
 
+    pub fn mobs_movement(&self, _map_instance_state: &mut MapInstanceState, _tick: u128) {
+        todo!()
+    }
+
     pub fn mob_die_client_notification(&self, map_instance_state: &MapInstanceState, mob_location: MobLocation) {
         let mut packet_zc_notify_vanish = PacketZcNotifyVanish::new(self.configuration_service.packetver());
         packet_zc_notify_vanish.set_gid(mob_location.mob_id);
