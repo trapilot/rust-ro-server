@@ -244,6 +244,18 @@ impl MapInstance {
         self.map().y_size()
     }
 
+    pub fn cells(&self) -> &[u16] {
+        todo!()
+    }
+
+    pub(crate) fn cells_arc(&self) -> Arc<[u16]> {
+        todo!()
+    }
+
+    pub fn is_warp_cell(&self, _x: u16, _y: u16) -> bool {
+        todo!()
+    }
+
     pub fn state(&self) -> MyRef<'_, MapInstanceState> {
         self.state.borrow()
     }

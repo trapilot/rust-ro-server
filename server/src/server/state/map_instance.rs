@@ -188,6 +188,10 @@ impl MapInstanceState {
         &mut self.cells
     }
 
+    pub(crate) fn cells_arc(&self) -> std::sync::Arc<[u16]> {
+        todo!()
+    }
+
     pub fn x_size(&self) -> u16 {
         self.x_size
     }

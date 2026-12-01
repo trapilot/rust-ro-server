@@ -113,6 +113,7 @@ mod loop_thread_tests {
     use crate::server::model::map::Map;
     use crate::server::model::map_instance::MapInstance;
     use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems};
+    use crate::server::model::mob_spawn::MobSpawn;
     use crate::server::model::movement::{Movable, Movement};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
@@ -146,7 +147,15 @@ mod loop_thread_tests {
         }
     }
 
+    fn walkable_cells() -> Vec<u16> {
+        vec![CellType::Walkable.as_flag(); 100 * 100 + 1]
+    }
+
     fn empty_map_instance(name: &str) -> Arc<MapInstance> {
+        map_instance_with(name, walkable_cells(), MapItems::new(0), Default::default())
+    }
+
+    fn map_instance_with(name: &str, cells: Vec<u16>, map_items: MapItems, mob_spawns: Vec<MobSpawn>) -> Arc<MapInstance> {
         common::before_all();
         let map: &'static Map = Box::leak(Box::new(Map::new(
             100,
@@ -155,7 +164,7 @@ mod loop_thread_tests {
             name.to_string(),
             format!("{name}.gat"),
             Default::default(),
-            Default::default(),
+            mob_spawns,
             Default::default(),
         )));
         let (sender, receiver) = create_mpsc::<Notification>();
@@ -164,9 +173,9 @@ mod loop_thread_tests {
             Arc::new(Vm::new("../native_functions_list.txt", DebugFlag::None.value())),
             map,
             0,
-            vec![CellType::Walkable.as_flag(); 100 * 100 + 1],
+            cells,
             sender,
-            MapItems::new(0),
+            map_items,
             Arc::new(TasksQueue::new()),
         ))
     }
@@ -347,5 +356,34 @@ mod loop_thread_tests {
             "{stdout}"
         );
         assert!(!stdout.contains("mob_movement_thread"), "{stdout}");
+    }
+
+    // PL-52 S1
+    #[test]
+    fn cells_are_readable_off_the_loop_and_shared_with_the_state() {
+        // Given
+        let mut cells = walkable_cells();
+        cells[4 * 100 + 3] |= CellType::Warp.as_flag();
+        // When
+        let map_instance = map_instance_with("s1_cells", cells.clone(), MapItems::new(0), Default::default());
+        // Then
+        assert_eq!(map_instance.cells(), cells.as_slice());
+        assert!(map_instance.is_warp_cell(3, 4));
+        assert!(!map_instance.is_warp_cell(0, 0));
+        assert!(!map_instance.is_warp_cell(map_instance.x_size() + 5, 0));
+        assert!(!map_instance.is_warp_cell(0, map_instance.y_size() + 5));
+        assert!(Arc::ptr_eq(&map_instance.cells_arc(), &map_instance.state().cells_arc()));
+    }
+
+    // PL-52 S2
+    #[test]
+    fn map_without_cells_has_no_warp_cell() {
+        // Given
+        let map_instance = map_instance_with("s2_cells", vec![], MapItems::new(0), Default::default());
+        // When
+        let is_warp = map_instance.is_warp_cell(1, 1);
+        // Then
+        assert!(!is_warp);
+        assert!(map_instance.cells().is_empty());
     }
 }
