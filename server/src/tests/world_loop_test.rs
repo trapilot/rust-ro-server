@@ -323,3 +323,20 @@ fn shutdown_off_owner_thread_does_not_panic() {
     assert!(result.is_ok());
     assert!(!context.server.is_alive());
 }
+
+// The check is a `debug_assert!`, release test runs have nothing to observe.
+#[cfg(debug_assertions)]
+#[test]
+fn state_mut_off_owner_thread_panics() {
+    let context = saving_server();
+    context.server.claim_state_owner();
+
+    let server = context.server.clone();
+    let result = thread::spawn(move || {
+        server.state_mut();
+    })
+    .join();
+
+    let message = panic_message(result);
+    assert!(message.contains("ServerState mutated off its owner thread"), "{message}");
+}

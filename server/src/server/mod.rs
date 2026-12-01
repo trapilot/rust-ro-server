@@ -80,9 +80,7 @@ impl Server {
         self.state.borrow_mut()
     }
 
-    pub(crate) fn claim_state_owner(&self) {
-        todo!()
-    }
+    pub(crate) fn claim_state_owner(&self) {}
 
     pub(crate) fn pop_task(&self) -> Option<Vec<GameEvent>> {
         self.tasks_queue.pop()
