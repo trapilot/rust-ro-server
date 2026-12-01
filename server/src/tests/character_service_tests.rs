@@ -69,6 +69,7 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
     use std::sync::atomic::Ordering::Relaxed;
+    use std::thread;
     use std::time::Duration;
 
     use async_trait::async_trait;
@@ -77,21 +78,24 @@ mod tests {
     use models::enums::skill_enums::SkillEnum;
     use models::enums::status::StatusTypes;
     use models::enums::{EnumWithNumberValue, EnumWithStringValue};
+    use models::item::DroppedItem;
     use models::status::KnownSkill;
     use movement::position::Position;
     use packets::packets::{
-        PacketZcLongParChange, PacketZcNotifyEffect, PacketZcParChange, PacketZcSkillInfoList, PacketZcSpriteChange,
-        PacketZcStatusChangeAck,
+        PacketZcItemEntry, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyStandEntry,
+        PacketZcNotifyVanish, PacketZcParChange, PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck,
     };
     use sqlx::Error;
 
     use crate::repository::CharacterRepository;
+    use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny};
     use crate::server::model::events::map_event::{MapEvent, MobDropItems};
     use crate::server::model::events::persistence_event::{
         IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
     };
     use crate::server::model::map_instance::MapInstanceKey;
+    use crate::server::model::map_item::ToMapItem;
     use crate::server::model::movement::Movement;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
@@ -102,7 +106,9 @@ mod tests {
     };
     use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
     use crate::tests::common::map_instance_helper::create_empty_map_instance;
-    use crate::tests::common::mocked_repository;
+    use crate::tests::common::mob_helper::create_mob_at_position;
+    use crate::tests::common::server_helper::create_empty_server_state;
+    use crate::tests::common::{create_mpsc, mocked_repository};
     use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::util::tick::get_tick;
     use crate::{
@@ -1393,24 +1399,101 @@ mod tests {
         );
     }
 
+    const FOV_MOB: u32 = 87001;
+    const FOV_ITEM: u32 = 87002;
+    const FAR_MOB: u32 = 87003;
+
+    fn fov_dropped_item() -> DroppedItem {
+        DroppedItem {
+            map_item_id: FOV_ITEM,
+            item_id: 501,
+            location: Position { x: 50, y: 45, dir: 0 },
+            sub_location: Position { x: 3, y: 3, dir: 0 },
+            owner_id: None,
+            dropped_at: 0,
+            amount: 1,
+            is_identified: true,
+        }
+    }
+
+    // PL-52 S11. The instance is deliberately left out of the server state, so
+    // everything seen has to come from the view given to load_units_in_fov.
     #[test]
     fn test_load_units_in_fov_should_add_new_item_in_character_map_view() {
         // Given
-        let _context = before_each(mocked_repository());
-
+        let context = before_each(mocked_repository());
+        let server_state = create_empty_server_state();
+        let mut character = create_character();
+        character.update_position(50, 50);
+        let (map_sender, map_receiver) = create_mpsc::<Notification>();
+        thread::spawn(move || map_receiver.iter().for_each(drop));
+        let map_instance = create_empty_map_instance(map_sender, Arc::new(TasksQueue::new()));
+        let mut walking_mob = create_mob_at_position(FOV_MOB, "PORING", 55, 50);
+        walking_mob.movements = vec![Movement::new(57, 50, 0), Movement::new(56, 50, 0)];
+        {
+            let mut state = map_instance.state_mut();
+            state.insert_mob(walking_mob);
+            state.insert_mob(create_mob_at_position(FAR_MOB, "PORING", 99, 99));
+            state.insert_dropped_item(fov_dropped_item());
+        }
+        map_instance.publish_view();
         // When
-
+        context
+            .character_service
+            .load_units_in_fov(&server_state, &mut character, map_instance.view().as_ref());
         // Then
+        let mut seen: Vec<u32> = character.map_view.iter().map(|item| item.id()).collect();
+        seen.sort_unstable();
+        assert_eq!(seen, vec![FOV_MOB, FOV_ITEM]);
+        let packetver = GlobalConfigService::instance().packetver();
+        context
+            .test_context
+            .wait_for_sent_packet(PacketZcItemEntry::packet_id(packetver), packetver, LATCH_TIMEOUT);
+        assert_sent_packet_in_current_packetver!(
+            context,
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![
+                    SentPacket::with_count(PacketZcNotifyStandEntry::packet_id(packetver), 1),
+                    SentPacket::with_count(PacketZcItemEntry::packet_id(packetver), 1),
+                    SentPacket::with_count(PacketZcNotifyMove::packet_id(packetver), 1),
+                ]
+            )
+        );
     }
 
+    // PL-52 S11
     #[test]
     fn test_load_units_in_fov_should_remove_out_of_fov_item_from_character_map_view() {
         // Given
-        let _context = before_each(mocked_repository());
-
+        let context = before_each(mocked_repository());
+        let server_state = create_empty_server_state();
+        let mut character = create_character();
+        character.update_position(50, 50);
+        let (map_sender, map_receiver) = create_mpsc::<Notification>();
+        thread::spawn(move || map_receiver.iter().for_each(drop));
+        let map_instance = create_empty_map_instance(map_sender, Arc::new(TasksQueue::new()));
+        let far_mob = create_mob_at_position(FAR_MOB, "PORING", 99, 99);
+        character.map_view.insert(far_mob.to_map_item());
+        map_instance.state_mut().insert_mob(far_mob);
+        map_instance.publish_view();
         // When
-
+        context
+            .character_service
+            .load_units_in_fov(&server_state, &mut character, map_instance.view().as_ref());
         // Then
+        assert!(character.map_view.is_empty());
+        let packetver = GlobalConfigService::instance().packetver();
+        context
+            .test_context
+            .wait_for_sent_packet(PacketZcNotifyVanish::packet_id(packetver), packetver, LATCH_TIMEOUT);
+        assert_sent_packet_in_current_packetver!(
+            context,
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcNotifyVanish::packet_id(packetver), 1)]
+            )
+        );
     }
 
     #[test]
