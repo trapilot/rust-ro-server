@@ -1023,7 +1023,7 @@ mod tests {
         mob.x = 51;
         mob.y = 50;
         let stop = Arc::new(AtomicBool::new(false));
-        let (started_sender, started) = mpsc::channel();
+        let (started_sender, started) = mpsc::sync_channel(1);
         let writer = thread::spawn({
             let map_instance = map_instance.clone();
             let stop = stop.clone();
@@ -1033,7 +1033,7 @@ mod tests {
                     map_instance.publish_view();
                     map_instance.state_mut().remove_mob(MOB_ID);
                     map_instance.publish_view();
-                    started_sender.send(()).ok();
+                    started_sender.try_send(()).ok();
                 }
             }
         });
