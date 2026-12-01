@@ -232,4 +232,23 @@ mod enter_server {
         let enter_tick = tick_of(|event| matches!(event, GameEvent::CharacterEnterServer(_)));
         assert!(leave_tick < enter_tick, "leave tick {leave_tick}, enter tick {enter_tick}");
     }
+
+    #[test]
+    fn enter_server_loop_arm_inserts_and_acks() {
+        // Given
+        let context = before_each();
+        let (event, ack) = CharacterEnterServer::new(selected_character(42));
+        context.server.add_to_next_tick(GameEvent::CharacterEnterServer(event));
+        assert!(context.server.state().get_character(CHAR_ID).is_none());
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then
+        let character = context.server.state().get_character(CHAR_ID).expect("character should be inserted");
+        assert_eq!((character.name.as_str(), character.account_id), ("Selected", 2000000));
+        assert_eq!((character.x, character.y, character.dir, character.sex), (42, 43, 4, 1));
+        assert_eq!(character.current_map_name(), "geffen.gat");
+        assert_eq!(character.status.str, 7);
+        assert!(!character.loaded_from_client_side);
+        assert_eq!(ack.try_recv(), Ok(()));
+    }
 }
