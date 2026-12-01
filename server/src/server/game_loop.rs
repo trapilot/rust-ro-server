@@ -395,7 +395,7 @@ impl Server {
                         ));
                         event.acknowledge();
                     }
-                    GameEvent::LoopBarrier(_) => {}
+                    GameEvent::LoopBarrier(barrier) => barrier.acknowledge(),
                     GameEvent::CharacterWarp(event) => server_ref.server_service.schedule_warp_to_walkable_cell(
                         server_state_mut.as_mut(),
                         &event.map_name,

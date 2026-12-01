@@ -142,12 +142,14 @@ pub struct LoopBarrier {
 
 impl LoopBarrier {
     pub fn new() -> (Self, Receiver<()>) {
-        todo!()
+        let (ack, ack_receiver) = sync_channel(1);
+        let barrier = Self { ack, token: Arc::new(()) };
+        (barrier, ack_receiver)
     }
 
     /// Never blocks the game loop, the handler may have stopped waiting.
     pub(crate) fn acknowledge(&self) {
-        todo!()
+        self.ack.try_send(()).ok();
     }
 }
 
