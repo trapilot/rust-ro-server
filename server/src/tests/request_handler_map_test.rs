@@ -62,3 +62,48 @@ fn unknown_id_has_no_map_item() {
 
     assert!(server_state.map_item(999, &"empty".to_string(), 0).is_none());
 }
+
+// Mirrors handle_map_item_name minus the socket: the handler itself needs a
+// live TcpStream, so these pin the lookup + name resolution it chains.
+fn name_for_request(server_state: &ServerState, requested_id: u32, session_account_id: u32, session_char_id: u32) -> Option<String> {
+    let lookup_id = name_request_lookup_id(requested_id, session_account_id, session_char_id);
+    let map_item = server_state.map_item(lookup_id, &"empty".to_string(), 0)?;
+    server_state.map_item_name(&map_item, &"empty".to_string(), 0)
+}
+
+#[test]
+fn own_account_id_name_request_resolves_to_own_character_name() {
+    let server_state = state_with_character_and_mob(MOB_ID);
+
+    assert_eq!(
+        name_for_request(&server_state, ACCOUNT_ID, ACCOUNT_ID, CHAR_ID).as_deref(),
+        Some("Walkiry")
+    );
+}
+
+#[test]
+fn own_account_id_wins_over_mob_with_the_same_id_on_own_map() {
+    let server_state = state_with_character_and_mob(ACCOUNT_ID);
+
+    assert_eq!(
+        name_for_request(&server_state, ACCOUNT_ID, ACCOUNT_ID, CHAR_ID).as_deref(),
+        Some("Walkiry")
+    );
+}
+
+#[test]
+fn other_session_asking_colliding_id_gets_mob_name_not_character_name() {
+    let server_state = state_with_character_and_mob(ACCOUNT_ID);
+
+    assert_eq!(
+        name_for_request(&server_state, ACCOUNT_ID, ACCOUNT_ID + 1, CHAR_ID + 1).as_deref(),
+        Some("Poring")
+    );
+}
+
+#[test]
+fn other_session_asking_offline_account_id_gets_nothing() {
+    let server_state = state_with_character_and_mob(MOB_ID);
+
+    assert_eq!(name_for_request(&server_state, ACCOUNT_ID, ACCOUNT_ID + 1, CHAR_ID + 1), None);
+}
