@@ -1671,6 +1671,7 @@ mod tests {
     use std::fs::File;
 
     use configuration::configuration::Config;
+    use models::enums::bonus::BonusType;
 
     use super::{generate_inflict_status, load_skill_tree_sorted_by_name};
 
@@ -1702,6 +1703,45 @@ mod tests {
             let generated = fs::read_to_string(&output).unwrap();
             assert_eq!(inflicted_status_order(&generated), vec!["Blind", "Stun", "Bleeding"]);
         }
+        fs::remove_file(&output).unwrap();
+    }
+
+    // Every skill, not only meteor assault: a generator change that reorders groups
+    // for any multi-effect skill silently changes RNG draw order in lib/skills.
+    #[test]
+    fn qa_every_skill_rolls_inflict_status_in_skill_json_order() {
+        let skills = Config::load_skills_config(REPO_ROOT).unwrap();
+        let output = std::env::temp_dir().join(format!("skills-generator-qa-all-{}.rs", std::process::id()));
+        let mut multi_effect_skills = 0;
+        for (id, skill) in skills.iter() {
+            let mut source_order: Vec<String> = vec![];
+            for bonus in skill.bonus_to_target_before_hit().iter() {
+                if let BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) = bonus.value.0 {
+                    let effect = format!("{effect:?}");
+                    if !source_order.contains(&effect) {
+                        source_order.push(effect);
+                    }
+                }
+            }
+            if source_order.len() > 1 {
+                multi_effect_skills += 1;
+            }
+            generate_inflict_status(&mut File::create(&output).unwrap(), skill);
+            let generated = fs::read_to_string(&output).unwrap();
+            assert_eq!(
+                inflicted_status_order(&generated),
+                source_order,
+                "skill {id} ({})",
+                skill.name()
+            );
+            assert_eq!(
+                generated.matches("let chance = _rng.u8(1..=100);").count(),
+                source_order.len(),
+                "skill {id} ({}) must draw one roll per effect",
+                skill.name()
+            );
+        }
+        assert!(multi_effect_skills >= 3, "fixture lost its multi-effect skills");
         fs::remove_file(&output).unwrap();
     }
 

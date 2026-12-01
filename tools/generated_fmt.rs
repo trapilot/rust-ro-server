@@ -186,6 +186,36 @@ mod tests {
     }
 
     #[test]
+    fn qa_resolves_inline_table_workspace_edition() {
+        let dir = temp_manifest_dir("qa-inline-table");
+        write_manifest(
+            &dir,
+            "[workspace]\nmembers = [\"m\"]\n\n[workspace.package]\nedition = \"2024\"\n",
+        );
+        let member = write_manifest(&dir.join("m"), "[package]\nname = \"m\"\nedition = { workspace = true }\n");
+        assert_eq!(read_edition(&member), "2024");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn qa_ignores_trailing_comment_and_later_tables() {
+        let dir = temp_manifest_dir("qa-comment");
+        let manifest = write_manifest(
+            &dir,
+            "[package] # crate\nname = \"m\"\nedition = \"2024\" # bumped\n\n[package.metadata.x]\nedition = \"2015\"\n",
+        );
+        assert_eq!(read_edition(&manifest), "2024");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn qa_repository_crates_resolve_to_their_declared_edition() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        assert_eq!(read_edition(&root.join("lib/skills/Cargo.toml")), "2021");
+        assert_eq!(read_edition(&root.join("lib/packets/Cargo.toml")), "2021");
+    }
+
+    #[test]
     fn falls_back_to_2021_when_manifest_is_unreadable() {
         let dir = temp_manifest_dir("unreadable");
         assert_eq!(read_edition(&dir.join("Cargo.toml")), "2021");
