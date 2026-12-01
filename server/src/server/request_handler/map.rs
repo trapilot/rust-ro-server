@@ -9,6 +9,10 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::packet::{MAP_PROPERTY_NOTHING, build_ack_req_name_all, build_notify_map_property, chain_packets_raws_by_value};
 use crate::util::string::StringUtil;
 
+pub fn name_request_lookup_id(requested_id: u32, session_account_id: u32, session_char_id: u32) -> u32 {
+    todo!()
+}
+
 pub fn handle_map_item_name(server: &Server, context: Request) {
     let gid = if context.packet().as_any().downcast_ref::<PacketCzReqName>().is_some() {
         let packet_cz_req_name = cast!(context.packet(), PacketCzReqName);
