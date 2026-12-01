@@ -42,12 +42,18 @@ pub(crate) fn wait_enter_server_ack(ack: &Receiver<()>, timeout: Duration) -> bo
     ack.recv_timeout(timeout).is_ok()
 }
 
+/// On timeout the queued enter is cancelled, so that `false` always means the
+/// character will not be inserted.
 pub(crate) fn wait_enter_server(ack: &Receiver<()>, cancel: &EnterServerCancel, timeout: Duration) -> bool {
     if wait_enter_server_ack(ack, timeout) {
         return true;
     }
-    cancel.cancel();
-    false
+    if cancel.cancel() {
+        return false;
+    }
+    // The game loop took the character: it acknowledges right after inserting,
+    // or drops the event, so this cannot hang.
+    ack.recv().is_ok()
 }
 
 /// `load` reads the database, so it must only run once a pending leave of the
