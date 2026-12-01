@@ -1,8 +1,10 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Once, OnceLock};
 use std::{env, fs, thread};
 
 use configuration::configuration::DatabaseConfig;
 use models::status::KnownSkill;
+use packets::packets::{Packet, PacketZcNotifyMove};
 use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use testcontainers::RunnableImage;
 use testcontainers_modules::postgres::Postgres;
@@ -29,6 +31,13 @@ use crate::tests::common::{CONFIGS, create_mpsc};
 static INIT: Once = Once::new();
 pub static mut SERVER: Option<Arc<Server>> = None;
 static SERVER_RUNTIME: OnceLock<Arc<Runtime>> = OnceLock::new();
+static MOB_MOVE_NOTIFICATIONS: AtomicUsize = AtomicUsize::new(0);
+
+/// Number of mob move packets sent so far for prt_fild09, the map characters
+/// join.
+pub fn mob_move_notification_count() -> usize {
+    MOB_MOVE_NOTIFICATIONS.load(Ordering::Relaxed)
+}
 
 pub async fn before_all() -> Arc<Server> {
     INIT.call_once(|| unsafe {
@@ -137,11 +146,18 @@ pub async fn before_all() -> Arc<Server> {
                 false,
             );
         });
+        let mut mob_move_packet = PacketZcNotifyMove::new(crate::GlobalConfigService::instance().packetver());
+        mob_move_packet.fill_raw();
+        let mob_move_packet_id = mob_move_packet.raw[..2].to_vec();
         thread::Builder::new()
             .name("client_notification_thread".to_string())
             .spawn(move || {
-                for _notification in client_notification_receiver.iter() {
+                for notification in client_notification_receiver.iter() {
                     // println!("Sent client notification {:?}", notification);
+                    let Notification::Area(area) = &notification else { continue };
+                    if area.map_name.starts_with("prt_fild09") && area.serialized_packet().starts_with(&mob_move_packet_id) {
+                        MOB_MOVE_NOTIFICATIONS.fetch_add(1, Ordering::Relaxed);
+                    }
                 }
             })
             .unwrap();
