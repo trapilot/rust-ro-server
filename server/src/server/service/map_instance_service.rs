@@ -1,10 +1,10 @@
 use std::ops::Deref;
-use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
+use std::sync::mpsc::SyncSender;
 
+use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::vanish::VanishType;
-use models::enums::EnumWithNumberValue;
 use models::item::DroppedItem;
 use movement::position::Position;
 use packets::packets::{Packet, PacketZcItemDisappear, PacketZcItemFallEntry, PacketZcNotifyMove, PacketZcNotifyVanish};
@@ -102,12 +102,7 @@ impl MapInstanceService {
         map_instance_state.update_characters(characters);
     }
 
-    pub fn mobs_action(
-        &self,
-        map_instance_state: &mut MapInstanceState,
-        map_instance_task_queue: Arc<TasksQueue<MapEvent>>,
-        tick: u128,
-    ) {
+    pub fn mobs_action(&self, map_instance_state: &mut MapInstanceState, map_instance_task_queue: Arc<TasksQueue<MapEvent>>, tick: u128) {
         let start_time = get_tick_client();
         let mut mob_movements: Vec<MobMovement> = Vec::with_capacity(map_instance_state.mobs().len() / 2);
         let mut mob_attacks: Vec<MobAttackCharacter> = Vec::new();
@@ -167,15 +162,18 @@ impl MapInstanceService {
     }
 
     pub fn mob_attack_character(&self, map_instance_state: &MapInstanceState, attack: MobAttackCharacter, tick: u128) {
-        let packet = build_notify_act(self.configuration_service.packetver(), NotifyAct {
-            gid: attack.mob_id,
-            target_gid: attack.target_char_id,
-            action: ActionType::Attack.value() as u8,
-            attack_mt: (attack.attack_motion / 2) as i32,
-            attacked_mt: (attack.attack_motion / 2) as i32,
-            damage: attack.damage as i32,
-            count: 1,
-        });
+        let packet = build_notify_act(
+            self.configuration_service.packetver(),
+            NotifyAct {
+                gid: attack.mob_id,
+                target_gid: attack.target_char_id,
+                action: ActionType::Attack.value() as u8,
+                attack_mt: (attack.attack_motion / 2) as i32,
+                attacked_mt: (attack.attack_motion / 2) as i32,
+                damage: attack.damage as i32,
+                count: 1,
+            },
+        );
 
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::new(

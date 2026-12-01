@@ -7,7 +7,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
-use crate::tests::common::{create_mpsc, TestContext};
+use crate::tests::common::{TestContext, create_mpsc};
 
 pub struct StatusServiceTestContext {
     test_context: TestContext,
@@ -63,8 +63,8 @@ mod tests {
         create_character, equip_item_from_id_with_cards, equip_item_from_name, equip_item_from_name_with_cards,
         equip_item_with_cards_and_refinement,
     };
-    use crate::tests::common::fixtures::battle_fixture::{BattleFixture, Equipment};
     use crate::tests::common::fixtures::TestResult;
+    use crate::tests::common::fixtures::battle_fixture::{BattleFixture, Equipment};
     use crate::{eq_with_variance, status_snapshot};
 
     #[test]
@@ -688,9 +688,11 @@ mod tests {
         // When
         for scenarii in scenario {
             let mut character = create_character();
-            equip_item_from_name_with_cards(&mut character, "Coat_", vec![
-                GlobalConfigService::instance().get_item_id_from_name(scenarii.card) as i16,
-            ]);
+            equip_item_from_name_with_cards(
+                &mut character,
+                "Coat_",
+                vec![GlobalConfigService::instance().get_item_id_from_name(scenarii.card) as i16],
+            );
             let status_snapshot = status_snapshot!(context, character);
             // Then
             assert_eq!(*status_snapshot.element(), scenarii.expected_element);

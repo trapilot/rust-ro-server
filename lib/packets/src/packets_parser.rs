@@ -4,13 +4,13 @@
 use crate::packets::*;
 
 pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
-    if packetver >= 20130320 && buffer[0] == 0x6d && buffer[1] == 0x08 {
+    if packetver >= 20130320 && buffer[0] == 0x6D && buffer[1] == 0x08 {
         return Box::new(PacketCzPartyJoinReq::from(buffer, packetver));
     }
     if packetver >= 20120418 && buffer[0] == 0x02 && buffer[1] == 0x08 {
         return Box::new(PacketCzPartyJoinReq::from(buffer, packetver));
     }
-    if packetver >= 20120410 && buffer[0] == 0x1c && buffer[1] == 0x09 {
+    if packetver >= 20120410 && buffer[0] == 0x1C && buffer[1] == 0x09 {
         return Box::new(PacketCzPartyJoinReq::from(buffer, packetver));
     }
     if packetver >= 20120307 && buffer[0] == 0x87 && buffer[1] == 0x08 {
@@ -22,7 +22,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20120307 && buffer[0] == 0x85 && buffer[1] == 0x08 {
         return Box::new(PacketCzRequestAct::from(buffer, packetver));
     }
-    if packetver >= 20120307 && buffer[0] == 0x6a && buffer[1] == 0x09 {
+    if packetver >= 20120307 && buffer[0] == 0x6A && buffer[1] == 0x09 {
         return Box::new(PacketCzReqName::from(buffer, packetver));
     }
     if packetver >= 20120307 && buffer[0] == 0x90 && buffer[1] == 0x08 {
@@ -31,7 +31,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20120307 && buffer[0] == 0x65 && buffer[1] == 0x08 {
         return Box::new(PacketCzItemPickup::from(buffer, packetver));
     }
-    if packetver >= 20120307 && buffer[0] == 0xc4 && buffer[1] == 0x02 {
+    if packetver >= 20120307 && buffer[0] == 0xC4 && buffer[1] == 0x02 {
         return Box::new(PacketCzItemThrow::from(buffer, packetver));
     }
     if packetver >= 20120307 && buffer[0] == 0x39 && buffer[1] == 0x04 {
@@ -40,7 +40,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20120307 && buffer[0] == 0x63 && buffer[1] == 0x09 {
         return Box::new(PacketCzMoveItemFromStoreToBody::from(buffer, packetver));
     }
-    if packetver >= 20120307 && buffer[0] == 0x3b && buffer[1] == 0x09 {
+    if packetver >= 20120307 && buffer[0] == 0x3B && buffer[1] == 0x09 {
         return Box::new(PacketCzMoveItemFromBodyToStore::from(buffer, packetver));
     }
     if packetver >= 20120307 && buffer[0] == 0x93 && buffer[1] == 0x01 {
@@ -67,7 +67,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20120307 && buffer[0] == 0x29 && buffer[1] == 0x09 {
         return Box::new(PacketCzPartyJoinReq::from(buffer, packetver));
     }
-    if packetver >= 20120307 && buffer[0] == 0x6a && buffer[1] == 0x08 {
+    if packetver >= 20120307 && buffer[0] == 0x6A && buffer[1] == 0x08 {
         return Box::new(PacketCzEnter::from(buffer, packetver));
     }
     if packetver >= 20120307 && buffer[0] == 0x65 && buffer[1] == 0x03 {
@@ -91,10 +91,10 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20120307 && buffer[0] == 0x35 && buffer[1] == 0x08 {
         return Box::new(PacketCzSearchStoreInfoNextPage::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0xaa && buffer[1] == 0x08 {
+    if packetver >= 20111102 && buffer[0] == 0xAA && buffer[1] == 0x08 {
         return Box::new(PacketCzRequestAct::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0xc4 && buffer[1] == 0x02 {
+    if packetver >= 20111102 && buffer[0] == 0xC4 && buffer[1] == 0x02 {
         return Box::new(PacketCzUseSkill::from(buffer, packetver));
     }
     if packetver >= 20111102 && buffer[0] == 0x36 && buffer[1] == 0x04 {
@@ -103,31 +103,31 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20111102 && buffer[0] == 0x81 && buffer[1] == 0x02 {
         return Box::new(PacketCzAckStorePassword::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0x8d && buffer[1] == 0x08 {
+    if packetver >= 20111102 && buffer[0] == 0x8D && buffer[1] == 0x08 {
         return Box::new(PacketCzPartyJoinReq::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0x3c && buffer[1] == 0x08 {
+    if packetver >= 20111102 && buffer[0] == 0x3C && buffer[1] == 0x08 {
         return Box::new(PacketCzEnter::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0xa5 && buffer[1] == 0x08 {
+    if packetver >= 20111102 && buffer[0] == 0xA5 && buffer[1] == 0x08 {
         return Box::new(PacketCzPartyBookingReqRegister::from(buffer, packetver));
     }
     if packetver >= 20111102 && buffer[0] == 0x35 && buffer[1] == 0x08 {
         return Box::new(PacketCzReqOpenBuyingStore::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0x9b && buffer[1] == 0x08 {
+    if packetver >= 20111102 && buffer[0] == 0x9B && buffer[1] == 0x08 {
         return Box::new(PacketCzReqCloseBuyingStore::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0xa1 && buffer[1] == 0x08 {
+    if packetver >= 20111102 && buffer[0] == 0xA1 && buffer[1] == 0x08 {
         return Box::new(PacketCzReqClickToBuyingStore::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0x9e && buffer[1] == 0x08 {
+    if packetver >= 20111102 && buffer[0] == 0x9E && buffer[1] == 0x08 {
         return Box::new(PacketCzReqTradeBuyingStore::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0xab && buffer[1] == 0x08 {
+    if packetver >= 20111102 && buffer[0] == 0xAB && buffer[1] == 0x08 {
         return Box::new(PacketCzSearchStoreInfo::from(buffer, packetver));
     }
-    if packetver >= 20111102 && buffer[0] == 0x8b && buffer[1] == 0x08 {
+    if packetver >= 20111102 && buffer[0] == 0x8B && buffer[1] == 0x08 {
         return Box::new(PacketCzSearchStoreInfoNextPage::from(buffer, packetver));
     }
     if packetver >= 20111005 && buffer[0] == 0x17 && buffer[1] == 0x08 {
@@ -136,7 +136,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20111005 && buffer[0] == 0x64 && buffer[1] == 0x03 {
         return Box::new(PacketCzRequestMove::from(buffer, packetver));
     }
-    if packetver >= 20111005 && buffer[0] == 0x8a && buffer[1] == 0x08 {
+    if packetver >= 20111005 && buffer[0] == 0x8A && buffer[1] == 0x08 {
         return Box::new(PacketCzReqName::from(buffer, packetver));
     }
     if packetver >= 20111005 && buffer[0] == 0x66 && buffer[1] == 0x03 {
@@ -157,7 +157,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20111005 && buffer[0] == 0x69 && buffer[1] == 0x03 {
         return Box::new(PacketCzUseSkillToGround::from(buffer, packetver));
     }
-    if packetver >= 20111005 && buffer[0] == 0xad && buffer[1] == 0x08 {
+    if packetver >= 20111005 && buffer[0] == 0xAD && buffer[1] == 0x08 {
         return Box::new(PacketCzUseSkillToGroundWithTalkBox::from(buffer, packetver));
     }
     if packetver >= 20111005 && buffer[0] == 0x38 && buffer[1] == 0x08 {
@@ -166,7 +166,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20101124 && buffer[0] == 0x60 && buffer[1] == 0x03 {
         return Box::new(PacketCzRequestTime::from(buffer, packetver));
     }
-    if packetver >= 20101124 && buffer[0] == 0x5f && buffer[1] == 0x03 {
+    if packetver >= 20101124 && buffer[0] == 0x5F && buffer[1] == 0x03 {
         return Box::new(PacketCzRequestMove::from(buffer, packetver));
     }
     if packetver >= 20101124 && buffer[0] == 0x68 && buffer[1] == 0x03 {
@@ -205,13 +205,13 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20101124 && buffer[0] == 0x57 && buffer[1] == 0x08 {
         return Box::new(PacketZcNotifyStandEntryNoHp::from(buffer, packetver));
     }
-    if packetver >= 20091103 && buffer[0] == 0xf7 && buffer[1] == 0x07 {
+    if packetver >= 20091103 && buffer[0] == 0xF7 && buffer[1] == 0x07 {
         return Box::new(PacketZcNotifyMoveEntryNoHp::from(buffer, packetver));
     }
-    if packetver >= 20091103 && buffer[0] == 0xf8 && buffer[1] == 0x07 {
+    if packetver >= 20091103 && buffer[0] == 0xF8 && buffer[1] == 0x07 {
         return Box::new(PacketZcNotifyNewEntryNoHp::from(buffer, packetver));
     }
-    if packetver >= 20091103 && buffer[0] == 0xf9 && buffer[1] == 0x07 {
+    if packetver >= 20091103 && buffer[0] == 0xF9 && buffer[1] == 0x07 {
         return Box::new(PacketZcNotifyStandEntryNoHp::from(buffer, packetver));
     }
     if packetver >= 20080910 && buffer[0] == 0x37 && buffer[1] == 0x04 {
@@ -226,7 +226,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20080910 && buffer[0] == 0x36 && buffer[1] == 0x04 {
         return Box::new(PacketCzEnter::from(buffer, packetver));
     }
-    if packetver >= 20050530 && buffer[0] == 0x3b && buffer[1] == 0x02 {
+    if packetver >= 20050530 && buffer[0] == 0x3B && buffer[1] == 0x02 {
         return Box::new(PacketCzAckStorePassword::from(buffer, packetver));
     }
     if packetver >= 20050110 && buffer[0] == 0x90 && buffer[1] == 0x01 {
@@ -235,16 +235,16 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20050110 && buffer[0] == 0x85 && buffer[1] == 0x00 {
         return Box::new(PacketCzChangeDirection::from(buffer, packetver));
     }
-    if packetver >= 20050110 && buffer[0] == 0xf5 && buffer[1] == 0x00 {
+    if packetver >= 20050110 && buffer[0] == 0xF5 && buffer[1] == 0x00 {
         return Box::new(PacketCzItemPickup::from(buffer, packetver));
     }
-    if packetver >= 20050110 && buffer[0] == 0x9f && buffer[1] == 0x00 {
+    if packetver >= 20050110 && buffer[0] == 0x9F && buffer[1] == 0x00 {
         return Box::new(PacketCzUseItem::from(buffer, packetver));
     }
-    if packetver >= 20050110 && buffer[0] == 0xf3 && buffer[1] == 0x00 {
+    if packetver >= 20050110 && buffer[0] == 0xF3 && buffer[1] == 0x00 {
         return Box::new(PacketCzPlayerChat::from(buffer, packetver));
     }
-    if packetver >= 20050110 && buffer[0] == 0xf7 && buffer[1] == 0x00 {
+    if packetver >= 20050110 && buffer[0] == 0xF7 && buffer[1] == 0x00 {
         return Box::new(PacketCzMoveItemFromStoreToBody::from(buffer, packetver));
     }
     if packetver >= 20050110 && buffer[0] == 0x93 && buffer[1] == 0x01 {
@@ -253,28 +253,28 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20050110 && buffer[0] == 0x13 && buffer[1] == 0x01 {
         return Box::new(PacketCzUseSkillToGround::from(buffer, packetver));
     }
-    if packetver >= 20050110 && buffer[0] == 0x7e && buffer[1] == 0x00 {
+    if packetver >= 20050110 && buffer[0] == 0x7E && buffer[1] == 0x00 {
         return Box::new(PacketCzUseSkillToGroundWithTalkBox::from(buffer, packetver));
     }
-    if packetver >= 20050110 && buffer[0] == 0xa2 && buffer[1] == 0x00 {
+    if packetver >= 20050110 && buffer[0] == 0xA2 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqNameByGid::from(buffer, packetver));
     }
-    if packetver >= 20050110 && buffer[0] == 0x9b && buffer[1] == 0x00 {
+    if packetver >= 20050110 && buffer[0] == 0x9B && buffer[1] == 0x00 {
         return Box::new(PacketCzEnter::from(buffer, packetver));
     }
     if packetver >= 20041129 && buffer[0] == 0x89 && buffer[1] == 0x00 {
         return Box::new(PacketCzRequestTime::from(buffer, packetver));
     }
-    if packetver >= 20041129 && buffer[0] == 0xa7 && buffer[1] == 0x00 {
+    if packetver >= 20041129 && buffer[0] == 0xA7 && buffer[1] == 0x00 {
         return Box::new(PacketCzRequestMove::from(buffer, packetver));
     }
-    if packetver >= 20041129 && buffer[0] == 0x9f && buffer[1] == 0x00 {
+    if packetver >= 20041129 && buffer[0] == 0x9F && buffer[1] == 0x00 {
         return Box::new(PacketCzRequestAct::from(buffer, packetver));
     }
-    if packetver >= 20041129 && buffer[0] == 0x8c && buffer[1] == 0x00 {
+    if packetver >= 20041129 && buffer[0] == 0x8C && buffer[1] == 0x00 {
         return Box::new(PacketCzReqName::from(buffer, packetver));
     }
-    if packetver >= 20041129 && buffer[0] == 0xa2 && buffer[1] == 0x00 {
+    if packetver >= 20041129 && buffer[0] == 0xA2 && buffer[1] == 0x00 {
         return Box::new(PacketCzItemPickup::from(buffer, packetver));
     }
     if packetver >= 20041129 && buffer[0] == 0x16 && buffer[1] == 0x01 {
@@ -289,19 +289,19 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20041129 && buffer[0] == 0x94 && buffer[1] == 0x00 {
         return Box::new(PacketCzMoveItemFromBodyToStore::from(buffer, packetver));
     }
-    if packetver >= 20041129 && buffer[0] == 0x9b && buffer[1] == 0x00 {
+    if packetver >= 20041129 && buffer[0] == 0x9B && buffer[1] == 0x00 {
         return Box::new(PacketCzCloseStore::from(buffer, packetver));
     }
     if packetver >= 20041129 && buffer[0] == 0x72 && buffer[1] == 0x00 {
         return Box::new(PacketCzUseSkill::from(buffer, packetver));
     }
-    if packetver >= 20041129 && buffer[0] == 0x7e && buffer[1] == 0x00 {
+    if packetver >= 20041129 && buffer[0] == 0x7E && buffer[1] == 0x00 {
         return Box::new(PacketCzUseSkillToGround::from(buffer, packetver));
     }
     if packetver >= 20041129 && buffer[0] == 0x13 && buffer[1] == 0x01 {
         return Box::new(PacketCzUseSkillToGroundWithTalkBox::from(buffer, packetver));
     }
-    if packetver >= 20041129 && buffer[0] == 0xf7 && buffer[1] == 0x00 {
+    if packetver >= 20041129 && buffer[0] == 0xF7 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqNameByGid::from(buffer, packetver));
     }
     if packetver >= 20040906 && buffer[0] == 0x16 && buffer[1] == 0x01 {
@@ -313,10 +313,10 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20040906 && buffer[0] == 0x85 && buffer[1] == 0x00 {
         return Box::new(PacketCzRequestAct::from(buffer, packetver));
     }
-    if packetver >= 20040906 && buffer[0] == 0x9b && buffer[1] == 0x00 {
+    if packetver >= 20040906 && buffer[0] == 0x9B && buffer[1] == 0x00 {
         return Box::new(PacketCzReqName::from(buffer, packetver));
     }
-    if packetver >= 20040906 && buffer[0] == 0xf3 && buffer[1] == 0x00 {
+    if packetver >= 20040906 && buffer[0] == 0xF3 && buffer[1] == 0x00 {
         return Box::new(PacketCzChangeDirection::from(buffer, packetver));
     }
     if packetver >= 20040906 && buffer[0] == 0x13 && buffer[1] == 0x01 {
@@ -328,37 +328,37 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20040906 && buffer[0] == 0x72 && buffer[1] == 0x00 {
         return Box::new(PacketCzUseItem::from(buffer, packetver));
     }
-    if packetver >= 20040906 && buffer[0] == 0x9f && buffer[1] == 0x00 {
+    if packetver >= 20040906 && buffer[0] == 0x9F && buffer[1] == 0x00 {
         return Box::new(PacketCzPlayerChat::from(buffer, packetver));
     }
     if packetver >= 20040906 && buffer[0] == 0x93 && buffer[1] == 0x01 {
         return Box::new(PacketCzMoveItemFromStoreToBody::from(buffer, packetver));
     }
-    if packetver >= 20040906 && buffer[0] == 0x7e && buffer[1] == 0x00 {
+    if packetver >= 20040906 && buffer[0] == 0x7E && buffer[1] == 0x00 {
         return Box::new(PacketCzMoveItemFromBodyToStore::from(buffer, packetver));
     }
-    if packetver >= 20040906 && buffer[0] == 0xf7 && buffer[1] == 0x00 {
+    if packetver >= 20040906 && buffer[0] == 0xF7 && buffer[1] == 0x00 {
         return Box::new(PacketCzCloseStore::from(buffer, packetver));
     }
     if packetver >= 20040906 && buffer[0] == 0x90 && buffer[1] == 0x01 {
         return Box::new(PacketCzUseSkill::from(buffer, packetver));
     }
-    if packetver >= 20040906 && buffer[0] == 0xa7 && buffer[1] == 0x00 {
+    if packetver >= 20040906 && buffer[0] == 0xA7 && buffer[1] == 0x00 {
         return Box::new(PacketCzUseSkillToGround::from(buffer, packetver));
     }
-    if packetver >= 20040906 && buffer[0] == 0x8c && buffer[1] == 0x00 {
+    if packetver >= 20040906 && buffer[0] == 0x8C && buffer[1] == 0x00 {
         return Box::new(PacketCzUseSkillToGroundWithTalkBox::from(buffer, packetver));
     }
-    if packetver >= 20040906 && buffer[0] == 0xa2 && buffer[1] == 0x00 {
+    if packetver >= 20040906 && buffer[0] == 0xA2 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqNameByGid::from(buffer, packetver));
     }
-    if packetver >= 20040906 && buffer[0] == 0xf5 && buffer[1] == 0x00 {
+    if packetver >= 20040906 && buffer[0] == 0xF5 && buffer[1] == 0x00 {
         return Box::new(PacketCzEnter::from(buffer, packetver));
     }
-    if packetver >= 20040726 && buffer[0] == 0xf7 && buffer[1] == 0x00 {
+    if packetver >= 20040726 && buffer[0] == 0xF7 && buffer[1] == 0x00 {
         return Box::new(PacketCzRequestTime::from(buffer, packetver));
     }
-    if packetver >= 20040726 && buffer[0] == 0x9b && buffer[1] == 0x00 {
+    if packetver >= 20040726 && buffer[0] == 0x9B && buffer[1] == 0x00 {
         return Box::new(PacketCzRequestMove::from(buffer, packetver));
     }
     if packetver >= 20040726 && buffer[0] == 0x93 && buffer[1] == 0x01 {
@@ -367,7 +367,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20040726 && buffer[0] == 0x89 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqName::from(buffer, packetver));
     }
-    if packetver >= 20040726 && buffer[0] == 0x9f && buffer[1] == 0x00 {
+    if packetver >= 20040726 && buffer[0] == 0x9F && buffer[1] == 0x00 {
         return Box::new(PacketCzChangeDirection::from(buffer, packetver));
     }
     if packetver >= 20040726 && buffer[0] == 0x94 && buffer[1] == 0x00 {
@@ -376,10 +376,10 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20040726 && buffer[0] == 0x72 && buffer[1] == 0x00 {
         return Box::new(PacketCzItemThrow::from(buffer, packetver));
     }
-    if packetver >= 20040726 && buffer[0] == 0xf5 && buffer[1] == 0x00 {
+    if packetver >= 20040726 && buffer[0] == 0xF5 && buffer[1] == 0x00 {
         return Box::new(PacketCzUseItem::from(buffer, packetver));
     }
-    if packetver >= 20040726 && buffer[0] == 0xf3 && buffer[1] == 0x00 {
+    if packetver >= 20040726 && buffer[0] == 0xF3 && buffer[1] == 0x00 {
         return Box::new(PacketCzPlayerChat::from(buffer, packetver));
     }
     if packetver >= 20040726 && buffer[0] == 0x90 && buffer[1] == 0x01 {
@@ -394,19 +394,19 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20040726 && buffer[0] == 0x85 && buffer[1] == 0x00 {
         return Box::new(PacketCzUseSkill::from(buffer, packetver));
     }
-    if packetver >= 20040726 && buffer[0] == 0x8c && buffer[1] == 0x00 {
+    if packetver >= 20040726 && buffer[0] == 0x8C && buffer[1] == 0x00 {
         return Box::new(PacketCzUseSkillToGround::from(buffer, packetver));
     }
-    if packetver >= 20040726 && buffer[0] == 0xa2 && buffer[1] == 0x00 {
+    if packetver >= 20040726 && buffer[0] == 0xA2 && buffer[1] == 0x00 {
         return Box::new(PacketCzUseSkillToGroundWithTalkBox::from(buffer, packetver));
     }
-    if packetver >= 20040726 && buffer[0] == 0xa7 && buffer[1] == 0x00 {
+    if packetver >= 20040726 && buffer[0] == 0xA7 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqNameByGid::from(buffer, packetver));
     }
-    if packetver >= 20040726 && buffer[0] == 0x7e && buffer[1] == 0x00 {
+    if packetver >= 20040726 && buffer[0] == 0x7E && buffer[1] == 0x00 {
         return Box::new(PacketCzEnter::from(buffer, packetver));
     }
-    if packetver >= 20040705 && buffer[0] == 0x7e && buffer[1] == 0x00 {
+    if packetver >= 20040705 && buffer[0] == 0x7E && buffer[1] == 0x00 {
         return Box::new(PacketCzRequestTime::from(buffer, packetver));
     }
     if packetver >= 20040705 && buffer[0] == 0x85 && buffer[1] == 0x00 {
@@ -418,25 +418,25 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if packetver >= 20040705 && buffer[0] == 0x94 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqName::from(buffer, packetver));
     }
-    if packetver >= 20040705 && buffer[0] == 0x9b && buffer[1] == 0x00 {
+    if packetver >= 20040705 && buffer[0] == 0x9B && buffer[1] == 0x00 {
         return Box::new(PacketCzChangeDirection::from(buffer, packetver));
     }
-    if packetver >= 20040705 && buffer[0] == 0x9f && buffer[1] == 0x00 {
+    if packetver >= 20040705 && buffer[0] == 0x9F && buffer[1] == 0x00 {
         return Box::new(PacketCzItemPickup::from(buffer, packetver));
     }
-    if packetver >= 20040705 && buffer[0] == 0xa2 && buffer[1] == 0x00 {
+    if packetver >= 20040705 && buffer[0] == 0xA2 && buffer[1] == 0x00 {
         return Box::new(PacketCzItemThrow::from(buffer, packetver));
     }
-    if packetver >= 20040705 && buffer[0] == 0xa7 && buffer[1] == 0x00 {
+    if packetver >= 20040705 && buffer[0] == 0xA7 && buffer[1] == 0x00 {
         return Box::new(PacketCzUseItem::from(buffer, packetver));
     }
-    if packetver >= 20040705 && buffer[0] == 0x8c && buffer[1] == 0x00 {
+    if packetver >= 20040705 && buffer[0] == 0x8C && buffer[1] == 0x00 {
         return Box::new(PacketCzPlayerChat::from(buffer, packetver));
     }
-    if packetver >= 20040705 && buffer[0] == 0xf5 && buffer[1] == 0x00 {
+    if packetver >= 20040705 && buffer[0] == 0xF5 && buffer[1] == 0x00 {
         return Box::new(PacketCzMoveItemFromStoreToBody::from(buffer, packetver));
     }
-    if packetver >= 20040705 && buffer[0] == 0xf3 && buffer[1] == 0x00 {
+    if packetver >= 20040705 && buffer[0] == 0xF3 && buffer[1] == 0x00 {
         return Box::new(PacketCzMoveItemFromBodyToStore::from(buffer, packetver));
     }
     if packetver >= 20040705 && buffer[0] == 0x13 && buffer[1] == 0x01 {
@@ -472,25 +472,25 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x69 && buffer[1] == 0x00 {
         return Box::new(PacketAcAcceptLogin::from(buffer, packetver));
     }
-    if buffer[0] == 0xc4 && buffer[1] == 0x0a {
+    if buffer[0] == 0xC4 && buffer[1] == 0x0A {
         return Box::new(PacketAcAcceptLoginWithTwitter::from(buffer, packetver));
     }
-    if buffer[0] == 0x6a && buffer[1] == 0x00 {
+    if buffer[0] == 0x6A && buffer[1] == 0x00 {
         return Box::new(PacketAcRefuseLogin::from(buffer, packetver));
     }
-    if buffer[0] == 0x6b && buffer[1] == 0x00 {
+    if buffer[0] == 0x6B && buffer[1] == 0x00 {
         return Box::new(PacketHcAcceptEnterNeoUnion::from(buffer, packetver));
     }
-    if buffer[0] == 0x6c && buffer[1] == 0x00 {
+    if buffer[0] == 0x6C && buffer[1] == 0x00 {
         return Box::new(PacketHcRefuseEnter::from(buffer, packetver));
     }
-    if buffer[0] == 0x6d && buffer[1] == 0x00 {
+    if buffer[0] == 0x6D && buffer[1] == 0x00 {
         return Box::new(PacketHcAcceptMakeCharNeoUnion::from(buffer, packetver));
     }
-    if buffer[0] == 0x6e && buffer[1] == 0x00 {
+    if buffer[0] == 0x6E && buffer[1] == 0x00 {
         return Box::new(PacketHcRefuseMakeChar::from(buffer, packetver));
     }
-    if buffer[0] == 0x6f && buffer[1] == 0x00 {
+    if buffer[0] == 0x6F && buffer[1] == 0x00 {
         return Box::new(PacketHcAcceptDeleteChar::from(buffer, packetver));
     }
     if buffer[0] == 0x70 && buffer[1] == 0x00 {
@@ -523,22 +523,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x79 && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyNewEntrySplitWeapon::from(buffer, packetver));
     }
-    if buffer[0] == 0x7a && buffer[1] == 0x00 {
+    if buffer[0] == 0x7A && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyActEntry::from(buffer, packetver));
     }
-    if buffer[0] == 0x7b && buffer[1] == 0x00 {
+    if buffer[0] == 0x7B && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyMoveEntrySplitWeapon::from(buffer, packetver));
     }
-    if buffer[0] == 0x7c && buffer[1] == 0x00 {
+    if buffer[0] == 0x7C && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyStandEntryNpc::from(buffer, packetver));
     }
-    if buffer[0] == 0x7d && buffer[1] == 0x00 {
+    if buffer[0] == 0x7D && buffer[1] == 0x00 {
         return Box::new(PacketCzNotifyActorInit::from(buffer, packetver));
     }
     if buffer[0] == 0x87 && buffer[1] == 0x08 {
         return Box::new(PacketCzRequestTime::from(buffer, packetver));
     }
-    if buffer[0] == 0x7f && buffer[1] == 0x00 {
+    if buffer[0] == 0x7F && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyTime::from(buffer, packetver));
     }
     if buffer[0] == 0x80 && buffer[1] == 0x00 {
@@ -568,28 +568,28 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x88 && buffer[1] == 0x00 {
         return Box::new(PacketZcStopMove::from(buffer, packetver));
     }
-    if buffer[0] == 0xd2 && buffer[1] == 0x08 {
+    if buffer[0] == 0xD2 && buffer[1] == 0x08 {
         return Box::new(PacketZcFastMove::from(buffer, packetver));
     }
     if buffer[0] == 0x85 && buffer[1] == 0x08 {
         return Box::new(PacketCzRequestAct::from(buffer, packetver));
     }
-    if buffer[0] == 0x8a && buffer[1] == 0x00 {
+    if buffer[0] == 0x8A && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyActShortDamage::from(buffer, packetver));
     }
-    if buffer[0] == 0x8b && buffer[1] == 0x00 {
+    if buffer[0] == 0x8B && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyActPosition::from(buffer, packetver));
     }
-    if buffer[0] == 0x8c && buffer[1] == 0x00 {
+    if buffer[0] == 0x8C && buffer[1] == 0x00 {
         return Box::new(PacketCzRequestChat::from(buffer, packetver));
     }
-    if buffer[0] == 0x8d && buffer[1] == 0x00 {
+    if buffer[0] == 0x8D && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyChat::from(buffer, packetver));
     }
-    if buffer[0] == 0x8e && buffer[1] == 0x00 {
+    if buffer[0] == 0x8E && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyPlayerChat::from(buffer, packetver));
     }
-    if buffer[0] == 0x8f && buffer[1] == 0x00 {
+    if buffer[0] == 0x8F && buffer[1] == 0x00 {
         return Box::new(PacketZcServerEntryAck::from(buffer, packetver));
     }
     if buffer[0] == 0x90 && buffer[1] == 0x00 {
@@ -604,7 +604,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x93 && buffer[1] == 0x00 {
         return Box::new(PacketZcNpcAckEnable::from(buffer, packetver));
     }
-    if buffer[0] == 0x6a && buffer[1] == 0x09 {
+    if buffer[0] == 0x6A && buffer[1] == 0x09 {
         return Box::new(PacketCzReqName::from(buffer, packetver));
     }
     if buffer[0] == 0x95 && buffer[1] == 0x00 {
@@ -622,313 +622,313 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x99 && buffer[1] == 0x00 {
         return Box::new(PacketCzBroadcast::from(buffer, packetver));
     }
-    if buffer[0] == 0x9a && buffer[1] == 0x00 {
+    if buffer[0] == 0x9A && buffer[1] == 0x00 {
         return Box::new(PacketZcBroadcast::from(buffer, packetver));
     }
     if buffer[0] == 0x90 && buffer[1] == 0x08 {
         return Box::new(PacketCzChangeDirection::from(buffer, packetver));
     }
-    if buffer[0] == 0x9c && buffer[1] == 0x00 {
+    if buffer[0] == 0x9C && buffer[1] == 0x00 {
         return Box::new(PacketZcChangeDirection::from(buffer, packetver));
     }
-    if buffer[0] == 0x9d && buffer[1] == 0x00 {
+    if buffer[0] == 0x9D && buffer[1] == 0x00 {
         return Box::new(PacketZcItemEntry::from(buffer, packetver));
     }
-    if buffer[0] == 0x9e && buffer[1] == 0x00 {
+    if buffer[0] == 0x9E && buffer[1] == 0x00 {
         return Box::new(PacketZcItemFallEntry::from(buffer, packetver));
     }
     if buffer[0] == 0x65 && buffer[1] == 0x08 {
         return Box::new(PacketCzItemPickup::from(buffer, packetver));
     }
-    if buffer[0] == 0xa0 && buffer[1] == 0x00 {
+    if buffer[0] == 0xA0 && buffer[1] == 0x00 {
         return Box::new(PacketZcItemPickupAckNoExpire::from(buffer, packetver));
     }
-    if buffer[0] == 0xa1 && buffer[1] == 0x00 {
+    if buffer[0] == 0xA1 && buffer[1] == 0x00 {
         return Box::new(PacketZcItemDisappear::from(buffer, packetver));
     }
-    if buffer[0] == 0xc4 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC4 && buffer[1] == 0x02 {
         return Box::new(PacketCzItemThrow::from(buffer, packetver));
     }
-    if buffer[0] == 0xa3 && buffer[1] == 0x00 {
+    if buffer[0] == 0xA3 && buffer[1] == 0x00 {
         return Box::new(PacketZcNormalItemListNoCards::from(buffer, packetver));
     }
-    if buffer[0] == 0xa4 && buffer[1] == 0x00 {
+    if buffer[0] == 0xA4 && buffer[1] == 0x00 {
         return Box::new(PacketZcEquipmentItemListNoExpire::from(buffer, packetver));
     }
-    if buffer[0] == 0xa5 && buffer[1] == 0x00 {
+    if buffer[0] == 0xA5 && buffer[1] == 0x00 {
         return Box::new(PacketZcStoreNormalItemListNoCards::from(buffer, packetver));
     }
-    if buffer[0] == 0xa6 && buffer[1] == 0x00 {
+    if buffer[0] == 0xA6 && buffer[1] == 0x00 {
         return Box::new(PacketZcStoreEquipmentItemListNoExpire::from(buffer, packetver));
     }
     if buffer[0] == 0x39 && buffer[1] == 0x04 {
         return Box::new(PacketCzUseItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xa8 && buffer[1] == 0x00 {
+    if buffer[0] == 0xA8 && buffer[1] == 0x00 {
         return Box::new(PacketZcUseItemAckNoAid::from(buffer, packetver));
     }
-    if buffer[0] == 0xa9 && buffer[1] == 0x00 {
+    if buffer[0] == 0xA9 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqWearEquip::from(buffer, packetver));
     }
-    if buffer[0] == 0xaa && buffer[1] == 0x00 {
+    if buffer[0] == 0xAA && buffer[1] == 0x00 {
         return Box::new(PacketZcReqWearEquipAckLegacy::from(buffer, packetver));
     }
-    if buffer[0] == 0xd0 && buffer[1] == 0x08 {
+    if buffer[0] == 0xD0 && buffer[1] == 0x08 {
         return Box::new(PacketZcReqWearEquipAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xab && buffer[1] == 0x00 {
+    if buffer[0] == 0xAB && buffer[1] == 0x00 {
         return Box::new(PacketCzReqTakeoffEquip::from(buffer, packetver));
     }
-    if buffer[0] == 0xac && buffer[1] == 0x00 {
+    if buffer[0] == 0xAC && buffer[1] == 0x00 {
         return Box::new(PacketZcReqTakeoffEquipAckLegacy::from(buffer, packetver));
     }
-    if buffer[0] == 0xd1 && buffer[1] == 0x08 {
+    if buffer[0] == 0xD1 && buffer[1] == 0x08 {
         return Box::new(PacketZcReqTakeoffEquipAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xaf && buffer[1] == 0x00 {
+    if buffer[0] == 0xAF && buffer[1] == 0x00 {
         return Box::new(PacketZcItemThrowAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xb0 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB0 && buffer[1] == 0x00 {
         return Box::new(PacketZcParChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xb1 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB1 && buffer[1] == 0x00 {
         return Box::new(PacketZcLongParChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xb2 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB2 && buffer[1] == 0x00 {
         return Box::new(PacketCzRestart::from(buffer, packetver));
     }
-    if buffer[0] == 0xb3 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB3 && buffer[1] == 0x00 {
         return Box::new(PacketZcRestartAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xb4 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB4 && buffer[1] == 0x00 {
         return Box::new(PacketZcSayDialog::from(buffer, packetver));
     }
-    if buffer[0] == 0xb5 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB5 && buffer[1] == 0x00 {
         return Box::new(PacketZcWaitDialog::from(buffer, packetver));
     }
-    if buffer[0] == 0xb6 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB6 && buffer[1] == 0x00 {
         return Box::new(PacketZcCloseDialog::from(buffer, packetver));
     }
-    if buffer[0] == 0xb7 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB7 && buffer[1] == 0x00 {
         return Box::new(PacketZcMenuList::from(buffer, packetver));
     }
-    if buffer[0] == 0xb8 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB8 && buffer[1] == 0x00 {
         return Box::new(PacketCzChooseMenu::from(buffer, packetver));
     }
-    if buffer[0] == 0xb9 && buffer[1] == 0x00 {
+    if buffer[0] == 0xB9 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqNextScript::from(buffer, packetver));
     }
-    if buffer[0] == 0xba && buffer[1] == 0x00 {
+    if buffer[0] == 0xBA && buffer[1] == 0x00 {
         return Box::new(PacketCzReqStatus::from(buffer, packetver));
     }
-    if buffer[0] == 0xbb && buffer[1] == 0x00 {
+    if buffer[0] == 0xBB && buffer[1] == 0x00 {
         return Box::new(PacketCzStatusChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xbc && buffer[1] == 0x00 {
+    if buffer[0] == 0xBC && buffer[1] == 0x00 {
         return Box::new(PacketZcStatusChangeAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xbd && buffer[1] == 0x00 {
+    if buffer[0] == 0xBD && buffer[1] == 0x00 {
         return Box::new(PacketZcStatus::from(buffer, packetver));
     }
-    if buffer[0] == 0xbe && buffer[1] == 0x00 {
+    if buffer[0] == 0xBE && buffer[1] == 0x00 {
         return Box::new(PacketZcStatusChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xbf && buffer[1] == 0x00 {
+    if buffer[0] == 0xBF && buffer[1] == 0x00 {
         return Box::new(PacketCzReqEmotion::from(buffer, packetver));
     }
-    if buffer[0] == 0xc0 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC0 && buffer[1] == 0x00 {
         return Box::new(PacketZcEmotion::from(buffer, packetver));
     }
-    if buffer[0] == 0xc1 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC1 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqUserCount::from(buffer, packetver));
     }
-    if buffer[0] == 0xc2 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC2 && buffer[1] == 0x00 {
         return Box::new(PacketZcUserCount::from(buffer, packetver));
     }
-    if buffer[0] == 0xc3 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC3 && buffer[1] == 0x00 {
         return Box::new(PacketZcSpriteChangeByteValue::from(buffer, packetver));
     }
-    if buffer[0] == 0xc4 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC4 && buffer[1] == 0x00 {
         return Box::new(PacketZcSelectDealType::from(buffer, packetver));
     }
-    if buffer[0] == 0xc5 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC5 && buffer[1] == 0x00 {
         return Box::new(PacketCzAckSelectDealType::from(buffer, packetver));
     }
-    if buffer[0] == 0xc6 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC6 && buffer[1] == 0x00 {
         return Box::new(PacketZcPcPurchaseItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xc7 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC7 && buffer[1] == 0x00 {
         return Box::new(PacketZcPcSellItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xc8 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC8 && buffer[1] == 0x00 {
         return Box::new(PacketCzPcPurchaseItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xc9 && buffer[1] == 0x00 {
+    if buffer[0] == 0xC9 && buffer[1] == 0x00 {
         return Box::new(PacketCzPcSellItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xca && buffer[1] == 0x00 {
+    if buffer[0] == 0xCA && buffer[1] == 0x00 {
         return Box::new(PacketZcPcPurchaseResult::from(buffer, packetver));
     }
-    if buffer[0] == 0xcb && buffer[1] == 0x00 {
+    if buffer[0] == 0xCB && buffer[1] == 0x00 {
         return Box::new(PacketZcPcSellResult::from(buffer, packetver));
     }
-    if buffer[0] == 0xcc && buffer[1] == 0x00 {
+    if buffer[0] == 0xCC && buffer[1] == 0x00 {
         return Box::new(PacketCzDisconnectCharacter::from(buffer, packetver));
     }
-    if buffer[0] == 0xcd && buffer[1] == 0x00 {
+    if buffer[0] == 0xCD && buffer[1] == 0x00 {
         return Box::new(PacketZcAckDisconnectCharacter::from(buffer, packetver));
     }
-    if buffer[0] == 0xce && buffer[1] == 0x00 {
+    if buffer[0] == 0xCE && buffer[1] == 0x00 {
         return Box::new(PacketCzDisconnectAllCharacter::from(buffer, packetver));
     }
-    if buffer[0] == 0xcf && buffer[1] == 0x00 {
+    if buffer[0] == 0xCF && buffer[1] == 0x00 {
         return Box::new(PacketCzSettingWhisperPc::from(buffer, packetver));
     }
-    if buffer[0] == 0xd0 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD0 && buffer[1] == 0x00 {
         return Box::new(PacketCzSettingWhisperState::from(buffer, packetver));
     }
-    if buffer[0] == 0xd1 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD1 && buffer[1] == 0x00 {
         return Box::new(PacketZcSettingWhisperPc::from(buffer, packetver));
     }
-    if buffer[0] == 0xd2 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD2 && buffer[1] == 0x00 {
         return Box::new(PacketZcSettingWhisperState::from(buffer, packetver));
     }
-    if buffer[0] == 0xd3 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD3 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqWhisperList::from(buffer, packetver));
     }
-    if buffer[0] == 0xd4 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD4 && buffer[1] == 0x00 {
         return Box::new(PacketZcWhisperList::from(buffer, packetver));
     }
-    if buffer[0] == 0xd5 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD5 && buffer[1] == 0x00 {
         return Box::new(PacketCzCreateChatRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xd6 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD6 && buffer[1] == 0x00 {
         return Box::new(PacketZcAckCreateChatRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xd7 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD7 && buffer[1] == 0x00 {
         return Box::new(PacketZcRoomNewEntry::from(buffer, packetver));
     }
-    if buffer[0] == 0xd8 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD8 && buffer[1] == 0x00 {
         return Box::new(PacketZcDestroyRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xd9 && buffer[1] == 0x00 {
+    if buffer[0] == 0xD9 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqEnterRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xda && buffer[1] == 0x00 {
+    if buffer[0] == 0xDA && buffer[1] == 0x00 {
         return Box::new(PacketZcRefuseEnterRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xdb && buffer[1] == 0x00 {
+    if buffer[0] == 0xDB && buffer[1] == 0x00 {
         return Box::new(PacketZcEnterRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xdc && buffer[1] == 0x00 {
+    if buffer[0] == 0xDC && buffer[1] == 0x00 {
         return Box::new(PacketZcMemberNewEntry::from(buffer, packetver));
     }
-    if buffer[0] == 0xdd && buffer[1] == 0x00 {
+    if buffer[0] == 0xDD && buffer[1] == 0x00 {
         return Box::new(PacketZcMemberExit::from(buffer, packetver));
     }
-    if buffer[0] == 0xde && buffer[1] == 0x00 {
+    if buffer[0] == 0xDE && buffer[1] == 0x00 {
         return Box::new(PacketCzChangeChatRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xdf && buffer[1] == 0x00 {
+    if buffer[0] == 0xDF && buffer[1] == 0x00 {
         return Box::new(PacketZcChangeChatRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xe0 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE0 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqRoleChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xe1 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE1 && buffer[1] == 0x00 {
         return Box::new(PacketZcRoleChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xe2 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE2 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqExpelMember::from(buffer, packetver));
     }
-    if buffer[0] == 0xe3 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE3 && buffer[1] == 0x00 {
         return Box::new(PacketCzExitRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xe4 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE4 && buffer[1] == 0x00 {
         return Box::new(PacketCzReqExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xe5 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE5 && buffer[1] == 0x00 {
         return Box::new(PacketZcReqExchangeItemNoLevel::from(buffer, packetver));
     }
-    if buffer[0] == 0xe6 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE6 && buffer[1] == 0x00 {
         return Box::new(PacketCzAckExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xe7 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE7 && buffer[1] == 0x00 {
         return Box::new(PacketZcAckExchangeItemNoLevel::from(buffer, packetver));
     }
-    if buffer[0] == 0xe8 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE8 && buffer[1] == 0x00 {
         return Box::new(PacketCzAddExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xe9 && buffer[1] == 0x00 {
+    if buffer[0] == 0xE9 && buffer[1] == 0x00 {
         return Box::new(PacketZcAddExchangeItemNoType::from(buffer, packetver));
     }
-    if buffer[0] == 0xea && buffer[1] == 0x00 {
+    if buffer[0] == 0xEA && buffer[1] == 0x00 {
         return Box::new(PacketZcAckAddExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xeb && buffer[1] == 0x00 {
+    if buffer[0] == 0xEB && buffer[1] == 0x00 {
         return Box::new(PacketCzConcludeExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xec && buffer[1] == 0x00 {
+    if buffer[0] == 0xEC && buffer[1] == 0x00 {
         return Box::new(PacketZcConcludeExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xed && buffer[1] == 0x00 {
+    if buffer[0] == 0xED && buffer[1] == 0x00 {
         return Box::new(PacketCzCancelExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xee && buffer[1] == 0x00 {
+    if buffer[0] == 0xEE && buffer[1] == 0x00 {
         return Box::new(PacketZcCancelExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xef && buffer[1] == 0x00 {
+    if buffer[0] == 0xEF && buffer[1] == 0x00 {
         return Box::new(PacketCzExecExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xf0 && buffer[1] == 0x00 {
+    if buffer[0] == 0xF0 && buffer[1] == 0x00 {
         return Box::new(PacketZcExecExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xf1 && buffer[1] == 0x00 {
+    if buffer[0] == 0xF1 && buffer[1] == 0x00 {
         return Box::new(PacketZcExchangeItemUndo::from(buffer, packetver));
     }
-    if buffer[0] == 0xf2 && buffer[1] == 0x00 {
+    if buffer[0] == 0xF2 && buffer[1] == 0x00 {
         return Box::new(PacketZcNotifyStoreItemCountInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xf3 && buffer[1] == 0x00 {
+    if buffer[0] == 0xF3 && buffer[1] == 0x00 {
         return Box::new(PacketCzPlayerChat::from(buffer, packetver));
     }
-    if buffer[0] == 0xf4 && buffer[1] == 0x00 {
+    if buffer[0] == 0xF4 && buffer[1] == 0x00 {
         return Box::new(PacketZcAddItemToStoreNoType::from(buffer, packetver));
     }
     if buffer[0] == 0x63 && buffer[1] == 0x09 {
         return Box::new(PacketCzMoveItemFromStoreToBody::from(buffer, packetver));
     }
-    if buffer[0] == 0x3b && buffer[1] == 0x09 {
+    if buffer[0] == 0x3B && buffer[1] == 0x09 {
         return Box::new(PacketCzMoveItemFromBodyToStore::from(buffer, packetver));
     }
-    if buffer[0] == 0xf6 && buffer[1] == 0x00 {
+    if buffer[0] == 0xF6 && buffer[1] == 0x00 {
         return Box::new(PacketZcDeleteItemFromStore::from(buffer, packetver));
     }
     if buffer[0] == 0x93 && buffer[1] == 0x01 {
         return Box::new(PacketCzCloseStore::from(buffer, packetver));
     }
-    if buffer[0] == 0xf8 && buffer[1] == 0x00 {
+    if buffer[0] == 0xF8 && buffer[1] == 0x00 {
         return Box::new(PacketZcCloseStore::from(buffer, packetver));
     }
-    if buffer[0] == 0xf9 && buffer[1] == 0x00 {
+    if buffer[0] == 0xF9 && buffer[1] == 0x00 {
         return Box::new(PacketCzMakeGroupNoRules::from(buffer, packetver));
     }
-    if buffer[0] == 0xfa && buffer[1] == 0x00 {
+    if buffer[0] == 0xFA && buffer[1] == 0x00 {
         return Box::new(PacketZcAckMakeGroup::from(buffer, packetver));
     }
-    if buffer[0] == 0xfb && buffer[1] == 0x00 {
+    if buffer[0] == 0xFB && buffer[1] == 0x00 {
         return Box::new(PacketZcGroupList::from(buffer, packetver));
     }
-    if buffer[0] == 0xfc && buffer[1] == 0x00 {
+    if buffer[0] == 0xFC && buffer[1] == 0x00 {
         return Box::new(PacketCzReqJoinGroup::from(buffer, packetver));
     }
-    if buffer[0] == 0xfd && buffer[1] == 0x00 {
+    if buffer[0] == 0xFD && buffer[1] == 0x00 {
         return Box::new(PacketZcAckReqJoinGroup::from(buffer, packetver));
     }
-    if buffer[0] == 0xfe && buffer[1] == 0x00 {
+    if buffer[0] == 0xFE && buffer[1] == 0x00 {
         return Box::new(PacketZcReqJoinGroup::from(buffer, packetver));
     }
-    if buffer[0] == 0xff && buffer[1] == 0x00 {
+    if buffer[0] == 0xFF && buffer[1] == 0x00 {
         return Box::new(PacketCzJoinGroup::from(buffer, packetver));
     }
     if buffer[0] == 0x00 && buffer[1] == 0x01 {
@@ -961,22 +961,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x09 && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyChatParty::from(buffer, packetver));
     }
-    if buffer[0] == 0x0a && buffer[1] == 0x01 {
+    if buffer[0] == 0x0A && buffer[1] == 0x01 {
         return Box::new(PacketZcMvpGettingItem::from(buffer, packetver));
     }
-    if buffer[0] == 0x0b && buffer[1] == 0x01 {
+    if buffer[0] == 0x0B && buffer[1] == 0x01 {
         return Box::new(PacketZcMvpGettingSpecialExp::from(buffer, packetver));
     }
-    if buffer[0] == 0x0c && buffer[1] == 0x01 {
+    if buffer[0] == 0x0C && buffer[1] == 0x01 {
         return Box::new(PacketZcMvp::from(buffer, packetver));
     }
-    if buffer[0] == 0x0d && buffer[1] == 0x01 {
+    if buffer[0] == 0x0D && buffer[1] == 0x01 {
         return Box::new(PacketZcThrowMvpItem::from(buffer, packetver));
     }
-    if buffer[0] == 0x0e && buffer[1] == 0x01 {
+    if buffer[0] == 0x0E && buffer[1] == 0x01 {
         return Box::new(PacketZcSkillInfoUpdate::from(buffer, packetver));
     }
-    if buffer[0] == 0x0f && buffer[1] == 0x01 {
+    if buffer[0] == 0x0F && buffer[1] == 0x01 {
         return Box::new(PacketZcSkillInfoList::from(buffer, packetver));
     }
     if buffer[0] == 0x10 && buffer[1] == 0x01 {
@@ -1009,22 +1009,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x19 && buffer[1] == 0x01 {
         return Box::new(PacketZcStateChangeShortEffect::from(buffer, packetver));
     }
-    if buffer[0] == 0x1a && buffer[1] == 0x01 {
+    if buffer[0] == 0x1A && buffer[1] == 0x01 {
         return Box::new(PacketZcUseSkill::from(buffer, packetver));
     }
-    if buffer[0] == 0x1b && buffer[1] == 0x01 {
+    if buffer[0] == 0x1B && buffer[1] == 0x01 {
         return Box::new(PacketCzSelectWarpPoint::from(buffer, packetver));
     }
-    if buffer[0] == 0x1c && buffer[1] == 0x01 {
+    if buffer[0] == 0x1C && buffer[1] == 0x01 {
         return Box::new(PacketZcWarpList::from(buffer, packetver));
     }
-    if buffer[0] == 0x1d && buffer[1] == 0x01 {
+    if buffer[0] == 0x1D && buffer[1] == 0x01 {
         return Box::new(PacketCzRememberWarpPoint::from(buffer, packetver));
     }
-    if buffer[0] == 0x1e && buffer[1] == 0x01 {
+    if buffer[0] == 0x1E && buffer[1] == 0x01 {
         return Box::new(PacketZcAckRememberWarpPoint::from(buffer, packetver));
     }
-    if buffer[0] == 0x1f && buffer[1] == 0x01 {
+    if buffer[0] == 0x1F && buffer[1] == 0x01 {
         return Box::new(PacketZcSkillEntry::from(buffer, packetver));
     }
     if buffer[0] == 0x20 && buffer[1] == 0x01 {
@@ -1057,25 +1057,25 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x29 && buffer[1] == 0x01 {
         return Box::new(PacketCzMoveItemFromCartToStore::from(buffer, packetver));
     }
-    if buffer[0] == 0x2a && buffer[1] == 0x01 {
+    if buffer[0] == 0x2A && buffer[1] == 0x01 {
         return Box::new(PacketCzReqCartOff::from(buffer, packetver));
     }
-    if buffer[0] == 0x2b && buffer[1] == 0x01 {
+    if buffer[0] == 0x2B && buffer[1] == 0x01 {
         return Box::new(PacketZcCartOff::from(buffer, packetver));
     }
-    if buffer[0] == 0x2c && buffer[1] == 0x01 {
+    if buffer[0] == 0x2C && buffer[1] == 0x01 {
         return Box::new(PacketZcAckAddItemToCart::from(buffer, packetver));
     }
-    if buffer[0] == 0x2d && buffer[1] == 0x01 {
+    if buffer[0] == 0x2D && buffer[1] == 0x01 {
         return Box::new(PacketZcOpenStore::from(buffer, packetver));
     }
-    if buffer[0] == 0x28 && buffer[1] == 0x0a {
+    if buffer[0] == 0x28 && buffer[1] == 0x0A {
         return Box::new(PacketZcAckOpenStore::from(buffer, packetver));
     }
-    if buffer[0] == 0x2e && buffer[1] == 0x01 {
+    if buffer[0] == 0x2E && buffer[1] == 0x01 {
         return Box::new(PacketCzReqCloseStore::from(buffer, packetver));
     }
-    if buffer[0] == 0x2f && buffer[1] == 0x01 {
+    if buffer[0] == 0x2F && buffer[1] == 0x01 {
         return Box::new(PacketCzReqOpenStoreNoResult::from(buffer, packetver));
     }
     if buffer[0] == 0x30 && buffer[1] == 0x01 {
@@ -1108,22 +1108,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x39 && buffer[1] == 0x01 {
         return Box::new(PacketZcAttackFailureForDistance::from(buffer, packetver));
     }
-    if buffer[0] == 0x3a && buffer[1] == 0x01 {
+    if buffer[0] == 0x3A && buffer[1] == 0x01 {
         return Box::new(PacketZcAttackRange::from(buffer, packetver));
     }
-    if buffer[0] == 0x3b && buffer[1] == 0x01 {
+    if buffer[0] == 0x3B && buffer[1] == 0x01 {
         return Box::new(PacketZcActionFailure::from(buffer, packetver));
     }
-    if buffer[0] == 0x3c && buffer[1] == 0x01 {
+    if buffer[0] == 0x3C && buffer[1] == 0x01 {
         return Box::new(PacketZcEquipArrow::from(buffer, packetver));
     }
-    if buffer[0] == 0x3d && buffer[1] == 0x01 {
+    if buffer[0] == 0x3D && buffer[1] == 0x01 {
         return Box::new(PacketZcRecovery::from(buffer, packetver));
     }
-    if buffer[0] == 0x3e && buffer[1] == 0x01 {
+    if buffer[0] == 0x3E && buffer[1] == 0x01 {
         return Box::new(PacketZcUseSkillAckNoDisposable::from(buffer, packetver));
     }
-    if buffer[0] == 0x3f && buffer[1] == 0x01 {
+    if buffer[0] == 0x3F && buffer[1] == 0x01 {
         return Box::new(PacketCzItemCreate::from(buffer, packetver));
     }
     if buffer[0] == 0x40 && buffer[1] == 0x01 {
@@ -1156,22 +1156,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x49 && buffer[1] == 0x01 {
         return Box::new(PacketCzReqGiveMannerPoint::from(buffer, packetver));
     }
-    if buffer[0] == 0x4a && buffer[1] == 0x01 {
+    if buffer[0] == 0x4A && buffer[1] == 0x01 {
         return Box::new(PacketZcAckGiveMannerPoint::from(buffer, packetver));
     }
-    if buffer[0] == 0x4b && buffer[1] == 0x01 {
+    if buffer[0] == 0x4B && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyMannerPointGiven::from(buffer, packetver));
     }
-    if buffer[0] == 0x4c && buffer[1] == 0x01 {
+    if buffer[0] == 0x4C && buffer[1] == 0x01 {
         return Box::new(PacketZcMyGuildBasicInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0x4d && buffer[1] == 0x01 {
+    if buffer[0] == 0x4D && buffer[1] == 0x01 {
         return Box::new(PacketCzReqGuildMenuInterface::from(buffer, packetver));
     }
-    if buffer[0] == 0x4e && buffer[1] == 0x01 {
+    if buffer[0] == 0x4E && buffer[1] == 0x01 {
         return Box::new(PacketZcAckGuildMenuInterface::from(buffer, packetver));
     }
-    if buffer[0] == 0x4f && buffer[1] == 0x01 {
+    if buffer[0] == 0x4F && buffer[1] == 0x01 {
         return Box::new(PacketCzReqGuildMenu::from(buffer, packetver));
     }
     if buffer[0] == 0x50 && buffer[1] == 0x01 {
@@ -1204,22 +1204,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x59 && buffer[1] == 0x01 {
         return Box::new(PacketCzReqLeaveGuild::from(buffer, packetver));
     }
-    if buffer[0] == 0x5a && buffer[1] == 0x01 {
+    if buffer[0] == 0x5A && buffer[1] == 0x01 {
         return Box::new(PacketZcAckLeaveGuild::from(buffer, packetver));
     }
-    if buffer[0] == 0x5b && buffer[1] == 0x01 {
+    if buffer[0] == 0x5B && buffer[1] == 0x01 {
         return Box::new(PacketCzReqBanGuild::from(buffer, packetver));
     }
-    if buffer[0] == 0x5c && buffer[1] == 0x01 {
+    if buffer[0] == 0x5C && buffer[1] == 0x01 {
         return Box::new(PacketZcAckBanGuild::from(buffer, packetver));
     }
-    if buffer[0] == 0x5d && buffer[1] == 0x01 {
+    if buffer[0] == 0x5D && buffer[1] == 0x01 {
         return Box::new(PacketCzReqDisorganizeGuild::from(buffer, packetver));
     }
-    if buffer[0] == 0x5e && buffer[1] == 0x01 {
+    if buffer[0] == 0x5E && buffer[1] == 0x01 {
         return Box::new(PacketZcAckDisorganizeGuildResult::from(buffer, packetver));
     }
-    if buffer[0] == 0x5f && buffer[1] == 0x01 {
+    if buffer[0] == 0x5F && buffer[1] == 0x01 {
         return Box::new(PacketZcAckDisorganizeGuild::from(buffer, packetver));
     }
     if buffer[0] == 0x60 && buffer[1] == 0x01 {
@@ -1252,22 +1252,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x69 && buffer[1] == 0x01 {
         return Box::new(PacketZcAckReqJoinGuild::from(buffer, packetver));
     }
-    if buffer[0] == 0x6a && buffer[1] == 0x01 {
+    if buffer[0] == 0x6A && buffer[1] == 0x01 {
         return Box::new(PacketZcReqJoinGuild::from(buffer, packetver));
     }
-    if buffer[0] == 0x6b && buffer[1] == 0x01 {
+    if buffer[0] == 0x6B && buffer[1] == 0x01 {
         return Box::new(PacketCzJoinGuild::from(buffer, packetver));
     }
-    if buffer[0] == 0x6c && buffer[1] == 0x01 {
+    if buffer[0] == 0x6C && buffer[1] == 0x01 {
         return Box::new(PacketZcUpdateGdid::from(buffer, packetver));
     }
-    if buffer[0] == 0x6d && buffer[1] == 0x01 {
+    if buffer[0] == 0x6D && buffer[1] == 0x01 {
         return Box::new(PacketZcUpdateCharStatStatusOnly::from(buffer, packetver));
     }
-    if buffer[0] == 0x6e && buffer[1] == 0x01 {
+    if buffer[0] == 0x6E && buffer[1] == 0x01 {
         return Box::new(PacketCzGuildNotice::from(buffer, packetver));
     }
-    if buffer[0] == 0x6f && buffer[1] == 0x01 {
+    if buffer[0] == 0x6F && buffer[1] == 0x01 {
         return Box::new(PacketZcGuildNotice::from(buffer, packetver));
     }
     if buffer[0] == 0x70 && buffer[1] == 0x01 {
@@ -1300,22 +1300,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x79 && buffer[1] == 0x01 {
         return Box::new(PacketZcAckItemIdentify::from(buffer, packetver));
     }
-    if buffer[0] == 0x7a && buffer[1] == 0x01 {
+    if buffer[0] == 0x7A && buffer[1] == 0x01 {
         return Box::new(PacketCzReqItemCompositionList::from(buffer, packetver));
     }
-    if buffer[0] == 0x7b && buffer[1] == 0x01 {
+    if buffer[0] == 0x7B && buffer[1] == 0x01 {
         return Box::new(PacketZcItemCompositionList::from(buffer, packetver));
     }
-    if buffer[0] == 0x7c && buffer[1] == 0x01 {
+    if buffer[0] == 0x7C && buffer[1] == 0x01 {
         return Box::new(PacketCzReqItemComposition::from(buffer, packetver));
     }
-    if buffer[0] == 0x7d && buffer[1] == 0x01 {
+    if buffer[0] == 0x7D && buffer[1] == 0x01 {
         return Box::new(PacketZcAckItemComposition::from(buffer, packetver));
     }
-    if buffer[0] == 0x7e && buffer[1] == 0x01 {
+    if buffer[0] == 0x7E && buffer[1] == 0x01 {
         return Box::new(PacketCzGuildChat::from(buffer, packetver));
     }
-    if buffer[0] == 0x7f && buffer[1] == 0x01 {
+    if buffer[0] == 0x7F && buffer[1] == 0x01 {
         return Box::new(PacketZcGuildChat::from(buffer, packetver));
     }
     if buffer[0] == 0x80 && buffer[1] == 0x01 {
@@ -1348,22 +1348,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x89 && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyMapInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0x8a && buffer[1] == 0x01 {
+    if buffer[0] == 0x8A && buffer[1] == 0x01 {
         return Box::new(PacketCzReqDisconnect::from(buffer, packetver));
     }
-    if buffer[0] == 0x8b && buffer[1] == 0x01 {
+    if buffer[0] == 0x8B && buffer[1] == 0x01 {
         return Box::new(PacketZcAckReqDisconnect::from(buffer, packetver));
     }
-    if buffer[0] == 0x8c && buffer[1] == 0x01 {
+    if buffer[0] == 0x8C && buffer[1] == 0x01 {
         return Box::new(PacketZcMonsterInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0x8d && buffer[1] == 0x01 {
+    if buffer[0] == 0x8D && buffer[1] == 0x01 {
         return Box::new(PacketZcMakableItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0x8e && buffer[1] == 0x01 {
+    if buffer[0] == 0x8E && buffer[1] == 0x01 {
         return Box::new(PacketCzReqMakingItem::from(buffer, packetver));
     }
-    if buffer[0] == 0x8f && buffer[1] == 0x01 {
+    if buffer[0] == 0x8F && buffer[1] == 0x01 {
         return Box::new(PacketZcAckReqMakingItem::from(buffer, packetver));
     }
     if buffer[0] == 0x66 && buffer[1] == 0x03 {
@@ -1396,307 +1396,307 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x99 && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyMapProperty::from(buffer, packetver));
     }
-    if buffer[0] == 0x9a && buffer[1] == 0x01 {
+    if buffer[0] == 0x9A && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyRanking::from(buffer, packetver));
     }
-    if buffer[0] == 0x9b && buffer[1] == 0x01 {
+    if buffer[0] == 0x9B && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyEffect::from(buffer, packetver));
     }
-    if buffer[0] == 0x9d && buffer[1] == 0x01 {
+    if buffer[0] == 0x9D && buffer[1] == 0x01 {
         return Box::new(PacketCzChangeEffectState::from(buffer, packetver));
     }
-    if buffer[0] == 0x9e && buffer[1] == 0x01 {
+    if buffer[0] == 0x9E && buffer[1] == 0x01 {
         return Box::new(PacketZcStartCapture::from(buffer, packetver));
     }
-    if buffer[0] == 0x9f && buffer[1] == 0x01 {
+    if buffer[0] == 0x9F && buffer[1] == 0x01 {
         return Box::new(PacketCzTryCaptureMonster::from(buffer, packetver));
     }
-    if buffer[0] == 0xa0 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA0 && buffer[1] == 0x01 {
         return Box::new(PacketZcTryCaptureMonster::from(buffer, packetver));
     }
-    if buffer[0] == 0xa1 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA1 && buffer[1] == 0x01 {
         return Box::new(PacketCzCommandPet::from(buffer, packetver));
     }
-    if buffer[0] == 0xa2 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA2 && buffer[1] == 0x01 {
         return Box::new(PacketZcPropertyPet::from(buffer, packetver));
     }
-    if buffer[0] == 0xa3 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA3 && buffer[1] == 0x01 {
         return Box::new(PacketZcFeedPet::from(buffer, packetver));
     }
-    if buffer[0] == 0xa4 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA4 && buffer[1] == 0x01 {
         return Box::new(PacketZcChangeStatePet::from(buffer, packetver));
     }
-    if buffer[0] == 0xa5 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA5 && buffer[1] == 0x01 {
         return Box::new(PacketCzRenamePet::from(buffer, packetver));
     }
-    if buffer[0] == 0xa6 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA6 && buffer[1] == 0x01 {
         return Box::new(PacketZcPetEggList::from(buffer, packetver));
     }
-    if buffer[0] == 0xa7 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA7 && buffer[1] == 0x01 {
         return Box::new(PacketCzSelectPetEgg::from(buffer, packetver));
     }
-    if buffer[0] == 0xa8 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA8 && buffer[1] == 0x01 {
         return Box::new(PacketCzPetEggInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xa9 && buffer[1] == 0x01 {
+    if buffer[0] == 0xA9 && buffer[1] == 0x01 {
         return Box::new(PacketCzPetAct::from(buffer, packetver));
     }
-    if buffer[0] == 0xaa && buffer[1] == 0x01 {
+    if buffer[0] == 0xAA && buffer[1] == 0x01 {
         return Box::new(PacketZcPetAct::from(buffer, packetver));
     }
-    if buffer[0] == 0xab && buffer[1] == 0x01 {
+    if buffer[0] == 0xAB && buffer[1] == 0x01 {
         return Box::new(PacketZcParChangeUser::from(buffer, packetver));
     }
-    if buffer[0] == 0xac && buffer[1] == 0x01 {
+    if buffer[0] == 0xAC && buffer[1] == 0x01 {
         return Box::new(PacketZcSkillUpdate::from(buffer, packetver));
     }
-    if buffer[0] == 0xad && buffer[1] == 0x01 {
+    if buffer[0] == 0xAD && buffer[1] == 0x01 {
         return Box::new(PacketZcMakingArrowList::from(buffer, packetver));
     }
-    if buffer[0] == 0xae && buffer[1] == 0x01 {
+    if buffer[0] == 0xAE && buffer[1] == 0x01 {
         return Box::new(PacketCzReqMakingArrow::from(buffer, packetver));
     }
-    if buffer[0] == 0xaf && buffer[1] == 0x01 {
+    if buffer[0] == 0xAF && buffer[1] == 0x01 {
         return Box::new(PacketCzReqChangeCart::from(buffer, packetver));
     }
-    if buffer[0] == 0xb0 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB0 && buffer[1] == 0x01 {
         return Box::new(PacketZcNpcSpriteChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xb1 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB1 && buffer[1] == 0x01 {
         return Box::new(PacketZcShowDigit::from(buffer, packetver));
     }
-    if buffer[0] == 0xb2 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB2 && buffer[1] == 0x01 {
         return Box::new(PacketCzReqOpenStore::from(buffer, packetver));
     }
-    if buffer[0] == 0xb3 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB3 && buffer[1] == 0x01 {
         return Box::new(PacketZcShowImage::from(buffer, packetver));
     }
-    if buffer[0] == 0xb4 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB4 && buffer[1] == 0x01 {
         return Box::new(PacketZcChangeGuild::from(buffer, packetver));
     }
-    if buffer[0] == 0xb5 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB5 && buffer[1] == 0x01 {
         return Box::new(PacketHcBillingInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xb6 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB6 && buffer[1] == 0x01 {
         return Box::new(PacketZcGuildInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xb7 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB7 && buffer[1] == 0x01 {
         return Box::new(PacketCzGuildZeny::from(buffer, packetver));
     }
-    if buffer[0] == 0xb8 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB8 && buffer[1] == 0x01 {
         return Box::new(PacketZcGuildZenyAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xb9 && buffer[1] == 0x01 {
+    if buffer[0] == 0xB9 && buffer[1] == 0x01 {
         return Box::new(PacketZcDispel::from(buffer, packetver));
     }
-    if buffer[0] == 0xba && buffer[1] == 0x01 {
+    if buffer[0] == 0xBA && buffer[1] == 0x01 {
         return Box::new(PacketCzRemoveAid::from(buffer, packetver));
     }
-    if buffer[0] == 0xbb && buffer[1] == 0x01 {
+    if buffer[0] == 0xBB && buffer[1] == 0x01 {
         return Box::new(PacketCzShift::from(buffer, packetver));
     }
-    if buffer[0] == 0xbc && buffer[1] == 0x01 {
+    if buffer[0] == 0xBC && buffer[1] == 0x01 {
         return Box::new(PacketCzRecall::from(buffer, packetver));
     }
-    if buffer[0] == 0xbd && buffer[1] == 0x01 {
+    if buffer[0] == 0xBD && buffer[1] == 0x01 {
         return Box::new(PacketCzRecallGid::from(buffer, packetver));
     }
-    if buffer[0] == 0xbe && buffer[1] == 0x01 {
+    if buffer[0] == 0xBE && buffer[1] == 0x01 {
         return Box::new(PacketAcAskPnGameRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xbf && buffer[1] == 0x01 {
+    if buffer[0] == 0xBF && buffer[1] == 0x01 {
         return Box::new(PacketCaReplyPnGameRoom::from(buffer, packetver));
     }
-    if buffer[0] == 0xc0 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC0 && buffer[1] == 0x01 {
         return Box::new(PacketCzReqRemainTime::from(buffer, packetver));
     }
-    if buffer[0] == 0xc1 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC1 && buffer[1] == 0x01 {
         return Box::new(PacketZcReplyRemainTime::from(buffer, packetver));
     }
-    if buffer[0] == 0xc2 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC2 && buffer[1] == 0x01 {
         return Box::new(PacketZcInfoRemainTime::from(buffer, packetver));
     }
-    if buffer[0] == 0xc3 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC3 && buffer[1] == 0x01 {
         return Box::new(PacketZcBroadcastStyled::from(buffer, packetver));
     }
-    if buffer[0] == 0xc4 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC4 && buffer[1] == 0x01 {
         return Box::new(PacketZcAddItemToStore::from(buffer, packetver));
     }
-    if buffer[0] == 0xc5 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC5 && buffer[1] == 0x01 {
         return Box::new(PacketZcAddItemToCart::from(buffer, packetver));
     }
-    if buffer[0] == 0xc6 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC6 && buffer[1] == 0x01 {
         return Box::new(PacketCaReqEncryption::from(buffer, packetver));
     }
-    if buffer[0] == 0xc7 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC7 && buffer[1] == 0x01 {
         return Box::new(PacketAcAckEncryption::from(buffer, packetver));
     }
-    if buffer[0] == 0xc8 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC8 && buffer[1] == 0x01 {
         return Box::new(PacketZcUseItemAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xc9 && buffer[1] == 0x01 {
+    if buffer[0] == 0xC9 && buffer[1] == 0x01 {
         return Box::new(PacketZcSkillEntryWithMsg::from(buffer, packetver));
     }
-    if buffer[0] == 0xca && buffer[1] == 0x01 {
+    if buffer[0] == 0xCA && buffer[1] == 0x01 {
         return Box::new(PacketCzReqMakingHomun::from(buffer, packetver));
     }
-    if buffer[0] == 0xcb && buffer[1] == 0x01 {
+    if buffer[0] == 0xCB && buffer[1] == 0x01 {
         return Box::new(PacketCzMonsterTalk::from(buffer, packetver));
     }
-    if buffer[0] == 0xcc && buffer[1] == 0x01 {
+    if buffer[0] == 0xCC && buffer[1] == 0x01 {
         return Box::new(PacketZcMonsterTalk::from(buffer, packetver));
     }
-    if buffer[0] == 0xcd && buffer[1] == 0x01 {
+    if buffer[0] == 0xCD && buffer[1] == 0x01 {
         return Box::new(PacketZcAutoSpellList::from(buffer, packetver));
     }
-    if buffer[0] == 0xce && buffer[1] == 0x01 {
+    if buffer[0] == 0xCE && buffer[1] == 0x01 {
         return Box::new(PacketCzSelectAutoSpell::from(buffer, packetver));
     }
-    if buffer[0] == 0xcf && buffer[1] == 0x01 {
+    if buffer[0] == 0xCF && buffer[1] == 0x01 {
         return Box::new(PacketZcDevotionList::from(buffer, packetver));
     }
-    if buffer[0] == 0xd0 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD0 && buffer[1] == 0x01 {
         return Box::new(PacketZcSpirits::from(buffer, packetver));
     }
-    if buffer[0] == 0xd1 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD1 && buffer[1] == 0x01 {
         return Box::new(PacketZcBladestop::from(buffer, packetver));
     }
-    if buffer[0] == 0xd2 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD2 && buffer[1] == 0x01 {
         return Box::new(PacketZcComboDelay::from(buffer, packetver));
     }
-    if buffer[0] == 0xd3 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD3 && buffer[1] == 0x01 {
         return Box::new(PacketZcSound::from(buffer, packetver));
     }
-    if buffer[0] == 0xd4 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD4 && buffer[1] == 0x01 {
         return Box::new(PacketZcOpenEditDlgStr::from(buffer, packetver));
     }
-    if buffer[0] == 0xd5 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD5 && buffer[1] == 0x01 {
         return Box::new(PacketCzInputEditDlgStr::from(buffer, packetver));
     }
-    if buffer[0] == 0xd6 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD6 && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyMapTypeProperty::from(buffer, packetver));
     }
-    if buffer[0] == 0xd7 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD7 && buffer[1] == 0x01 {
         return Box::new(PacketZcSpriteChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xd8 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD8 && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyStandEntryShortEffect::from(buffer, packetver));
     }
-    if buffer[0] == 0xd9 && buffer[1] == 0x01 {
+    if buffer[0] == 0xD9 && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyNewEntryShortEffect::from(buffer, packetver));
     }
-    if buffer[0] == 0xda && buffer[1] == 0x01 {
+    if buffer[0] == 0xDA && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyMoveEntryShortEffect::from(buffer, packetver));
     }
-    if buffer[0] == 0xdb && buffer[1] == 0x01 {
+    if buffer[0] == 0xDB && buffer[1] == 0x01 {
         return Box::new(PacketCaReqHash::from(buffer, packetver));
     }
-    if buffer[0] == 0xdc && buffer[1] == 0x01 {
+    if buffer[0] == 0xDC && buffer[1] == 0x01 {
         return Box::new(PacketAcAckHash::from(buffer, packetver));
     }
-    if buffer[0] == 0xdd && buffer[1] == 0x01 {
+    if buffer[0] == 0xDD && buffer[1] == 0x01 {
         return Box::new(PacketCaLoginHashed::from(buffer, packetver));
     }
-    if buffer[0] == 0xde && buffer[1] == 0x01 {
+    if buffer[0] == 0xDE && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifySkill::from(buffer, packetver));
     }
-    if buffer[0] == 0xdf && buffer[1] == 0x01 {
+    if buffer[0] == 0xDF && buffer[1] == 0x01 {
         return Box::new(PacketCzReqAccountName::from(buffer, packetver));
     }
-    if buffer[0] == 0xe0 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE0 && buffer[1] == 0x01 {
         return Box::new(PacketZcAckAccountName::from(buffer, packetver));
     }
-    if buffer[0] == 0xe1 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE1 && buffer[1] == 0x01 {
         return Box::new(PacketZcSpiritsSingle::from(buffer, packetver));
     }
-    if buffer[0] == 0xe2 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE2 && buffer[1] == 0x01 {
         return Box::new(PacketZcReqCouple::from(buffer, packetver));
     }
-    if buffer[0] == 0xe3 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE3 && buffer[1] == 0x01 {
         return Box::new(PacketCzJoinCouple::from(buffer, packetver));
     }
-    if buffer[0] == 0xe4 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE4 && buffer[1] == 0x01 {
         return Box::new(PacketZcStartCouple::from(buffer, packetver));
     }
-    if buffer[0] == 0xe5 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE5 && buffer[1] == 0x01 {
         return Box::new(PacketCzReqJoinCouple::from(buffer, packetver));
     }
-    if buffer[0] == 0xe6 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE6 && buffer[1] == 0x01 {
         return Box::new(PacketZcCoupleName::from(buffer, packetver));
     }
-    if buffer[0] == 0xe7 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE7 && buffer[1] == 0x01 {
         return Box::new(PacketCzDoridori::from(buffer, packetver));
     }
-    if buffer[0] == 0xe8 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE8 && buffer[1] == 0x01 {
         return Box::new(PacketCzMakeGroup::from(buffer, packetver));
     }
-    if buffer[0] == 0xe9 && buffer[1] == 0x01 {
+    if buffer[0] == 0xE9 && buffer[1] == 0x01 {
         return Box::new(PacketZcAddMemberToGroup::from(buffer, packetver));
     }
-    if buffer[0] == 0xea && buffer[1] == 0x01 {
+    if buffer[0] == 0xEA && buffer[1] == 0x01 {
         return Box::new(PacketZcCongratulation::from(buffer, packetver));
     }
-    if buffer[0] == 0xeb && buffer[1] == 0x01 {
+    if buffer[0] == 0xEB && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyPositionToGuildMember::from(buffer, packetver));
     }
-    if buffer[0] == 0xec && buffer[1] == 0x01 {
+    if buffer[0] == 0xEC && buffer[1] == 0x01 {
         return Box::new(PacketZcGuildMemberMapChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xed && buffer[1] == 0x01 {
+    if buffer[0] == 0xED && buffer[1] == 0x01 {
         return Box::new(PacketCzChopokgi::from(buffer, packetver));
     }
-    if buffer[0] == 0xee && buffer[1] == 0x01 {
+    if buffer[0] == 0xEE && buffer[1] == 0x01 {
         return Box::new(PacketZcNormalItemListNoExpire::from(buffer, packetver));
     }
-    if buffer[0] == 0xef && buffer[1] == 0x01 {
+    if buffer[0] == 0xEF && buffer[1] == 0x01 {
         return Box::new(PacketZcCartNormalItemListNoExpire::from(buffer, packetver));
     }
-    if buffer[0] == 0xf0 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF0 && buffer[1] == 0x01 {
         return Box::new(PacketZcStoreNormalItemListNoExpire::from(buffer, packetver));
     }
-    if buffer[0] == 0xf1 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF1 && buffer[1] == 0x01 {
         return Box::new(PacketAcNotifyError::from(buffer, packetver));
     }
-    if buffer[0] == 0xf2 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF2 && buffer[1] == 0x01 {
         return Box::new(PacketZcUpdateCharStat::from(buffer, packetver));
     }
-    if buffer[0] == 0xf3 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF3 && buffer[1] == 0x01 {
         return Box::new(PacketZcNotifyEffectSpecial::from(buffer, packetver));
     }
-    if buffer[0] == 0xf4 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF4 && buffer[1] == 0x01 {
         return Box::new(PacketZcReqExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xf5 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF5 && buffer[1] == 0x01 {
         return Box::new(PacketZcAckExchangeItem::from(buffer, packetver));
     }
-    if buffer[0] == 0xf6 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF6 && buffer[1] == 0x01 {
         return Box::new(PacketZcReqBaby::from(buffer, packetver));
     }
-    if buffer[0] == 0xf7 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF7 && buffer[1] == 0x01 {
         return Box::new(PacketCzJoinBaby::from(buffer, packetver));
     }
-    if buffer[0] == 0xf8 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF8 && buffer[1] == 0x01 {
         return Box::new(PacketZcStartBaby::from(buffer, packetver));
     }
-    if buffer[0] == 0xf9 && buffer[1] == 0x01 {
+    if buffer[0] == 0xF9 && buffer[1] == 0x01 {
         return Box::new(PacketCzReqJoinBaby::from(buffer, packetver));
     }
-    if buffer[0] == 0xfa && buffer[1] == 0x01 {
+    if buffer[0] == 0xFA && buffer[1] == 0x01 {
         return Box::new(PacketCaLoginHashedClientInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xfb && buffer[1] == 0x01 {
+    if buffer[0] == 0xFB && buffer[1] == 0x01 {
         return Box::new(PacketChDeleteCharLongKey::from(buffer, packetver));
     }
-    if buffer[0] == 0xfc && buffer[1] == 0x01 {
+    if buffer[0] == 0xFC && buffer[1] == 0x01 {
         return Box::new(PacketZcRepairItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xfd && buffer[1] == 0x01 {
+    if buffer[0] == 0xFD && buffer[1] == 0x01 {
         return Box::new(PacketCzReqItemRepair::from(buffer, packetver));
     }
-    if buffer[0] == 0xfe && buffer[1] == 0x01 {
+    if buffer[0] == 0xFE && buffer[1] == 0x01 {
         return Box::new(PacketZcAckItemRepair::from(buffer, packetver));
     }
-    if buffer[0] == 0xff && buffer[1] == 0x01 {
+    if buffer[0] == 0xFF && buffer[1] == 0x01 {
         return Box::new(PacketZcHighJump::from(buffer, packetver));
     }
     if buffer[0] == 0x00 && buffer[1] == 0x02 {
@@ -1729,22 +1729,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x09 && buffer[1] == 0x02 {
         return Box::new(PacketZcAddFriendsList::from(buffer, packetver));
     }
-    if buffer[0] == 0x0a && buffer[1] == 0x02 {
+    if buffer[0] == 0x0A && buffer[1] == 0x02 {
         return Box::new(PacketZcDeleteFriends::from(buffer, packetver));
     }
-    if buffer[0] == 0x0b && buffer[1] == 0x02 {
+    if buffer[0] == 0x0B && buffer[1] == 0x02 {
         return Box::new(PacketAcRefuseLoginIntCodeNewer::from(buffer, packetver));
     }
-    if buffer[0] == 0x0c && buffer[1] == 0x02 {
+    if buffer[0] == 0x0C && buffer[1] == 0x02 {
         return Box::new(PacketCzExeHashCheck::from(buffer, packetver));
     }
-    if buffer[0] == 0x0d && buffer[1] == 0x02 {
+    if buffer[0] == 0x0D && buffer[1] == 0x02 {
         return Box::new(PacketHcBlockCharacter::from(buffer, packetver));
     }
-    if buffer[0] == 0x0e && buffer[1] == 0x02 {
+    if buffer[0] == 0x0E && buffer[1] == 0x02 {
         return Box::new(PacketZcStarSkill::from(buffer, packetver));
     }
-    if buffer[0] == 0x0f && buffer[1] == 0x02 {
+    if buffer[0] == 0x0F && buffer[1] == 0x02 {
         return Box::new(PacketCzReqPvpPoint::from(buffer, packetver));
     }
     if buffer[0] == 0x10 && buffer[1] == 0x02 {
@@ -1777,22 +1777,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x19 && buffer[1] == 0x02 {
         return Box::new(PacketZcBlacksmithRank::from(buffer, packetver));
     }
-    if buffer[0] == 0x1a && buffer[1] == 0x02 {
+    if buffer[0] == 0x1A && buffer[1] == 0x02 {
         return Box::new(PacketZcAlchemistRank::from(buffer, packetver));
     }
-    if buffer[0] == 0x1b && buffer[1] == 0x02 {
+    if buffer[0] == 0x1B && buffer[1] == 0x02 {
         return Box::new(PacketZcBlacksmithPoint::from(buffer, packetver));
     }
-    if buffer[0] == 0x1c && buffer[1] == 0x02 {
+    if buffer[0] == 0x1C && buffer[1] == 0x02 {
         return Box::new(PacketZcAlchemistPoint::from(buffer, packetver));
     }
-    if buffer[0] == 0x1d && buffer[1] == 0x02 {
+    if buffer[0] == 0x1D && buffer[1] == 0x02 {
         return Box::new(PacketCzLessEffect::from(buffer, packetver));
     }
-    if buffer[0] == 0x1e && buffer[1] == 0x02 {
+    if buffer[0] == 0x1E && buffer[1] == 0x02 {
         return Box::new(PacketZcLessEffect::from(buffer, packetver));
     }
-    if buffer[0] == 0x1f && buffer[1] == 0x02 {
+    if buffer[0] == 0x1F && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyPkInfo::from(buffer, packetver));
     }
     if buffer[0] == 0x20 && buffer[1] == 0x02 {
@@ -1825,22 +1825,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x29 && buffer[1] == 0x02 {
         return Box::new(PacketZcStateChange::from(buffer, packetver));
     }
-    if buffer[0] == 0x2a && buffer[1] == 0x02 {
+    if buffer[0] == 0x2A && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyStandEntryNoFont::from(buffer, packetver));
     }
-    if buffer[0] == 0x2b && buffer[1] == 0x02 {
+    if buffer[0] == 0x2B && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyNewEntryNoFont::from(buffer, packetver));
     }
-    if buffer[0] == 0x2c && buffer[1] == 0x02 {
+    if buffer[0] == 0x2C && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyMoveEntryNoFont::from(buffer, packetver));
     }
-    if buffer[0] == 0x2d && buffer[1] == 0x02 {
+    if buffer[0] == 0x2D && buffer[1] == 0x02 {
         return Box::new(PacketCzCommandMer::from(buffer, packetver));
     }
-    if buffer[0] == 0x2e && buffer[1] == 0x02 {
+    if buffer[0] == 0x2E && buffer[1] == 0x02 {
         return Box::new(PacketZcPropertyHomun::from(buffer, packetver));
     }
-    if buffer[0] == 0x2f && buffer[1] == 0x02 {
+    if buffer[0] == 0x2F && buffer[1] == 0x02 {
         return Box::new(PacketZcFeedMer::from(buffer, packetver));
     }
     if buffer[0] == 0x30 && buffer[1] == 0x02 {
@@ -1864,22 +1864,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x39 && buffer[1] == 0x02 {
         return Box::new(PacketZcHoSkillInfoUpdate::from(buffer, packetver));
     }
-    if buffer[0] == 0x3a && buffer[1] == 0x02 {
+    if buffer[0] == 0x3A && buffer[1] == 0x02 {
         return Box::new(PacketZcReqStorePassword::from(buffer, packetver));
     }
     if buffer[0] == 0x61 && buffer[1] == 0x08 {
         return Box::new(PacketCzAckStorePassword::from(buffer, packetver));
     }
-    if buffer[0] == 0x3c && buffer[1] == 0x02 {
+    if buffer[0] == 0x3C && buffer[1] == 0x02 {
         return Box::new(PacketZcResultStorePassword::from(buffer, packetver));
     }
-    if buffer[0] == 0x3d && buffer[1] == 0x02 {
+    if buffer[0] == 0x3D && buffer[1] == 0x02 {
         return Box::new(PacketAcEventResult::from(buffer, packetver));
     }
-    if buffer[0] == 0x3e && buffer[1] == 0x02 {
+    if buffer[0] == 0x3E && buffer[1] == 0x02 {
         return Box::new(PacketHcRequestCharacterPassword::from(buffer, packetver));
     }
-    if buffer[0] == 0x3f && buffer[1] == 0x02 {
+    if buffer[0] == 0x3F && buffer[1] == 0x02 {
         return Box::new(PacketCzMailGetList::from(buffer, packetver));
     }
     if buffer[0] == 0x40 && buffer[1] == 0x02 {
@@ -1912,22 +1912,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x49 && buffer[1] == 0x02 {
         return Box::new(PacketZcMailReqSend::from(buffer, packetver));
     }
-    if buffer[0] == 0x4a && buffer[1] == 0x02 {
+    if buffer[0] == 0x4A && buffer[1] == 0x02 {
         return Box::new(PacketZcMailReceive::from(buffer, packetver));
     }
-    if buffer[0] == 0x4b && buffer[1] == 0x02 {
+    if buffer[0] == 0x4B && buffer[1] == 0x02 {
         return Box::new(PacketCzAuctionCreate::from(buffer, packetver));
     }
-    if buffer[0] == 0x4c && buffer[1] == 0x02 {
+    if buffer[0] == 0x4C && buffer[1] == 0x02 {
         return Box::new(PacketCzAuctionAddItem::from(buffer, packetver));
     }
-    if buffer[0] == 0x4d && buffer[1] == 0x02 {
+    if buffer[0] == 0x4D && buffer[1] == 0x02 {
         return Box::new(PacketCzAuctionAdd::from(buffer, packetver));
     }
-    if buffer[0] == 0x4e && buffer[1] == 0x02 {
+    if buffer[0] == 0x4E && buffer[1] == 0x02 {
         return Box::new(PacketCzAuctionAddCancel::from(buffer, packetver));
     }
-    if buffer[0] == 0x4f && buffer[1] == 0x02 {
+    if buffer[0] == 0x4F && buffer[1] == 0x02 {
         return Box::new(PacketCzAuctionBuy::from(buffer, packetver));
     }
     if buffer[0] == 0x50 && buffer[1] == 0x02 {
@@ -1960,22 +1960,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x59 && buffer[1] == 0x02 {
         return Box::new(PacketAcAckGameGuard::from(buffer, packetver));
     }
-    if buffer[0] == 0x5a && buffer[1] == 0x02 {
+    if buffer[0] == 0x5A && buffer[1] == 0x02 {
         return Box::new(PacketZcMakingItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0x5b && buffer[1] == 0x02 {
+    if buffer[0] == 0x5B && buffer[1] == 0x02 {
         return Box::new(PacketCzReqMakingItemByType::from(buffer, packetver));
     }
-    if buffer[0] == 0x5c && buffer[1] == 0x02 {
+    if buffer[0] == 0x5C && buffer[1] == 0x02 {
         return Box::new(PacketCzAuctionReqMyInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0x5d && buffer[1] == 0x02 {
+    if buffer[0] == 0x5D && buffer[1] == 0x02 {
         return Box::new(PacketCzAuctionReqMySellStop::from(buffer, packetver));
     }
-    if buffer[0] == 0x5e && buffer[1] == 0x02 {
+    if buffer[0] == 0x5E && buffer[1] == 0x02 {
         return Box::new(PacketZcAuctionAckMySellStop::from(buffer, packetver));
     }
-    if buffer[0] == 0x5f && buffer[1] == 0x02 {
+    if buffer[0] == 0x5F && buffer[1] == 0x02 {
         return Box::new(PacketZcAuctionWindows::from(buffer, packetver));
     }
     if buffer[0] == 0x60 && buffer[1] == 0x02 {
@@ -2008,22 +2008,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x69 && buffer[1] == 0x02 {
         return Box::new(PacketAcAckEkeyFailNotUsedEkey::from(buffer, packetver));
     }
-    if buffer[0] == 0x6a && buffer[1] == 0x02 {
+    if buffer[0] == 0x6A && buffer[1] == 0x02 {
         return Box::new(PacketAcAckEkeyFailAuthRefuse::from(buffer, packetver));
     }
-    if buffer[0] == 0x6b && buffer[1] == 0x02 {
+    if buffer[0] == 0x6B && buffer[1] == 0x02 {
         return Box::new(PacketAcAckEkeyFailInputEkey::from(buffer, packetver));
     }
-    if buffer[0] == 0x6c && buffer[1] == 0x02 {
+    if buffer[0] == 0x6C && buffer[1] == 0x02 {
         return Box::new(PacketAcAckEkeyFailNotice::from(buffer, packetver));
     }
-    if buffer[0] == 0x6d && buffer[1] == 0x02 {
+    if buffer[0] == 0x6D && buffer[1] == 0x02 {
         return Box::new(PacketAcAckEkeyFailNeedCardPass::from(buffer, packetver));
     }
-    if buffer[0] == 0x6e && buffer[1] == 0x02 {
+    if buffer[0] == 0x6E && buffer[1] == 0x02 {
         return Box::new(PacketAcAckAuthEkeyFailNotMatchCardPass::from(buffer, packetver));
     }
-    if buffer[0] == 0x6f && buffer[1] == 0x02 {
+    if buffer[0] == 0x6F && buffer[1] == 0x02 {
         return Box::new(PacketAcAckFirstLogin::from(buffer, packetver));
     }
     if buffer[0] == 0x70 && buffer[1] == 0x02 {
@@ -2056,22 +2056,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x79 && buffer[1] == 0x02 {
         return Box::new(PacketCzHuntingList::from(buffer, packetver));
     }
-    if buffer[0] == 0x7a && buffer[1] == 0x02 {
+    if buffer[0] == 0x7A && buffer[1] == 0x02 {
         return Box::new(PacketZcHuntingList::from(buffer, packetver));
     }
-    if buffer[0] == 0x7b && buffer[1] == 0x02 {
+    if buffer[0] == 0x7B && buffer[1] == 0x02 {
         return Box::new(PacketZcPcBangEffect::from(buffer, packetver));
     }
-    if buffer[0] == 0x7c && buffer[1] == 0x02 {
+    if buffer[0] == 0x7C && buffer[1] == 0x02 {
         return Box::new(PacketCaLoginHashedMac::from(buffer, packetver));
     }
-    if buffer[0] == 0x7d && buffer[1] == 0x02 {
+    if buffer[0] == 0x7D && buffer[1] == 0x02 {
         return Box::new(PacketZcPropertyMerce::from(buffer, packetver));
     }
-    if buffer[0] == 0x7e && buffer[1] == 0x02 {
+    if buffer[0] == 0x7E && buffer[1] == 0x02 {
         return Box::new(PacketZcShandaProtect::from(buffer, packetver));
     }
-    if buffer[0] == 0x7f && buffer[1] == 0x02 {
+    if buffer[0] == 0x7F && buffer[1] == 0x02 {
         return Box::new(PacketCaClientType::from(buffer, packetver));
     }
     if buffer[0] == 0x80 && buffer[1] == 0x02 {
@@ -2104,19 +2104,19 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x89 && buffer[1] == 0x02 {
         return Box::new(PacketZcPcCashPointUpdate::from(buffer, packetver));
     }
-    if buffer[0] == 0x8a && buffer[1] == 0x02 {
+    if buffer[0] == 0x8A && buffer[1] == 0x02 {
         return Box::new(PacketZcNpcShowEfstUpdate::from(buffer, packetver));
     }
-    if buffer[0] == 0x8c && buffer[1] == 0x02 {
+    if buffer[0] == 0x8C && buffer[1] == 0x02 {
         return Box::new(PacketChSelectCharGoingToBeUsed::from(buffer, packetver));
     }
-    if buffer[0] == 0x8d && buffer[1] == 0x02 {
+    if buffer[0] == 0x8D && buffer[1] == 0x02 {
         return Box::new(PacketChReqIsValidCharName::from(buffer, packetver));
     }
-    if buffer[0] == 0x8e && buffer[1] == 0x02 {
+    if buffer[0] == 0x8E && buffer[1] == 0x02 {
         return Box::new(PacketHcAckIsValidCharName::from(buffer, packetver));
     }
-    if buffer[0] == 0x8f && buffer[1] == 0x02 {
+    if buffer[0] == 0x8F && buffer[1] == 0x02 {
         return Box::new(PacketChReqChangeCharName::from(buffer, packetver));
     }
     if buffer[0] == 0x90 && buffer[1] == 0x02 {
@@ -2149,256 +2149,256 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x99 && buffer[1] == 0x02 {
         return Box::new(PacketZcCashItemDelete::from(buffer, packetver));
     }
-    if buffer[0] == 0x9a && buffer[1] == 0x02 {
+    if buffer[0] == 0x9A && buffer[1] == 0x02 {
         return Box::new(PacketZcItemPickupAckNoBind::from(buffer, packetver));
     }
-    if buffer[0] == 0x9b && buffer[1] == 0x02 {
+    if buffer[0] == 0x9B && buffer[1] == 0x02 {
         return Box::new(PacketZcMerInit::from(buffer, packetver));
     }
-    if buffer[0] == 0x9c && buffer[1] == 0x02 {
+    if buffer[0] == 0x9C && buffer[1] == 0x02 {
         return Box::new(PacketZcMerProperty::from(buffer, packetver));
     }
-    if buffer[0] == 0x9d && buffer[1] == 0x02 {
+    if buffer[0] == 0x9D && buffer[1] == 0x02 {
         return Box::new(PacketZcMerSkillInfoList::from(buffer, packetver));
     }
-    if buffer[0] == 0x9e && buffer[1] == 0x02 {
+    if buffer[0] == 0x9E && buffer[1] == 0x02 {
         return Box::new(PacketZcMerSkillInfoUpdate::from(buffer, packetver));
     }
-    if buffer[0] == 0x9f && buffer[1] == 0x02 {
+    if buffer[0] == 0x9F && buffer[1] == 0x02 {
         return Box::new(PacketCzMerCommand::from(buffer, packetver));
     }
-    if buffer[0] == 0xa0 && buffer[1] == 0x02 {
+    if buffer[0] == 0xA0 && buffer[1] == 0x02 {
         return Box::new(PacketCzMerUseSkill::from(buffer, packetver));
     }
-    if buffer[0] == 0xa1 && buffer[1] == 0x02 {
+    if buffer[0] == 0xA1 && buffer[1] == 0x02 {
         return Box::new(PacketCzMerUpgradeSkillLevel::from(buffer, packetver));
     }
-    if buffer[0] == 0xa2 && buffer[1] == 0x02 {
+    if buffer[0] == 0xA2 && buffer[1] == 0x02 {
         return Box::new(PacketZcMerParChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xa3 && buffer[1] == 0x02 {
+    if buffer[0] == 0xA3 && buffer[1] == 0x02 {
         return Box::new(PacketZcGameGuardLingoKey::from(buffer, packetver));
     }
-    if buffer[0] == 0xa5 && buffer[1] == 0x02 {
+    if buffer[0] == 0xA5 && buffer[1] == 0x02 {
         return Box::new(PacketCzKsyEvent::from(buffer, packetver));
     }
-    if buffer[0] == 0xaa && buffer[1] == 0x02 {
+    if buffer[0] == 0xAA && buffer[1] == 0x02 {
         return Box::new(PacketZcReqCashPassword::from(buffer, packetver));
     }
-    if buffer[0] == 0xab && buffer[1] == 0x02 {
+    if buffer[0] == 0xAB && buffer[1] == 0x02 {
         return Box::new(PacketCzAckCashPassword::from(buffer, packetver));
     }
-    if buffer[0] == 0xac && buffer[1] == 0x02 {
+    if buffer[0] == 0xAC && buffer[1] == 0x02 {
         return Box::new(PacketZcResultCashPassword::from(buffer, packetver));
     }
-    if buffer[0] == 0xad && buffer[1] == 0x02 {
+    if buffer[0] == 0xAD && buffer[1] == 0x02 {
         return Box::new(PacketAcRequestSecondPassword::from(buffer, packetver));
     }
-    if buffer[0] == 0xb0 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB0 && buffer[1] == 0x02 {
         return Box::new(PacketCaLoginHan::from(buffer, packetver));
     }
-    if buffer[0] == 0xb1 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB1 && buffer[1] == 0x02 {
         return Box::new(PacketZcAllQuestList::from(buffer, packetver));
     }
-    if buffer[0] == 0xb2 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB2 && buffer[1] == 0x02 {
         return Box::new(PacketZcAllQuestMission::from(buffer, packetver));
     }
-    if buffer[0] == 0xb3 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB3 && buffer[1] == 0x02 {
         return Box::new(PacketZcAddQuest::from(buffer, packetver));
     }
-    if buffer[0] == 0xb4 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB4 && buffer[1] == 0x02 {
         return Box::new(PacketZcDelQuest::from(buffer, packetver));
     }
-    if buffer[0] == 0xb5 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB5 && buffer[1] == 0x02 {
         return Box::new(PacketZcUpdateMissionHunt::from(buffer, packetver));
     }
-    if buffer[0] == 0xb6 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB6 && buffer[1] == 0x02 {
         return Box::new(PacketCzActiveQuest::from(buffer, packetver));
     }
-    if buffer[0] == 0xb7 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB7 && buffer[1] == 0x02 {
         return Box::new(PacketZcActiveQuest::from(buffer, packetver));
     }
-    if buffer[0] == 0xb8 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB8 && buffer[1] == 0x02 {
         return Box::new(PacketZcItemPickupParty::from(buffer, packetver));
     }
-    if buffer[0] == 0xb9 && buffer[1] == 0x02 {
+    if buffer[0] == 0xB9 && buffer[1] == 0x02 {
         return Box::new(PacketZcShortcutKeyListFewerSlots::from(buffer, packetver));
     }
-    if buffer[0] == 0xba && buffer[1] == 0x02 {
+    if buffer[0] == 0xBA && buffer[1] == 0x02 {
         return Box::new(PacketCzShortcutKeyChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xbb && buffer[1] == 0x02 {
+    if buffer[0] == 0xBB && buffer[1] == 0x02 {
         return Box::new(PacketZcEquipItemDamaged::from(buffer, packetver));
     }
-    if buffer[0] == 0xbc && buffer[1] == 0x02 {
+    if buffer[0] == 0xBC && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyPcBangPlayingTime::from(buffer, packetver));
     }
-    if buffer[0] == 0xbf && buffer[1] == 0x02 {
+    if buffer[0] == 0xBF && buffer[1] == 0x02 {
         return Box::new(PacketZcSrPacketInit::from(buffer, packetver));
     }
-    if buffer[0] == 0xc0 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC0 && buffer[1] == 0x02 {
         return Box::new(PacketCzSrPacketStart::from(buffer, packetver));
     }
-    if buffer[0] == 0xc1 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC1 && buffer[1] == 0x02 {
         return Box::new(PacketZcNpcChat::from(buffer, packetver));
     }
-    if buffer[0] == 0xc2 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC2 && buffer[1] == 0x02 {
         return Box::new(PacketZcFormatStringMsg::from(buffer, packetver));
     }
-    if buffer[0] == 0xc4 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC4 && buffer[1] == 0x02 {
         return Box::new(PacketCzPartyJoinReq::from(buffer, packetver));
     }
-    if buffer[0] == 0xc5 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC5 && buffer[1] == 0x02 {
         return Box::new(PacketZcPartyJoinReqAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xc6 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC6 && buffer[1] == 0x02 {
         return Box::new(PacketZcPartyJoinReq::from(buffer, packetver));
     }
-    if buffer[0] == 0xc7 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC7 && buffer[1] == 0x02 {
         return Box::new(PacketCzPartyJoinReqAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xc8 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC8 && buffer[1] == 0x02 {
         return Box::new(PacketCzPartyConfig::from(buffer, packetver));
     }
-    if buffer[0] == 0xc9 && buffer[1] == 0x02 {
+    if buffer[0] == 0xC9 && buffer[1] == 0x02 {
         return Box::new(PacketZcPartyConfig::from(buffer, packetver));
     }
-    if buffer[0] == 0xca && buffer[1] == 0x02 {
+    if buffer[0] == 0xCA && buffer[1] == 0x02 {
         return Box::new(PacketHcRefuseSelectChar::from(buffer, packetver));
     }
-    if buffer[0] == 0xcb && buffer[1] == 0x02 {
+    if buffer[0] == 0xCB && buffer[1] == 0x02 {
         return Box::new(PacketZcMemorialDungeonSubscriptionInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xcc && buffer[1] == 0x02 {
+    if buffer[0] == 0xCC && buffer[1] == 0x02 {
         return Box::new(PacketZcMemorialDungeonSubscriptionNotify::from(buffer, packetver));
     }
-    if buffer[0] == 0xcd && buffer[1] == 0x02 {
+    if buffer[0] == 0xCD && buffer[1] == 0x02 {
         return Box::new(PacketZcMemorialDungeonInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xce && buffer[1] == 0x02 {
+    if buffer[0] == 0xCE && buffer[1] == 0x02 {
         return Box::new(PacketZcMemorialDungeonNotify::from(buffer, packetver));
     }
-    if buffer[0] == 0xcf && buffer[1] == 0x02 {
+    if buffer[0] == 0xCF && buffer[1] == 0x02 {
         return Box::new(PacketCzMemorialDungeonCommand::from(buffer, packetver));
     }
-    if buffer[0] == 0xd0 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD0 && buffer[1] == 0x02 {
         return Box::new(PacketZcEquipmentItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xd1 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD1 && buffer[1] == 0x02 {
         return Box::new(PacketZcStoreEquipmentItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xd2 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD2 && buffer[1] == 0x02 {
         return Box::new(PacketZcCartEquipmentItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xd3 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD3 && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyBindOnEquip::from(buffer, packetver));
     }
-    if buffer[0] == 0xd4 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD4 && buffer[1] == 0x02 {
         return Box::new(PacketZcItemPickupAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xd5 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD5 && buffer[1] == 0x02 {
         return Box::new(PacketZcIsvrDisconnect::from(buffer, packetver));
     }
-    if buffer[0] == 0xd6 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD6 && buffer[1] == 0x02 {
         return Box::new(PacketCzEquipWinMicroscope::from(buffer, packetver));
     }
-    if buffer[0] == 0xd7 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD7 && buffer[1] == 0x02 {
         return Box::new(PacketZcEquipWinMicroscope::from(buffer, packetver));
     }
-    if buffer[0] == 0xd8 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD8 && buffer[1] == 0x02 {
         return Box::new(PacketCzConfig::from(buffer, packetver));
     }
-    if buffer[0] == 0xd9 && buffer[1] == 0x02 {
+    if buffer[0] == 0xD9 && buffer[1] == 0x02 {
         return Box::new(PacketZcConfig::from(buffer, packetver));
     }
-    if buffer[0] == 0xda && buffer[1] == 0x02 {
+    if buffer[0] == 0xDA && buffer[1] == 0x02 {
         return Box::new(PacketZcConfigNotify::from(buffer, packetver));
     }
-    if buffer[0] == 0xdb && buffer[1] == 0x02 {
+    if buffer[0] == 0xDB && buffer[1] == 0x02 {
         return Box::new(PacketCzBattlefieldChat::from(buffer, packetver));
     }
-    if buffer[0] == 0xdc && buffer[1] == 0x02 {
+    if buffer[0] == 0xDC && buffer[1] == 0x02 {
         return Box::new(PacketZcBattlefieldChat::from(buffer, packetver));
     }
-    if buffer[0] == 0xdd && buffer[1] == 0x02 {
+    if buffer[0] == 0xDD && buffer[1] == 0x02 {
         return Box::new(PacketZcBattlefieldNotifyCampInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xde && buffer[1] == 0x02 {
+    if buffer[0] == 0xDE && buffer[1] == 0x02 {
         return Box::new(PacketZcBattlefieldNotifyPoint::from(buffer, packetver));
     }
-    if buffer[0] == 0xdf && buffer[1] == 0x02 {
+    if buffer[0] == 0xDF && buffer[1] == 0x02 {
         return Box::new(PacketZcBattlefieldNotifyPosition::from(buffer, packetver));
     }
-    if buffer[0] == 0xe0 && buffer[1] == 0x02 {
+    if buffer[0] == 0xE0 && buffer[1] == 0x02 {
         return Box::new(PacketZcBattlefieldNotifyHp::from(buffer, packetver));
     }
-    if buffer[0] == 0xe1 && buffer[1] == 0x02 {
+    if buffer[0] == 0xE1 && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyAct::from(buffer, packetver));
     }
-    if buffer[0] == 0xe6 && buffer[1] == 0x02 {
+    if buffer[0] == 0xE6 && buffer[1] == 0x02 {
         return Box::new(PacketCzBotCheck::from(buffer, packetver));
     }
-    if buffer[0] == 0xe7 && buffer[1] == 0x02 {
+    if buffer[0] == 0xE7 && buffer[1] == 0x02 {
         return Box::new(PacketZcMapProperty::from(buffer, packetver));
     }
-    if buffer[0] == 0xe8 && buffer[1] == 0x02 {
+    if buffer[0] == 0xE8 && buffer[1] == 0x02 {
         return Box::new(PacketZcNormalItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xe9 && buffer[1] == 0x02 {
+    if buffer[0] == 0xE9 && buffer[1] == 0x02 {
         return Box::new(PacketZcCartNormalItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xea && buffer[1] == 0x02 {
+    if buffer[0] == 0xEA && buffer[1] == 0x02 {
         return Box::new(PacketZcStoreNormalItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0xeb && buffer[1] == 0x02 {
+    if buffer[0] == 0xEB && buffer[1] == 0x02 {
         return Box::new(PacketZcAcceptEnter::from(buffer, packetver));
     }
-    if buffer[0] == 0xec && buffer[1] == 0x02 {
+    if buffer[0] == 0xEC && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyMoveEntryFixedLength::from(buffer, packetver));
     }
-    if buffer[0] == 0xed && buffer[1] == 0x02 {
+    if buffer[0] == 0xED && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyNewEntryFixedLength::from(buffer, packetver));
     }
-    if buffer[0] == 0xee && buffer[1] == 0x02 {
+    if buffer[0] == 0xEE && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyStandEntryFixedLength::from(buffer, packetver));
     }
-    if buffer[0] == 0xef && buffer[1] == 0x02 {
+    if buffer[0] == 0xEF && buffer[1] == 0x02 {
         return Box::new(PacketZcNotifyFont::from(buffer, packetver));
     }
-    if buffer[0] == 0xf0 && buffer[1] == 0x02 {
+    if buffer[0] == 0xF0 && buffer[1] == 0x02 {
         return Box::new(PacketZcProgress::from(buffer, packetver));
     }
-    if buffer[0] == 0xf1 && buffer[1] == 0x02 {
+    if buffer[0] == 0xF1 && buffer[1] == 0x02 {
         return Box::new(PacketCzProgress::from(buffer, packetver));
     }
-    if buffer[0] == 0xf2 && buffer[1] == 0x02 {
+    if buffer[0] == 0xF2 && buffer[1] == 0x02 {
         return Box::new(PacketZcProgressCancel::from(buffer, packetver));
     }
-    if buffer[0] == 0x5c && buffer[1] == 0x03 {
+    if buffer[0] == 0x5C && buffer[1] == 0x03 {
         return Box::new(PacketCzOpenSimpleCashShopItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0x5d && buffer[1] == 0x03 {
+    if buffer[0] == 0x5D && buffer[1] == 0x03 {
         return Box::new(PacketZcSimpleCashShopPointItemList::from(buffer, packetver));
     }
-    if buffer[0] == 0x5e && buffer[1] == 0x03 {
+    if buffer[0] == 0x5E && buffer[1] == 0x03 {
         return Box::new(PacketCzCloseWindow::from(buffer, packetver));
     }
-    if buffer[0] == 0xdd && buffer[1] == 0x03 {
+    if buffer[0] == 0xDD && buffer[1] == 0x03 {
         return Box::new(PacketAcGameGuard::from(buffer, packetver));
     }
-    if buffer[0] == 0xde && buffer[1] == 0x03 {
+    if buffer[0] == 0xDE && buffer[1] == 0x03 {
         return Box::new(PacketCaAckGameGuard::from(buffer, packetver));
     }
-    if buffer[0] == 0x6a && buffer[1] == 0x08 {
+    if buffer[0] == 0x6A && buffer[1] == 0x08 {
         return Box::new(PacketCzEnter::from(buffer, packetver));
     }
-    if buffer[0] == 0x3d && buffer[1] == 0x04 {
+    if buffer[0] == 0x3D && buffer[1] == 0x04 {
         return Box::new(PacketZcSkillPostDelay::from(buffer, packetver));
     }
-    if buffer[0] == 0x3e && buffer[1] == 0x04 {
+    if buffer[0] == 0x3E && buffer[1] == 0x04 {
         return Box::new(PacketZcSkillPostDelayList::from(buffer, packetver));
     }
-    if buffer[0] == 0x3f && buffer[1] == 0x04 {
+    if buffer[0] == 0x3F && buffer[1] == 0x04 {
         return Box::new(PacketZcMsgStateChange::from(buffer, packetver));
     }
     if buffer[0] == 0x40 && buffer[1] == 0x04 {
@@ -2428,127 +2428,127 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x49 && buffer[1] == 0x04 {
         return Box::new(PacketZcHackShieldErrorMsg::from(buffer, packetver));
     }
-    if buffer[0] == 0x4a && buffer[1] == 0x04 {
+    if buffer[0] == 0x4A && buffer[1] == 0x04 {
         return Box::new(PacketCzClientVersion::from(buffer, packetver));
     }
-    if buffer[0] == 0x4b && buffer[1] == 0x04 {
+    if buffer[0] == 0x4B && buffer[1] == 0x04 {
         return Box::new(PacketCzCloseSimpleCashShop::from(buffer, packetver));
     }
-    if buffer[0] == 0xd0 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD0 && buffer[1] == 0x07 {
         return Box::new(PacketZcEsResult::from(buffer, packetver));
     }
-    if buffer[0] == 0xd1 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD1 && buffer[1] == 0x07 {
         return Box::new(PacketCzEsGetList::from(buffer, packetver));
     }
-    if buffer[0] == 0xd2 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD2 && buffer[1] == 0x07 {
         return Box::new(PacketZcEsList::from(buffer, packetver));
     }
-    if buffer[0] == 0xd3 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD3 && buffer[1] == 0x07 {
         return Box::new(PacketCzEsChoose::from(buffer, packetver));
     }
-    if buffer[0] == 0xd4 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD4 && buffer[1] == 0x07 {
         return Box::new(PacketCzEsCancel::from(buffer, packetver));
     }
-    if buffer[0] == 0xd5 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD5 && buffer[1] == 0x07 {
         return Box::new(PacketZcEsReady::from(buffer, packetver));
     }
-    if buffer[0] == 0xd6 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD6 && buffer[1] == 0x07 {
         return Box::new(PacketZcEsGoto::from(buffer, packetver));
     }
-    if buffer[0] == 0xd7 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD7 && buffer[1] == 0x07 {
         return Box::new(PacketCzGroupInfoChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xd8 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD8 && buffer[1] == 0x07 {
         return Box::new(PacketZcReqGroupInfoChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xd9 && buffer[1] == 0x07 {
+    if buffer[0] == 0xD9 && buffer[1] == 0x07 {
         return Box::new(PacketZcShortcutKeyList::from(buffer, packetver));
     }
-    if buffer[0] == 0xda && buffer[1] == 0x07 {
+    if buffer[0] == 0xDA && buffer[1] == 0x07 {
         return Box::new(PacketCzChangeGroupMaster::from(buffer, packetver));
     }
-    if buffer[0] == 0xdb && buffer[1] == 0x07 {
+    if buffer[0] == 0xDB && buffer[1] == 0x07 {
         return Box::new(PacketZcHoParChange::from(buffer, packetver));
     }
-    if buffer[0] == 0xdc && buffer[1] == 0x07 {
+    if buffer[0] == 0xDC && buffer[1] == 0x07 {
         return Box::new(PacketCzSeekParty::from(buffer, packetver));
     }
-    if buffer[0] == 0xdd && buffer[1] == 0x07 {
+    if buffer[0] == 0xDD && buffer[1] == 0x07 {
         return Box::new(PacketZcSeekParty::from(buffer, packetver));
     }
-    if buffer[0] == 0xde && buffer[1] == 0x07 {
+    if buffer[0] == 0xDE && buffer[1] == 0x07 {
         return Box::new(PacketCzSeekPartyMember::from(buffer, packetver));
     }
-    if buffer[0] == 0xdf && buffer[1] == 0x07 {
+    if buffer[0] == 0xDF && buffer[1] == 0x07 {
         return Box::new(PacketZcSeekPartyMember::from(buffer, packetver));
     }
-    if buffer[0] == 0xe0 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE0 && buffer[1] == 0x07 {
         return Box::new(PacketZcEsNotiMyInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xe1 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE1 && buffer[1] == 0x07 {
         return Box::new(PacketZcSkillInfoUpdateWithType::from(buffer, packetver));
     }
-    if buffer[0] == 0xe2 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE2 && buffer[1] == 0x07 {
         return Box::new(PacketZcMsgValue::from(buffer, packetver));
     }
-    if buffer[0] == 0xe3 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE3 && buffer[1] == 0x07 {
         return Box::new(PacketZcItemListWinOpen::from(buffer, packetver));
     }
-    if buffer[0] == 0xe4 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE4 && buffer[1] == 0x07 {
         return Box::new(PacketCzItemListWinRes::from(buffer, packetver));
     }
-    if buffer[0] == 0xe5 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE5 && buffer[1] == 0x07 {
         return Box::new(PacketChEnterCheckBot::from(buffer, packetver));
     }
-    if buffer[0] == 0xe6 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE6 && buffer[1] == 0x07 {
         return Box::new(PacketZcMsgSkill::from(buffer, packetver));
     }
-    if buffer[0] == 0xe7 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE7 && buffer[1] == 0x07 {
         return Box::new(PacketChCheckBot::from(buffer, packetver));
     }
-    if buffer[0] == 0xe8 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE8 && buffer[1] == 0x07 {
         return Box::new(PacketHcCheckBot::from(buffer, packetver));
     }
-    if buffer[0] == 0xe9 && buffer[1] == 0x07 {
+    if buffer[0] == 0xE9 && buffer[1] == 0x07 {
         return Box::new(PacketHcCheckBotResult::from(buffer, packetver));
     }
-    if buffer[0] == 0xea && buffer[1] == 0x07 {
+    if buffer[0] == 0xEA && buffer[1] == 0x07 {
         return Box::new(PacketCzBattleFieldList::from(buffer, packetver));
     }
-    if buffer[0] == 0xeb && buffer[1] == 0x07 {
+    if buffer[0] == 0xEB && buffer[1] == 0x07 {
         return Box::new(PacketZcBattleFieldList::from(buffer, packetver));
     }
-    if buffer[0] == 0xec && buffer[1] == 0x07 {
+    if buffer[0] == 0xEC && buffer[1] == 0x07 {
         return Box::new(PacketCzJoinBattleField::from(buffer, packetver));
     }
-    if buffer[0] == 0xed && buffer[1] == 0x07 {
+    if buffer[0] == 0xED && buffer[1] == 0x07 {
         return Box::new(PacketZcJoinBattleField::from(buffer, packetver));
     }
-    if buffer[0] == 0xee && buffer[1] == 0x07 {
+    if buffer[0] == 0xEE && buffer[1] == 0x07 {
         return Box::new(PacketCzCancelBattleField::from(buffer, packetver));
     }
-    if buffer[0] == 0xef && buffer[1] == 0x07 {
+    if buffer[0] == 0xEF && buffer[1] == 0x07 {
         return Box::new(PacketZcCancelBattleField::from(buffer, packetver));
     }
-    if buffer[0] == 0xf0 && buffer[1] == 0x07 {
+    if buffer[0] == 0xF0 && buffer[1] == 0x07 {
         return Box::new(PacketCzReqBattleStateMonitor::from(buffer, packetver));
     }
-    if buffer[0] == 0xf1 && buffer[1] == 0x07 {
+    if buffer[0] == 0xF1 && buffer[1] == 0x07 {
         return Box::new(PacketZcAckBattleStateMonitor::from(buffer, packetver));
     }
-    if buffer[0] == 0xf2 && buffer[1] == 0x07 {
+    if buffer[0] == 0xF2 && buffer[1] == 0x07 {
         return Box::new(PacketZcBattleNotiStartStep::from(buffer, packetver));
     }
-    if buffer[0] == 0xf3 && buffer[1] == 0x07 {
+    if buffer[0] == 0xF3 && buffer[1] == 0x07 {
         return Box::new(PacketZcBattleJoinNotiDefer::from(buffer, packetver));
     }
-    if buffer[0] == 0xf4 && buffer[1] == 0x07 {
+    if buffer[0] == 0xF4 && buffer[1] == 0x07 {
         return Box::new(PacketZcBattleJoinDisableState::from(buffer, packetver));
     }
-    if buffer[0] == 0xf5 && buffer[1] == 0x07 {
+    if buffer[0] == 0xF5 && buffer[1] == 0x07 {
         return Box::new(PacketCzGmFullStrip::from(buffer, packetver));
     }
-    if buffer[0] == 0xf6 && buffer[1] == 0x07 {
+    if buffer[0] == 0xF6 && buffer[1] == 0x07 {
         return Box::new(PacketZcNotifyExp::from(buffer, packetver));
     }
     if buffer[0] == 0x56 && buffer[1] == 0x08 {
@@ -2560,19 +2560,19 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x57 && buffer[1] == 0x08 {
         return Box::new(PacketZcNotifyStandEntryNoHp::from(buffer, packetver));
     }
-    if buffer[0] == 0xfa && buffer[1] == 0x07 {
+    if buffer[0] == 0xFA && buffer[1] == 0x07 {
         return Box::new(PacketZcDeleteItemFromBody::from(buffer, packetver));
     }
-    if buffer[0] == 0xfb && buffer[1] == 0x07 {
+    if buffer[0] == 0xFB && buffer[1] == 0x07 {
         return Box::new(PacketZcUseSkillAck::from(buffer, packetver));
     }
-    if buffer[0] == 0xfc && buffer[1] == 0x07 {
+    if buffer[0] == 0xFC && buffer[1] == 0x07 {
         return Box::new(PacketZcChangeGroupMaster::from(buffer, packetver));
     }
-    if buffer[0] == 0xfe && buffer[1] == 0x07 {
+    if buffer[0] == 0xFE && buffer[1] == 0x07 {
         return Box::new(PacketZcPlayNpcBgm::from(buffer, packetver));
     }
-    if buffer[0] == 0xff && buffer[1] == 0x07 {
+    if buffer[0] == 0xFF && buffer[1] == 0x07 {
         return Box::new(PacketZcDefineCheck::from(buffer, packetver));
     }
     if buffer[0] == 0x00 && buffer[1] == 0x08 {
@@ -2605,22 +2605,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x09 && buffer[1] == 0x08 {
         return Box::new(PacketZcPartyBookingNotifyInsert::from(buffer, packetver));
     }
-    if buffer[0] == 0x0a && buffer[1] == 0x08 {
+    if buffer[0] == 0x0A && buffer[1] == 0x08 {
         return Box::new(PacketZcPartyBookingNotifyUpdate::from(buffer, packetver));
     }
-    if buffer[0] == 0x0b && buffer[1] == 0x08 {
+    if buffer[0] == 0x0B && buffer[1] == 0x08 {
         return Box::new(PacketZcPartyBookingNotifyDelete::from(buffer, packetver));
     }
-    if buffer[0] == 0x0c && buffer[1] == 0x08 {
+    if buffer[0] == 0x0C && buffer[1] == 0x08 {
         return Box::new(PacketCzSimpleCashBtnShow::from(buffer, packetver));
     }
-    if buffer[0] == 0x0d && buffer[1] == 0x08 {
+    if buffer[0] == 0x0D && buffer[1] == 0x08 {
         return Box::new(PacketZcSimpleCashBtnShow::from(buffer, packetver));
     }
-    if buffer[0] == 0x0e && buffer[1] == 0x08 {
+    if buffer[0] == 0x0E && buffer[1] == 0x08 {
         return Box::new(PacketZcNotifyHpToGroupMember::from(buffer, packetver));
     }
-    if buffer[0] == 0x0f && buffer[1] == 0x08 {
+    if buffer[0] == 0x0F && buffer[1] == 0x08 {
         return Box::new(PacketZcAddExchangeItem::from(buffer, packetver));
     }
     if buffer[0] == 0x10 && buffer[1] == 0x08 {
@@ -2653,22 +2653,22 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x11 && buffer[1] == 0x08 {
         return Box::new(PacketCzReqTradeBuyingStore::from(buffer, packetver));
     }
-    if buffer[0] == 0x1a && buffer[1] == 0x08 {
+    if buffer[0] == 0x1A && buffer[1] == 0x08 {
         return Box::new(PacketZcFailedTradeBuyingStoreToBuyer::from(buffer, packetver));
     }
-    if buffer[0] == 0x1b && buffer[1] == 0x08 {
+    if buffer[0] == 0x1B && buffer[1] == 0x08 {
         return Box::new(PacketZcUpdateItemFromBuyingStore::from(buffer, packetver));
     }
-    if buffer[0] == 0x1c && buffer[1] == 0x08 {
+    if buffer[0] == 0x1C && buffer[1] == 0x08 {
         return Box::new(PacketZcItemDeleteBuyingStore::from(buffer, packetver));
     }
-    if buffer[0] == 0x1d && buffer[1] == 0x08 {
+    if buffer[0] == 0x1D && buffer[1] == 0x08 {
         return Box::new(PacketZcElInit::from(buffer, packetver));
     }
-    if buffer[0] == 0x1e && buffer[1] == 0x08 {
+    if buffer[0] == 0x1E && buffer[1] == 0x08 {
         return Box::new(PacketZcElParChange::from(buffer, packetver));
     }
-    if buffer[0] == 0x1f && buffer[1] == 0x08 {
+    if buffer[0] == 0x1F && buffer[1] == 0x08 {
         return Box::new(PacketZcBroadcastRgb::from(buffer, packetver));
     }
     if buffer[0] == 0x20 && buffer[1] == 0x08 {
@@ -2686,7 +2686,7 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x24 && buffer[1] == 0x08 {
         return Box::new(PacketZcFailedTradeBuyingStoreToSeller::from(buffer, packetver));
     }
-    if buffer[0] == 0x5a && buffer[1] == 0x82 {
+    if buffer[0] == 0x5A && buffer[1] == 0x82 {
         return Box::new(PacketCaSsoLoginReqToken::from(buffer, packetver));
     }
     if buffer[0] == 0x25 && buffer[1] == 0x08 {
@@ -2704,13 +2704,13 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x29 && buffer[1] == 0x08 {
         return Box::new(PacketChDeleteCharAccept::from(buffer, packetver));
     }
-    if buffer[0] == 0x2a && buffer[1] == 0x08 {
+    if buffer[0] == 0x2A && buffer[1] == 0x08 {
         return Box::new(PacketHcDeleteCharAccept::from(buffer, packetver));
     }
-    if buffer[0] == 0x2b && buffer[1] == 0x08 {
+    if buffer[0] == 0x2B && buffer[1] == 0x08 {
         return Box::new(PacketChDeleteCharCancel::from(buffer, packetver));
     }
-    if buffer[0] == 0x2c && buffer[1] == 0x08 {
+    if buffer[0] == 0x2C && buffer[1] == 0x08 {
         return Box::new(PacketHcDeleteCharCancel::from(buffer, packetver));
     }
     if buffer[0] == 0x84 && buffer[1] == 0x08 {
@@ -2728,19 +2728,19 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x39 && buffer[1] == 0x08 {
         return Box::new(PacketZcAckBanGuildSso::from(buffer, packetver));
     }
-    if buffer[0] == 0x3a && buffer[1] == 0x08 {
+    if buffer[0] == 0x3A && buffer[1] == 0x08 {
         return Box::new(PacketZcOpenSearchStoreInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0x3b && buffer[1] == 0x08 {
+    if buffer[0] == 0x3B && buffer[1] == 0x08 {
         return Box::new(PacketCzCloseSearchStoreInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0x3c && buffer[1] == 0x08 {
+    if buffer[0] == 0x3C && buffer[1] == 0x08 {
         return Box::new(PacketCzSsiListItemClick::from(buffer, packetver));
     }
-    if buffer[0] == 0x3d && buffer[1] == 0x08 {
+    if buffer[0] == 0x3D && buffer[1] == 0x08 {
         return Box::new(PacketZcSsiListItemClickAck::from(buffer, packetver));
     }
-    if buffer[0] == 0x3e && buffer[1] == 0x08 {
+    if buffer[0] == 0x3E && buffer[1] == 0x08 {
         return Box::new(PacketAcRefuseLoginIntCode::from(buffer, packetver));
     }
     if buffer[0] == 0x41 && buffer[1] == 0x08 {
@@ -2749,34 +2749,34 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x40 && buffer[1] == 0x08 {
         return Box::new(PacketHcNotifyAccessibleMapName::from(buffer, packetver));
     }
-    if buffer[0] == 0xc5 && buffer[1] == 0x0a {
+    if buffer[0] == 0xC5 && buffer[1] == 0x0A {
         return Box::new(PacketChSendMapInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0x2d && buffer[1] == 0x08 {
+    if buffer[0] == 0x2D && buffer[1] == 0x08 {
         return Box::new(PacketHcAcceptEnterNeoUnionHeader::from(buffer, packetver));
     }
-    if buffer[0] == 0xb9 && buffer[1] == 0x08 {
+    if buffer[0] == 0xB9 && buffer[1] == 0x08 {
         return Box::new(PacketHcPincodeLoginState::from(buffer, packetver));
     }
-    if buffer[0] == 0x39 && buffer[1] == 0x0a {
+    if buffer[0] == 0x39 && buffer[1] == 0x0A {
         return Box::new(PacketChMakeCharWithClass::from(buffer, packetver));
     }
-    if buffer[0] == 0x18 && buffer[1] == 0x0b {
+    if buffer[0] == 0x18 && buffer[1] == 0x0B {
         return Box::new(PacketZcInventoryExpansionInfo::from(buffer, packetver));
     }
-    if buffer[0] == 0xde && buffer[1] == 0x0a {
+    if buffer[0] == 0xDE && buffer[1] == 0x0A {
         return Box::new(PacketZcOverweightPercent::from(buffer, packetver));
     }
-    if buffer[0] == 0x30 && buffer[1] == 0x0a {
+    if buffer[0] == 0x30 && buffer[1] == 0x0A {
         return Box::new(PacketZcAckReqNameAllWithTitle::from(buffer, packetver));
     }
-    if buffer[0] == 0xcd && buffer[1] == 0x09 {
+    if buffer[0] == 0xCD && buffer[1] == 0x09 {
         return Box::new(PacketZcMsgColor::from(buffer, packetver));
     }
-    if buffer[0] == 0x9b && buffer[1] == 0x09 {
+    if buffer[0] == 0x9B && buffer[1] == 0x09 {
         return Box::new(PacketZcNotifyMapPropertyWithFlags::from(buffer, packetver));
     }
-    if buffer[0] == 0x3b && buffer[1] == 0x0a {
+    if buffer[0] == 0x3B && buffer[1] == 0x0A {
         return Box::new(PacketZcHatEffect::from(buffer, packetver));
     }
     if buffer[0] == 0x47 && buffer[1] == 0x04 {
@@ -2785,3771 +2785,5637 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x1B && buffer[1] == 0x0B {
         return Box::new(PacketZcLoadConfirm::from(buffer, packetver));
     }
-    if buffer[0] == 0xff && buffer[1] == 0x09 {
+    if buffer[0] == 0xFF && buffer[1] == 0x09 {
         return Box::new(PacketZcNotifyStandEntryWithName::from(buffer, packetver));
     }
     if buffer[0] == 0x15 && buffer[1] == 0x09 {
         return Box::new(PacketZcNotifyStandEntry::from(buffer, packetver));
     }
-    if buffer[0] == 0x0f && buffer[1] == 0x09 {
+    if buffer[0] == 0x0F && buffer[1] == 0x09 {
         return Box::new(PacketZcNotifyNewEntry::from(buffer, packetver));
     }
-    if buffer[0] == 0xfd && buffer[1] == 0x09 {
+    if buffer[0] == 0xFD && buffer[1] == 0x09 {
         return Box::new(PacketZcNotifyMoveEntryWithName::from(buffer, packetver));
     }
     if buffer[0] == 0x14 && buffer[1] == 0x09 {
         return Box::new(PacketZcNotifyMoveEntry::from(buffer, packetver));
     }
-    if buffer[0] == 0xc8 && buffer[1] == 0x08 {
+    if buffer[0] == 0xC8 && buffer[1] == 0x08 {
         return Box::new(PacketZcNotifyActSpDamage::from(buffer, packetver));
     }
     Box::new(PacketUnknown::from(buffer))
 }
 
 pub fn is_variable_length(packet_id: [u8; 2], packetver: u32) -> bool {
-    if packetver >= 20120307 && packet_id == [0x15, 0x08] { return true; }
-    if packetver >= 20120307 && packet_id == [0x11, 0x08] { return true; }
-    if packetver >= 20111102 && packet_id == [0x35, 0x08] { return true; }
-    if packetver >= 20111102 && packet_id == [0x9e, 0x08] { return true; }
-    if packetver >= 20050110 && packet_id == [0xf3, 0x00] { return true; }
-    if packetver >= 20041129 && packet_id == [0x85, 0x00] { return true; }
-    if packetver >= 20040906 && packet_id == [0x9f, 0x00] { return true; }
-    if packetver >= 20040726 && packet_id == [0xf3, 0x00] { return true; }
-    if packetver >= 20040705 && packet_id == [0x8c, 0x00] { return true; }
-    if packet_id == [0x69, 0x00] { return true; }
-    if packet_id == [0xc4, 0x0a] { return true; }
-    if packet_id == [0x6b, 0x00] { return true; }
-    if packet_id == [0x8c, 0x00] { return true; }
-    if packet_id == [0x8d, 0x00] { return true; }
-    if packet_id == [0x8e, 0x00] { return true; }
-    if packet_id == [0x96, 0x00] { return true; }
-    if packet_id == [0x97, 0x00] { return true; }
-    if packet_id == [0x99, 0x00] { return true; }
-    if packet_id == [0x9a, 0x00] { return true; }
-    if packet_id == [0xa3, 0x00] { return true; }
-    if packet_id == [0xa4, 0x00] { return true; }
-    if packet_id == [0xa5, 0x00] { return true; }
-    if packet_id == [0xa6, 0x00] { return true; }
-    if packet_id == [0xb4, 0x00] { return true; }
-    if packet_id == [0xb7, 0x00] { return true; }
-    if packet_id == [0xc6, 0x00] { return true; }
-    if packet_id == [0xc7, 0x00] { return true; }
-    if packet_id == [0xc8, 0x00] { return true; }
-    if packet_id == [0xc9, 0x00] { return true; }
-    if packet_id == [0xd4, 0x00] { return true; }
-    if packet_id == [0xd5, 0x00] { return true; }
-    if packet_id == [0xd7, 0x00] { return true; }
-    if packet_id == [0xdb, 0x00] { return true; }
-    if packet_id == [0xde, 0x00] { return true; }
-    if packet_id == [0xdf, 0x00] { return true; }
-    if packet_id == [0xf3, 0x00] { return true; }
-    if packet_id == [0xfb, 0x00] { return true; }
-    if packet_id == [0x08, 0x01] { return true; }
-    if packet_id == [0x09, 0x01] { return true; }
-    if packet_id == [0x0f, 0x01] { return true; }
-    if packet_id == [0x22, 0x01] { return true; }
-    if packet_id == [0x23, 0x01] { return true; }
-    if packet_id == [0x2f, 0x01] { return true; }
-    if packet_id == [0x33, 0x01] { return true; }
-    if packet_id == [0x34, 0x01] { return true; }
-    if packet_id == [0x36, 0x01] { return true; }
-    if packet_id == [0x4c, 0x01] { return true; }
-    if packet_id == [0x52, 0x01] { return true; }
-    if packet_id == [0x53, 0x01] { return true; }
-    if packet_id == [0x54, 0x01] { return true; }
-    if packet_id == [0x55, 0x01] { return true; }
-    if packet_id == [0x56, 0x01] { return true; }
-    if packet_id == [0x60, 0x01] { return true; }
-    if packet_id == [0x61, 0x01] { return true; }
-    if packet_id == [0x62, 0x01] { return true; }
-    if packet_id == [0x63, 0x01] { return true; }
-    if packet_id == [0x64, 0x01] { return true; }
-    if packet_id == [0x66, 0x01] { return true; }
-    if packet_id == [0x74, 0x01] { return true; }
-    if packet_id == [0x77, 0x01] { return true; }
-    if packet_id == [0x7b, 0x01] { return true; }
-    if packet_id == [0x7e, 0x01] { return true; }
-    if packet_id == [0x7f, 0x01] { return true; }
-    if packet_id == [0x8d, 0x01] { return true; }
-    if packet_id == [0xa6, 0x01] { return true; }
-    if packet_id == [0xad, 0x01] { return true; }
-    if packet_id == [0xb2, 0x01] { return true; }
-    if packet_id == [0xc3, 0x01] { return true; }
-    if packet_id == [0xd5, 0x01] { return true; }
-    if packet_id == [0xdc, 0x01] { return true; }
-    if packet_id == [0xee, 0x01] { return true; }
-    if packet_id == [0xef, 0x01] { return true; }
-    if packet_id == [0xf0, 0x01] { return true; }
-    if packet_id == [0xf1, 0x01] { return true; }
-    if packet_id == [0xfc, 0x01] { return true; }
-    if packet_id == [0x01, 0x02] { return true; }
-    if packet_id == [0x0d, 0x02] { return true; }
-    if packet_id == [0x21, 0x02] { return true; }
-    if packet_id == [0x35, 0x02] { return true; }
-    if packet_id == [0x40, 0x02] { return true; }
-    if packet_id == [0x42, 0x02] { return true; }
-    if packet_id == [0x48, 0x02] { return true; }
-    if packet_id == [0x52, 0x02] { return true; }
-    if packet_id == [0x5a, 0x02] { return true; }
-    if packet_id == [0x7a, 0x02] { return true; }
-    if packet_id == [0x7e, 0x02] { return true; }
-    if packet_id == [0x87, 0x02] { return true; }
-    if packet_id == [0x95, 0x02] { return true; }
-    if packet_id == [0x96, 0x02] { return true; }
-    if packet_id == [0x97, 0x02] { return true; }
-    if packet_id == [0x9d, 0x02] { return true; }
-    if packet_id == [0xb1, 0x02] { return true; }
-    if packet_id == [0xb2, 0x02] { return true; }
-    if packet_id == [0xb5, 0x02] { return true; }
-    if packet_id == [0xc1, 0x02] { return true; }
-    if packet_id == [0xc2, 0x02] { return true; }
-    if packet_id == [0xd0, 0x02] { return true; }
-    if packet_id == [0xd1, 0x02] { return true; }
-    if packet_id == [0xd2, 0x02] { return true; }
-    if packet_id == [0xd7, 0x02] { return true; }
-    if packet_id == [0xdb, 0x02] { return true; }
-    if packet_id == [0xdc, 0x02] { return true; }
-    if packet_id == [0xe7, 0x02] { return true; }
-    if packet_id == [0xe8, 0x02] { return true; }
-    if packet_id == [0xe9, 0x02] { return true; }
-    if packet_id == [0xea, 0x02] { return true; }
-    if packet_id == [0x5d, 0x03] { return true; }
-    if packet_id == [0x3e, 0x04] { return true; }
-    if packet_id == [0x42, 0x04] { return true; }
-    if packet_id == [0x44, 0x04] { return true; }
-    if packet_id == [0x48, 0x04] { return true; }
-    if packet_id == [0xe5, 0x07] { return true; }
-    if packet_id == [0xe8, 0x07] { return true; }
-    if packet_id == [0xeb, 0x07] { return true; }
-    if packet_id == [0x00, 0x08] { return true; }
-    if packet_id == [0x01, 0x08] { return true; }
-    if packet_id == [0x05, 0x08] { return true; }
-    if packet_id == [0x15, 0x08] { return true; }
-    if packet_id == [0x13, 0x08] { return true; }
-    if packet_id == [0x18, 0x08] { return true; }
-    if packet_id == [0x11, 0x08] { return true; }
-    if packet_id == [0x1f, 0x08] { return true; }
-    if packet_id == [0x5a, 0x82] { return true; }
-    if packet_id == [0x25, 0x08] { return true; }
-    if packet_id == [0x36, 0x08] { return true; }
-    if packet_id == [0x40, 0x08] { return true; }
-    if packet_id == [0x3b, 0x0a] { return true; }
+    if packetver >= 20120307 && packet_id == [0x15, 0x08] {
+        return true;
+    }
+    if packetver >= 20120307 && packet_id == [0x11, 0x08] {
+        return true;
+    }
+    if packetver >= 20111102 && packet_id == [0x35, 0x08] {
+        return true;
+    }
+    if packetver >= 20111102 && packet_id == [0x9E, 0x08] {
+        return true;
+    }
+    if packetver >= 20050110 && packet_id == [0xF3, 0x00] {
+        return true;
+    }
+    if packetver >= 20041129 && packet_id == [0x85, 0x00] {
+        return true;
+    }
+    if packetver >= 20040906 && packet_id == [0x9F, 0x00] {
+        return true;
+    }
+    if packetver >= 20040726 && packet_id == [0xF3, 0x00] {
+        return true;
+    }
+    if packetver >= 20040705 && packet_id == [0x8C, 0x00] {
+        return true;
+    }
+    if packet_id == [0x69, 0x00] {
+        return true;
+    }
+    if packet_id == [0xC4, 0x0A] {
+        return true;
+    }
+    if packet_id == [0x6B, 0x00] {
+        return true;
+    }
+    if packet_id == [0x8C, 0x00] {
+        return true;
+    }
+    if packet_id == [0x8D, 0x00] {
+        return true;
+    }
+    if packet_id == [0x8E, 0x00] {
+        return true;
+    }
+    if packet_id == [0x96, 0x00] {
+        return true;
+    }
+    if packet_id == [0x97, 0x00] {
+        return true;
+    }
+    if packet_id == [0x99, 0x00] {
+        return true;
+    }
+    if packet_id == [0x9A, 0x00] {
+        return true;
+    }
+    if packet_id == [0xA3, 0x00] {
+        return true;
+    }
+    if packet_id == [0xA4, 0x00] {
+        return true;
+    }
+    if packet_id == [0xA5, 0x00] {
+        return true;
+    }
+    if packet_id == [0xA6, 0x00] {
+        return true;
+    }
+    if packet_id == [0xB4, 0x00] {
+        return true;
+    }
+    if packet_id == [0xB7, 0x00] {
+        return true;
+    }
+    if packet_id == [0xC6, 0x00] {
+        return true;
+    }
+    if packet_id == [0xC7, 0x00] {
+        return true;
+    }
+    if packet_id == [0xC8, 0x00] {
+        return true;
+    }
+    if packet_id == [0xC9, 0x00] {
+        return true;
+    }
+    if packet_id == [0xD4, 0x00] {
+        return true;
+    }
+    if packet_id == [0xD5, 0x00] {
+        return true;
+    }
+    if packet_id == [0xD7, 0x00] {
+        return true;
+    }
+    if packet_id == [0xDB, 0x00] {
+        return true;
+    }
+    if packet_id == [0xDE, 0x00] {
+        return true;
+    }
+    if packet_id == [0xDF, 0x00] {
+        return true;
+    }
+    if packet_id == [0xF3, 0x00] {
+        return true;
+    }
+    if packet_id == [0xFB, 0x00] {
+        return true;
+    }
+    if packet_id == [0x08, 0x01] {
+        return true;
+    }
+    if packet_id == [0x09, 0x01] {
+        return true;
+    }
+    if packet_id == [0x0F, 0x01] {
+        return true;
+    }
+    if packet_id == [0x22, 0x01] {
+        return true;
+    }
+    if packet_id == [0x23, 0x01] {
+        return true;
+    }
+    if packet_id == [0x2F, 0x01] {
+        return true;
+    }
+    if packet_id == [0x33, 0x01] {
+        return true;
+    }
+    if packet_id == [0x34, 0x01] {
+        return true;
+    }
+    if packet_id == [0x36, 0x01] {
+        return true;
+    }
+    if packet_id == [0x4C, 0x01] {
+        return true;
+    }
+    if packet_id == [0x52, 0x01] {
+        return true;
+    }
+    if packet_id == [0x53, 0x01] {
+        return true;
+    }
+    if packet_id == [0x54, 0x01] {
+        return true;
+    }
+    if packet_id == [0x55, 0x01] {
+        return true;
+    }
+    if packet_id == [0x56, 0x01] {
+        return true;
+    }
+    if packet_id == [0x60, 0x01] {
+        return true;
+    }
+    if packet_id == [0x61, 0x01] {
+        return true;
+    }
+    if packet_id == [0x62, 0x01] {
+        return true;
+    }
+    if packet_id == [0x63, 0x01] {
+        return true;
+    }
+    if packet_id == [0x64, 0x01] {
+        return true;
+    }
+    if packet_id == [0x66, 0x01] {
+        return true;
+    }
+    if packet_id == [0x74, 0x01] {
+        return true;
+    }
+    if packet_id == [0x77, 0x01] {
+        return true;
+    }
+    if packet_id == [0x7B, 0x01] {
+        return true;
+    }
+    if packet_id == [0x7E, 0x01] {
+        return true;
+    }
+    if packet_id == [0x7F, 0x01] {
+        return true;
+    }
+    if packet_id == [0x8D, 0x01] {
+        return true;
+    }
+    if packet_id == [0xA6, 0x01] {
+        return true;
+    }
+    if packet_id == [0xAD, 0x01] {
+        return true;
+    }
+    if packet_id == [0xB2, 0x01] {
+        return true;
+    }
+    if packet_id == [0xC3, 0x01] {
+        return true;
+    }
+    if packet_id == [0xD5, 0x01] {
+        return true;
+    }
+    if packet_id == [0xDC, 0x01] {
+        return true;
+    }
+    if packet_id == [0xEE, 0x01] {
+        return true;
+    }
+    if packet_id == [0xEF, 0x01] {
+        return true;
+    }
+    if packet_id == [0xF0, 0x01] {
+        return true;
+    }
+    if packet_id == [0xF1, 0x01] {
+        return true;
+    }
+    if packet_id == [0xFC, 0x01] {
+        return true;
+    }
+    if packet_id == [0x01, 0x02] {
+        return true;
+    }
+    if packet_id == [0x0D, 0x02] {
+        return true;
+    }
+    if packet_id == [0x21, 0x02] {
+        return true;
+    }
+    if packet_id == [0x35, 0x02] {
+        return true;
+    }
+    if packet_id == [0x40, 0x02] {
+        return true;
+    }
+    if packet_id == [0x42, 0x02] {
+        return true;
+    }
+    if packet_id == [0x48, 0x02] {
+        return true;
+    }
+    if packet_id == [0x52, 0x02] {
+        return true;
+    }
+    if packet_id == [0x5A, 0x02] {
+        return true;
+    }
+    if packet_id == [0x7A, 0x02] {
+        return true;
+    }
+    if packet_id == [0x7E, 0x02] {
+        return true;
+    }
+    if packet_id == [0x87, 0x02] {
+        return true;
+    }
+    if packet_id == [0x95, 0x02] {
+        return true;
+    }
+    if packet_id == [0x96, 0x02] {
+        return true;
+    }
+    if packet_id == [0x97, 0x02] {
+        return true;
+    }
+    if packet_id == [0x9D, 0x02] {
+        return true;
+    }
+    if packet_id == [0xB1, 0x02] {
+        return true;
+    }
+    if packet_id == [0xB2, 0x02] {
+        return true;
+    }
+    if packet_id == [0xB5, 0x02] {
+        return true;
+    }
+    if packet_id == [0xC1, 0x02] {
+        return true;
+    }
+    if packet_id == [0xC2, 0x02] {
+        return true;
+    }
+    if packet_id == [0xD0, 0x02] {
+        return true;
+    }
+    if packet_id == [0xD1, 0x02] {
+        return true;
+    }
+    if packet_id == [0xD2, 0x02] {
+        return true;
+    }
+    if packet_id == [0xD7, 0x02] {
+        return true;
+    }
+    if packet_id == [0xDB, 0x02] {
+        return true;
+    }
+    if packet_id == [0xDC, 0x02] {
+        return true;
+    }
+    if packet_id == [0xE7, 0x02] {
+        return true;
+    }
+    if packet_id == [0xE8, 0x02] {
+        return true;
+    }
+    if packet_id == [0xE9, 0x02] {
+        return true;
+    }
+    if packet_id == [0xEA, 0x02] {
+        return true;
+    }
+    if packet_id == [0x5D, 0x03] {
+        return true;
+    }
+    if packet_id == [0x3E, 0x04] {
+        return true;
+    }
+    if packet_id == [0x42, 0x04] {
+        return true;
+    }
+    if packet_id == [0x44, 0x04] {
+        return true;
+    }
+    if packet_id == [0x48, 0x04] {
+        return true;
+    }
+    if packet_id == [0xE5, 0x07] {
+        return true;
+    }
+    if packet_id == [0xE8, 0x07] {
+        return true;
+    }
+    if packet_id == [0xEB, 0x07] {
+        return true;
+    }
+    if packet_id == [0x00, 0x08] {
+        return true;
+    }
+    if packet_id == [0x01, 0x08] {
+        return true;
+    }
+    if packet_id == [0x05, 0x08] {
+        return true;
+    }
+    if packet_id == [0x15, 0x08] {
+        return true;
+    }
+    if packet_id == [0x13, 0x08] {
+        return true;
+    }
+    if packet_id == [0x18, 0x08] {
+        return true;
+    }
+    if packet_id == [0x11, 0x08] {
+        return true;
+    }
+    if packet_id == [0x1F, 0x08] {
+        return true;
+    }
+    if packet_id == [0x5A, 0x82] {
+        return true;
+    }
+    if packet_id == [0x25, 0x08] {
+        return true;
+    }
+    if packet_id == [0x36, 0x08] {
+        return true;
+    }
+    if packet_id == [0x40, 0x08] {
+        return true;
+    }
+    if packet_id == [0x3B, 0x0A] {
+        return true;
+    }
     false
 }
 
 pub fn packet_len(packet_id: [u8; 2], packetver: u32) -> Option<usize> {
-    if packetver >= 20130320 && packet_id == [0x6d, 0x08] { return Some(PacketCzPartyJoinReq::base_len(packetver)); }
-    if packetver >= 20120418 && packet_id == [0x02, 0x08] { return Some(PacketCzPartyJoinReq::base_len(packetver)); }
-    if packetver >= 20120410 && packet_id == [0x1c, 0x09] { return Some(PacketCzPartyJoinReq::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x87, 0x08] { return Some(PacketCzRequestTime::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x37, 0x04] { return Some(PacketCzRequestMove::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x85, 0x08] { return Some(PacketCzRequestAct::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x6a, 0x09] { return Some(PacketCzReqName::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x90, 0x08] { return Some(PacketCzChangeDirection::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x65, 0x08] { return Some(PacketCzItemPickup::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0xc4, 0x02] { return Some(PacketCzItemThrow::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x39, 0x04] { return Some(PacketCzUseItem::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x63, 0x09] { return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x3b, 0x09] { return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x93, 0x01] { return Some(PacketCzCloseStore::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x89, 0x08] { return Some(PacketCzUseSkill::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x38, 0x04] { return Some(PacketCzUseSkillToGround::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x66, 0x03] { return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x68, 0x03] { return Some(PacketCzReqNameByGid::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x69, 0x03] { return Some(PacketCzAddFriends::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x61, 0x08] { return Some(PacketCzAckStorePassword::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x29, 0x09] { return Some(PacketCzPartyJoinReq::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x6a, 0x08] { return Some(PacketCzEnter::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x65, 0x03] { return Some(PacketCzPartyBookingReqRegister::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x17, 0x08] { return Some(PacketCzReqCloseBuyingStore::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x60, 0x03] { return Some(PacketCzReqClickToBuyingStore::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x84, 0x08] { return Some(PacketCzSearchStoreInfo::base_len(packetver)); }
-    if packetver >= 20120307 && packet_id == [0x35, 0x08] { return Some(PacketCzSearchStoreInfoNextPage::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0xaa, 0x08] { return Some(PacketCzRequestAct::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0xc4, 0x02] { return Some(PacketCzUseSkill::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0x36, 0x04] { return Some(PacketCzAddFriends::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0x81, 0x02] { return Some(PacketCzAckStorePassword::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0x8d, 0x08] { return Some(PacketCzPartyJoinReq::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0x3c, 0x08] { return Some(PacketCzEnter::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0xa5, 0x08] { return Some(PacketCzPartyBookingReqRegister::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0x9b, 0x08] { return Some(PacketCzReqCloseBuyingStore::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0xa1, 0x08] { return Some(PacketCzReqClickToBuyingStore::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0xab, 0x08] { return Some(PacketCzSearchStoreInfo::base_len(packetver)); }
-    if packetver >= 20111102 && packet_id == [0x8b, 0x08] { return Some(PacketCzSearchStoreInfoNextPage::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x17, 0x08] { return Some(PacketCzRequestTime::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x64, 0x03] { return Some(PacketCzRequestMove::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x8a, 0x08] { return Some(PacketCzReqName::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x66, 0x03] { return Some(PacketCzChangeDirection::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x15, 0x08] { return Some(PacketCzItemPickup::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x85, 0x08] { return Some(PacketCzItemThrow::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x97, 0x08] { return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x93, 0x08] { return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x69, 0x03] { return Some(PacketCzUseSkillToGround::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0xad, 0x08] { return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver)); }
-    if packetver >= 20111005 && packet_id == [0x38, 0x08] { return Some(PacketCzReqNameByGid::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x60, 0x03] { return Some(PacketCzRequestTime::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x5f, 0x03] { return Some(PacketCzRequestMove::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x68, 0x03] { return Some(PacketCzReqName::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x61, 0x03] { return Some(PacketCzChangeDirection::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x62, 0x03] { return Some(PacketCzItemPickup::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x63, 0x03] { return Some(PacketCzItemThrow::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x65, 0x03] { return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x64, 0x03] { return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x66, 0x03] { return Some(PacketCzUseSkillToGround::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x67, 0x03] { return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x69, 0x03] { return Some(PacketCzReqNameByGid::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x56, 0x08] { return Some(PacketZcNotifyMoveEntryNoHp::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x58, 0x08] { return Some(PacketZcNotifyNewEntryNoHp::base_len(packetver)); }
-    if packetver >= 20101124 && packet_id == [0x57, 0x08] { return Some(PacketZcNotifyStandEntryNoHp::base_len(packetver)); }
-    if packetver >= 20091103 && packet_id == [0xf7, 0x07] { return Some(PacketZcNotifyMoveEntryNoHp::base_len(packetver)); }
-    if packetver >= 20091103 && packet_id == [0xf8, 0x07] { return Some(PacketZcNotifyNewEntryNoHp::base_len(packetver)); }
-    if packetver >= 20091103 && packet_id == [0xf9, 0x07] { return Some(PacketZcNotifyStandEntryNoHp::base_len(packetver)); }
-    if packetver >= 20080910 && packet_id == [0x37, 0x04] { return Some(PacketCzRequestAct::base_len(packetver)); }
-    if packetver >= 20080910 && packet_id == [0x39, 0x04] { return Some(PacketCzUseItem::base_len(packetver)); }
-    if packetver >= 20080910 && packet_id == [0x38, 0x04] { return Some(PacketCzUseSkill::base_len(packetver)); }
-    if packetver >= 20080910 && packet_id == [0x36, 0x04] { return Some(PacketCzEnter::base_len(packetver)); }
-    if packetver >= 20050530 && packet_id == [0x3b, 0x02] { return Some(PacketCzAckStorePassword::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0x90, 0x01] { return Some(PacketCzRequestAct::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0x85, 0x00] { return Some(PacketCzChangeDirection::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0xf5, 0x00] { return Some(PacketCzItemPickup::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0x9f, 0x00] { return Some(PacketCzUseItem::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0xf7, 0x00] { return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0x93, 0x01] { return Some(PacketCzCloseStore::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0x13, 0x01] { return Some(PacketCzUseSkillToGround::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0x7e, 0x00] { return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0xa2, 0x00] { return Some(PacketCzReqNameByGid::base_len(packetver)); }
-    if packetver >= 20050110 && packet_id == [0x9b, 0x00] { return Some(PacketCzEnter::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x89, 0x00] { return Some(PacketCzRequestTime::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0xa7, 0x00] { return Some(PacketCzRequestMove::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x9f, 0x00] { return Some(PacketCzRequestAct::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x8c, 0x00] { return Some(PacketCzReqName::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0xa2, 0x00] { return Some(PacketCzItemPickup::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x16, 0x01] { return Some(PacketCzItemThrow::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x90, 0x01] { return Some(PacketCzUseItem::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x94, 0x00] { return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x9b, 0x00] { return Some(PacketCzCloseStore::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x72, 0x00] { return Some(PacketCzUseSkill::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x7e, 0x00] { return Some(PacketCzUseSkillToGround::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0x13, 0x01] { return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver)); }
-    if packetver >= 20041129 && packet_id == [0xf7, 0x00] { return Some(PacketCzReqNameByGid::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x16, 0x01] { return Some(PacketCzRequestTime::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x89, 0x00] { return Some(PacketCzRequestMove::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x85, 0x00] { return Some(PacketCzRequestAct::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x9b, 0x00] { return Some(PacketCzReqName::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0xf3, 0x00] { return Some(PacketCzChangeDirection::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x13, 0x01] { return Some(PacketCzItemPickup::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x94, 0x00] { return Some(PacketCzItemThrow::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x72, 0x00] { return Some(PacketCzUseItem::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x93, 0x01] { return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x7e, 0x00] { return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0xf7, 0x00] { return Some(PacketCzCloseStore::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x90, 0x01] { return Some(PacketCzUseSkill::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0xa7, 0x00] { return Some(PacketCzUseSkillToGround::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0x8c, 0x00] { return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0xa2, 0x00] { return Some(PacketCzReqNameByGid::base_len(packetver)); }
-    if packetver >= 20040906 && packet_id == [0xf5, 0x00] { return Some(PacketCzEnter::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0xf7, 0x00] { return Some(PacketCzRequestTime::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x9b, 0x00] { return Some(PacketCzRequestMove::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x93, 0x01] { return Some(PacketCzRequestAct::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x89, 0x00] { return Some(PacketCzReqName::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x9f, 0x00] { return Some(PacketCzChangeDirection::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x94, 0x00] { return Some(PacketCzItemPickup::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x72, 0x00] { return Some(PacketCzItemThrow::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0xf5, 0x00] { return Some(PacketCzUseItem::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x90, 0x01] { return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x13, 0x01] { return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x16, 0x01] { return Some(PacketCzCloseStore::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x85, 0x00] { return Some(PacketCzUseSkill::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x8c, 0x00] { return Some(PacketCzUseSkillToGround::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0xa2, 0x00] { return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0xa7, 0x00] { return Some(PacketCzReqNameByGid::base_len(packetver)); }
-    if packetver >= 20040726 && packet_id == [0x7e, 0x00] { return Some(PacketCzEnter::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x7e, 0x00] { return Some(PacketCzRequestTime::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x85, 0x00] { return Some(PacketCzRequestMove::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x89, 0x00] { return Some(PacketCzRequestAct::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x94, 0x00] { return Some(PacketCzReqName::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x9b, 0x00] { return Some(PacketCzChangeDirection::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x9f, 0x00] { return Some(PacketCzItemPickup::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0xa2, 0x00] { return Some(PacketCzItemThrow::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0xa7, 0x00] { return Some(PacketCzUseItem::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0xf5, 0x00] { return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0xf3, 0x00] { return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x13, 0x01] { return Some(PacketCzUseSkill::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x16, 0x01] { return Some(PacketCzUseSkillToGround::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x93, 0x01] { return Some(PacketCzReqNameByGid::base_len(packetver)); }
-    if packetver >= 20040705 && packet_id == [0x72, 0x00] { return Some(PacketCzEnter::base_len(packetver)); }
-    if packet_id == [0x64, 0x00] { return Some(PacketCaLogin::base_len(packetver)); }
-    if packet_id == [0x65, 0x00] { return Some(PacketChEnter::base_len(packetver)); }
-    if packet_id == [0x66, 0x00] { return Some(PacketChSelectChar::base_len(packetver)); }
-    if packet_id == [0x67, 0x00] { return Some(PacketChMakeChar::base_len(packetver)); }
-    if packet_id == [0x70, 0x09] { return Some(PacketChMakeCharNoStats::base_len(packetver)); }
-    if packet_id == [0x68, 0x00] { return Some(PacketChDeleteChar::base_len(packetver)); }
-    if packet_id == [0x6a, 0x00] { return Some(PacketAcRefuseLogin::base_len(packetver)); }
-    if packet_id == [0x6c, 0x00] { return Some(PacketHcRefuseEnter::base_len(packetver)); }
-    if packet_id == [0x6d, 0x00] { return Some(PacketHcAcceptMakeCharNeoUnion::base_len(packetver)); }
-    if packet_id == [0x6e, 0x00] { return Some(PacketHcRefuseMakeChar::base_len(packetver)); }
-    if packet_id == [0x6f, 0x00] { return Some(PacketHcAcceptDeleteChar::base_len(packetver)); }
-    if packet_id == [0x70, 0x00] { return Some(PacketHcRefuseDeleteChar::base_len(packetver)); }
-    if packet_id == [0x71, 0x00] { return Some(PacketHcNotifyZoneSvr::base_len(packetver)); }
-    if packet_id == [0x72, 0x00] { return Some(PacketCzEnterUnpadded::base_len(packetver)); }
-    if packet_id == [0x73, 0x00] { return Some(PacketZcAcceptEnterNoFont::base_len(packetver)); }
-    if packet_id == [0x74, 0x00] { return Some(PacketZcRefuseEnter::base_len(packetver)); }
-    if packet_id == [0x75, 0x00] { return Some(PacketZcNotifyInitChar::base_len(packetver)); }
-    if packet_id == [0x76, 0x00] { return Some(PacketZcNotifyUpdateChar::base_len(packetver)); }
-    if packet_id == [0x77, 0x00] { return Some(PacketZcNotifyUpdatePlayer::base_len(packetver)); }
-    if packet_id == [0x78, 0x00] { return Some(PacketZcNotifyStandEntrySplitWeapon::base_len(packetver)); }
-    if packet_id == [0x79, 0x00] { return Some(PacketZcNotifyNewEntrySplitWeapon::base_len(packetver)); }
-    if packet_id == [0x7a, 0x00] { return Some(PacketZcNotifyActEntry::base_len(packetver)); }
-    if packet_id == [0x7b, 0x00] { return Some(PacketZcNotifyMoveEntrySplitWeapon::base_len(packetver)); }
-    if packet_id == [0x7c, 0x00] { return Some(PacketZcNotifyStandEntryNpc::base_len(packetver)); }
-    if packet_id == [0x7d, 0x00] { return Some(PacketCzNotifyActorInit::base_len(packetver)); }
-    if packet_id == [0x87, 0x08] { return Some(PacketCzRequestTime::base_len(packetver)); }
-    if packet_id == [0x7f, 0x00] { return Some(PacketZcNotifyTime::base_len(packetver)); }
-    if packet_id == [0x80, 0x00] { return Some(PacketZcNotifyVanish::base_len(packetver)); }
-    if packet_id == [0x81, 0x00] { return Some(PacketZcNotifyBan::base_len(packetver)); }
-    if packet_id == [0x82, 0x00] { return Some(PacketCzRequestQuit::base_len(packetver)); }
-    if packet_id == [0x83, 0x00] { return Some(PacketZcAcceptQuit::base_len(packetver)); }
-    if packet_id == [0x84, 0x00] { return Some(PacketZcRefuseQuit::base_len(packetver)); }
-    if packet_id == [0x37, 0x04] { return Some(PacketCzRequestMove::base_len(packetver)); }
-    if packet_id == [0x86, 0x00] { return Some(PacketZcNotifyMove::base_len(packetver)); }
-    if packet_id == [0x87, 0x00] { return Some(PacketZcNotifyPlayerMove::base_len(packetver)); }
-    if packet_id == [0x88, 0x00] { return Some(PacketZcStopMove::base_len(packetver)); }
-    if packet_id == [0xd2, 0x08] { return Some(PacketZcFastMove::base_len(packetver)); }
-    if packet_id == [0x85, 0x08] { return Some(PacketCzRequestAct::base_len(packetver)); }
-    if packet_id == [0x8a, 0x00] { return Some(PacketZcNotifyActShortDamage::base_len(packetver)); }
-    if packet_id == [0x8b, 0x00] { return Some(PacketZcNotifyActPosition::base_len(packetver)); }
-    if packet_id == [0x8f, 0x00] { return Some(PacketZcServerEntryAck::base_len(packetver)); }
-    if packet_id == [0x90, 0x00] { return Some(PacketCzContactNpc::base_len(packetver)); }
-    if packet_id == [0x91, 0x00] { return Some(PacketZcNpcAckMapMove::base_len(packetver)); }
-    if packet_id == [0x92, 0x00] { return Some(PacketZcNpcAckServerMove::base_len(packetver)); }
-    if packet_id == [0x93, 0x00] { return Some(PacketZcNpcAckEnable::base_len(packetver)); }
-    if packet_id == [0x6a, 0x09] { return Some(PacketCzReqName::base_len(packetver)); }
-    if packet_id == [0x95, 0x00] { return Some(PacketZcAckReqName::base_len(packetver)); }
-    if packet_id == [0x98, 0x00] { return Some(PacketZcAckWhisper::base_len(packetver)); }
-    if packet_id == [0x90, 0x08] { return Some(PacketCzChangeDirection::base_len(packetver)); }
-    if packet_id == [0x9c, 0x00] { return Some(PacketZcChangeDirection::base_len(packetver)); }
-    if packet_id == [0x9d, 0x00] { return Some(PacketZcItemEntry::base_len(packetver)); }
-    if packet_id == [0x9e, 0x00] { return Some(PacketZcItemFallEntry::base_len(packetver)); }
-    if packet_id == [0x65, 0x08] { return Some(PacketCzItemPickup::base_len(packetver)); }
-    if packet_id == [0xa0, 0x00] { return Some(PacketZcItemPickupAckNoExpire::base_len(packetver)); }
-    if packet_id == [0xa1, 0x00] { return Some(PacketZcItemDisappear::base_len(packetver)); }
-    if packet_id == [0xc4, 0x02] { return Some(PacketCzItemThrow::base_len(packetver)); }
-    if packet_id == [0x39, 0x04] { return Some(PacketCzUseItem::base_len(packetver)); }
-    if packet_id == [0xa8, 0x00] { return Some(PacketZcUseItemAckNoAid::base_len(packetver)); }
-    if packet_id == [0xa9, 0x00] { return Some(PacketCzReqWearEquip::base_len(packetver)); }
-    if packet_id == [0xaa, 0x00] { return Some(PacketZcReqWearEquipAckLegacy::base_len(packetver)); }
-    if packet_id == [0xd0, 0x08] { return Some(PacketZcReqWearEquipAck::base_len(packetver)); }
-    if packet_id == [0xab, 0x00] { return Some(PacketCzReqTakeoffEquip::base_len(packetver)); }
-    if packet_id == [0xac, 0x00] { return Some(PacketZcReqTakeoffEquipAckLegacy::base_len(packetver)); }
-    if packet_id == [0xd1, 0x08] { return Some(PacketZcReqTakeoffEquipAck::base_len(packetver)); }
-    if packet_id == [0xaf, 0x00] { return Some(PacketZcItemThrowAck::base_len(packetver)); }
-    if packet_id == [0xb0, 0x00] { return Some(PacketZcParChange::base_len(packetver)); }
-    if packet_id == [0xb1, 0x00] { return Some(PacketZcLongParChange::base_len(packetver)); }
-    if packet_id == [0xb2, 0x00] { return Some(PacketCzRestart::base_len(packetver)); }
-    if packet_id == [0xb3, 0x00] { return Some(PacketZcRestartAck::base_len(packetver)); }
-    if packet_id == [0xb5, 0x00] { return Some(PacketZcWaitDialog::base_len(packetver)); }
-    if packet_id == [0xb6, 0x00] { return Some(PacketZcCloseDialog::base_len(packetver)); }
-    if packet_id == [0xb8, 0x00] { return Some(PacketCzChooseMenu::base_len(packetver)); }
-    if packet_id == [0xb9, 0x00] { return Some(PacketCzReqNextScript::base_len(packetver)); }
-    if packet_id == [0xba, 0x00] { return Some(PacketCzReqStatus::base_len(packetver)); }
-    if packet_id == [0xbb, 0x00] { return Some(PacketCzStatusChange::base_len(packetver)); }
-    if packet_id == [0xbc, 0x00] { return Some(PacketZcStatusChangeAck::base_len(packetver)); }
-    if packet_id == [0xbd, 0x00] { return Some(PacketZcStatus::base_len(packetver)); }
-    if packet_id == [0xbe, 0x00] { return Some(PacketZcStatusChange::base_len(packetver)); }
-    if packet_id == [0xbf, 0x00] { return Some(PacketCzReqEmotion::base_len(packetver)); }
-    if packet_id == [0xc0, 0x00] { return Some(PacketZcEmotion::base_len(packetver)); }
-    if packet_id == [0xc1, 0x00] { return Some(PacketCzReqUserCount::base_len(packetver)); }
-    if packet_id == [0xc2, 0x00] { return Some(PacketZcUserCount::base_len(packetver)); }
-    if packet_id == [0xc3, 0x00] { return Some(PacketZcSpriteChangeByteValue::base_len(packetver)); }
-    if packet_id == [0xc4, 0x00] { return Some(PacketZcSelectDealType::base_len(packetver)); }
-    if packet_id == [0xc5, 0x00] { return Some(PacketCzAckSelectDealType::base_len(packetver)); }
-    if packet_id == [0xca, 0x00] { return Some(PacketZcPcPurchaseResult::base_len(packetver)); }
-    if packet_id == [0xcb, 0x00] { return Some(PacketZcPcSellResult::base_len(packetver)); }
-    if packet_id == [0xcc, 0x00] { return Some(PacketCzDisconnectCharacter::base_len(packetver)); }
-    if packet_id == [0xcd, 0x00] { return Some(PacketZcAckDisconnectCharacter::base_len(packetver)); }
-    if packet_id == [0xce, 0x00] { return Some(PacketCzDisconnectAllCharacter::base_len(packetver)); }
-    if packet_id == [0xcf, 0x00] { return Some(PacketCzSettingWhisperPc::base_len(packetver)); }
-    if packet_id == [0xd0, 0x00] { return Some(PacketCzSettingWhisperState::base_len(packetver)); }
-    if packet_id == [0xd1, 0x00] { return Some(PacketZcSettingWhisperPc::base_len(packetver)); }
-    if packet_id == [0xd2, 0x00] { return Some(PacketZcSettingWhisperState::base_len(packetver)); }
-    if packet_id == [0xd3, 0x00] { return Some(PacketCzReqWhisperList::base_len(packetver)); }
-    if packet_id == [0xd6, 0x00] { return Some(PacketZcAckCreateChatRoom::base_len(packetver)); }
-    if packet_id == [0xd8, 0x00] { return Some(PacketZcDestroyRoom::base_len(packetver)); }
-    if packet_id == [0xd9, 0x00] { return Some(PacketCzReqEnterRoom::base_len(packetver)); }
-    if packet_id == [0xda, 0x00] { return Some(PacketZcRefuseEnterRoom::base_len(packetver)); }
-    if packet_id == [0xdc, 0x00] { return Some(PacketZcMemberNewEntry::base_len(packetver)); }
-    if packet_id == [0xdd, 0x00] { return Some(PacketZcMemberExit::base_len(packetver)); }
-    if packet_id == [0xe0, 0x00] { return Some(PacketCzReqRoleChange::base_len(packetver)); }
-    if packet_id == [0xe1, 0x00] { return Some(PacketZcRoleChange::base_len(packetver)); }
-    if packet_id == [0xe2, 0x00] { return Some(PacketCzReqExpelMember::base_len(packetver)); }
-    if packet_id == [0xe3, 0x00] { return Some(PacketCzExitRoom::base_len(packetver)); }
-    if packet_id == [0xe4, 0x00] { return Some(PacketCzReqExchangeItem::base_len(packetver)); }
-    if packet_id == [0xe5, 0x00] { return Some(PacketZcReqExchangeItemNoLevel::base_len(packetver)); }
-    if packet_id == [0xe6, 0x00] { return Some(PacketCzAckExchangeItem::base_len(packetver)); }
-    if packet_id == [0xe7, 0x00] { return Some(PacketZcAckExchangeItemNoLevel::base_len(packetver)); }
-    if packet_id == [0xe8, 0x00] { return Some(PacketCzAddExchangeItem::base_len(packetver)); }
-    if packet_id == [0xe9, 0x00] { return Some(PacketZcAddExchangeItemNoType::base_len(packetver)); }
-    if packet_id == [0xea, 0x00] { return Some(PacketZcAckAddExchangeItem::base_len(packetver)); }
-    if packet_id == [0xeb, 0x00] { return Some(PacketCzConcludeExchangeItem::base_len(packetver)); }
-    if packet_id == [0xec, 0x00] { return Some(PacketZcConcludeExchangeItem::base_len(packetver)); }
-    if packet_id == [0xed, 0x00] { return Some(PacketCzCancelExchangeItem::base_len(packetver)); }
-    if packet_id == [0xee, 0x00] { return Some(PacketZcCancelExchangeItem::base_len(packetver)); }
-    if packet_id == [0xef, 0x00] { return Some(PacketCzExecExchangeItem::base_len(packetver)); }
-    if packet_id == [0xf0, 0x00] { return Some(PacketZcExecExchangeItem::base_len(packetver)); }
-    if packet_id == [0xf1, 0x00] { return Some(PacketZcExchangeItemUndo::base_len(packetver)); }
-    if packet_id == [0xf2, 0x00] { return Some(PacketZcNotifyStoreItemCountInfo::base_len(packetver)); }
-    if packet_id == [0xf4, 0x00] { return Some(PacketZcAddItemToStoreNoType::base_len(packetver)); }
-    if packet_id == [0x63, 0x09] { return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver)); }
-    if packet_id == [0x3b, 0x09] { return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver)); }
-    if packet_id == [0xf6, 0x00] { return Some(PacketZcDeleteItemFromStore::base_len(packetver)); }
-    if packet_id == [0x93, 0x01] { return Some(PacketCzCloseStore::base_len(packetver)); }
-    if packet_id == [0xf8, 0x00] { return Some(PacketZcCloseStore::base_len(packetver)); }
-    if packet_id == [0xf9, 0x00] { return Some(PacketCzMakeGroupNoRules::base_len(packetver)); }
-    if packet_id == [0xfa, 0x00] { return Some(PacketZcAckMakeGroup::base_len(packetver)); }
-    if packet_id == [0xfc, 0x00] { return Some(PacketCzReqJoinGroup::base_len(packetver)); }
-    if packet_id == [0xfd, 0x00] { return Some(PacketZcAckReqJoinGroup::base_len(packetver)); }
-    if packet_id == [0xfe, 0x00] { return Some(PacketZcReqJoinGroup::base_len(packetver)); }
-    if packet_id == [0xff, 0x00] { return Some(PacketCzJoinGroup::base_len(packetver)); }
-    if packet_id == [0x00, 0x01] { return Some(PacketCzReqLeaveGroup::base_len(packetver)); }
-    if packet_id == [0x01, 0x01] { return Some(PacketZcGroupInfoChange::base_len(packetver)); }
-    if packet_id == [0x02, 0x01] { return Some(PacketCzChangeGroupExpOption::base_len(packetver)); }
-    if packet_id == [0x03, 0x01] { return Some(PacketCzReqExpelGroupMember::base_len(packetver)); }
-    if packet_id == [0x04, 0x01] { return Some(PacketZcAddMemberToGroupNoRules::base_len(packetver)); }
-    if packet_id == [0x05, 0x01] { return Some(PacketZcDeleteMemberFromGroup::base_len(packetver)); }
-    if packet_id == [0x06, 0x01] { return Some(PacketZcNotifyHpToGroupMemberShortHp::base_len(packetver)); }
-    if packet_id == [0x07, 0x01] { return Some(PacketZcNotifyPositionToGroupMember::base_len(packetver)); }
-    if packet_id == [0x0a, 0x01] { return Some(PacketZcMvpGettingItem::base_len(packetver)); }
-    if packet_id == [0x0b, 0x01] { return Some(PacketZcMvpGettingSpecialExp::base_len(packetver)); }
-    if packet_id == [0x0c, 0x01] { return Some(PacketZcMvp::base_len(packetver)); }
-    if packet_id == [0x0d, 0x01] { return Some(PacketZcThrowMvpItem::base_len(packetver)); }
-    if packet_id == [0x0e, 0x01] { return Some(PacketZcSkillInfoUpdate::base_len(packetver)); }
-    if packet_id == [0x10, 0x01] { return Some(PacketZcAckToUseSkill::base_len(packetver)); }
-    if packet_id == [0x11, 0x01] { return Some(PacketZcAddSkill::base_len(packetver)); }
-    if packet_id == [0x12, 0x01] { return Some(PacketCzUpgradeSkillLevel::base_len(packetver)); }
-    if packet_id == [0x89, 0x08] { return Some(PacketCzUseSkill::base_len(packetver)); }
-    if packet_id == [0x14, 0x01] { return Some(PacketZcNotifySkillShortDamage::base_len(packetver)); }
-    if packet_id == [0x15, 0x01] { return Some(PacketZcNotifySkillPosition::base_len(packetver)); }
-    if packet_id == [0x38, 0x04] { return Some(PacketCzUseSkillToGround::base_len(packetver)); }
-    if packet_id == [0x17, 0x01] { return Some(PacketZcNotifyGroundSkill::base_len(packetver)); }
-    if packet_id == [0x18, 0x01] { return Some(PacketCzCancelLockOn::base_len(packetver)); }
-    if packet_id == [0x19, 0x01] { return Some(PacketZcStateChangeShortEffect::base_len(packetver)); }
-    if packet_id == [0x1a, 0x01] { return Some(PacketZcUseSkill::base_len(packetver)); }
-    if packet_id == [0x1b, 0x01] { return Some(PacketCzSelectWarpPoint::base_len(packetver)); }
-    if packet_id == [0x1c, 0x01] { return Some(PacketZcWarpList::base_len(packetver)); }
-    if packet_id == [0x1d, 0x01] { return Some(PacketCzRememberWarpPoint::base_len(packetver)); }
-    if packet_id == [0x1e, 0x01] { return Some(PacketZcAckRememberWarpPoint::base_len(packetver)); }
-    if packet_id == [0x1f, 0x01] { return Some(PacketZcSkillEntry::base_len(packetver)); }
-    if packet_id == [0x20, 0x01] { return Some(PacketZcSkillDisappear::base_len(packetver)); }
-    if packet_id == [0x21, 0x01] { return Some(PacketZcNotifyCartItemCountInfo::base_len(packetver)); }
-    if packet_id == [0x24, 0x01] { return Some(PacketZcAddItemToCartNoType::base_len(packetver)); }
-    if packet_id == [0x25, 0x01] { return Some(PacketZcDeleteItemFromCart::base_len(packetver)); }
-    if packet_id == [0x26, 0x01] { return Some(PacketCzMoveItemFromBodyToCart::base_len(packetver)); }
-    if packet_id == [0x27, 0x01] { return Some(PacketCzMoveItemFromCartToBody::base_len(packetver)); }
-    if packet_id == [0x28, 0x01] { return Some(PacketCzMoveItemFromStoreToCart::base_len(packetver)); }
-    if packet_id == [0x29, 0x01] { return Some(PacketCzMoveItemFromCartToStore::base_len(packetver)); }
-    if packet_id == [0x2a, 0x01] { return Some(PacketCzReqCartOff::base_len(packetver)); }
-    if packet_id == [0x2b, 0x01] { return Some(PacketZcCartOff::base_len(packetver)); }
-    if packet_id == [0x2c, 0x01] { return Some(PacketZcAckAddItemToCart::base_len(packetver)); }
-    if packet_id == [0x2d, 0x01] { return Some(PacketZcOpenStore::base_len(packetver)); }
-    if packet_id == [0x28, 0x0a] { return Some(PacketZcAckOpenStore::base_len(packetver)); }
-    if packet_id == [0x2e, 0x01] { return Some(PacketCzReqCloseStore::base_len(packetver)); }
-    if packet_id == [0x30, 0x01] { return Some(PacketCzReqBuyFromMc::base_len(packetver)); }
-    if packet_id == [0x31, 0x01] { return Some(PacketZcStoreEntry::base_len(packetver)); }
-    if packet_id == [0x32, 0x01] { return Some(PacketZcDisappearEntry::base_len(packetver)); }
-    if packet_id == [0x35, 0x01] { return Some(PacketZcPcPurchaseResultFromMc::base_len(packetver)); }
-    if packet_id == [0x37, 0x01] { return Some(PacketZcDeleteItemFromMcStore::base_len(packetver)); }
-    if packet_id == [0x38, 0x01] { return Some(PacketCzPkModeChange::base_len(packetver)); }
-    if packet_id == [0x39, 0x01] { return Some(PacketZcAttackFailureForDistance::base_len(packetver)); }
-    if packet_id == [0x3a, 0x01] { return Some(PacketZcAttackRange::base_len(packetver)); }
-    if packet_id == [0x3b, 0x01] { return Some(PacketZcActionFailure::base_len(packetver)); }
-    if packet_id == [0x3c, 0x01] { return Some(PacketZcEquipArrow::base_len(packetver)); }
-    if packet_id == [0x3d, 0x01] { return Some(PacketZcRecovery::base_len(packetver)); }
-    if packet_id == [0x3e, 0x01] { return Some(PacketZcUseSkillAckNoDisposable::base_len(packetver)); }
-    if packet_id == [0x3f, 0x01] { return Some(PacketCzItemCreate::base_len(packetver)); }
-    if packet_id == [0x40, 0x01] { return Some(PacketCzMoveToMap::base_len(packetver)); }
-    if packet_id == [0x41, 0x01] { return Some(PacketZcStatusValues::base_len(packetver)); }
-    if packet_id == [0x42, 0x01] { return Some(PacketZcOpenEditDlg::base_len(packetver)); }
-    if packet_id == [0x43, 0x01] { return Some(PacketCzInputEditDlg::base_len(packetver)); }
-    if packet_id == [0x44, 0x01] { return Some(PacketZcCompass::base_len(packetver)); }
-    if packet_id == [0x45, 0x01] { return Some(PacketZcShowImageShortName::base_len(packetver)); }
-    if packet_id == [0x46, 0x01] { return Some(PacketCzCloseDialog::base_len(packetver)); }
-    if packet_id == [0x47, 0x01] { return Some(PacketZcAutoRunSkill::base_len(packetver)); }
-    if packet_id == [0x48, 0x01] { return Some(PacketZcResurrection::base_len(packetver)); }
-    if packet_id == [0x49, 0x01] { return Some(PacketCzReqGiveMannerPoint::base_len(packetver)); }
-    if packet_id == [0x4a, 0x01] { return Some(PacketZcAckGiveMannerPoint::base_len(packetver)); }
-    if packet_id == [0x4b, 0x01] { return Some(PacketZcNotifyMannerPointGiven::base_len(packetver)); }
-    if packet_id == [0x4d, 0x01] { return Some(PacketCzReqGuildMenuInterface::base_len(packetver)); }
-    if packet_id == [0x4e, 0x01] { return Some(PacketZcAckGuildMenuInterface::base_len(packetver)); }
-    if packet_id == [0x4f, 0x01] { return Some(PacketCzReqGuildMenu::base_len(packetver)); }
-    if packet_id == [0x50, 0x01] { return Some(PacketZcGuildInfoNoZeny::base_len(packetver)); }
-    if packet_id == [0x51, 0x01] { return Some(PacketCzReqGuildEmblemImg::base_len(packetver)); }
-    if packet_id == [0x57, 0x01] { return Some(PacketCzReqOpenMemberInfo::base_len(packetver)); }
-    if packet_id == [0x58, 0x01] { return Some(PacketZcAckOpenMemberInfo::base_len(packetver)); }
-    if packet_id == [0x59, 0x01] { return Some(PacketCzReqLeaveGuild::base_len(packetver)); }
-    if packet_id == [0x5a, 0x01] { return Some(PacketZcAckLeaveGuild::base_len(packetver)); }
-    if packet_id == [0x5b, 0x01] { return Some(PacketCzReqBanGuild::base_len(packetver)); }
-    if packet_id == [0x5c, 0x01] { return Some(PacketZcAckBanGuild::base_len(packetver)); }
-    if packet_id == [0x5d, 0x01] { return Some(PacketCzReqDisorganizeGuild::base_len(packetver)); }
-    if packet_id == [0x5e, 0x01] { return Some(PacketZcAckDisorganizeGuildResult::base_len(packetver)); }
-    if packet_id == [0x5f, 0x01] { return Some(PacketZcAckDisorganizeGuild::base_len(packetver)); }
-    if packet_id == [0x65, 0x01] { return Some(PacketCzReqMakeGuild::base_len(packetver)); }
-    if packet_id == [0x67, 0x01] { return Some(PacketZcResultMakeGuild::base_len(packetver)); }
-    if packet_id == [0x68, 0x01] { return Some(PacketCzReqJoinGuild::base_len(packetver)); }
-    if packet_id == [0x69, 0x01] { return Some(PacketZcAckReqJoinGuild::base_len(packetver)); }
-    if packet_id == [0x6a, 0x01] { return Some(PacketZcReqJoinGuild::base_len(packetver)); }
-    if packet_id == [0x6b, 0x01] { return Some(PacketCzJoinGuild::base_len(packetver)); }
-    if packet_id == [0x6c, 0x01] { return Some(PacketZcUpdateGdid::base_len(packetver)); }
-    if packet_id == [0x6d, 0x01] { return Some(PacketZcUpdateCharStatStatusOnly::base_len(packetver)); }
-    if packet_id == [0x6e, 0x01] { return Some(PacketCzGuildNotice::base_len(packetver)); }
-    if packet_id == [0x6f, 0x01] { return Some(PacketZcGuildNotice::base_len(packetver)); }
-    if packet_id == [0x70, 0x01] { return Some(PacketCzReqAllyGuild::base_len(packetver)); }
-    if packet_id == [0x71, 0x01] { return Some(PacketZcReqAllyGuild::base_len(packetver)); }
-    if packet_id == [0x72, 0x01] { return Some(PacketCzAllyGuild::base_len(packetver)); }
-    if packet_id == [0x73, 0x01] { return Some(PacketZcAckReqAllyGuild::base_len(packetver)); }
-    if packet_id == [0x75, 0x01] { return Some(PacketCzReqGuildMemberInfo::base_len(packetver)); }
-    if packet_id == [0x76, 0x01] { return Some(PacketZcAckGuildMemberInfo::base_len(packetver)); }
-    if packet_id == [0x78, 0x01] { return Some(PacketCzReqItemIdentify::base_len(packetver)); }
-    if packet_id == [0x79, 0x01] { return Some(PacketZcAckItemIdentify::base_len(packetver)); }
-    if packet_id == [0x7a, 0x01] { return Some(PacketCzReqItemCompositionList::base_len(packetver)); }
-    if packet_id == [0x7c, 0x01] { return Some(PacketCzReqItemComposition::base_len(packetver)); }
-    if packet_id == [0x7d, 0x01] { return Some(PacketZcAckItemComposition::base_len(packetver)); }
-    if packet_id == [0x80, 0x01] { return Some(PacketCzReqHostileGuild::base_len(packetver)); }
-    if packet_id == [0x81, 0x01] { return Some(PacketZcAckReqHostileGuild::base_len(packetver)); }
-    if packet_id == [0x82, 0x01] { return Some(PacketZcMemberAdd::base_len(packetver)); }
-    if packet_id == [0x83, 0x01] { return Some(PacketCzReqDeleteRelatedGuild::base_len(packetver)); }
-    if packet_id == [0x84, 0x01] { return Some(PacketZcDeleteRelatedGuild::base_len(packetver)); }
-    if packet_id == [0x85, 0x01] { return Some(PacketZcAddRelatedGuild::base_len(packetver)); }
-    if packet_id == [0x86, 0x01] { return Some(PacketZcCollectorDead::base_len(packetver)); }
-    if packet_id == [0x87, 0x01] { return Some(PacketBiPing::base_len(packetver)); }
-    if packet_id == [0x88, 0x01] { return Some(PacketZcAckItemRefining::base_len(packetver)); }
-    if packet_id == [0x89, 0x01] { return Some(PacketZcNotifyMapInfo::base_len(packetver)); }
-    if packet_id == [0x8a, 0x01] { return Some(PacketCzReqDisconnect::base_len(packetver)); }
-    if packet_id == [0x8b, 0x01] { return Some(PacketZcAckReqDisconnect::base_len(packetver)); }
-    if packet_id == [0x8c, 0x01] { return Some(PacketZcMonsterInfo::base_len(packetver)); }
-    if packet_id == [0x8e, 0x01] { return Some(PacketCzReqMakingItem::base_len(packetver)); }
-    if packet_id == [0x8f, 0x01] { return Some(PacketZcAckReqMakingItem::base_len(packetver)); }
-    if packet_id == [0x66, 0x03] { return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver)); }
-    if packet_id == [0x91, 0x01] { return Some(PacketZcTalkBoxChatContents::base_len(packetver)); }
-    if packet_id == [0x92, 0x01] { return Some(PacketZcUpdateMapInfo::base_len(packetver)); }
-    if packet_id == [0x68, 0x03] { return Some(PacketCzReqNameByGid::base_len(packetver)); }
-    if packet_id == [0x94, 0x01] { return Some(PacketZcAckReqNameByGid::base_len(packetver)); }
-    if packet_id == [0x95, 0x01] { return Some(PacketZcAckReqNameAll::base_len(packetver)); }
-    if packet_id == [0x96, 0x01] { return Some(PacketZcMsgStateChangeNoTimer::base_len(packetver)); }
-    if packet_id == [0x97, 0x01] { return Some(PacketCzReset::base_len(packetver)); }
-    if packet_id == [0x98, 0x01] { return Some(PacketCzChangeMapType::base_len(packetver)); }
-    if packet_id == [0x99, 0x01] { return Some(PacketZcNotifyMapProperty::base_len(packetver)); }
-    if packet_id == [0x9a, 0x01] { return Some(PacketZcNotifyRanking::base_len(packetver)); }
-    if packet_id == [0x9b, 0x01] { return Some(PacketZcNotifyEffect::base_len(packetver)); }
-    if packet_id == [0x9d, 0x01] { return Some(PacketCzChangeEffectState::base_len(packetver)); }
-    if packet_id == [0x9e, 0x01] { return Some(PacketZcStartCapture::base_len(packetver)); }
-    if packet_id == [0x9f, 0x01] { return Some(PacketCzTryCaptureMonster::base_len(packetver)); }
-    if packet_id == [0xa0, 0x01] { return Some(PacketZcTryCaptureMonster::base_len(packetver)); }
-    if packet_id == [0xa1, 0x01] { return Some(PacketCzCommandPet::base_len(packetver)); }
-    if packet_id == [0xa2, 0x01] { return Some(PacketZcPropertyPet::base_len(packetver)); }
-    if packet_id == [0xa3, 0x01] { return Some(PacketZcFeedPet::base_len(packetver)); }
-    if packet_id == [0xa4, 0x01] { return Some(PacketZcChangeStatePet::base_len(packetver)); }
-    if packet_id == [0xa5, 0x01] { return Some(PacketCzRenamePet::base_len(packetver)); }
-    if packet_id == [0xa7, 0x01] { return Some(PacketCzSelectPetEgg::base_len(packetver)); }
-    if packet_id == [0xa8, 0x01] { return Some(PacketCzPetEggInfo::base_len(packetver)); }
-    if packet_id == [0xa9, 0x01] { return Some(PacketCzPetAct::base_len(packetver)); }
-    if packet_id == [0xaa, 0x01] { return Some(PacketZcPetAct::base_len(packetver)); }
-    if packet_id == [0xab, 0x01] { return Some(PacketZcParChangeUser::base_len(packetver)); }
-    if packet_id == [0xac, 0x01] { return Some(PacketZcSkillUpdate::base_len(packetver)); }
-    if packet_id == [0xae, 0x01] { return Some(PacketCzReqMakingArrow::base_len(packetver)); }
-    if packet_id == [0xaf, 0x01] { return Some(PacketCzReqChangeCart::base_len(packetver)); }
-    if packet_id == [0xb0, 0x01] { return Some(PacketZcNpcSpriteChange::base_len(packetver)); }
-    if packet_id == [0xb1, 0x01] { return Some(PacketZcShowDigit::base_len(packetver)); }
-    if packet_id == [0xb3, 0x01] { return Some(PacketZcShowImage::base_len(packetver)); }
-    if packet_id == [0xb4, 0x01] { return Some(PacketZcChangeGuild::base_len(packetver)); }
-    if packet_id == [0xb5, 0x01] { return Some(PacketHcBillingInfo::base_len(packetver)); }
-    if packet_id == [0xb6, 0x01] { return Some(PacketZcGuildInfo::base_len(packetver)); }
-    if packet_id == [0xb7, 0x01] { return Some(PacketCzGuildZeny::base_len(packetver)); }
-    if packet_id == [0xb8, 0x01] { return Some(PacketZcGuildZenyAck::base_len(packetver)); }
-    if packet_id == [0xb9, 0x01] { return Some(PacketZcDispel::base_len(packetver)); }
-    if packet_id == [0xba, 0x01] { return Some(PacketCzRemoveAid::base_len(packetver)); }
-    if packet_id == [0xbb, 0x01] { return Some(PacketCzShift::base_len(packetver)); }
-    if packet_id == [0xbc, 0x01] { return Some(PacketCzRecall::base_len(packetver)); }
-    if packet_id == [0xbd, 0x01] { return Some(PacketCzRecallGid::base_len(packetver)); }
-    if packet_id == [0xbe, 0x01] { return Some(PacketAcAskPnGameRoom::base_len(packetver)); }
-    if packet_id == [0xbf, 0x01] { return Some(PacketCaReplyPnGameRoom::base_len(packetver)); }
-    if packet_id == [0xc0, 0x01] { return Some(PacketCzReqRemainTime::base_len(packetver)); }
-    if packet_id == [0xc1, 0x01] { return Some(PacketZcReplyRemainTime::base_len(packetver)); }
-    if packet_id == [0xc2, 0x01] { return Some(PacketZcInfoRemainTime::base_len(packetver)); }
-    if packet_id == [0xc4, 0x01] { return Some(PacketZcAddItemToStore::base_len(packetver)); }
-    if packet_id == [0xc5, 0x01] { return Some(PacketZcAddItemToCart::base_len(packetver)); }
-    if packet_id == [0xc6, 0x01] { return Some(PacketCaReqEncryption::base_len(packetver)); }
-    if packet_id == [0xc7, 0x01] { return Some(PacketAcAckEncryption::base_len(packetver)); }
-    if packet_id == [0xc8, 0x01] { return Some(PacketZcUseItemAck::base_len(packetver)); }
-    if packet_id == [0xc9, 0x01] { return Some(PacketZcSkillEntryWithMsg::base_len(packetver)); }
-    if packet_id == [0xca, 0x01] { return Some(PacketCzReqMakingHomun::base_len(packetver)); }
-    if packet_id == [0xcb, 0x01] { return Some(PacketCzMonsterTalk::base_len(packetver)); }
-    if packet_id == [0xcc, 0x01] { return Some(PacketZcMonsterTalk::base_len(packetver)); }
-    if packet_id == [0xcd, 0x01] { return Some(PacketZcAutoSpellList::base_len(packetver)); }
-    if packet_id == [0xce, 0x01] { return Some(PacketCzSelectAutoSpell::base_len(packetver)); }
-    if packet_id == [0xcf, 0x01] { return Some(PacketZcDevotionList::base_len(packetver)); }
-    if packet_id == [0xd0, 0x01] { return Some(PacketZcSpirits::base_len(packetver)); }
-    if packet_id == [0xd1, 0x01] { return Some(PacketZcBladestop::base_len(packetver)); }
-    if packet_id == [0xd2, 0x01] { return Some(PacketZcComboDelay::base_len(packetver)); }
-    if packet_id == [0xd3, 0x01] { return Some(PacketZcSound::base_len(packetver)); }
-    if packet_id == [0xd4, 0x01] { return Some(PacketZcOpenEditDlgStr::base_len(packetver)); }
-    if packet_id == [0xd6, 0x01] { return Some(PacketZcNotifyMapTypeProperty::base_len(packetver)); }
-    if packet_id == [0xd7, 0x01] { return Some(PacketZcSpriteChange::base_len(packetver)); }
-    if packet_id == [0xd8, 0x01] { return Some(PacketZcNotifyStandEntryShortEffect::base_len(packetver)); }
-    if packet_id == [0xd9, 0x01] { return Some(PacketZcNotifyNewEntryShortEffect::base_len(packetver)); }
-    if packet_id == [0xda, 0x01] { return Some(PacketZcNotifyMoveEntryShortEffect::base_len(packetver)); }
-    if packet_id == [0xdb, 0x01] { return Some(PacketCaReqHash::base_len(packetver)); }
-    if packet_id == [0xdd, 0x01] { return Some(PacketCaLoginHashed::base_len(packetver)); }
-    if packet_id == [0xde, 0x01] { return Some(PacketZcNotifySkill::base_len(packetver)); }
-    if packet_id == [0xdf, 0x01] { return Some(PacketCzReqAccountName::base_len(packetver)); }
-    if packet_id == [0xe0, 0x01] { return Some(PacketZcAckAccountName::base_len(packetver)); }
-    if packet_id == [0xe1, 0x01] { return Some(PacketZcSpiritsSingle::base_len(packetver)); }
-    if packet_id == [0xe2, 0x01] { return Some(PacketZcReqCouple::base_len(packetver)); }
-    if packet_id == [0xe3, 0x01] { return Some(PacketCzJoinCouple::base_len(packetver)); }
-    if packet_id == [0xe4, 0x01] { return Some(PacketZcStartCouple::base_len(packetver)); }
-    if packet_id == [0xe5, 0x01] { return Some(PacketCzReqJoinCouple::base_len(packetver)); }
-    if packet_id == [0xe6, 0x01] { return Some(PacketZcCoupleName::base_len(packetver)); }
-    if packet_id == [0xe7, 0x01] { return Some(PacketCzDoridori::base_len(packetver)); }
-    if packet_id == [0xe8, 0x01] { return Some(PacketCzMakeGroup::base_len(packetver)); }
-    if packet_id == [0xe9, 0x01] { return Some(PacketZcAddMemberToGroup::base_len(packetver)); }
-    if packet_id == [0xea, 0x01] { return Some(PacketZcCongratulation::base_len(packetver)); }
-    if packet_id == [0xeb, 0x01] { return Some(PacketZcNotifyPositionToGuildMember::base_len(packetver)); }
-    if packet_id == [0xec, 0x01] { return Some(PacketZcGuildMemberMapChange::base_len(packetver)); }
-    if packet_id == [0xed, 0x01] { return Some(PacketCzChopokgi::base_len(packetver)); }
-    if packet_id == [0xf2, 0x01] { return Some(PacketZcUpdateCharStat::base_len(packetver)); }
-    if packet_id == [0xf3, 0x01] { return Some(PacketZcNotifyEffectSpecial::base_len(packetver)); }
-    if packet_id == [0xf4, 0x01] { return Some(PacketZcReqExchangeItem::base_len(packetver)); }
-    if packet_id == [0xf5, 0x01] { return Some(PacketZcAckExchangeItem::base_len(packetver)); }
-    if packet_id == [0xf6, 0x01] { return Some(PacketZcReqBaby::base_len(packetver)); }
-    if packet_id == [0xf7, 0x01] { return Some(PacketCzJoinBaby::base_len(packetver)); }
-    if packet_id == [0xf8, 0x01] { return Some(PacketZcStartBaby::base_len(packetver)); }
-    if packet_id == [0xf9, 0x01] { return Some(PacketCzReqJoinBaby::base_len(packetver)); }
-    if packet_id == [0xfa, 0x01] { return Some(PacketCaLoginHashedClientInfo::base_len(packetver)); }
-    if packet_id == [0xfb, 0x01] { return Some(PacketChDeleteCharLongKey::base_len(packetver)); }
-    if packet_id == [0xfd, 0x01] { return Some(PacketCzReqItemRepair::base_len(packetver)); }
-    if packet_id == [0xfe, 0x01] { return Some(PacketZcAckItemRepair::base_len(packetver)); }
-    if packet_id == [0xff, 0x01] { return Some(PacketZcHighJump::base_len(packetver)); }
-    if packet_id == [0x00, 0x02] { return Some(PacketCaConnectInfoChanged::base_len(packetver)); }
-    if packet_id == [0x69, 0x03] { return Some(PacketCzAddFriends::base_len(packetver)); }
-    if packet_id == [0x03, 0x02] { return Some(PacketCzDeleteFriends::base_len(packetver)); }
-    if packet_id == [0x04, 0x02] { return Some(PacketCaExeHashCheck::base_len(packetver)); }
-    if packet_id == [0x05, 0x02] { return Some(PacketZcDivorce::base_len(packetver)); }
-    if packet_id == [0x06, 0x02] { return Some(PacketZcFriendsState::base_len(packetver)); }
-    if packet_id == [0x07, 0x02] { return Some(PacketZcReqAddFriends::base_len(packetver)); }
-    if packet_id == [0x08, 0x02] { return Some(PacketCzAckReqAddFriends::base_len(packetver)); }
-    if packet_id == [0x09, 0x02] { return Some(PacketZcAddFriendsList::base_len(packetver)); }
-    if packet_id == [0x0a, 0x02] { return Some(PacketZcDeleteFriends::base_len(packetver)); }
-    if packet_id == [0x0b, 0x02] { return Some(PacketAcRefuseLoginIntCodeNewer::base_len(packetver)); }
-    if packet_id == [0x0c, 0x02] { return Some(PacketCzExeHashCheck::base_len(packetver)); }
-    if packet_id == [0x0e, 0x02] { return Some(PacketZcStarSkill::base_len(packetver)); }
-    if packet_id == [0x0f, 0x02] { return Some(PacketCzReqPvpPoint::base_len(packetver)); }
-    if packet_id == [0x10, 0x02] { return Some(PacketZcAckPvpPoint::base_len(packetver)); }
-    if packet_id == [0x11, 0x02] { return Some(PacketZcMovePvpWorld::base_len(packetver)); }
-    if packet_id == [0x12, 0x02] { return Some(PacketCzReqGiveMannerByName::base_len(packetver)); }
-    if packet_id == [0x13, 0x02] { return Some(PacketCzReqStatusGm::base_len(packetver)); }
-    if packet_id == [0x14, 0x02] { return Some(PacketZcAckStatusGm::base_len(packetver)); }
-    if packet_id == [0x15, 0x02] { return Some(PacketZcSkillMsg::base_len(packetver)); }
-    if packet_id == [0x16, 0x02] { return Some(PacketZcBabyMsg::base_len(packetver)); }
-    if packet_id == [0x17, 0x02] { return Some(PacketCzBlacksmithRank::base_len(packetver)); }
-    if packet_id == [0x18, 0x02] { return Some(PacketCzAlchemistRank::base_len(packetver)); }
-    if packet_id == [0x19, 0x02] { return Some(PacketZcBlacksmithRank::base_len(packetver)); }
-    if packet_id == [0x1a, 0x02] { return Some(PacketZcAlchemistRank::base_len(packetver)); }
-    if packet_id == [0x1b, 0x02] { return Some(PacketZcBlacksmithPoint::base_len(packetver)); }
-    if packet_id == [0x1c, 0x02] { return Some(PacketZcAlchemistPoint::base_len(packetver)); }
-    if packet_id == [0x1d, 0x02] { return Some(PacketCzLessEffect::base_len(packetver)); }
-    if packet_id == [0x1e, 0x02] { return Some(PacketZcLessEffect::base_len(packetver)); }
-    if packet_id == [0x1f, 0x02] { return Some(PacketZcNotifyPkInfo::base_len(packetver)); }
-    if packet_id == [0x20, 0x02] { return Some(PacketZcNotifyCrazyKiller::base_len(packetver)); }
-    if packet_id == [0x22, 0x02] { return Some(PacketCzReqWeaponRefine::base_len(packetver)); }
-    if packet_id == [0x23, 0x02] { return Some(PacketZcAckWeaponRefine::base_len(packetver)); }
-    if packet_id == [0x24, 0x02] { return Some(PacketZcTaekwonPoint::base_len(packetver)); }
-    if packet_id == [0x25, 0x02] { return Some(PacketCzTaekwonRank::base_len(packetver)); }
-    if packet_id == [0x26, 0x02] { return Some(PacketZcTaekwonRank::base_len(packetver)); }
-    if packet_id == [0x27, 0x02] { return Some(PacketZcGameGuard::base_len(packetver)); }
-    if packet_id == [0x28, 0x02] { return Some(PacketCzAckGameGuard::base_len(packetver)); }
-    if packet_id == [0x29, 0x02] { return Some(PacketZcStateChange::base_len(packetver)); }
-    if packet_id == [0x2a, 0x02] { return Some(PacketZcNotifyStandEntryNoFont::base_len(packetver)); }
-    if packet_id == [0x2b, 0x02] { return Some(PacketZcNotifyNewEntryNoFont::base_len(packetver)); }
-    if packet_id == [0x2c, 0x02] { return Some(PacketZcNotifyMoveEntryNoFont::base_len(packetver)); }
-    if packet_id == [0x2d, 0x02] { return Some(PacketCzCommandMer::base_len(packetver)); }
-    if packet_id == [0x2e, 0x02] { return Some(PacketZcPropertyHomun::base_len(packetver)); }
-    if packet_id == [0x2f, 0x02] { return Some(PacketZcFeedMer::base_len(packetver)); }
-    if packet_id == [0x30, 0x02] { return Some(PacketZcChangeStateMer::base_len(packetver)); }
-    if packet_id == [0x31, 0x02] { return Some(PacketCzRenameMer::base_len(packetver)); }
-    if packet_id == [0x32, 0x02] { return Some(PacketCzRequestMoveNpc::base_len(packetver)); }
-    if packet_id == [0x33, 0x02] { return Some(PacketCzRequestActNpc::base_len(packetver)); }
-    if packet_id == [0x34, 0x02] { return Some(PacketCzRequestMoveToOwner::base_len(packetver)); }
-    if packet_id == [0x39, 0x02] { return Some(PacketZcHoSkillInfoUpdate::base_len(packetver)); }
-    if packet_id == [0x3a, 0x02] { return Some(PacketZcReqStorePassword::base_len(packetver)); }
-    if packet_id == [0x61, 0x08] { return Some(PacketCzAckStorePassword::base_len(packetver)); }
-    if packet_id == [0x3c, 0x02] { return Some(PacketZcResultStorePassword::base_len(packetver)); }
-    if packet_id == [0x3d, 0x02] { return Some(PacketAcEventResult::base_len(packetver)); }
-    if packet_id == [0x3e, 0x02] { return Some(PacketHcRequestCharacterPassword::base_len(packetver)); }
-    if packet_id == [0x3f, 0x02] { return Some(PacketCzMailGetList::base_len(packetver)); }
-    if packet_id == [0x41, 0x02] { return Some(PacketCzMailOpen::base_len(packetver)); }
-    if packet_id == [0x43, 0x02] { return Some(PacketCzMailDelete::base_len(packetver)); }
-    if packet_id == [0x44, 0x02] { return Some(PacketCzMailGetItem::base_len(packetver)); }
-    if packet_id == [0x45, 0x02] { return Some(PacketZcMailReqGetItem::base_len(packetver)); }
-    if packet_id == [0x46, 0x02] { return Some(PacketCzMailResetItem::base_len(packetver)); }
-    if packet_id == [0x47, 0x02] { return Some(PacketCzMailAddItem::base_len(packetver)); }
-    if packet_id == [0x49, 0x02] { return Some(PacketZcMailReqSend::base_len(packetver)); }
-    if packet_id == [0x4a, 0x02] { return Some(PacketZcMailReceive::base_len(packetver)); }
-    if packet_id == [0x4b, 0x02] { return Some(PacketCzAuctionCreate::base_len(packetver)); }
-    if packet_id == [0x4c, 0x02] { return Some(PacketCzAuctionAddItem::base_len(packetver)); }
-    if packet_id == [0x4d, 0x02] { return Some(PacketCzAuctionAdd::base_len(packetver)); }
-    if packet_id == [0x4e, 0x02] { return Some(PacketCzAuctionAddCancel::base_len(packetver)); }
-    if packet_id == [0x4f, 0x02] { return Some(PacketCzAuctionBuy::base_len(packetver)); }
-    if packet_id == [0x50, 0x02] { return Some(PacketZcAuctionResult::base_len(packetver)); }
-    if packet_id == [0x51, 0x02] { return Some(PacketCzAuctionItemSearch::base_len(packetver)); }
-    if packet_id == [0x53, 0x02] { return Some(PacketZcStarPlace::base_len(packetver)); }
-    if packet_id == [0x54, 0x02] { return Some(PacketCzAgreeStarPlace::base_len(packetver)); }
-    if packet_id == [0x55, 0x02] { return Some(PacketZcAckMailAddItem::base_len(packetver)); }
-    if packet_id == [0x56, 0x02] { return Some(PacketZcAckAuctionAddItem::base_len(packetver)); }
-    if packet_id == [0x57, 0x02] { return Some(PacketZcAckMailDelete::base_len(packetver)); }
-    if packet_id == [0x58, 0x02] { return Some(PacketCaReqGameGuardCheck::base_len(packetver)); }
-    if packet_id == [0x59, 0x02] { return Some(PacketAcAckGameGuard::base_len(packetver)); }
-    if packet_id == [0x5b, 0x02] { return Some(PacketCzReqMakingItemByType::base_len(packetver)); }
-    if packet_id == [0x5c, 0x02] { return Some(PacketCzAuctionReqMyInfo::base_len(packetver)); }
-    if packet_id == [0x5d, 0x02] { return Some(PacketCzAuctionReqMySellStop::base_len(packetver)); }
-    if packet_id == [0x5e, 0x02] { return Some(PacketZcAuctionAckMySellStop::base_len(packetver)); }
-    if packet_id == [0x5f, 0x02] { return Some(PacketZcAuctionWindows::base_len(packetver)); }
-    if packet_id == [0x60, 0x02] { return Some(PacketZcMailWindows::base_len(packetver)); }
-    if packet_id == [0x61, 0x02] { return Some(PacketAcReqLoginOldEkey::base_len(packetver)); }
-    if packet_id == [0x62, 0x02] { return Some(PacketAcReqLoginNewEkey::base_len(packetver)); }
-    if packet_id == [0x63, 0x02] { return Some(PacketAcReqLoginCardPass::base_len(packetver)); }
-    if packet_id == [0x64, 0x02] { return Some(PacketCaAckLoginOldEkey::base_len(packetver)); }
-    if packet_id == [0x65, 0x02] { return Some(PacketCaAckLoginNewEkey::base_len(packetver)); }
-    if packet_id == [0x66, 0x02] { return Some(PacketCaAckLoginCardPass::base_len(packetver)); }
-    if packet_id == [0x67, 0x02] { return Some(PacketAcAckEkeyFailNotExist::base_len(packetver)); }
-    if packet_id == [0x68, 0x02] { return Some(PacketAcAckEkeyFailNotUseSekey::base_len(packetver)); }
-    if packet_id == [0x69, 0x02] { return Some(PacketAcAckEkeyFailNotUsedEkey::base_len(packetver)); }
-    if packet_id == [0x6a, 0x02] { return Some(PacketAcAckEkeyFailAuthRefuse::base_len(packetver)); }
-    if packet_id == [0x6b, 0x02] { return Some(PacketAcAckEkeyFailInputEkey::base_len(packetver)); }
-    if packet_id == [0x6c, 0x02] { return Some(PacketAcAckEkeyFailNotice::base_len(packetver)); }
-    if packet_id == [0x6d, 0x02] { return Some(PacketAcAckEkeyFailNeedCardPass::base_len(packetver)); }
-    if packet_id == [0x6e, 0x02] { return Some(PacketAcAckAuthEkeyFailNotMatchCardPass::base_len(packetver)); }
-    if packet_id == [0x6f, 0x02] { return Some(PacketAcAckFirstLogin::base_len(packetver)); }
-    if packet_id == [0x70, 0x02] { return Some(PacketAcReqLoginAccountInfo::base_len(packetver)); }
-    if packet_id == [0x71, 0x02] { return Some(PacketCaAckLoginAccountInfo::base_len(packetver)); }
-    if packet_id == [0x72, 0x02] { return Some(PacketAcAckPtIdInfo::base_len(packetver)); }
-    if packet_id == [0x73, 0x02] { return Some(PacketCzReqMailReturn::base_len(packetver)); }
-    if packet_id == [0x74, 0x02] { return Some(PacketZcAckMailReturn::base_len(packetver)); }
-    if packet_id == [0x75, 0x02] { return Some(PacketChEnterWithMac::base_len(packetver)); }
-    if packet_id == [0x76, 0x02] { return Some(PacketCaAcceptLogin::base_len(packetver)); }
-    if packet_id == [0x77, 0x02] { return Some(PacketCaLoginPcBang::base_len(packetver)); }
-    if packet_id == [0x78, 0x02] { return Some(PacketZcNotifyPcBang::base_len(packetver)); }
-    if packet_id == [0x79, 0x02] { return Some(PacketCzHuntingList::base_len(packetver)); }
-    if packet_id == [0x7b, 0x02] { return Some(PacketZcPcBangEffect::base_len(packetver)); }
-    if packet_id == [0x7c, 0x02] { return Some(PacketCaLoginHashedMac::base_len(packetver)); }
-    if packet_id == [0x7d, 0x02] { return Some(PacketZcPropertyMerce::base_len(packetver)); }
-    if packet_id == [0x7f, 0x02] { return Some(PacketCaClientType::base_len(packetver)); }
-    if packet_id == [0x80, 0x02] { return Some(PacketZcGangsiPoint::base_len(packetver)); }
-    if packet_id == [0x81, 0x02] { return Some(PacketCzGangsiRank::base_len(packetver)); }
-    if packet_id == [0x82, 0x02] { return Some(PacketZcGangsiRank::base_len(packetver)); }
-    if packet_id == [0x83, 0x02] { return Some(PacketZcAid::base_len(packetver)); }
-    if packet_id == [0x84, 0x02] { return Some(PacketZcNotifyEffectWithNum::base_len(packetver)); }
-    if packet_id == [0x85, 0x02] { return Some(PacketZcDeathQuestion::base_len(packetver)); }
-    if packet_id == [0x86, 0x02] { return Some(PacketCzDeathQuestion::base_len(packetver)); }
-    if packet_id == [0x88, 0x02] { return Some(PacketCzPcBuyCashPointItem::base_len(packetver)); }
-    if packet_id == [0x89, 0x02] { return Some(PacketZcPcCashPointUpdate::base_len(packetver)); }
-    if packet_id == [0x8a, 0x02] { return Some(PacketZcNpcShowEfstUpdate::base_len(packetver)); }
-    if packet_id == [0x8c, 0x02] { return Some(PacketChSelectCharGoingToBeUsed::base_len(packetver)); }
-    if packet_id == [0x8d, 0x02] { return Some(PacketChReqIsValidCharName::base_len(packetver)); }
-    if packet_id == [0x8e, 0x02] { return Some(PacketHcAckIsValidCharName::base_len(packetver)); }
-    if packet_id == [0x8f, 0x02] { return Some(PacketChReqChangeCharName::base_len(packetver)); }
-    if packet_id == [0x90, 0x02] { return Some(PacketHcAckChangeCharName::base_len(packetver)); }
-    if packet_id == [0x91, 0x02] { return Some(PacketZcMsg::base_len(packetver)); }
-    if packet_id == [0x92, 0x02] { return Some(PacketCzStandingResurrection::base_len(packetver)); }
-    if packet_id == [0x93, 0x02] { return Some(PacketZcBossInfo::base_len(packetver)); }
-    if packet_id == [0x94, 0x02] { return Some(PacketZcReadBook::base_len(packetver)); }
-    if packet_id == [0x98, 0x02] { return Some(PacketZcCashTimeCounter::base_len(packetver)); }
-    if packet_id == [0x99, 0x02] { return Some(PacketZcCashItemDelete::base_len(packetver)); }
-    if packet_id == [0x9a, 0x02] { return Some(PacketZcItemPickupAckNoBind::base_len(packetver)); }
-    if packet_id == [0x9b, 0x02] { return Some(PacketZcMerInit::base_len(packetver)); }
-    if packet_id == [0x9c, 0x02] { return Some(PacketZcMerProperty::base_len(packetver)); }
-    if packet_id == [0x9e, 0x02] { return Some(PacketZcMerSkillInfoUpdate::base_len(packetver)); }
-    if packet_id == [0x9f, 0x02] { return Some(PacketCzMerCommand::base_len(packetver)); }
-    if packet_id == [0xa0, 0x02] { return Some(PacketCzMerUseSkill::base_len(packetver)); }
-    if packet_id == [0xa1, 0x02] { return Some(PacketCzMerUpgradeSkillLevel::base_len(packetver)); }
-    if packet_id == [0xa2, 0x02] { return Some(PacketZcMerParChange::base_len(packetver)); }
-    if packet_id == [0xa3, 0x02] { return Some(PacketZcGameGuardLingoKey::base_len(packetver)); }
-    if packet_id == [0xa5, 0x02] { return Some(PacketCzKsyEvent::base_len(packetver)); }
-    if packet_id == [0xaa, 0x02] { return Some(PacketZcReqCashPassword::base_len(packetver)); }
-    if packet_id == [0xab, 0x02] { return Some(PacketCzAckCashPassword::base_len(packetver)); }
-    if packet_id == [0xac, 0x02] { return Some(PacketZcResultCashPassword::base_len(packetver)); }
-    if packet_id == [0xad, 0x02] { return Some(PacketAcRequestSecondPassword::base_len(packetver)); }
-    if packet_id == [0xb0, 0x02] { return Some(PacketCaLoginHan::base_len(packetver)); }
-    if packet_id == [0xb3, 0x02] { return Some(PacketZcAddQuest::base_len(packetver)); }
-    if packet_id == [0xb4, 0x02] { return Some(PacketZcDelQuest::base_len(packetver)); }
-    if packet_id == [0xb6, 0x02] { return Some(PacketCzActiveQuest::base_len(packetver)); }
-    if packet_id == [0xb7, 0x02] { return Some(PacketZcActiveQuest::base_len(packetver)); }
-    if packet_id == [0xb8, 0x02] { return Some(PacketZcItemPickupParty::base_len(packetver)); }
-    if packet_id == [0xb9, 0x02] { return Some(PacketZcShortcutKeyListFewerSlots::base_len(packetver)); }
-    if packet_id == [0xba, 0x02] { return Some(PacketCzShortcutKeyChange::base_len(packetver)); }
-    if packet_id == [0xbb, 0x02] { return Some(PacketZcEquipItemDamaged::base_len(packetver)); }
-    if packet_id == [0xbc, 0x02] { return Some(PacketZcNotifyPcBangPlayingTime::base_len(packetver)); }
-    if packet_id == [0xbf, 0x02] { return Some(PacketZcSrPacketInit::base_len(packetver)); }
-    if packet_id == [0xc0, 0x02] { return Some(PacketCzSrPacketStart::base_len(packetver)); }
-    if packet_id == [0xc4, 0x02] { return Some(PacketCzPartyJoinReq::base_len(packetver)); }
-    if packet_id == [0xc5, 0x02] { return Some(PacketZcPartyJoinReqAck::base_len(packetver)); }
-    if packet_id == [0xc6, 0x02] { return Some(PacketZcPartyJoinReq::base_len(packetver)); }
-    if packet_id == [0xc7, 0x02] { return Some(PacketCzPartyJoinReqAck::base_len(packetver)); }
-    if packet_id == [0xc8, 0x02] { return Some(PacketCzPartyConfig::base_len(packetver)); }
-    if packet_id == [0xc9, 0x02] { return Some(PacketZcPartyConfig::base_len(packetver)); }
-    if packet_id == [0xca, 0x02] { return Some(PacketHcRefuseSelectChar::base_len(packetver)); }
-    if packet_id == [0xcb, 0x02] { return Some(PacketZcMemorialDungeonSubscriptionInfo::base_len(packetver)); }
-    if packet_id == [0xcc, 0x02] { return Some(PacketZcMemorialDungeonSubscriptionNotify::base_len(packetver)); }
-    if packet_id == [0xcd, 0x02] { return Some(PacketZcMemorialDungeonInfo::base_len(packetver)); }
-    if packet_id == [0xce, 0x02] { return Some(PacketZcMemorialDungeonNotify::base_len(packetver)); }
-    if packet_id == [0xcf, 0x02] { return Some(PacketCzMemorialDungeonCommand::base_len(packetver)); }
-    if packet_id == [0xd3, 0x02] { return Some(PacketZcNotifyBindOnEquip::base_len(packetver)); }
-    if packet_id == [0xd4, 0x02] { return Some(PacketZcItemPickupAck::base_len(packetver)); }
-    if packet_id == [0xd5, 0x02] { return Some(PacketZcIsvrDisconnect::base_len(packetver)); }
-    if packet_id == [0xd6, 0x02] { return Some(PacketCzEquipWinMicroscope::base_len(packetver)); }
-    if packet_id == [0xd8, 0x02] { return Some(PacketCzConfig::base_len(packetver)); }
-    if packet_id == [0xd9, 0x02] { return Some(PacketZcConfig::base_len(packetver)); }
-    if packet_id == [0xda, 0x02] { return Some(PacketZcConfigNotify::base_len(packetver)); }
-    if packet_id == [0xdd, 0x02] { return Some(PacketZcBattlefieldNotifyCampInfo::base_len(packetver)); }
-    if packet_id == [0xde, 0x02] { return Some(PacketZcBattlefieldNotifyPoint::base_len(packetver)); }
-    if packet_id == [0xdf, 0x02] { return Some(PacketZcBattlefieldNotifyPosition::base_len(packetver)); }
-    if packet_id == [0xe0, 0x02] { return Some(PacketZcBattlefieldNotifyHp::base_len(packetver)); }
-    if packet_id == [0xe1, 0x02] { return Some(PacketZcNotifyAct::base_len(packetver)); }
-    if packet_id == [0xe6, 0x02] { return Some(PacketCzBotCheck::base_len(packetver)); }
-    if packet_id == [0xeb, 0x02] { return Some(PacketZcAcceptEnter::base_len(packetver)); }
-    if packet_id == [0xec, 0x02] { return Some(PacketZcNotifyMoveEntryFixedLength::base_len(packetver)); }
-    if packet_id == [0xed, 0x02] { return Some(PacketZcNotifyNewEntryFixedLength::base_len(packetver)); }
-    if packet_id == [0xee, 0x02] { return Some(PacketZcNotifyStandEntryFixedLength::base_len(packetver)); }
-    if packet_id == [0xef, 0x02] { return Some(PacketZcNotifyFont::base_len(packetver)); }
-    if packet_id == [0xf0, 0x02] { return Some(PacketZcProgress::base_len(packetver)); }
-    if packet_id == [0xf1, 0x02] { return Some(PacketCzProgress::base_len(packetver)); }
-    if packet_id == [0xf2, 0x02] { return Some(PacketZcProgressCancel::base_len(packetver)); }
-    if packet_id == [0x5c, 0x03] { return Some(PacketCzOpenSimpleCashShopItemList::base_len(packetver)); }
-    if packet_id == [0x5e, 0x03] { return Some(PacketCzCloseWindow::base_len(packetver)); }
-    if packet_id == [0xdd, 0x03] { return Some(PacketAcGameGuard::base_len(packetver)); }
-    if packet_id == [0xde, 0x03] { return Some(PacketCaAckGameGuard::base_len(packetver)); }
-    if packet_id == [0x6a, 0x08] { return Some(PacketCzEnter::base_len(packetver)); }
-    if packet_id == [0x3d, 0x04] { return Some(PacketZcSkillPostDelay::base_len(packetver)); }
-    if packet_id == [0x3f, 0x04] { return Some(PacketZcMsgStateChange::base_len(packetver)); }
-    if packet_id == [0x40, 0x04] { return Some(PacketZcMillenniumShield::base_len(packetver)); }
-    if packet_id == [0x41, 0x04] { return Some(PacketZcSkillInfoDelete::base_len(packetver)); }
-    if packet_id == [0x43, 0x04] { return Some(PacketCzSkillSelectResponse::base_len(packetver)); }
-    if packet_id == [0x45, 0x04] { return Some(PacketCzSimpleBuyCashPointItem::base_len(packetver)); }
-    if packet_id == [0x46, 0x04] { return Some(PacketZcQuestNotifyEffect::base_len(packetver)); }
-    if packet_id == [0x49, 0x04] { return Some(PacketZcHackShieldErrorMsg::base_len(packetver)); }
-    if packet_id == [0x4a, 0x04] { return Some(PacketCzClientVersion::base_len(packetver)); }
-    if packet_id == [0x4b, 0x04] { return Some(PacketCzCloseSimpleCashShop::base_len(packetver)); }
-    if packet_id == [0xd0, 0x07] { return Some(PacketZcEsResult::base_len(packetver)); }
-    if packet_id == [0xd1, 0x07] { return Some(PacketCzEsGetList::base_len(packetver)); }
-    if packet_id == [0xd2, 0x07] { return Some(PacketZcEsList::base_len(packetver)); }
-    if packet_id == [0xd3, 0x07] { return Some(PacketCzEsChoose::base_len(packetver)); }
-    if packet_id == [0xd4, 0x07] { return Some(PacketCzEsCancel::base_len(packetver)); }
-    if packet_id == [0xd5, 0x07] { return Some(PacketZcEsReady::base_len(packetver)); }
-    if packet_id == [0xd6, 0x07] { return Some(PacketZcEsGoto::base_len(packetver)); }
-    if packet_id == [0xd7, 0x07] { return Some(PacketCzGroupInfoChange::base_len(packetver)); }
-    if packet_id == [0xd8, 0x07] { return Some(PacketZcReqGroupInfoChange::base_len(packetver)); }
-    if packet_id == [0xd9, 0x07] { return Some(PacketZcShortcutKeyList::base_len(packetver)); }
-    if packet_id == [0xda, 0x07] { return Some(PacketCzChangeGroupMaster::base_len(packetver)); }
-    if packet_id == [0xdb, 0x07] { return Some(PacketZcHoParChange::base_len(packetver)); }
-    if packet_id == [0xdc, 0x07] { return Some(PacketCzSeekParty::base_len(packetver)); }
-    if packet_id == [0xdd, 0x07] { return Some(PacketZcSeekParty::base_len(packetver)); }
-    if packet_id == [0xde, 0x07] { return Some(PacketCzSeekPartyMember::base_len(packetver)); }
-    if packet_id == [0xdf, 0x07] { return Some(PacketZcSeekPartyMember::base_len(packetver)); }
-    if packet_id == [0xe0, 0x07] { return Some(PacketZcEsNotiMyInfo::base_len(packetver)); }
-    if packet_id == [0xe1, 0x07] { return Some(PacketZcSkillInfoUpdateWithType::base_len(packetver)); }
-    if packet_id == [0xe2, 0x07] { return Some(PacketZcMsgValue::base_len(packetver)); }
-    if packet_id == [0xe3, 0x07] { return Some(PacketZcItemListWinOpen::base_len(packetver)); }
-    if packet_id == [0xe4, 0x07] { return Some(PacketCzItemListWinRes::base_len(packetver)); }
-    if packet_id == [0xe6, 0x07] { return Some(PacketZcMsgSkill::base_len(packetver)); }
-    if packet_id == [0xe7, 0x07] { return Some(PacketChCheckBot::base_len(packetver)); }
-    if packet_id == [0xe9, 0x07] { return Some(PacketHcCheckBotResult::base_len(packetver)); }
-    if packet_id == [0xea, 0x07] { return Some(PacketCzBattleFieldList::base_len(packetver)); }
-    if packet_id == [0xec, 0x07] { return Some(PacketCzJoinBattleField::base_len(packetver)); }
-    if packet_id == [0xed, 0x07] { return Some(PacketZcJoinBattleField::base_len(packetver)); }
-    if packet_id == [0xee, 0x07] { return Some(PacketCzCancelBattleField::base_len(packetver)); }
-    if packet_id == [0xef, 0x07] { return Some(PacketZcCancelBattleField::base_len(packetver)); }
-    if packet_id == [0xf0, 0x07] { return Some(PacketCzReqBattleStateMonitor::base_len(packetver)); }
-    if packet_id == [0xf1, 0x07] { return Some(PacketZcAckBattleStateMonitor::base_len(packetver)); }
-    if packet_id == [0xf2, 0x07] { return Some(PacketZcBattleNotiStartStep::base_len(packetver)); }
-    if packet_id == [0xf3, 0x07] { return Some(PacketZcBattleJoinNotiDefer::base_len(packetver)); }
-    if packet_id == [0xf4, 0x07] { return Some(PacketZcBattleJoinDisableState::base_len(packetver)); }
-    if packet_id == [0xf5, 0x07] { return Some(PacketCzGmFullStrip::base_len(packetver)); }
-    if packet_id == [0xf6, 0x07] { return Some(PacketZcNotifyExp::base_len(packetver)); }
-    if packet_id == [0x56, 0x08] { return Some(PacketZcNotifyMoveEntryNoHp::base_len(packetver)); }
-    if packet_id == [0x58, 0x08] { return Some(PacketZcNotifyNewEntryNoHp::base_len(packetver)); }
-    if packet_id == [0x57, 0x08] { return Some(PacketZcNotifyStandEntryNoHp::base_len(packetver)); }
-    if packet_id == [0xfa, 0x07] { return Some(PacketZcDeleteItemFromBody::base_len(packetver)); }
-    if packet_id == [0xfb, 0x07] { return Some(PacketZcUseSkillAck::base_len(packetver)); }
-    if packet_id == [0xfc, 0x07] { return Some(PacketZcChangeGroupMaster::base_len(packetver)); }
-    if packet_id == [0xfe, 0x07] { return Some(PacketZcPlayNpcBgm::base_len(packetver)); }
-    if packet_id == [0xff, 0x07] { return Some(PacketZcDefineCheck::base_len(packetver)); }
-    if packet_id == [0x65, 0x03] { return Some(PacketCzPartyBookingReqRegister::base_len(packetver)); }
-    if packet_id == [0x03, 0x08] { return Some(PacketZcPartyBookingAckRegister::base_len(packetver)); }
-    if packet_id == [0x04, 0x08] { return Some(PacketCzPartyBookingReqSearch::base_len(packetver)); }
-    if packet_id == [0x06, 0x08] { return Some(PacketCzPartyBookingReqDelete::base_len(packetver)); }
-    if packet_id == [0x07, 0x08] { return Some(PacketZcPartyBookingAckDelete::base_len(packetver)); }
-    if packet_id == [0x08, 0x08] { return Some(PacketCzPartyBookingReqUpdate::base_len(packetver)); }
-    if packet_id == [0x09, 0x08] { return Some(PacketZcPartyBookingNotifyInsert::base_len(packetver)); }
-    if packet_id == [0x0a, 0x08] { return Some(PacketZcPartyBookingNotifyUpdate::base_len(packetver)); }
-    if packet_id == [0x0b, 0x08] { return Some(PacketZcPartyBookingNotifyDelete::base_len(packetver)); }
-    if packet_id == [0x0c, 0x08] { return Some(PacketCzSimpleCashBtnShow::base_len(packetver)); }
-    if packet_id == [0x0d, 0x08] { return Some(PacketZcSimpleCashBtnShow::base_len(packetver)); }
-    if packet_id == [0x0e, 0x08] { return Some(PacketZcNotifyHpToGroupMember::base_len(packetver)); }
-    if packet_id == [0x0f, 0x08] { return Some(PacketZcAddExchangeItem::base_len(packetver)); }
-    if packet_id == [0x10, 0x08] { return Some(PacketZcOpenBuyingStore::base_len(packetver)); }
-    if packet_id == [0x12, 0x08] { return Some(PacketZcFailedOpenBuyingStoreToBuyer::base_len(packetver)); }
-    if packet_id == [0x14, 0x08] { return Some(PacketZcBuyingStoreEntry::base_len(packetver)); }
-    if packet_id == [0x17, 0x08] { return Some(PacketCzReqCloseBuyingStore::base_len(packetver)); }
-    if packet_id == [0x16, 0x08] { return Some(PacketZcDisappearBuyingStoreEntry::base_len(packetver)); }
-    if packet_id == [0x60, 0x03] { return Some(PacketCzReqClickToBuyingStore::base_len(packetver)); }
-    if packet_id == [0x1a, 0x08] { return Some(PacketZcFailedTradeBuyingStoreToBuyer::base_len(packetver)); }
-    if packet_id == [0x1b, 0x08] { return Some(PacketZcUpdateItemFromBuyingStore::base_len(packetver)); }
-    if packet_id == [0x1c, 0x08] { return Some(PacketZcItemDeleteBuyingStore::base_len(packetver)); }
-    if packet_id == [0x1d, 0x08] { return Some(PacketZcElInit::base_len(packetver)); }
-    if packet_id == [0x1e, 0x08] { return Some(PacketZcElParChange::base_len(packetver)); }
-    if packet_id == [0x20, 0x08] { return Some(PacketZcCostumeSpriteChange::base_len(packetver)); }
-    if packet_id == [0x21, 0x08] { return Some(PacketAcOtpUser::base_len(packetver)); }
-    if packet_id == [0x22, 0x08] { return Some(PacketCaOtpAuthReq::base_len(packetver)); }
-    if packet_id == [0x23, 0x08] { return Some(PacketAcOtpAuthAck::base_len(packetver)); }
-    if packet_id == [0x24, 0x08] { return Some(PacketZcFailedTradeBuyingStoreToSeller::base_len(packetver)); }
-    if packet_id == [0x26, 0x08] { return Some(PacketAcSsoLoginAck::base_len(packetver)); }
-    if packet_id == [0x27, 0x08] { return Some(PacketChDeleteCharReserved::base_len(packetver)); }
-    if packet_id == [0x28, 0x08] { return Some(PacketHcDeleteCharReserved::base_len(packetver)); }
-    if packet_id == [0x29, 0x08] { return Some(PacketChDeleteCharAccept::base_len(packetver)); }
-    if packet_id == [0x2a, 0x08] { return Some(PacketHcDeleteCharAccept::base_len(packetver)); }
-    if packet_id == [0x2b, 0x08] { return Some(PacketChDeleteCharCancel::base_len(packetver)); }
-    if packet_id == [0x2c, 0x08] { return Some(PacketHcDeleteCharCancel::base_len(packetver)); }
-    if packet_id == [0x84, 0x08] { return Some(PacketCzSearchStoreInfo::base_len(packetver)); }
-    if packet_id == [0x37, 0x08] { return Some(PacketZcSearchStoreInfoFailed::base_len(packetver)); }
-    if packet_id == [0x35, 0x08] { return Some(PacketCzSearchStoreInfoNextPage::base_len(packetver)); }
-    if packet_id == [0x39, 0x08] { return Some(PacketZcAckBanGuildSso::base_len(packetver)); }
-    if packet_id == [0x3a, 0x08] { return Some(PacketZcOpenSearchStoreInfo::base_len(packetver)); }
-    if packet_id == [0x3b, 0x08] { return Some(PacketCzCloseSearchStoreInfo::base_len(packetver)); }
-    if packet_id == [0x3c, 0x08] { return Some(PacketCzSsiListItemClick::base_len(packetver)); }
-    if packet_id == [0x3d, 0x08] { return Some(PacketZcSsiListItemClickAck::base_len(packetver)); }
-    if packet_id == [0x3e, 0x08] { return Some(PacketAcRefuseLoginIntCode::base_len(packetver)); }
-    if packet_id == [0x41, 0x08] { return Some(PacketChSelectAccessibleMapName::base_len(packetver)); }
-    if packet_id == [0xc5, 0x0a] { return Some(PacketChSendMapInfo::base_len(packetver)); }
-    if packet_id == [0x2d, 0x08] { return Some(PacketHcAcceptEnterNeoUnionHeader::base_len(packetver)); }
-    if packet_id == [0xb9, 0x08] { return Some(PacketHcPincodeLoginState::base_len(packetver)); }
-    if packet_id == [0x39, 0x0a] { return Some(PacketChMakeCharWithClass::base_len(packetver)); }
-    if packet_id == [0x18, 0x0b] { return Some(PacketZcInventoryExpansionInfo::base_len(packetver)); }
-    if packet_id == [0xde, 0x0a] { return Some(PacketZcOverweightPercent::base_len(packetver)); }
-    if packet_id == [0x30, 0x0a] { return Some(PacketZcAckReqNameAllWithTitle::base_len(packetver)); }
-    if packet_id == [0xcd, 0x09] { return Some(PacketZcMsgColor::base_len(packetver)); }
-    if packet_id == [0x9b, 0x09] { return Some(PacketZcNotifyMapPropertyWithFlags::base_len(packetver)); }
-    if packet_id == [0x47, 0x04] { return Some(PacketCzBlockingPlayCancel::base_len(packetver)); }
-    if packet_id == [0x1B, 0x0B] { return Some(PacketZcLoadConfirm::base_len(packetver)); }
-    if packet_id == [0xff, 0x09] { return Some(PacketZcNotifyStandEntryWithName::base_len(packetver)); }
-    if packet_id == [0x15, 0x09] { return Some(PacketZcNotifyStandEntry::base_len(packetver)); }
-    if packet_id == [0x0f, 0x09] { return Some(PacketZcNotifyNewEntry::base_len(packetver)); }
-    if packet_id == [0xfd, 0x09] { return Some(PacketZcNotifyMoveEntryWithName::base_len(packetver)); }
-    if packet_id == [0x14, 0x09] { return Some(PacketZcNotifyMoveEntry::base_len(packetver)); }
-    if packet_id == [0xc8, 0x08] { return Some(PacketZcNotifyActSpDamage::base_len(packetver)); }
+    if packetver >= 20130320 && packet_id == [0x6D, 0x08] {
+        return Some(PacketCzPartyJoinReq::base_len(packetver));
+    }
+    if packetver >= 20120418 && packet_id == [0x02, 0x08] {
+        return Some(PacketCzPartyJoinReq::base_len(packetver));
+    }
+    if packetver >= 20120410 && packet_id == [0x1C, 0x09] {
+        return Some(PacketCzPartyJoinReq::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x87, 0x08] {
+        return Some(PacketCzRequestTime::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x37, 0x04] {
+        return Some(PacketCzRequestMove::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x85, 0x08] {
+        return Some(PacketCzRequestAct::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x6A, 0x09] {
+        return Some(PacketCzReqName::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x90, 0x08] {
+        return Some(PacketCzChangeDirection::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x65, 0x08] {
+        return Some(PacketCzItemPickup::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0xC4, 0x02] {
+        return Some(PacketCzItemThrow::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x39, 0x04] {
+        return Some(PacketCzUseItem::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x63, 0x09] {
+        return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x3B, 0x09] {
+        return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x93, 0x01] {
+        return Some(PacketCzCloseStore::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x89, 0x08] {
+        return Some(PacketCzUseSkill::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x38, 0x04] {
+        return Some(PacketCzUseSkillToGround::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x66, 0x03] {
+        return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x68, 0x03] {
+        return Some(PacketCzReqNameByGid::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x69, 0x03] {
+        return Some(PacketCzAddFriends::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x61, 0x08] {
+        return Some(PacketCzAckStorePassword::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x29, 0x09] {
+        return Some(PacketCzPartyJoinReq::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x6A, 0x08] {
+        return Some(PacketCzEnter::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x65, 0x03] {
+        return Some(PacketCzPartyBookingReqRegister::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x17, 0x08] {
+        return Some(PacketCzReqCloseBuyingStore::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x60, 0x03] {
+        return Some(PacketCzReqClickToBuyingStore::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x84, 0x08] {
+        return Some(PacketCzSearchStoreInfo::base_len(packetver));
+    }
+    if packetver >= 20120307 && packet_id == [0x35, 0x08] {
+        return Some(PacketCzSearchStoreInfoNextPage::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0xAA, 0x08] {
+        return Some(PacketCzRequestAct::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0xC4, 0x02] {
+        return Some(PacketCzUseSkill::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0x36, 0x04] {
+        return Some(PacketCzAddFriends::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0x81, 0x02] {
+        return Some(PacketCzAckStorePassword::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0x8D, 0x08] {
+        return Some(PacketCzPartyJoinReq::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0x3C, 0x08] {
+        return Some(PacketCzEnter::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0xA5, 0x08] {
+        return Some(PacketCzPartyBookingReqRegister::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0x9B, 0x08] {
+        return Some(PacketCzReqCloseBuyingStore::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0xA1, 0x08] {
+        return Some(PacketCzReqClickToBuyingStore::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0xAB, 0x08] {
+        return Some(PacketCzSearchStoreInfo::base_len(packetver));
+    }
+    if packetver >= 20111102 && packet_id == [0x8B, 0x08] {
+        return Some(PacketCzSearchStoreInfoNextPage::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x17, 0x08] {
+        return Some(PacketCzRequestTime::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x64, 0x03] {
+        return Some(PacketCzRequestMove::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x8A, 0x08] {
+        return Some(PacketCzReqName::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x66, 0x03] {
+        return Some(PacketCzChangeDirection::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x15, 0x08] {
+        return Some(PacketCzItemPickup::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x85, 0x08] {
+        return Some(PacketCzItemThrow::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x97, 0x08] {
+        return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x93, 0x08] {
+        return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x69, 0x03] {
+        return Some(PacketCzUseSkillToGround::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0xAD, 0x08] {
+        return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver));
+    }
+    if packetver >= 20111005 && packet_id == [0x38, 0x08] {
+        return Some(PacketCzReqNameByGid::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x60, 0x03] {
+        return Some(PacketCzRequestTime::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x5F, 0x03] {
+        return Some(PacketCzRequestMove::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x68, 0x03] {
+        return Some(PacketCzReqName::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x61, 0x03] {
+        return Some(PacketCzChangeDirection::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x62, 0x03] {
+        return Some(PacketCzItemPickup::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x63, 0x03] {
+        return Some(PacketCzItemThrow::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x65, 0x03] {
+        return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x64, 0x03] {
+        return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x66, 0x03] {
+        return Some(PacketCzUseSkillToGround::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x67, 0x03] {
+        return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x69, 0x03] {
+        return Some(PacketCzReqNameByGid::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x56, 0x08] {
+        return Some(PacketZcNotifyMoveEntryNoHp::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x58, 0x08] {
+        return Some(PacketZcNotifyNewEntryNoHp::base_len(packetver));
+    }
+    if packetver >= 20101124 && packet_id == [0x57, 0x08] {
+        return Some(PacketZcNotifyStandEntryNoHp::base_len(packetver));
+    }
+    if packetver >= 20091103 && packet_id == [0xF7, 0x07] {
+        return Some(PacketZcNotifyMoveEntryNoHp::base_len(packetver));
+    }
+    if packetver >= 20091103 && packet_id == [0xF8, 0x07] {
+        return Some(PacketZcNotifyNewEntryNoHp::base_len(packetver));
+    }
+    if packetver >= 20091103 && packet_id == [0xF9, 0x07] {
+        return Some(PacketZcNotifyStandEntryNoHp::base_len(packetver));
+    }
+    if packetver >= 20080910 && packet_id == [0x37, 0x04] {
+        return Some(PacketCzRequestAct::base_len(packetver));
+    }
+    if packetver >= 20080910 && packet_id == [0x39, 0x04] {
+        return Some(PacketCzUseItem::base_len(packetver));
+    }
+    if packetver >= 20080910 && packet_id == [0x38, 0x04] {
+        return Some(PacketCzUseSkill::base_len(packetver));
+    }
+    if packetver >= 20080910 && packet_id == [0x36, 0x04] {
+        return Some(PacketCzEnter::base_len(packetver));
+    }
+    if packetver >= 20050530 && packet_id == [0x3B, 0x02] {
+        return Some(PacketCzAckStorePassword::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0x90, 0x01] {
+        return Some(PacketCzRequestAct::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0x85, 0x00] {
+        return Some(PacketCzChangeDirection::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0xF5, 0x00] {
+        return Some(PacketCzItemPickup::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0x9F, 0x00] {
+        return Some(PacketCzUseItem::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0xF7, 0x00] {
+        return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0x93, 0x01] {
+        return Some(PacketCzCloseStore::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0x13, 0x01] {
+        return Some(PacketCzUseSkillToGround::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0x7E, 0x00] {
+        return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0xA2, 0x00] {
+        return Some(PacketCzReqNameByGid::base_len(packetver));
+    }
+    if packetver >= 20050110 && packet_id == [0x9B, 0x00] {
+        return Some(PacketCzEnter::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x89, 0x00] {
+        return Some(PacketCzRequestTime::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0xA7, 0x00] {
+        return Some(PacketCzRequestMove::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x9F, 0x00] {
+        return Some(PacketCzRequestAct::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x8C, 0x00] {
+        return Some(PacketCzReqName::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0xA2, 0x00] {
+        return Some(PacketCzItemPickup::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x16, 0x01] {
+        return Some(PacketCzItemThrow::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x90, 0x01] {
+        return Some(PacketCzUseItem::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x94, 0x00] {
+        return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x9B, 0x00] {
+        return Some(PacketCzCloseStore::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x72, 0x00] {
+        return Some(PacketCzUseSkill::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x7E, 0x00] {
+        return Some(PacketCzUseSkillToGround::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0x13, 0x01] {
+        return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver));
+    }
+    if packetver >= 20041129 && packet_id == [0xF7, 0x00] {
+        return Some(PacketCzReqNameByGid::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x16, 0x01] {
+        return Some(PacketCzRequestTime::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x89, 0x00] {
+        return Some(PacketCzRequestMove::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x85, 0x00] {
+        return Some(PacketCzRequestAct::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x9B, 0x00] {
+        return Some(PacketCzReqName::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0xF3, 0x00] {
+        return Some(PacketCzChangeDirection::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x13, 0x01] {
+        return Some(PacketCzItemPickup::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x94, 0x00] {
+        return Some(PacketCzItemThrow::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x72, 0x00] {
+        return Some(PacketCzUseItem::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x93, 0x01] {
+        return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x7E, 0x00] {
+        return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0xF7, 0x00] {
+        return Some(PacketCzCloseStore::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x90, 0x01] {
+        return Some(PacketCzUseSkill::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0xA7, 0x00] {
+        return Some(PacketCzUseSkillToGround::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0x8C, 0x00] {
+        return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0xA2, 0x00] {
+        return Some(PacketCzReqNameByGid::base_len(packetver));
+    }
+    if packetver >= 20040906 && packet_id == [0xF5, 0x00] {
+        return Some(PacketCzEnter::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0xF7, 0x00] {
+        return Some(PacketCzRequestTime::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x9B, 0x00] {
+        return Some(PacketCzRequestMove::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x93, 0x01] {
+        return Some(PacketCzRequestAct::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x89, 0x00] {
+        return Some(PacketCzReqName::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x9F, 0x00] {
+        return Some(PacketCzChangeDirection::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x94, 0x00] {
+        return Some(PacketCzItemPickup::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x72, 0x00] {
+        return Some(PacketCzItemThrow::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0xF5, 0x00] {
+        return Some(PacketCzUseItem::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x90, 0x01] {
+        return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x13, 0x01] {
+        return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x16, 0x01] {
+        return Some(PacketCzCloseStore::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x85, 0x00] {
+        return Some(PacketCzUseSkill::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x8C, 0x00] {
+        return Some(PacketCzUseSkillToGround::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0xA2, 0x00] {
+        return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0xA7, 0x00] {
+        return Some(PacketCzReqNameByGid::base_len(packetver));
+    }
+    if packetver >= 20040726 && packet_id == [0x7E, 0x00] {
+        return Some(PacketCzEnter::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x7E, 0x00] {
+        return Some(PacketCzRequestTime::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x85, 0x00] {
+        return Some(PacketCzRequestMove::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x89, 0x00] {
+        return Some(PacketCzRequestAct::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x94, 0x00] {
+        return Some(PacketCzReqName::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x9B, 0x00] {
+        return Some(PacketCzChangeDirection::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x9F, 0x00] {
+        return Some(PacketCzItemPickup::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0xA2, 0x00] {
+        return Some(PacketCzItemThrow::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0xA7, 0x00] {
+        return Some(PacketCzUseItem::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0xF5, 0x00] {
+        return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0xF3, 0x00] {
+        return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x13, 0x01] {
+        return Some(PacketCzUseSkill::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x16, 0x01] {
+        return Some(PacketCzUseSkillToGround::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x93, 0x01] {
+        return Some(PacketCzReqNameByGid::base_len(packetver));
+    }
+    if packetver >= 20040705 && packet_id == [0x72, 0x00] {
+        return Some(PacketCzEnter::base_len(packetver));
+    }
+    if packet_id == [0x64, 0x00] {
+        return Some(PacketCaLogin::base_len(packetver));
+    }
+    if packet_id == [0x65, 0x00] {
+        return Some(PacketChEnter::base_len(packetver));
+    }
+    if packet_id == [0x66, 0x00] {
+        return Some(PacketChSelectChar::base_len(packetver));
+    }
+    if packet_id == [0x67, 0x00] {
+        return Some(PacketChMakeChar::base_len(packetver));
+    }
+    if packet_id == [0x70, 0x09] {
+        return Some(PacketChMakeCharNoStats::base_len(packetver));
+    }
+    if packet_id == [0x68, 0x00] {
+        return Some(PacketChDeleteChar::base_len(packetver));
+    }
+    if packet_id == [0x6A, 0x00] {
+        return Some(PacketAcRefuseLogin::base_len(packetver));
+    }
+    if packet_id == [0x6C, 0x00] {
+        return Some(PacketHcRefuseEnter::base_len(packetver));
+    }
+    if packet_id == [0x6D, 0x00] {
+        return Some(PacketHcAcceptMakeCharNeoUnion::base_len(packetver));
+    }
+    if packet_id == [0x6E, 0x00] {
+        return Some(PacketHcRefuseMakeChar::base_len(packetver));
+    }
+    if packet_id == [0x6F, 0x00] {
+        return Some(PacketHcAcceptDeleteChar::base_len(packetver));
+    }
+    if packet_id == [0x70, 0x00] {
+        return Some(PacketHcRefuseDeleteChar::base_len(packetver));
+    }
+    if packet_id == [0x71, 0x00] {
+        return Some(PacketHcNotifyZoneSvr::base_len(packetver));
+    }
+    if packet_id == [0x72, 0x00] {
+        return Some(PacketCzEnterUnpadded::base_len(packetver));
+    }
+    if packet_id == [0x73, 0x00] {
+        return Some(PacketZcAcceptEnterNoFont::base_len(packetver));
+    }
+    if packet_id == [0x74, 0x00] {
+        return Some(PacketZcRefuseEnter::base_len(packetver));
+    }
+    if packet_id == [0x75, 0x00] {
+        return Some(PacketZcNotifyInitChar::base_len(packetver));
+    }
+    if packet_id == [0x76, 0x00] {
+        return Some(PacketZcNotifyUpdateChar::base_len(packetver));
+    }
+    if packet_id == [0x77, 0x00] {
+        return Some(PacketZcNotifyUpdatePlayer::base_len(packetver));
+    }
+    if packet_id == [0x78, 0x00] {
+        return Some(PacketZcNotifyStandEntrySplitWeapon::base_len(packetver));
+    }
+    if packet_id == [0x79, 0x00] {
+        return Some(PacketZcNotifyNewEntrySplitWeapon::base_len(packetver));
+    }
+    if packet_id == [0x7A, 0x00] {
+        return Some(PacketZcNotifyActEntry::base_len(packetver));
+    }
+    if packet_id == [0x7B, 0x00] {
+        return Some(PacketZcNotifyMoveEntrySplitWeapon::base_len(packetver));
+    }
+    if packet_id == [0x7C, 0x00] {
+        return Some(PacketZcNotifyStandEntryNpc::base_len(packetver));
+    }
+    if packet_id == [0x7D, 0x00] {
+        return Some(PacketCzNotifyActorInit::base_len(packetver));
+    }
+    if packet_id == [0x87, 0x08] {
+        return Some(PacketCzRequestTime::base_len(packetver));
+    }
+    if packet_id == [0x7F, 0x00] {
+        return Some(PacketZcNotifyTime::base_len(packetver));
+    }
+    if packet_id == [0x80, 0x00] {
+        return Some(PacketZcNotifyVanish::base_len(packetver));
+    }
+    if packet_id == [0x81, 0x00] {
+        return Some(PacketZcNotifyBan::base_len(packetver));
+    }
+    if packet_id == [0x82, 0x00] {
+        return Some(PacketCzRequestQuit::base_len(packetver));
+    }
+    if packet_id == [0x83, 0x00] {
+        return Some(PacketZcAcceptQuit::base_len(packetver));
+    }
+    if packet_id == [0x84, 0x00] {
+        return Some(PacketZcRefuseQuit::base_len(packetver));
+    }
+    if packet_id == [0x37, 0x04] {
+        return Some(PacketCzRequestMove::base_len(packetver));
+    }
+    if packet_id == [0x86, 0x00] {
+        return Some(PacketZcNotifyMove::base_len(packetver));
+    }
+    if packet_id == [0x87, 0x00] {
+        return Some(PacketZcNotifyPlayerMove::base_len(packetver));
+    }
+    if packet_id == [0x88, 0x00] {
+        return Some(PacketZcStopMove::base_len(packetver));
+    }
+    if packet_id == [0xD2, 0x08] {
+        return Some(PacketZcFastMove::base_len(packetver));
+    }
+    if packet_id == [0x85, 0x08] {
+        return Some(PacketCzRequestAct::base_len(packetver));
+    }
+    if packet_id == [0x8A, 0x00] {
+        return Some(PacketZcNotifyActShortDamage::base_len(packetver));
+    }
+    if packet_id == [0x8B, 0x00] {
+        return Some(PacketZcNotifyActPosition::base_len(packetver));
+    }
+    if packet_id == [0x8F, 0x00] {
+        return Some(PacketZcServerEntryAck::base_len(packetver));
+    }
+    if packet_id == [0x90, 0x00] {
+        return Some(PacketCzContactNpc::base_len(packetver));
+    }
+    if packet_id == [0x91, 0x00] {
+        return Some(PacketZcNpcAckMapMove::base_len(packetver));
+    }
+    if packet_id == [0x92, 0x00] {
+        return Some(PacketZcNpcAckServerMove::base_len(packetver));
+    }
+    if packet_id == [0x93, 0x00] {
+        return Some(PacketZcNpcAckEnable::base_len(packetver));
+    }
+    if packet_id == [0x6A, 0x09] {
+        return Some(PacketCzReqName::base_len(packetver));
+    }
+    if packet_id == [0x95, 0x00] {
+        return Some(PacketZcAckReqName::base_len(packetver));
+    }
+    if packet_id == [0x98, 0x00] {
+        return Some(PacketZcAckWhisper::base_len(packetver));
+    }
+    if packet_id == [0x90, 0x08] {
+        return Some(PacketCzChangeDirection::base_len(packetver));
+    }
+    if packet_id == [0x9C, 0x00] {
+        return Some(PacketZcChangeDirection::base_len(packetver));
+    }
+    if packet_id == [0x9D, 0x00] {
+        return Some(PacketZcItemEntry::base_len(packetver));
+    }
+    if packet_id == [0x9E, 0x00] {
+        return Some(PacketZcItemFallEntry::base_len(packetver));
+    }
+    if packet_id == [0x65, 0x08] {
+        return Some(PacketCzItemPickup::base_len(packetver));
+    }
+    if packet_id == [0xA0, 0x00] {
+        return Some(PacketZcItemPickupAckNoExpire::base_len(packetver));
+    }
+    if packet_id == [0xA1, 0x00] {
+        return Some(PacketZcItemDisappear::base_len(packetver));
+    }
+    if packet_id == [0xC4, 0x02] {
+        return Some(PacketCzItemThrow::base_len(packetver));
+    }
+    if packet_id == [0x39, 0x04] {
+        return Some(PacketCzUseItem::base_len(packetver));
+    }
+    if packet_id == [0xA8, 0x00] {
+        return Some(PacketZcUseItemAckNoAid::base_len(packetver));
+    }
+    if packet_id == [0xA9, 0x00] {
+        return Some(PacketCzReqWearEquip::base_len(packetver));
+    }
+    if packet_id == [0xAA, 0x00] {
+        return Some(PacketZcReqWearEquipAckLegacy::base_len(packetver));
+    }
+    if packet_id == [0xD0, 0x08] {
+        return Some(PacketZcReqWearEquipAck::base_len(packetver));
+    }
+    if packet_id == [0xAB, 0x00] {
+        return Some(PacketCzReqTakeoffEquip::base_len(packetver));
+    }
+    if packet_id == [0xAC, 0x00] {
+        return Some(PacketZcReqTakeoffEquipAckLegacy::base_len(packetver));
+    }
+    if packet_id == [0xD1, 0x08] {
+        return Some(PacketZcReqTakeoffEquipAck::base_len(packetver));
+    }
+    if packet_id == [0xAF, 0x00] {
+        return Some(PacketZcItemThrowAck::base_len(packetver));
+    }
+    if packet_id == [0xB0, 0x00] {
+        return Some(PacketZcParChange::base_len(packetver));
+    }
+    if packet_id == [0xB1, 0x00] {
+        return Some(PacketZcLongParChange::base_len(packetver));
+    }
+    if packet_id == [0xB2, 0x00] {
+        return Some(PacketCzRestart::base_len(packetver));
+    }
+    if packet_id == [0xB3, 0x00] {
+        return Some(PacketZcRestartAck::base_len(packetver));
+    }
+    if packet_id == [0xB5, 0x00] {
+        return Some(PacketZcWaitDialog::base_len(packetver));
+    }
+    if packet_id == [0xB6, 0x00] {
+        return Some(PacketZcCloseDialog::base_len(packetver));
+    }
+    if packet_id == [0xB8, 0x00] {
+        return Some(PacketCzChooseMenu::base_len(packetver));
+    }
+    if packet_id == [0xB9, 0x00] {
+        return Some(PacketCzReqNextScript::base_len(packetver));
+    }
+    if packet_id == [0xBA, 0x00] {
+        return Some(PacketCzReqStatus::base_len(packetver));
+    }
+    if packet_id == [0xBB, 0x00] {
+        return Some(PacketCzStatusChange::base_len(packetver));
+    }
+    if packet_id == [0xBC, 0x00] {
+        return Some(PacketZcStatusChangeAck::base_len(packetver));
+    }
+    if packet_id == [0xBD, 0x00] {
+        return Some(PacketZcStatus::base_len(packetver));
+    }
+    if packet_id == [0xBE, 0x00] {
+        return Some(PacketZcStatusChange::base_len(packetver));
+    }
+    if packet_id == [0xBF, 0x00] {
+        return Some(PacketCzReqEmotion::base_len(packetver));
+    }
+    if packet_id == [0xC0, 0x00] {
+        return Some(PacketZcEmotion::base_len(packetver));
+    }
+    if packet_id == [0xC1, 0x00] {
+        return Some(PacketCzReqUserCount::base_len(packetver));
+    }
+    if packet_id == [0xC2, 0x00] {
+        return Some(PacketZcUserCount::base_len(packetver));
+    }
+    if packet_id == [0xC3, 0x00] {
+        return Some(PacketZcSpriteChangeByteValue::base_len(packetver));
+    }
+    if packet_id == [0xC4, 0x00] {
+        return Some(PacketZcSelectDealType::base_len(packetver));
+    }
+    if packet_id == [0xC5, 0x00] {
+        return Some(PacketCzAckSelectDealType::base_len(packetver));
+    }
+    if packet_id == [0xCA, 0x00] {
+        return Some(PacketZcPcPurchaseResult::base_len(packetver));
+    }
+    if packet_id == [0xCB, 0x00] {
+        return Some(PacketZcPcSellResult::base_len(packetver));
+    }
+    if packet_id == [0xCC, 0x00] {
+        return Some(PacketCzDisconnectCharacter::base_len(packetver));
+    }
+    if packet_id == [0xCD, 0x00] {
+        return Some(PacketZcAckDisconnectCharacter::base_len(packetver));
+    }
+    if packet_id == [0xCE, 0x00] {
+        return Some(PacketCzDisconnectAllCharacter::base_len(packetver));
+    }
+    if packet_id == [0xCF, 0x00] {
+        return Some(PacketCzSettingWhisperPc::base_len(packetver));
+    }
+    if packet_id == [0xD0, 0x00] {
+        return Some(PacketCzSettingWhisperState::base_len(packetver));
+    }
+    if packet_id == [0xD1, 0x00] {
+        return Some(PacketZcSettingWhisperPc::base_len(packetver));
+    }
+    if packet_id == [0xD2, 0x00] {
+        return Some(PacketZcSettingWhisperState::base_len(packetver));
+    }
+    if packet_id == [0xD3, 0x00] {
+        return Some(PacketCzReqWhisperList::base_len(packetver));
+    }
+    if packet_id == [0xD6, 0x00] {
+        return Some(PacketZcAckCreateChatRoom::base_len(packetver));
+    }
+    if packet_id == [0xD8, 0x00] {
+        return Some(PacketZcDestroyRoom::base_len(packetver));
+    }
+    if packet_id == [0xD9, 0x00] {
+        return Some(PacketCzReqEnterRoom::base_len(packetver));
+    }
+    if packet_id == [0xDA, 0x00] {
+        return Some(PacketZcRefuseEnterRoom::base_len(packetver));
+    }
+    if packet_id == [0xDC, 0x00] {
+        return Some(PacketZcMemberNewEntry::base_len(packetver));
+    }
+    if packet_id == [0xDD, 0x00] {
+        return Some(PacketZcMemberExit::base_len(packetver));
+    }
+    if packet_id == [0xE0, 0x00] {
+        return Some(PacketCzReqRoleChange::base_len(packetver));
+    }
+    if packet_id == [0xE1, 0x00] {
+        return Some(PacketZcRoleChange::base_len(packetver));
+    }
+    if packet_id == [0xE2, 0x00] {
+        return Some(PacketCzReqExpelMember::base_len(packetver));
+    }
+    if packet_id == [0xE3, 0x00] {
+        return Some(PacketCzExitRoom::base_len(packetver));
+    }
+    if packet_id == [0xE4, 0x00] {
+        return Some(PacketCzReqExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xE5, 0x00] {
+        return Some(PacketZcReqExchangeItemNoLevel::base_len(packetver));
+    }
+    if packet_id == [0xE6, 0x00] {
+        return Some(PacketCzAckExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xE7, 0x00] {
+        return Some(PacketZcAckExchangeItemNoLevel::base_len(packetver));
+    }
+    if packet_id == [0xE8, 0x00] {
+        return Some(PacketCzAddExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xE9, 0x00] {
+        return Some(PacketZcAddExchangeItemNoType::base_len(packetver));
+    }
+    if packet_id == [0xEA, 0x00] {
+        return Some(PacketZcAckAddExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xEB, 0x00] {
+        return Some(PacketCzConcludeExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xEC, 0x00] {
+        return Some(PacketZcConcludeExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xED, 0x00] {
+        return Some(PacketCzCancelExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xEE, 0x00] {
+        return Some(PacketZcCancelExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xEF, 0x00] {
+        return Some(PacketCzExecExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xF0, 0x00] {
+        return Some(PacketZcExecExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xF1, 0x00] {
+        return Some(PacketZcExchangeItemUndo::base_len(packetver));
+    }
+    if packet_id == [0xF2, 0x00] {
+        return Some(PacketZcNotifyStoreItemCountInfo::base_len(packetver));
+    }
+    if packet_id == [0xF4, 0x00] {
+        return Some(PacketZcAddItemToStoreNoType::base_len(packetver));
+    }
+    if packet_id == [0x63, 0x09] {
+        return Some(PacketCzMoveItemFromStoreToBody::base_len(packetver));
+    }
+    if packet_id == [0x3B, 0x09] {
+        return Some(PacketCzMoveItemFromBodyToStore::base_len(packetver));
+    }
+    if packet_id == [0xF6, 0x00] {
+        return Some(PacketZcDeleteItemFromStore::base_len(packetver));
+    }
+    if packet_id == [0x93, 0x01] {
+        return Some(PacketCzCloseStore::base_len(packetver));
+    }
+    if packet_id == [0xF8, 0x00] {
+        return Some(PacketZcCloseStore::base_len(packetver));
+    }
+    if packet_id == [0xF9, 0x00] {
+        return Some(PacketCzMakeGroupNoRules::base_len(packetver));
+    }
+    if packet_id == [0xFA, 0x00] {
+        return Some(PacketZcAckMakeGroup::base_len(packetver));
+    }
+    if packet_id == [0xFC, 0x00] {
+        return Some(PacketCzReqJoinGroup::base_len(packetver));
+    }
+    if packet_id == [0xFD, 0x00] {
+        return Some(PacketZcAckReqJoinGroup::base_len(packetver));
+    }
+    if packet_id == [0xFE, 0x00] {
+        return Some(PacketZcReqJoinGroup::base_len(packetver));
+    }
+    if packet_id == [0xFF, 0x00] {
+        return Some(PacketCzJoinGroup::base_len(packetver));
+    }
+    if packet_id == [0x00, 0x01] {
+        return Some(PacketCzReqLeaveGroup::base_len(packetver));
+    }
+    if packet_id == [0x01, 0x01] {
+        return Some(PacketZcGroupInfoChange::base_len(packetver));
+    }
+    if packet_id == [0x02, 0x01] {
+        return Some(PacketCzChangeGroupExpOption::base_len(packetver));
+    }
+    if packet_id == [0x03, 0x01] {
+        return Some(PacketCzReqExpelGroupMember::base_len(packetver));
+    }
+    if packet_id == [0x04, 0x01] {
+        return Some(PacketZcAddMemberToGroupNoRules::base_len(packetver));
+    }
+    if packet_id == [0x05, 0x01] {
+        return Some(PacketZcDeleteMemberFromGroup::base_len(packetver));
+    }
+    if packet_id == [0x06, 0x01] {
+        return Some(PacketZcNotifyHpToGroupMemberShortHp::base_len(packetver));
+    }
+    if packet_id == [0x07, 0x01] {
+        return Some(PacketZcNotifyPositionToGroupMember::base_len(packetver));
+    }
+    if packet_id == [0x0A, 0x01] {
+        return Some(PacketZcMvpGettingItem::base_len(packetver));
+    }
+    if packet_id == [0x0B, 0x01] {
+        return Some(PacketZcMvpGettingSpecialExp::base_len(packetver));
+    }
+    if packet_id == [0x0C, 0x01] {
+        return Some(PacketZcMvp::base_len(packetver));
+    }
+    if packet_id == [0x0D, 0x01] {
+        return Some(PacketZcThrowMvpItem::base_len(packetver));
+    }
+    if packet_id == [0x0E, 0x01] {
+        return Some(PacketZcSkillInfoUpdate::base_len(packetver));
+    }
+    if packet_id == [0x10, 0x01] {
+        return Some(PacketZcAckToUseSkill::base_len(packetver));
+    }
+    if packet_id == [0x11, 0x01] {
+        return Some(PacketZcAddSkill::base_len(packetver));
+    }
+    if packet_id == [0x12, 0x01] {
+        return Some(PacketCzUpgradeSkillLevel::base_len(packetver));
+    }
+    if packet_id == [0x89, 0x08] {
+        return Some(PacketCzUseSkill::base_len(packetver));
+    }
+    if packet_id == [0x14, 0x01] {
+        return Some(PacketZcNotifySkillShortDamage::base_len(packetver));
+    }
+    if packet_id == [0x15, 0x01] {
+        return Some(PacketZcNotifySkillPosition::base_len(packetver));
+    }
+    if packet_id == [0x38, 0x04] {
+        return Some(PacketCzUseSkillToGround::base_len(packetver));
+    }
+    if packet_id == [0x17, 0x01] {
+        return Some(PacketZcNotifyGroundSkill::base_len(packetver));
+    }
+    if packet_id == [0x18, 0x01] {
+        return Some(PacketCzCancelLockOn::base_len(packetver));
+    }
+    if packet_id == [0x19, 0x01] {
+        return Some(PacketZcStateChangeShortEffect::base_len(packetver));
+    }
+    if packet_id == [0x1A, 0x01] {
+        return Some(PacketZcUseSkill::base_len(packetver));
+    }
+    if packet_id == [0x1B, 0x01] {
+        return Some(PacketCzSelectWarpPoint::base_len(packetver));
+    }
+    if packet_id == [0x1C, 0x01] {
+        return Some(PacketZcWarpList::base_len(packetver));
+    }
+    if packet_id == [0x1D, 0x01] {
+        return Some(PacketCzRememberWarpPoint::base_len(packetver));
+    }
+    if packet_id == [0x1E, 0x01] {
+        return Some(PacketZcAckRememberWarpPoint::base_len(packetver));
+    }
+    if packet_id == [0x1F, 0x01] {
+        return Some(PacketZcSkillEntry::base_len(packetver));
+    }
+    if packet_id == [0x20, 0x01] {
+        return Some(PacketZcSkillDisappear::base_len(packetver));
+    }
+    if packet_id == [0x21, 0x01] {
+        return Some(PacketZcNotifyCartItemCountInfo::base_len(packetver));
+    }
+    if packet_id == [0x24, 0x01] {
+        return Some(PacketZcAddItemToCartNoType::base_len(packetver));
+    }
+    if packet_id == [0x25, 0x01] {
+        return Some(PacketZcDeleteItemFromCart::base_len(packetver));
+    }
+    if packet_id == [0x26, 0x01] {
+        return Some(PacketCzMoveItemFromBodyToCart::base_len(packetver));
+    }
+    if packet_id == [0x27, 0x01] {
+        return Some(PacketCzMoveItemFromCartToBody::base_len(packetver));
+    }
+    if packet_id == [0x28, 0x01] {
+        return Some(PacketCzMoveItemFromStoreToCart::base_len(packetver));
+    }
+    if packet_id == [0x29, 0x01] {
+        return Some(PacketCzMoveItemFromCartToStore::base_len(packetver));
+    }
+    if packet_id == [0x2A, 0x01] {
+        return Some(PacketCzReqCartOff::base_len(packetver));
+    }
+    if packet_id == [0x2B, 0x01] {
+        return Some(PacketZcCartOff::base_len(packetver));
+    }
+    if packet_id == [0x2C, 0x01] {
+        return Some(PacketZcAckAddItemToCart::base_len(packetver));
+    }
+    if packet_id == [0x2D, 0x01] {
+        return Some(PacketZcOpenStore::base_len(packetver));
+    }
+    if packet_id == [0x28, 0x0A] {
+        return Some(PacketZcAckOpenStore::base_len(packetver));
+    }
+    if packet_id == [0x2E, 0x01] {
+        return Some(PacketCzReqCloseStore::base_len(packetver));
+    }
+    if packet_id == [0x30, 0x01] {
+        return Some(PacketCzReqBuyFromMc::base_len(packetver));
+    }
+    if packet_id == [0x31, 0x01] {
+        return Some(PacketZcStoreEntry::base_len(packetver));
+    }
+    if packet_id == [0x32, 0x01] {
+        return Some(PacketZcDisappearEntry::base_len(packetver));
+    }
+    if packet_id == [0x35, 0x01] {
+        return Some(PacketZcPcPurchaseResultFromMc::base_len(packetver));
+    }
+    if packet_id == [0x37, 0x01] {
+        return Some(PacketZcDeleteItemFromMcStore::base_len(packetver));
+    }
+    if packet_id == [0x38, 0x01] {
+        return Some(PacketCzPkModeChange::base_len(packetver));
+    }
+    if packet_id == [0x39, 0x01] {
+        return Some(PacketZcAttackFailureForDistance::base_len(packetver));
+    }
+    if packet_id == [0x3A, 0x01] {
+        return Some(PacketZcAttackRange::base_len(packetver));
+    }
+    if packet_id == [0x3B, 0x01] {
+        return Some(PacketZcActionFailure::base_len(packetver));
+    }
+    if packet_id == [0x3C, 0x01] {
+        return Some(PacketZcEquipArrow::base_len(packetver));
+    }
+    if packet_id == [0x3D, 0x01] {
+        return Some(PacketZcRecovery::base_len(packetver));
+    }
+    if packet_id == [0x3E, 0x01] {
+        return Some(PacketZcUseSkillAckNoDisposable::base_len(packetver));
+    }
+    if packet_id == [0x3F, 0x01] {
+        return Some(PacketCzItemCreate::base_len(packetver));
+    }
+    if packet_id == [0x40, 0x01] {
+        return Some(PacketCzMoveToMap::base_len(packetver));
+    }
+    if packet_id == [0x41, 0x01] {
+        return Some(PacketZcStatusValues::base_len(packetver));
+    }
+    if packet_id == [0x42, 0x01] {
+        return Some(PacketZcOpenEditDlg::base_len(packetver));
+    }
+    if packet_id == [0x43, 0x01] {
+        return Some(PacketCzInputEditDlg::base_len(packetver));
+    }
+    if packet_id == [0x44, 0x01] {
+        return Some(PacketZcCompass::base_len(packetver));
+    }
+    if packet_id == [0x45, 0x01] {
+        return Some(PacketZcShowImageShortName::base_len(packetver));
+    }
+    if packet_id == [0x46, 0x01] {
+        return Some(PacketCzCloseDialog::base_len(packetver));
+    }
+    if packet_id == [0x47, 0x01] {
+        return Some(PacketZcAutoRunSkill::base_len(packetver));
+    }
+    if packet_id == [0x48, 0x01] {
+        return Some(PacketZcResurrection::base_len(packetver));
+    }
+    if packet_id == [0x49, 0x01] {
+        return Some(PacketCzReqGiveMannerPoint::base_len(packetver));
+    }
+    if packet_id == [0x4A, 0x01] {
+        return Some(PacketZcAckGiveMannerPoint::base_len(packetver));
+    }
+    if packet_id == [0x4B, 0x01] {
+        return Some(PacketZcNotifyMannerPointGiven::base_len(packetver));
+    }
+    if packet_id == [0x4D, 0x01] {
+        return Some(PacketCzReqGuildMenuInterface::base_len(packetver));
+    }
+    if packet_id == [0x4E, 0x01] {
+        return Some(PacketZcAckGuildMenuInterface::base_len(packetver));
+    }
+    if packet_id == [0x4F, 0x01] {
+        return Some(PacketCzReqGuildMenu::base_len(packetver));
+    }
+    if packet_id == [0x50, 0x01] {
+        return Some(PacketZcGuildInfoNoZeny::base_len(packetver));
+    }
+    if packet_id == [0x51, 0x01] {
+        return Some(PacketCzReqGuildEmblemImg::base_len(packetver));
+    }
+    if packet_id == [0x57, 0x01] {
+        return Some(PacketCzReqOpenMemberInfo::base_len(packetver));
+    }
+    if packet_id == [0x58, 0x01] {
+        return Some(PacketZcAckOpenMemberInfo::base_len(packetver));
+    }
+    if packet_id == [0x59, 0x01] {
+        return Some(PacketCzReqLeaveGuild::base_len(packetver));
+    }
+    if packet_id == [0x5A, 0x01] {
+        return Some(PacketZcAckLeaveGuild::base_len(packetver));
+    }
+    if packet_id == [0x5B, 0x01] {
+        return Some(PacketCzReqBanGuild::base_len(packetver));
+    }
+    if packet_id == [0x5C, 0x01] {
+        return Some(PacketZcAckBanGuild::base_len(packetver));
+    }
+    if packet_id == [0x5D, 0x01] {
+        return Some(PacketCzReqDisorganizeGuild::base_len(packetver));
+    }
+    if packet_id == [0x5E, 0x01] {
+        return Some(PacketZcAckDisorganizeGuildResult::base_len(packetver));
+    }
+    if packet_id == [0x5F, 0x01] {
+        return Some(PacketZcAckDisorganizeGuild::base_len(packetver));
+    }
+    if packet_id == [0x65, 0x01] {
+        return Some(PacketCzReqMakeGuild::base_len(packetver));
+    }
+    if packet_id == [0x67, 0x01] {
+        return Some(PacketZcResultMakeGuild::base_len(packetver));
+    }
+    if packet_id == [0x68, 0x01] {
+        return Some(PacketCzReqJoinGuild::base_len(packetver));
+    }
+    if packet_id == [0x69, 0x01] {
+        return Some(PacketZcAckReqJoinGuild::base_len(packetver));
+    }
+    if packet_id == [0x6A, 0x01] {
+        return Some(PacketZcReqJoinGuild::base_len(packetver));
+    }
+    if packet_id == [0x6B, 0x01] {
+        return Some(PacketCzJoinGuild::base_len(packetver));
+    }
+    if packet_id == [0x6C, 0x01] {
+        return Some(PacketZcUpdateGdid::base_len(packetver));
+    }
+    if packet_id == [0x6D, 0x01] {
+        return Some(PacketZcUpdateCharStatStatusOnly::base_len(packetver));
+    }
+    if packet_id == [0x6E, 0x01] {
+        return Some(PacketCzGuildNotice::base_len(packetver));
+    }
+    if packet_id == [0x6F, 0x01] {
+        return Some(PacketZcGuildNotice::base_len(packetver));
+    }
+    if packet_id == [0x70, 0x01] {
+        return Some(PacketCzReqAllyGuild::base_len(packetver));
+    }
+    if packet_id == [0x71, 0x01] {
+        return Some(PacketZcReqAllyGuild::base_len(packetver));
+    }
+    if packet_id == [0x72, 0x01] {
+        return Some(PacketCzAllyGuild::base_len(packetver));
+    }
+    if packet_id == [0x73, 0x01] {
+        return Some(PacketZcAckReqAllyGuild::base_len(packetver));
+    }
+    if packet_id == [0x75, 0x01] {
+        return Some(PacketCzReqGuildMemberInfo::base_len(packetver));
+    }
+    if packet_id == [0x76, 0x01] {
+        return Some(PacketZcAckGuildMemberInfo::base_len(packetver));
+    }
+    if packet_id == [0x78, 0x01] {
+        return Some(PacketCzReqItemIdentify::base_len(packetver));
+    }
+    if packet_id == [0x79, 0x01] {
+        return Some(PacketZcAckItemIdentify::base_len(packetver));
+    }
+    if packet_id == [0x7A, 0x01] {
+        return Some(PacketCzReqItemCompositionList::base_len(packetver));
+    }
+    if packet_id == [0x7C, 0x01] {
+        return Some(PacketCzReqItemComposition::base_len(packetver));
+    }
+    if packet_id == [0x7D, 0x01] {
+        return Some(PacketZcAckItemComposition::base_len(packetver));
+    }
+    if packet_id == [0x80, 0x01] {
+        return Some(PacketCzReqHostileGuild::base_len(packetver));
+    }
+    if packet_id == [0x81, 0x01] {
+        return Some(PacketZcAckReqHostileGuild::base_len(packetver));
+    }
+    if packet_id == [0x82, 0x01] {
+        return Some(PacketZcMemberAdd::base_len(packetver));
+    }
+    if packet_id == [0x83, 0x01] {
+        return Some(PacketCzReqDeleteRelatedGuild::base_len(packetver));
+    }
+    if packet_id == [0x84, 0x01] {
+        return Some(PacketZcDeleteRelatedGuild::base_len(packetver));
+    }
+    if packet_id == [0x85, 0x01] {
+        return Some(PacketZcAddRelatedGuild::base_len(packetver));
+    }
+    if packet_id == [0x86, 0x01] {
+        return Some(PacketZcCollectorDead::base_len(packetver));
+    }
+    if packet_id == [0x87, 0x01] {
+        return Some(PacketBiPing::base_len(packetver));
+    }
+    if packet_id == [0x88, 0x01] {
+        return Some(PacketZcAckItemRefining::base_len(packetver));
+    }
+    if packet_id == [0x89, 0x01] {
+        return Some(PacketZcNotifyMapInfo::base_len(packetver));
+    }
+    if packet_id == [0x8A, 0x01] {
+        return Some(PacketCzReqDisconnect::base_len(packetver));
+    }
+    if packet_id == [0x8B, 0x01] {
+        return Some(PacketZcAckReqDisconnect::base_len(packetver));
+    }
+    if packet_id == [0x8C, 0x01] {
+        return Some(PacketZcMonsterInfo::base_len(packetver));
+    }
+    if packet_id == [0x8E, 0x01] {
+        return Some(PacketCzReqMakingItem::base_len(packetver));
+    }
+    if packet_id == [0x8F, 0x01] {
+        return Some(PacketZcAckReqMakingItem::base_len(packetver));
+    }
+    if packet_id == [0x66, 0x03] {
+        return Some(PacketCzUseSkillToGroundWithTalkBox::base_len(packetver));
+    }
+    if packet_id == [0x91, 0x01] {
+        return Some(PacketZcTalkBoxChatContents::base_len(packetver));
+    }
+    if packet_id == [0x92, 0x01] {
+        return Some(PacketZcUpdateMapInfo::base_len(packetver));
+    }
+    if packet_id == [0x68, 0x03] {
+        return Some(PacketCzReqNameByGid::base_len(packetver));
+    }
+    if packet_id == [0x94, 0x01] {
+        return Some(PacketZcAckReqNameByGid::base_len(packetver));
+    }
+    if packet_id == [0x95, 0x01] {
+        return Some(PacketZcAckReqNameAll::base_len(packetver));
+    }
+    if packet_id == [0x96, 0x01] {
+        return Some(PacketZcMsgStateChangeNoTimer::base_len(packetver));
+    }
+    if packet_id == [0x97, 0x01] {
+        return Some(PacketCzReset::base_len(packetver));
+    }
+    if packet_id == [0x98, 0x01] {
+        return Some(PacketCzChangeMapType::base_len(packetver));
+    }
+    if packet_id == [0x99, 0x01] {
+        return Some(PacketZcNotifyMapProperty::base_len(packetver));
+    }
+    if packet_id == [0x9A, 0x01] {
+        return Some(PacketZcNotifyRanking::base_len(packetver));
+    }
+    if packet_id == [0x9B, 0x01] {
+        return Some(PacketZcNotifyEffect::base_len(packetver));
+    }
+    if packet_id == [0x9D, 0x01] {
+        return Some(PacketCzChangeEffectState::base_len(packetver));
+    }
+    if packet_id == [0x9E, 0x01] {
+        return Some(PacketZcStartCapture::base_len(packetver));
+    }
+    if packet_id == [0x9F, 0x01] {
+        return Some(PacketCzTryCaptureMonster::base_len(packetver));
+    }
+    if packet_id == [0xA0, 0x01] {
+        return Some(PacketZcTryCaptureMonster::base_len(packetver));
+    }
+    if packet_id == [0xA1, 0x01] {
+        return Some(PacketCzCommandPet::base_len(packetver));
+    }
+    if packet_id == [0xA2, 0x01] {
+        return Some(PacketZcPropertyPet::base_len(packetver));
+    }
+    if packet_id == [0xA3, 0x01] {
+        return Some(PacketZcFeedPet::base_len(packetver));
+    }
+    if packet_id == [0xA4, 0x01] {
+        return Some(PacketZcChangeStatePet::base_len(packetver));
+    }
+    if packet_id == [0xA5, 0x01] {
+        return Some(PacketCzRenamePet::base_len(packetver));
+    }
+    if packet_id == [0xA7, 0x01] {
+        return Some(PacketCzSelectPetEgg::base_len(packetver));
+    }
+    if packet_id == [0xA8, 0x01] {
+        return Some(PacketCzPetEggInfo::base_len(packetver));
+    }
+    if packet_id == [0xA9, 0x01] {
+        return Some(PacketCzPetAct::base_len(packetver));
+    }
+    if packet_id == [0xAA, 0x01] {
+        return Some(PacketZcPetAct::base_len(packetver));
+    }
+    if packet_id == [0xAB, 0x01] {
+        return Some(PacketZcParChangeUser::base_len(packetver));
+    }
+    if packet_id == [0xAC, 0x01] {
+        return Some(PacketZcSkillUpdate::base_len(packetver));
+    }
+    if packet_id == [0xAE, 0x01] {
+        return Some(PacketCzReqMakingArrow::base_len(packetver));
+    }
+    if packet_id == [0xAF, 0x01] {
+        return Some(PacketCzReqChangeCart::base_len(packetver));
+    }
+    if packet_id == [0xB0, 0x01] {
+        return Some(PacketZcNpcSpriteChange::base_len(packetver));
+    }
+    if packet_id == [0xB1, 0x01] {
+        return Some(PacketZcShowDigit::base_len(packetver));
+    }
+    if packet_id == [0xB3, 0x01] {
+        return Some(PacketZcShowImage::base_len(packetver));
+    }
+    if packet_id == [0xB4, 0x01] {
+        return Some(PacketZcChangeGuild::base_len(packetver));
+    }
+    if packet_id == [0xB5, 0x01] {
+        return Some(PacketHcBillingInfo::base_len(packetver));
+    }
+    if packet_id == [0xB6, 0x01] {
+        return Some(PacketZcGuildInfo::base_len(packetver));
+    }
+    if packet_id == [0xB7, 0x01] {
+        return Some(PacketCzGuildZeny::base_len(packetver));
+    }
+    if packet_id == [0xB8, 0x01] {
+        return Some(PacketZcGuildZenyAck::base_len(packetver));
+    }
+    if packet_id == [0xB9, 0x01] {
+        return Some(PacketZcDispel::base_len(packetver));
+    }
+    if packet_id == [0xBA, 0x01] {
+        return Some(PacketCzRemoveAid::base_len(packetver));
+    }
+    if packet_id == [0xBB, 0x01] {
+        return Some(PacketCzShift::base_len(packetver));
+    }
+    if packet_id == [0xBC, 0x01] {
+        return Some(PacketCzRecall::base_len(packetver));
+    }
+    if packet_id == [0xBD, 0x01] {
+        return Some(PacketCzRecallGid::base_len(packetver));
+    }
+    if packet_id == [0xBE, 0x01] {
+        return Some(PacketAcAskPnGameRoom::base_len(packetver));
+    }
+    if packet_id == [0xBF, 0x01] {
+        return Some(PacketCaReplyPnGameRoom::base_len(packetver));
+    }
+    if packet_id == [0xC0, 0x01] {
+        return Some(PacketCzReqRemainTime::base_len(packetver));
+    }
+    if packet_id == [0xC1, 0x01] {
+        return Some(PacketZcReplyRemainTime::base_len(packetver));
+    }
+    if packet_id == [0xC2, 0x01] {
+        return Some(PacketZcInfoRemainTime::base_len(packetver));
+    }
+    if packet_id == [0xC4, 0x01] {
+        return Some(PacketZcAddItemToStore::base_len(packetver));
+    }
+    if packet_id == [0xC5, 0x01] {
+        return Some(PacketZcAddItemToCart::base_len(packetver));
+    }
+    if packet_id == [0xC6, 0x01] {
+        return Some(PacketCaReqEncryption::base_len(packetver));
+    }
+    if packet_id == [0xC7, 0x01] {
+        return Some(PacketAcAckEncryption::base_len(packetver));
+    }
+    if packet_id == [0xC8, 0x01] {
+        return Some(PacketZcUseItemAck::base_len(packetver));
+    }
+    if packet_id == [0xC9, 0x01] {
+        return Some(PacketZcSkillEntryWithMsg::base_len(packetver));
+    }
+    if packet_id == [0xCA, 0x01] {
+        return Some(PacketCzReqMakingHomun::base_len(packetver));
+    }
+    if packet_id == [0xCB, 0x01] {
+        return Some(PacketCzMonsterTalk::base_len(packetver));
+    }
+    if packet_id == [0xCC, 0x01] {
+        return Some(PacketZcMonsterTalk::base_len(packetver));
+    }
+    if packet_id == [0xCD, 0x01] {
+        return Some(PacketZcAutoSpellList::base_len(packetver));
+    }
+    if packet_id == [0xCE, 0x01] {
+        return Some(PacketCzSelectAutoSpell::base_len(packetver));
+    }
+    if packet_id == [0xCF, 0x01] {
+        return Some(PacketZcDevotionList::base_len(packetver));
+    }
+    if packet_id == [0xD0, 0x01] {
+        return Some(PacketZcSpirits::base_len(packetver));
+    }
+    if packet_id == [0xD1, 0x01] {
+        return Some(PacketZcBladestop::base_len(packetver));
+    }
+    if packet_id == [0xD2, 0x01] {
+        return Some(PacketZcComboDelay::base_len(packetver));
+    }
+    if packet_id == [0xD3, 0x01] {
+        return Some(PacketZcSound::base_len(packetver));
+    }
+    if packet_id == [0xD4, 0x01] {
+        return Some(PacketZcOpenEditDlgStr::base_len(packetver));
+    }
+    if packet_id == [0xD6, 0x01] {
+        return Some(PacketZcNotifyMapTypeProperty::base_len(packetver));
+    }
+    if packet_id == [0xD7, 0x01] {
+        return Some(PacketZcSpriteChange::base_len(packetver));
+    }
+    if packet_id == [0xD8, 0x01] {
+        return Some(PacketZcNotifyStandEntryShortEffect::base_len(packetver));
+    }
+    if packet_id == [0xD9, 0x01] {
+        return Some(PacketZcNotifyNewEntryShortEffect::base_len(packetver));
+    }
+    if packet_id == [0xDA, 0x01] {
+        return Some(PacketZcNotifyMoveEntryShortEffect::base_len(packetver));
+    }
+    if packet_id == [0xDB, 0x01] {
+        return Some(PacketCaReqHash::base_len(packetver));
+    }
+    if packet_id == [0xDD, 0x01] {
+        return Some(PacketCaLoginHashed::base_len(packetver));
+    }
+    if packet_id == [0xDE, 0x01] {
+        return Some(PacketZcNotifySkill::base_len(packetver));
+    }
+    if packet_id == [0xDF, 0x01] {
+        return Some(PacketCzReqAccountName::base_len(packetver));
+    }
+    if packet_id == [0xE0, 0x01] {
+        return Some(PacketZcAckAccountName::base_len(packetver));
+    }
+    if packet_id == [0xE1, 0x01] {
+        return Some(PacketZcSpiritsSingle::base_len(packetver));
+    }
+    if packet_id == [0xE2, 0x01] {
+        return Some(PacketZcReqCouple::base_len(packetver));
+    }
+    if packet_id == [0xE3, 0x01] {
+        return Some(PacketCzJoinCouple::base_len(packetver));
+    }
+    if packet_id == [0xE4, 0x01] {
+        return Some(PacketZcStartCouple::base_len(packetver));
+    }
+    if packet_id == [0xE5, 0x01] {
+        return Some(PacketCzReqJoinCouple::base_len(packetver));
+    }
+    if packet_id == [0xE6, 0x01] {
+        return Some(PacketZcCoupleName::base_len(packetver));
+    }
+    if packet_id == [0xE7, 0x01] {
+        return Some(PacketCzDoridori::base_len(packetver));
+    }
+    if packet_id == [0xE8, 0x01] {
+        return Some(PacketCzMakeGroup::base_len(packetver));
+    }
+    if packet_id == [0xE9, 0x01] {
+        return Some(PacketZcAddMemberToGroup::base_len(packetver));
+    }
+    if packet_id == [0xEA, 0x01] {
+        return Some(PacketZcCongratulation::base_len(packetver));
+    }
+    if packet_id == [0xEB, 0x01] {
+        return Some(PacketZcNotifyPositionToGuildMember::base_len(packetver));
+    }
+    if packet_id == [0xEC, 0x01] {
+        return Some(PacketZcGuildMemberMapChange::base_len(packetver));
+    }
+    if packet_id == [0xED, 0x01] {
+        return Some(PacketCzChopokgi::base_len(packetver));
+    }
+    if packet_id == [0xF2, 0x01] {
+        return Some(PacketZcUpdateCharStat::base_len(packetver));
+    }
+    if packet_id == [0xF3, 0x01] {
+        return Some(PacketZcNotifyEffectSpecial::base_len(packetver));
+    }
+    if packet_id == [0xF4, 0x01] {
+        return Some(PacketZcReqExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xF5, 0x01] {
+        return Some(PacketZcAckExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0xF6, 0x01] {
+        return Some(PacketZcReqBaby::base_len(packetver));
+    }
+    if packet_id == [0xF7, 0x01] {
+        return Some(PacketCzJoinBaby::base_len(packetver));
+    }
+    if packet_id == [0xF8, 0x01] {
+        return Some(PacketZcStartBaby::base_len(packetver));
+    }
+    if packet_id == [0xF9, 0x01] {
+        return Some(PacketCzReqJoinBaby::base_len(packetver));
+    }
+    if packet_id == [0xFA, 0x01] {
+        return Some(PacketCaLoginHashedClientInfo::base_len(packetver));
+    }
+    if packet_id == [0xFB, 0x01] {
+        return Some(PacketChDeleteCharLongKey::base_len(packetver));
+    }
+    if packet_id == [0xFD, 0x01] {
+        return Some(PacketCzReqItemRepair::base_len(packetver));
+    }
+    if packet_id == [0xFE, 0x01] {
+        return Some(PacketZcAckItemRepair::base_len(packetver));
+    }
+    if packet_id == [0xFF, 0x01] {
+        return Some(PacketZcHighJump::base_len(packetver));
+    }
+    if packet_id == [0x00, 0x02] {
+        return Some(PacketCaConnectInfoChanged::base_len(packetver));
+    }
+    if packet_id == [0x69, 0x03] {
+        return Some(PacketCzAddFriends::base_len(packetver));
+    }
+    if packet_id == [0x03, 0x02] {
+        return Some(PacketCzDeleteFriends::base_len(packetver));
+    }
+    if packet_id == [0x04, 0x02] {
+        return Some(PacketCaExeHashCheck::base_len(packetver));
+    }
+    if packet_id == [0x05, 0x02] {
+        return Some(PacketZcDivorce::base_len(packetver));
+    }
+    if packet_id == [0x06, 0x02] {
+        return Some(PacketZcFriendsState::base_len(packetver));
+    }
+    if packet_id == [0x07, 0x02] {
+        return Some(PacketZcReqAddFriends::base_len(packetver));
+    }
+    if packet_id == [0x08, 0x02] {
+        return Some(PacketCzAckReqAddFriends::base_len(packetver));
+    }
+    if packet_id == [0x09, 0x02] {
+        return Some(PacketZcAddFriendsList::base_len(packetver));
+    }
+    if packet_id == [0x0A, 0x02] {
+        return Some(PacketZcDeleteFriends::base_len(packetver));
+    }
+    if packet_id == [0x0B, 0x02] {
+        return Some(PacketAcRefuseLoginIntCodeNewer::base_len(packetver));
+    }
+    if packet_id == [0x0C, 0x02] {
+        return Some(PacketCzExeHashCheck::base_len(packetver));
+    }
+    if packet_id == [0x0E, 0x02] {
+        return Some(PacketZcStarSkill::base_len(packetver));
+    }
+    if packet_id == [0x0F, 0x02] {
+        return Some(PacketCzReqPvpPoint::base_len(packetver));
+    }
+    if packet_id == [0x10, 0x02] {
+        return Some(PacketZcAckPvpPoint::base_len(packetver));
+    }
+    if packet_id == [0x11, 0x02] {
+        return Some(PacketZcMovePvpWorld::base_len(packetver));
+    }
+    if packet_id == [0x12, 0x02] {
+        return Some(PacketCzReqGiveMannerByName::base_len(packetver));
+    }
+    if packet_id == [0x13, 0x02] {
+        return Some(PacketCzReqStatusGm::base_len(packetver));
+    }
+    if packet_id == [0x14, 0x02] {
+        return Some(PacketZcAckStatusGm::base_len(packetver));
+    }
+    if packet_id == [0x15, 0x02] {
+        return Some(PacketZcSkillMsg::base_len(packetver));
+    }
+    if packet_id == [0x16, 0x02] {
+        return Some(PacketZcBabyMsg::base_len(packetver));
+    }
+    if packet_id == [0x17, 0x02] {
+        return Some(PacketCzBlacksmithRank::base_len(packetver));
+    }
+    if packet_id == [0x18, 0x02] {
+        return Some(PacketCzAlchemistRank::base_len(packetver));
+    }
+    if packet_id == [0x19, 0x02] {
+        return Some(PacketZcBlacksmithRank::base_len(packetver));
+    }
+    if packet_id == [0x1A, 0x02] {
+        return Some(PacketZcAlchemistRank::base_len(packetver));
+    }
+    if packet_id == [0x1B, 0x02] {
+        return Some(PacketZcBlacksmithPoint::base_len(packetver));
+    }
+    if packet_id == [0x1C, 0x02] {
+        return Some(PacketZcAlchemistPoint::base_len(packetver));
+    }
+    if packet_id == [0x1D, 0x02] {
+        return Some(PacketCzLessEffect::base_len(packetver));
+    }
+    if packet_id == [0x1E, 0x02] {
+        return Some(PacketZcLessEffect::base_len(packetver));
+    }
+    if packet_id == [0x1F, 0x02] {
+        return Some(PacketZcNotifyPkInfo::base_len(packetver));
+    }
+    if packet_id == [0x20, 0x02] {
+        return Some(PacketZcNotifyCrazyKiller::base_len(packetver));
+    }
+    if packet_id == [0x22, 0x02] {
+        return Some(PacketCzReqWeaponRefine::base_len(packetver));
+    }
+    if packet_id == [0x23, 0x02] {
+        return Some(PacketZcAckWeaponRefine::base_len(packetver));
+    }
+    if packet_id == [0x24, 0x02] {
+        return Some(PacketZcTaekwonPoint::base_len(packetver));
+    }
+    if packet_id == [0x25, 0x02] {
+        return Some(PacketCzTaekwonRank::base_len(packetver));
+    }
+    if packet_id == [0x26, 0x02] {
+        return Some(PacketZcTaekwonRank::base_len(packetver));
+    }
+    if packet_id == [0x27, 0x02] {
+        return Some(PacketZcGameGuard::base_len(packetver));
+    }
+    if packet_id == [0x28, 0x02] {
+        return Some(PacketCzAckGameGuard::base_len(packetver));
+    }
+    if packet_id == [0x29, 0x02] {
+        return Some(PacketZcStateChange::base_len(packetver));
+    }
+    if packet_id == [0x2A, 0x02] {
+        return Some(PacketZcNotifyStandEntryNoFont::base_len(packetver));
+    }
+    if packet_id == [0x2B, 0x02] {
+        return Some(PacketZcNotifyNewEntryNoFont::base_len(packetver));
+    }
+    if packet_id == [0x2C, 0x02] {
+        return Some(PacketZcNotifyMoveEntryNoFont::base_len(packetver));
+    }
+    if packet_id == [0x2D, 0x02] {
+        return Some(PacketCzCommandMer::base_len(packetver));
+    }
+    if packet_id == [0x2E, 0x02] {
+        return Some(PacketZcPropertyHomun::base_len(packetver));
+    }
+    if packet_id == [0x2F, 0x02] {
+        return Some(PacketZcFeedMer::base_len(packetver));
+    }
+    if packet_id == [0x30, 0x02] {
+        return Some(PacketZcChangeStateMer::base_len(packetver));
+    }
+    if packet_id == [0x31, 0x02] {
+        return Some(PacketCzRenameMer::base_len(packetver));
+    }
+    if packet_id == [0x32, 0x02] {
+        return Some(PacketCzRequestMoveNpc::base_len(packetver));
+    }
+    if packet_id == [0x33, 0x02] {
+        return Some(PacketCzRequestActNpc::base_len(packetver));
+    }
+    if packet_id == [0x34, 0x02] {
+        return Some(PacketCzRequestMoveToOwner::base_len(packetver));
+    }
+    if packet_id == [0x39, 0x02] {
+        return Some(PacketZcHoSkillInfoUpdate::base_len(packetver));
+    }
+    if packet_id == [0x3A, 0x02] {
+        return Some(PacketZcReqStorePassword::base_len(packetver));
+    }
+    if packet_id == [0x61, 0x08] {
+        return Some(PacketCzAckStorePassword::base_len(packetver));
+    }
+    if packet_id == [0x3C, 0x02] {
+        return Some(PacketZcResultStorePassword::base_len(packetver));
+    }
+    if packet_id == [0x3D, 0x02] {
+        return Some(PacketAcEventResult::base_len(packetver));
+    }
+    if packet_id == [0x3E, 0x02] {
+        return Some(PacketHcRequestCharacterPassword::base_len(packetver));
+    }
+    if packet_id == [0x3F, 0x02] {
+        return Some(PacketCzMailGetList::base_len(packetver));
+    }
+    if packet_id == [0x41, 0x02] {
+        return Some(PacketCzMailOpen::base_len(packetver));
+    }
+    if packet_id == [0x43, 0x02] {
+        return Some(PacketCzMailDelete::base_len(packetver));
+    }
+    if packet_id == [0x44, 0x02] {
+        return Some(PacketCzMailGetItem::base_len(packetver));
+    }
+    if packet_id == [0x45, 0x02] {
+        return Some(PacketZcMailReqGetItem::base_len(packetver));
+    }
+    if packet_id == [0x46, 0x02] {
+        return Some(PacketCzMailResetItem::base_len(packetver));
+    }
+    if packet_id == [0x47, 0x02] {
+        return Some(PacketCzMailAddItem::base_len(packetver));
+    }
+    if packet_id == [0x49, 0x02] {
+        return Some(PacketZcMailReqSend::base_len(packetver));
+    }
+    if packet_id == [0x4A, 0x02] {
+        return Some(PacketZcMailReceive::base_len(packetver));
+    }
+    if packet_id == [0x4B, 0x02] {
+        return Some(PacketCzAuctionCreate::base_len(packetver));
+    }
+    if packet_id == [0x4C, 0x02] {
+        return Some(PacketCzAuctionAddItem::base_len(packetver));
+    }
+    if packet_id == [0x4D, 0x02] {
+        return Some(PacketCzAuctionAdd::base_len(packetver));
+    }
+    if packet_id == [0x4E, 0x02] {
+        return Some(PacketCzAuctionAddCancel::base_len(packetver));
+    }
+    if packet_id == [0x4F, 0x02] {
+        return Some(PacketCzAuctionBuy::base_len(packetver));
+    }
+    if packet_id == [0x50, 0x02] {
+        return Some(PacketZcAuctionResult::base_len(packetver));
+    }
+    if packet_id == [0x51, 0x02] {
+        return Some(PacketCzAuctionItemSearch::base_len(packetver));
+    }
+    if packet_id == [0x53, 0x02] {
+        return Some(PacketZcStarPlace::base_len(packetver));
+    }
+    if packet_id == [0x54, 0x02] {
+        return Some(PacketCzAgreeStarPlace::base_len(packetver));
+    }
+    if packet_id == [0x55, 0x02] {
+        return Some(PacketZcAckMailAddItem::base_len(packetver));
+    }
+    if packet_id == [0x56, 0x02] {
+        return Some(PacketZcAckAuctionAddItem::base_len(packetver));
+    }
+    if packet_id == [0x57, 0x02] {
+        return Some(PacketZcAckMailDelete::base_len(packetver));
+    }
+    if packet_id == [0x58, 0x02] {
+        return Some(PacketCaReqGameGuardCheck::base_len(packetver));
+    }
+    if packet_id == [0x59, 0x02] {
+        return Some(PacketAcAckGameGuard::base_len(packetver));
+    }
+    if packet_id == [0x5B, 0x02] {
+        return Some(PacketCzReqMakingItemByType::base_len(packetver));
+    }
+    if packet_id == [0x5C, 0x02] {
+        return Some(PacketCzAuctionReqMyInfo::base_len(packetver));
+    }
+    if packet_id == [0x5D, 0x02] {
+        return Some(PacketCzAuctionReqMySellStop::base_len(packetver));
+    }
+    if packet_id == [0x5E, 0x02] {
+        return Some(PacketZcAuctionAckMySellStop::base_len(packetver));
+    }
+    if packet_id == [0x5F, 0x02] {
+        return Some(PacketZcAuctionWindows::base_len(packetver));
+    }
+    if packet_id == [0x60, 0x02] {
+        return Some(PacketZcMailWindows::base_len(packetver));
+    }
+    if packet_id == [0x61, 0x02] {
+        return Some(PacketAcReqLoginOldEkey::base_len(packetver));
+    }
+    if packet_id == [0x62, 0x02] {
+        return Some(PacketAcReqLoginNewEkey::base_len(packetver));
+    }
+    if packet_id == [0x63, 0x02] {
+        return Some(PacketAcReqLoginCardPass::base_len(packetver));
+    }
+    if packet_id == [0x64, 0x02] {
+        return Some(PacketCaAckLoginOldEkey::base_len(packetver));
+    }
+    if packet_id == [0x65, 0x02] {
+        return Some(PacketCaAckLoginNewEkey::base_len(packetver));
+    }
+    if packet_id == [0x66, 0x02] {
+        return Some(PacketCaAckLoginCardPass::base_len(packetver));
+    }
+    if packet_id == [0x67, 0x02] {
+        return Some(PacketAcAckEkeyFailNotExist::base_len(packetver));
+    }
+    if packet_id == [0x68, 0x02] {
+        return Some(PacketAcAckEkeyFailNotUseSekey::base_len(packetver));
+    }
+    if packet_id == [0x69, 0x02] {
+        return Some(PacketAcAckEkeyFailNotUsedEkey::base_len(packetver));
+    }
+    if packet_id == [0x6A, 0x02] {
+        return Some(PacketAcAckEkeyFailAuthRefuse::base_len(packetver));
+    }
+    if packet_id == [0x6B, 0x02] {
+        return Some(PacketAcAckEkeyFailInputEkey::base_len(packetver));
+    }
+    if packet_id == [0x6C, 0x02] {
+        return Some(PacketAcAckEkeyFailNotice::base_len(packetver));
+    }
+    if packet_id == [0x6D, 0x02] {
+        return Some(PacketAcAckEkeyFailNeedCardPass::base_len(packetver));
+    }
+    if packet_id == [0x6E, 0x02] {
+        return Some(PacketAcAckAuthEkeyFailNotMatchCardPass::base_len(packetver));
+    }
+    if packet_id == [0x6F, 0x02] {
+        return Some(PacketAcAckFirstLogin::base_len(packetver));
+    }
+    if packet_id == [0x70, 0x02] {
+        return Some(PacketAcReqLoginAccountInfo::base_len(packetver));
+    }
+    if packet_id == [0x71, 0x02] {
+        return Some(PacketCaAckLoginAccountInfo::base_len(packetver));
+    }
+    if packet_id == [0x72, 0x02] {
+        return Some(PacketAcAckPtIdInfo::base_len(packetver));
+    }
+    if packet_id == [0x73, 0x02] {
+        return Some(PacketCzReqMailReturn::base_len(packetver));
+    }
+    if packet_id == [0x74, 0x02] {
+        return Some(PacketZcAckMailReturn::base_len(packetver));
+    }
+    if packet_id == [0x75, 0x02] {
+        return Some(PacketChEnterWithMac::base_len(packetver));
+    }
+    if packet_id == [0x76, 0x02] {
+        return Some(PacketCaAcceptLogin::base_len(packetver));
+    }
+    if packet_id == [0x77, 0x02] {
+        return Some(PacketCaLoginPcBang::base_len(packetver));
+    }
+    if packet_id == [0x78, 0x02] {
+        return Some(PacketZcNotifyPcBang::base_len(packetver));
+    }
+    if packet_id == [0x79, 0x02] {
+        return Some(PacketCzHuntingList::base_len(packetver));
+    }
+    if packet_id == [0x7B, 0x02] {
+        return Some(PacketZcPcBangEffect::base_len(packetver));
+    }
+    if packet_id == [0x7C, 0x02] {
+        return Some(PacketCaLoginHashedMac::base_len(packetver));
+    }
+    if packet_id == [0x7D, 0x02] {
+        return Some(PacketZcPropertyMerce::base_len(packetver));
+    }
+    if packet_id == [0x7F, 0x02] {
+        return Some(PacketCaClientType::base_len(packetver));
+    }
+    if packet_id == [0x80, 0x02] {
+        return Some(PacketZcGangsiPoint::base_len(packetver));
+    }
+    if packet_id == [0x81, 0x02] {
+        return Some(PacketCzGangsiRank::base_len(packetver));
+    }
+    if packet_id == [0x82, 0x02] {
+        return Some(PacketZcGangsiRank::base_len(packetver));
+    }
+    if packet_id == [0x83, 0x02] {
+        return Some(PacketZcAid::base_len(packetver));
+    }
+    if packet_id == [0x84, 0x02] {
+        return Some(PacketZcNotifyEffectWithNum::base_len(packetver));
+    }
+    if packet_id == [0x85, 0x02] {
+        return Some(PacketZcDeathQuestion::base_len(packetver));
+    }
+    if packet_id == [0x86, 0x02] {
+        return Some(PacketCzDeathQuestion::base_len(packetver));
+    }
+    if packet_id == [0x88, 0x02] {
+        return Some(PacketCzPcBuyCashPointItem::base_len(packetver));
+    }
+    if packet_id == [0x89, 0x02] {
+        return Some(PacketZcPcCashPointUpdate::base_len(packetver));
+    }
+    if packet_id == [0x8A, 0x02] {
+        return Some(PacketZcNpcShowEfstUpdate::base_len(packetver));
+    }
+    if packet_id == [0x8C, 0x02] {
+        return Some(PacketChSelectCharGoingToBeUsed::base_len(packetver));
+    }
+    if packet_id == [0x8D, 0x02] {
+        return Some(PacketChReqIsValidCharName::base_len(packetver));
+    }
+    if packet_id == [0x8E, 0x02] {
+        return Some(PacketHcAckIsValidCharName::base_len(packetver));
+    }
+    if packet_id == [0x8F, 0x02] {
+        return Some(PacketChReqChangeCharName::base_len(packetver));
+    }
+    if packet_id == [0x90, 0x02] {
+        return Some(PacketHcAckChangeCharName::base_len(packetver));
+    }
+    if packet_id == [0x91, 0x02] {
+        return Some(PacketZcMsg::base_len(packetver));
+    }
+    if packet_id == [0x92, 0x02] {
+        return Some(PacketCzStandingResurrection::base_len(packetver));
+    }
+    if packet_id == [0x93, 0x02] {
+        return Some(PacketZcBossInfo::base_len(packetver));
+    }
+    if packet_id == [0x94, 0x02] {
+        return Some(PacketZcReadBook::base_len(packetver));
+    }
+    if packet_id == [0x98, 0x02] {
+        return Some(PacketZcCashTimeCounter::base_len(packetver));
+    }
+    if packet_id == [0x99, 0x02] {
+        return Some(PacketZcCashItemDelete::base_len(packetver));
+    }
+    if packet_id == [0x9A, 0x02] {
+        return Some(PacketZcItemPickupAckNoBind::base_len(packetver));
+    }
+    if packet_id == [0x9B, 0x02] {
+        return Some(PacketZcMerInit::base_len(packetver));
+    }
+    if packet_id == [0x9C, 0x02] {
+        return Some(PacketZcMerProperty::base_len(packetver));
+    }
+    if packet_id == [0x9E, 0x02] {
+        return Some(PacketZcMerSkillInfoUpdate::base_len(packetver));
+    }
+    if packet_id == [0x9F, 0x02] {
+        return Some(PacketCzMerCommand::base_len(packetver));
+    }
+    if packet_id == [0xA0, 0x02] {
+        return Some(PacketCzMerUseSkill::base_len(packetver));
+    }
+    if packet_id == [0xA1, 0x02] {
+        return Some(PacketCzMerUpgradeSkillLevel::base_len(packetver));
+    }
+    if packet_id == [0xA2, 0x02] {
+        return Some(PacketZcMerParChange::base_len(packetver));
+    }
+    if packet_id == [0xA3, 0x02] {
+        return Some(PacketZcGameGuardLingoKey::base_len(packetver));
+    }
+    if packet_id == [0xA5, 0x02] {
+        return Some(PacketCzKsyEvent::base_len(packetver));
+    }
+    if packet_id == [0xAA, 0x02] {
+        return Some(PacketZcReqCashPassword::base_len(packetver));
+    }
+    if packet_id == [0xAB, 0x02] {
+        return Some(PacketCzAckCashPassword::base_len(packetver));
+    }
+    if packet_id == [0xAC, 0x02] {
+        return Some(PacketZcResultCashPassword::base_len(packetver));
+    }
+    if packet_id == [0xAD, 0x02] {
+        return Some(PacketAcRequestSecondPassword::base_len(packetver));
+    }
+    if packet_id == [0xB0, 0x02] {
+        return Some(PacketCaLoginHan::base_len(packetver));
+    }
+    if packet_id == [0xB3, 0x02] {
+        return Some(PacketZcAddQuest::base_len(packetver));
+    }
+    if packet_id == [0xB4, 0x02] {
+        return Some(PacketZcDelQuest::base_len(packetver));
+    }
+    if packet_id == [0xB6, 0x02] {
+        return Some(PacketCzActiveQuest::base_len(packetver));
+    }
+    if packet_id == [0xB7, 0x02] {
+        return Some(PacketZcActiveQuest::base_len(packetver));
+    }
+    if packet_id == [0xB8, 0x02] {
+        return Some(PacketZcItemPickupParty::base_len(packetver));
+    }
+    if packet_id == [0xB9, 0x02] {
+        return Some(PacketZcShortcutKeyListFewerSlots::base_len(packetver));
+    }
+    if packet_id == [0xBA, 0x02] {
+        return Some(PacketCzShortcutKeyChange::base_len(packetver));
+    }
+    if packet_id == [0xBB, 0x02] {
+        return Some(PacketZcEquipItemDamaged::base_len(packetver));
+    }
+    if packet_id == [0xBC, 0x02] {
+        return Some(PacketZcNotifyPcBangPlayingTime::base_len(packetver));
+    }
+    if packet_id == [0xBF, 0x02] {
+        return Some(PacketZcSrPacketInit::base_len(packetver));
+    }
+    if packet_id == [0xC0, 0x02] {
+        return Some(PacketCzSrPacketStart::base_len(packetver));
+    }
+    if packet_id == [0xC4, 0x02] {
+        return Some(PacketCzPartyJoinReq::base_len(packetver));
+    }
+    if packet_id == [0xC5, 0x02] {
+        return Some(PacketZcPartyJoinReqAck::base_len(packetver));
+    }
+    if packet_id == [0xC6, 0x02] {
+        return Some(PacketZcPartyJoinReq::base_len(packetver));
+    }
+    if packet_id == [0xC7, 0x02] {
+        return Some(PacketCzPartyJoinReqAck::base_len(packetver));
+    }
+    if packet_id == [0xC8, 0x02] {
+        return Some(PacketCzPartyConfig::base_len(packetver));
+    }
+    if packet_id == [0xC9, 0x02] {
+        return Some(PacketZcPartyConfig::base_len(packetver));
+    }
+    if packet_id == [0xCA, 0x02] {
+        return Some(PacketHcRefuseSelectChar::base_len(packetver));
+    }
+    if packet_id == [0xCB, 0x02] {
+        return Some(PacketZcMemorialDungeonSubscriptionInfo::base_len(packetver));
+    }
+    if packet_id == [0xCC, 0x02] {
+        return Some(PacketZcMemorialDungeonSubscriptionNotify::base_len(packetver));
+    }
+    if packet_id == [0xCD, 0x02] {
+        return Some(PacketZcMemorialDungeonInfo::base_len(packetver));
+    }
+    if packet_id == [0xCE, 0x02] {
+        return Some(PacketZcMemorialDungeonNotify::base_len(packetver));
+    }
+    if packet_id == [0xCF, 0x02] {
+        return Some(PacketCzMemorialDungeonCommand::base_len(packetver));
+    }
+    if packet_id == [0xD3, 0x02] {
+        return Some(PacketZcNotifyBindOnEquip::base_len(packetver));
+    }
+    if packet_id == [0xD4, 0x02] {
+        return Some(PacketZcItemPickupAck::base_len(packetver));
+    }
+    if packet_id == [0xD5, 0x02] {
+        return Some(PacketZcIsvrDisconnect::base_len(packetver));
+    }
+    if packet_id == [0xD6, 0x02] {
+        return Some(PacketCzEquipWinMicroscope::base_len(packetver));
+    }
+    if packet_id == [0xD8, 0x02] {
+        return Some(PacketCzConfig::base_len(packetver));
+    }
+    if packet_id == [0xD9, 0x02] {
+        return Some(PacketZcConfig::base_len(packetver));
+    }
+    if packet_id == [0xDA, 0x02] {
+        return Some(PacketZcConfigNotify::base_len(packetver));
+    }
+    if packet_id == [0xDD, 0x02] {
+        return Some(PacketZcBattlefieldNotifyCampInfo::base_len(packetver));
+    }
+    if packet_id == [0xDE, 0x02] {
+        return Some(PacketZcBattlefieldNotifyPoint::base_len(packetver));
+    }
+    if packet_id == [0xDF, 0x02] {
+        return Some(PacketZcBattlefieldNotifyPosition::base_len(packetver));
+    }
+    if packet_id == [0xE0, 0x02] {
+        return Some(PacketZcBattlefieldNotifyHp::base_len(packetver));
+    }
+    if packet_id == [0xE1, 0x02] {
+        return Some(PacketZcNotifyAct::base_len(packetver));
+    }
+    if packet_id == [0xE6, 0x02] {
+        return Some(PacketCzBotCheck::base_len(packetver));
+    }
+    if packet_id == [0xEB, 0x02] {
+        return Some(PacketZcAcceptEnter::base_len(packetver));
+    }
+    if packet_id == [0xEC, 0x02] {
+        return Some(PacketZcNotifyMoveEntryFixedLength::base_len(packetver));
+    }
+    if packet_id == [0xED, 0x02] {
+        return Some(PacketZcNotifyNewEntryFixedLength::base_len(packetver));
+    }
+    if packet_id == [0xEE, 0x02] {
+        return Some(PacketZcNotifyStandEntryFixedLength::base_len(packetver));
+    }
+    if packet_id == [0xEF, 0x02] {
+        return Some(PacketZcNotifyFont::base_len(packetver));
+    }
+    if packet_id == [0xF0, 0x02] {
+        return Some(PacketZcProgress::base_len(packetver));
+    }
+    if packet_id == [0xF1, 0x02] {
+        return Some(PacketCzProgress::base_len(packetver));
+    }
+    if packet_id == [0xF2, 0x02] {
+        return Some(PacketZcProgressCancel::base_len(packetver));
+    }
+    if packet_id == [0x5C, 0x03] {
+        return Some(PacketCzOpenSimpleCashShopItemList::base_len(packetver));
+    }
+    if packet_id == [0x5E, 0x03] {
+        return Some(PacketCzCloseWindow::base_len(packetver));
+    }
+    if packet_id == [0xDD, 0x03] {
+        return Some(PacketAcGameGuard::base_len(packetver));
+    }
+    if packet_id == [0xDE, 0x03] {
+        return Some(PacketCaAckGameGuard::base_len(packetver));
+    }
+    if packet_id == [0x6A, 0x08] {
+        return Some(PacketCzEnter::base_len(packetver));
+    }
+    if packet_id == [0x3D, 0x04] {
+        return Some(PacketZcSkillPostDelay::base_len(packetver));
+    }
+    if packet_id == [0x3F, 0x04] {
+        return Some(PacketZcMsgStateChange::base_len(packetver));
+    }
+    if packet_id == [0x40, 0x04] {
+        return Some(PacketZcMillenniumShield::base_len(packetver));
+    }
+    if packet_id == [0x41, 0x04] {
+        return Some(PacketZcSkillInfoDelete::base_len(packetver));
+    }
+    if packet_id == [0x43, 0x04] {
+        return Some(PacketCzSkillSelectResponse::base_len(packetver));
+    }
+    if packet_id == [0x45, 0x04] {
+        return Some(PacketCzSimpleBuyCashPointItem::base_len(packetver));
+    }
+    if packet_id == [0x46, 0x04] {
+        return Some(PacketZcQuestNotifyEffect::base_len(packetver));
+    }
+    if packet_id == [0x49, 0x04] {
+        return Some(PacketZcHackShieldErrorMsg::base_len(packetver));
+    }
+    if packet_id == [0x4A, 0x04] {
+        return Some(PacketCzClientVersion::base_len(packetver));
+    }
+    if packet_id == [0x4B, 0x04] {
+        return Some(PacketCzCloseSimpleCashShop::base_len(packetver));
+    }
+    if packet_id == [0xD0, 0x07] {
+        return Some(PacketZcEsResult::base_len(packetver));
+    }
+    if packet_id == [0xD1, 0x07] {
+        return Some(PacketCzEsGetList::base_len(packetver));
+    }
+    if packet_id == [0xD2, 0x07] {
+        return Some(PacketZcEsList::base_len(packetver));
+    }
+    if packet_id == [0xD3, 0x07] {
+        return Some(PacketCzEsChoose::base_len(packetver));
+    }
+    if packet_id == [0xD4, 0x07] {
+        return Some(PacketCzEsCancel::base_len(packetver));
+    }
+    if packet_id == [0xD5, 0x07] {
+        return Some(PacketZcEsReady::base_len(packetver));
+    }
+    if packet_id == [0xD6, 0x07] {
+        return Some(PacketZcEsGoto::base_len(packetver));
+    }
+    if packet_id == [0xD7, 0x07] {
+        return Some(PacketCzGroupInfoChange::base_len(packetver));
+    }
+    if packet_id == [0xD8, 0x07] {
+        return Some(PacketZcReqGroupInfoChange::base_len(packetver));
+    }
+    if packet_id == [0xD9, 0x07] {
+        return Some(PacketZcShortcutKeyList::base_len(packetver));
+    }
+    if packet_id == [0xDA, 0x07] {
+        return Some(PacketCzChangeGroupMaster::base_len(packetver));
+    }
+    if packet_id == [0xDB, 0x07] {
+        return Some(PacketZcHoParChange::base_len(packetver));
+    }
+    if packet_id == [0xDC, 0x07] {
+        return Some(PacketCzSeekParty::base_len(packetver));
+    }
+    if packet_id == [0xDD, 0x07] {
+        return Some(PacketZcSeekParty::base_len(packetver));
+    }
+    if packet_id == [0xDE, 0x07] {
+        return Some(PacketCzSeekPartyMember::base_len(packetver));
+    }
+    if packet_id == [0xDF, 0x07] {
+        return Some(PacketZcSeekPartyMember::base_len(packetver));
+    }
+    if packet_id == [0xE0, 0x07] {
+        return Some(PacketZcEsNotiMyInfo::base_len(packetver));
+    }
+    if packet_id == [0xE1, 0x07] {
+        return Some(PacketZcSkillInfoUpdateWithType::base_len(packetver));
+    }
+    if packet_id == [0xE2, 0x07] {
+        return Some(PacketZcMsgValue::base_len(packetver));
+    }
+    if packet_id == [0xE3, 0x07] {
+        return Some(PacketZcItemListWinOpen::base_len(packetver));
+    }
+    if packet_id == [0xE4, 0x07] {
+        return Some(PacketCzItemListWinRes::base_len(packetver));
+    }
+    if packet_id == [0xE6, 0x07] {
+        return Some(PacketZcMsgSkill::base_len(packetver));
+    }
+    if packet_id == [0xE7, 0x07] {
+        return Some(PacketChCheckBot::base_len(packetver));
+    }
+    if packet_id == [0xE9, 0x07] {
+        return Some(PacketHcCheckBotResult::base_len(packetver));
+    }
+    if packet_id == [0xEA, 0x07] {
+        return Some(PacketCzBattleFieldList::base_len(packetver));
+    }
+    if packet_id == [0xEC, 0x07] {
+        return Some(PacketCzJoinBattleField::base_len(packetver));
+    }
+    if packet_id == [0xED, 0x07] {
+        return Some(PacketZcJoinBattleField::base_len(packetver));
+    }
+    if packet_id == [0xEE, 0x07] {
+        return Some(PacketCzCancelBattleField::base_len(packetver));
+    }
+    if packet_id == [0xEF, 0x07] {
+        return Some(PacketZcCancelBattleField::base_len(packetver));
+    }
+    if packet_id == [0xF0, 0x07] {
+        return Some(PacketCzReqBattleStateMonitor::base_len(packetver));
+    }
+    if packet_id == [0xF1, 0x07] {
+        return Some(PacketZcAckBattleStateMonitor::base_len(packetver));
+    }
+    if packet_id == [0xF2, 0x07] {
+        return Some(PacketZcBattleNotiStartStep::base_len(packetver));
+    }
+    if packet_id == [0xF3, 0x07] {
+        return Some(PacketZcBattleJoinNotiDefer::base_len(packetver));
+    }
+    if packet_id == [0xF4, 0x07] {
+        return Some(PacketZcBattleJoinDisableState::base_len(packetver));
+    }
+    if packet_id == [0xF5, 0x07] {
+        return Some(PacketCzGmFullStrip::base_len(packetver));
+    }
+    if packet_id == [0xF6, 0x07] {
+        return Some(PacketZcNotifyExp::base_len(packetver));
+    }
+    if packet_id == [0x56, 0x08] {
+        return Some(PacketZcNotifyMoveEntryNoHp::base_len(packetver));
+    }
+    if packet_id == [0x58, 0x08] {
+        return Some(PacketZcNotifyNewEntryNoHp::base_len(packetver));
+    }
+    if packet_id == [0x57, 0x08] {
+        return Some(PacketZcNotifyStandEntryNoHp::base_len(packetver));
+    }
+    if packet_id == [0xFA, 0x07] {
+        return Some(PacketZcDeleteItemFromBody::base_len(packetver));
+    }
+    if packet_id == [0xFB, 0x07] {
+        return Some(PacketZcUseSkillAck::base_len(packetver));
+    }
+    if packet_id == [0xFC, 0x07] {
+        return Some(PacketZcChangeGroupMaster::base_len(packetver));
+    }
+    if packet_id == [0xFE, 0x07] {
+        return Some(PacketZcPlayNpcBgm::base_len(packetver));
+    }
+    if packet_id == [0xFF, 0x07] {
+        return Some(PacketZcDefineCheck::base_len(packetver));
+    }
+    if packet_id == [0x65, 0x03] {
+        return Some(PacketCzPartyBookingReqRegister::base_len(packetver));
+    }
+    if packet_id == [0x03, 0x08] {
+        return Some(PacketZcPartyBookingAckRegister::base_len(packetver));
+    }
+    if packet_id == [0x04, 0x08] {
+        return Some(PacketCzPartyBookingReqSearch::base_len(packetver));
+    }
+    if packet_id == [0x06, 0x08] {
+        return Some(PacketCzPartyBookingReqDelete::base_len(packetver));
+    }
+    if packet_id == [0x07, 0x08] {
+        return Some(PacketZcPartyBookingAckDelete::base_len(packetver));
+    }
+    if packet_id == [0x08, 0x08] {
+        return Some(PacketCzPartyBookingReqUpdate::base_len(packetver));
+    }
+    if packet_id == [0x09, 0x08] {
+        return Some(PacketZcPartyBookingNotifyInsert::base_len(packetver));
+    }
+    if packet_id == [0x0A, 0x08] {
+        return Some(PacketZcPartyBookingNotifyUpdate::base_len(packetver));
+    }
+    if packet_id == [0x0B, 0x08] {
+        return Some(PacketZcPartyBookingNotifyDelete::base_len(packetver));
+    }
+    if packet_id == [0x0C, 0x08] {
+        return Some(PacketCzSimpleCashBtnShow::base_len(packetver));
+    }
+    if packet_id == [0x0D, 0x08] {
+        return Some(PacketZcSimpleCashBtnShow::base_len(packetver));
+    }
+    if packet_id == [0x0E, 0x08] {
+        return Some(PacketZcNotifyHpToGroupMember::base_len(packetver));
+    }
+    if packet_id == [0x0F, 0x08] {
+        return Some(PacketZcAddExchangeItem::base_len(packetver));
+    }
+    if packet_id == [0x10, 0x08] {
+        return Some(PacketZcOpenBuyingStore::base_len(packetver));
+    }
+    if packet_id == [0x12, 0x08] {
+        return Some(PacketZcFailedOpenBuyingStoreToBuyer::base_len(packetver));
+    }
+    if packet_id == [0x14, 0x08] {
+        return Some(PacketZcBuyingStoreEntry::base_len(packetver));
+    }
+    if packet_id == [0x17, 0x08] {
+        return Some(PacketCzReqCloseBuyingStore::base_len(packetver));
+    }
+    if packet_id == [0x16, 0x08] {
+        return Some(PacketZcDisappearBuyingStoreEntry::base_len(packetver));
+    }
+    if packet_id == [0x60, 0x03] {
+        return Some(PacketCzReqClickToBuyingStore::base_len(packetver));
+    }
+    if packet_id == [0x1A, 0x08] {
+        return Some(PacketZcFailedTradeBuyingStoreToBuyer::base_len(packetver));
+    }
+    if packet_id == [0x1B, 0x08] {
+        return Some(PacketZcUpdateItemFromBuyingStore::base_len(packetver));
+    }
+    if packet_id == [0x1C, 0x08] {
+        return Some(PacketZcItemDeleteBuyingStore::base_len(packetver));
+    }
+    if packet_id == [0x1D, 0x08] {
+        return Some(PacketZcElInit::base_len(packetver));
+    }
+    if packet_id == [0x1E, 0x08] {
+        return Some(PacketZcElParChange::base_len(packetver));
+    }
+    if packet_id == [0x20, 0x08] {
+        return Some(PacketZcCostumeSpriteChange::base_len(packetver));
+    }
+    if packet_id == [0x21, 0x08] {
+        return Some(PacketAcOtpUser::base_len(packetver));
+    }
+    if packet_id == [0x22, 0x08] {
+        return Some(PacketCaOtpAuthReq::base_len(packetver));
+    }
+    if packet_id == [0x23, 0x08] {
+        return Some(PacketAcOtpAuthAck::base_len(packetver));
+    }
+    if packet_id == [0x24, 0x08] {
+        return Some(PacketZcFailedTradeBuyingStoreToSeller::base_len(packetver));
+    }
+    if packet_id == [0x26, 0x08] {
+        return Some(PacketAcSsoLoginAck::base_len(packetver));
+    }
+    if packet_id == [0x27, 0x08] {
+        return Some(PacketChDeleteCharReserved::base_len(packetver));
+    }
+    if packet_id == [0x28, 0x08] {
+        return Some(PacketHcDeleteCharReserved::base_len(packetver));
+    }
+    if packet_id == [0x29, 0x08] {
+        return Some(PacketChDeleteCharAccept::base_len(packetver));
+    }
+    if packet_id == [0x2A, 0x08] {
+        return Some(PacketHcDeleteCharAccept::base_len(packetver));
+    }
+    if packet_id == [0x2B, 0x08] {
+        return Some(PacketChDeleteCharCancel::base_len(packetver));
+    }
+    if packet_id == [0x2C, 0x08] {
+        return Some(PacketHcDeleteCharCancel::base_len(packetver));
+    }
+    if packet_id == [0x84, 0x08] {
+        return Some(PacketCzSearchStoreInfo::base_len(packetver));
+    }
+    if packet_id == [0x37, 0x08] {
+        return Some(PacketZcSearchStoreInfoFailed::base_len(packetver));
+    }
+    if packet_id == [0x35, 0x08] {
+        return Some(PacketCzSearchStoreInfoNextPage::base_len(packetver));
+    }
+    if packet_id == [0x39, 0x08] {
+        return Some(PacketZcAckBanGuildSso::base_len(packetver));
+    }
+    if packet_id == [0x3A, 0x08] {
+        return Some(PacketZcOpenSearchStoreInfo::base_len(packetver));
+    }
+    if packet_id == [0x3B, 0x08] {
+        return Some(PacketCzCloseSearchStoreInfo::base_len(packetver));
+    }
+    if packet_id == [0x3C, 0x08] {
+        return Some(PacketCzSsiListItemClick::base_len(packetver));
+    }
+    if packet_id == [0x3D, 0x08] {
+        return Some(PacketZcSsiListItemClickAck::base_len(packetver));
+    }
+    if packet_id == [0x3E, 0x08] {
+        return Some(PacketAcRefuseLoginIntCode::base_len(packetver));
+    }
+    if packet_id == [0x41, 0x08] {
+        return Some(PacketChSelectAccessibleMapName::base_len(packetver));
+    }
+    if packet_id == [0xC5, 0x0A] {
+        return Some(PacketChSendMapInfo::base_len(packetver));
+    }
+    if packet_id == [0x2D, 0x08] {
+        return Some(PacketHcAcceptEnterNeoUnionHeader::base_len(packetver));
+    }
+    if packet_id == [0xB9, 0x08] {
+        return Some(PacketHcPincodeLoginState::base_len(packetver));
+    }
+    if packet_id == [0x39, 0x0A] {
+        return Some(PacketChMakeCharWithClass::base_len(packetver));
+    }
+    if packet_id == [0x18, 0x0B] {
+        return Some(PacketZcInventoryExpansionInfo::base_len(packetver));
+    }
+    if packet_id == [0xDE, 0x0A] {
+        return Some(PacketZcOverweightPercent::base_len(packetver));
+    }
+    if packet_id == [0x30, 0x0A] {
+        return Some(PacketZcAckReqNameAllWithTitle::base_len(packetver));
+    }
+    if packet_id == [0xCD, 0x09] {
+        return Some(PacketZcMsgColor::base_len(packetver));
+    }
+    if packet_id == [0x9B, 0x09] {
+        return Some(PacketZcNotifyMapPropertyWithFlags::base_len(packetver));
+    }
+    if packet_id == [0x47, 0x04] {
+        return Some(PacketCzBlockingPlayCancel::base_len(packetver));
+    }
+    if packet_id == [0x1B, 0x0B] {
+        return Some(PacketZcLoadConfirm::base_len(packetver));
+    }
+    if packet_id == [0xFF, 0x09] {
+        return Some(PacketZcNotifyStandEntryWithName::base_len(packetver));
+    }
+    if packet_id == [0x15, 0x09] {
+        return Some(PacketZcNotifyStandEntry::base_len(packetver));
+    }
+    if packet_id == [0x0F, 0x09] {
+        return Some(PacketZcNotifyNewEntry::base_len(packetver));
+    }
+    if packet_id == [0xFD, 0x09] {
+        return Some(PacketZcNotifyMoveEntryWithName::base_len(packetver));
+    }
+    if packet_id == [0x14, 0x09] {
+        return Some(PacketZcNotifyMoveEntry::base_len(packetver));
+    }
+    if packet_id == [0xC8, 0x08] {
+        return Some(PacketZcNotifyActSpDamage::base_len(packetver));
+    }
     None
 }
 
 pub fn parse_json(json: &str, packetver: u32) -> Result<Box<dyn Packet>, String> {
-    let entries: Vec<json_flat_parser::FlatJsonValue<&str>> = json_flat_parser::JSONParser::parse(json, json_flat_parser::ParseOptions::default().keep_object_raw_data(false))?.json;
-    if let Some(packet_id) = entries.iter().find(|entry| entry.pointer.pointer.eq("/packet_id")){
-    if packetver >= 20130320 && packet_id.value.unwrap().eq("0x6d08") {
-        return  PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120418 && packet_id.value.unwrap().eq("0x0208") {
-        return  PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120410 && packet_id.value.unwrap().eq("0x1c09") {
-        return  PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x8708") {
-        return  PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3704") {
-        return  PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x8508") {
-        return  PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6a09") {
-        return  PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x9008") {
-        return  PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6508") {
-        return  PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0xc402") {
-        return  PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3904") {
-        return  PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6309") {
-        return  PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3b09") {
-        return  PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x9301") {
-        return  PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x8908") {
-        return  PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3804") {
-        return  PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6603") {
-        return  PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6803") {
-        return  PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6903") {
-        return  PacketCzAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6108") {
-        return  PacketCzAckStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x2909") {
-        return  PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6a08") {
-        return  PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6503") {
-        return  PacketCzPartyBookingReqRegister::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x1508") {
-        return  PacketCzReqOpenBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x1708") {
-        return  PacketCzReqCloseBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6003") {
-        return  PacketCzReqClickToBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x1108") {
-        return  PacketCzReqTradeBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x8408") {
-        return  PacketCzSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3508") {
-        return  PacketCzSearchStoreInfoNextPage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0xaa08") {
-        return  PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0xc402") {
-        return  PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0x3604") {
-        return  PacketCzAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0x8102") {
-        return  PacketCzAckStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0x8d08") {
-        return  PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0x3c08") {
-        return  PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0xa508") {
-        return  PacketCzPartyBookingReqRegister::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0x3508") {
-        return  PacketCzReqOpenBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0x9b08") {
-        return  PacketCzReqCloseBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0xa108") {
-        return  PacketCzReqClickToBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0x9e08") {
-        return  PacketCzReqTradeBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0xab08") {
-        return  PacketCzSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111102 && packet_id.value.unwrap().eq("0x8b08") {
-        return  PacketCzSearchStoreInfoNextPage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x1708") {
-        return  PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x6403") {
-        return  PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x8a08") {
-        return  PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x6603") {
-        return  PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x1508") {
-        return  PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x8508") {
-        return  PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x9708") {
-        return  PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x9308") {
-        return  PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x6903") {
-        return  PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0xad08") {
-        return  PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20111005 && packet_id.value.unwrap().eq("0x3808") {
-        return  PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6003") {
-        return  PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x5f03") {
-        return  PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6803") {
-        return  PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6103") {
-        return  PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6203") {
-        return  PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6303") {
-        return  PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6503") {
-        return  PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6403") {
-        return  PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6603") {
-        return  PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6703") {
-        return  PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6903") {
-        return  PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x5608") {
-        return  PacketZcNotifyMoveEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x5808") {
-        return  PacketZcNotifyNewEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20101124 && packet_id.value.unwrap().eq("0x5708") {
-        return  PacketZcNotifyStandEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20091103 && packet_id.value.unwrap().eq("0xf707") {
-        return  PacketZcNotifyMoveEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20091103 && packet_id.value.unwrap().eq("0xf807") {
-        return  PacketZcNotifyNewEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20091103 && packet_id.value.unwrap().eq("0xf907") {
-        return  PacketZcNotifyStandEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20080910 && packet_id.value.unwrap().eq("0x3704") {
-        return  PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20080910 && packet_id.value.unwrap().eq("0x3904") {
-        return  PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20080910 && packet_id.value.unwrap().eq("0x3804") {
-        return  PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20080910 && packet_id.value.unwrap().eq("0x3604") {
-        return  PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050530 && packet_id.value.unwrap().eq("0x3b02") {
-        return  PacketCzAckStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0x9001") {
-        return  PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0x8500") {
-        return  PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0xf500") {
-        return  PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0x9f00") {
-        return  PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0xf300") {
-        return  PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0xf700") {
-        return  PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0x9301") {
-        return  PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0x1301") {
-        return  PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0x7e00") {
-        return  PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0xa200") {
-        return  PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20050110 && packet_id.value.unwrap().eq("0x9b00") {
-        return  PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x8900") {
-        return  PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0xa700") {
-        return  PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x9f00") {
-        return  PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x8c00") {
-        return  PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0xa200") {
-        return  PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x1601") {
-        return  PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x9001") {
-        return  PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x8500") {
-        return  PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x9400") {
-        return  PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x9b00") {
-        return  PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x7200") {
-        return  PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x7e00") {
-        return  PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0x1301") {
-        return  PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20041129 && packet_id.value.unwrap().eq("0xf700") {
-        return  PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x1601") {
-        return  PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x8900") {
-        return  PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x8500") {
-        return  PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9b00") {
-        return  PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0xf300") {
-        return  PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x1301") {
-        return  PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9400") {
-        return  PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x7200") {
-        return  PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9f00") {
-        return  PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9301") {
-        return  PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x7e00") {
-        return  PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0xf700") {
-        return  PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9001") {
-        return  PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0xa700") {
-        return  PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0x8c00") {
-        return  PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0xa200") {
-        return  PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040906 && packet_id.value.unwrap().eq("0xf500") {
-        return  PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0xf700") {
-        return  PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9b00") {
-        return  PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9301") {
-        return  PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x8900") {
-        return  PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9f00") {
-        return  PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9400") {
-        return  PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x7200") {
-        return  PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0xf500") {
-        return  PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0xf300") {
-        return  PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9001") {
-        return  PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x1301") {
-        return  PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x1601") {
-        return  PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x8500") {
-        return  PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x8c00") {
-        return  PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0xa200") {
-        return  PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0xa700") {
-        return  PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040726 && packet_id.value.unwrap().eq("0x7e00") {
-        return  PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x7e00") {
-        return  PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x8500") {
-        return  PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x8900") {
-        return  PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x9400") {
-        return  PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x9b00") {
-        return  PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x9f00") {
-        return  PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0xa200") {
-        return  PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0xa700") {
-        return  PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x8c00") {
-        return  PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0xf500") {
-        return  PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0xf300") {
-        return  PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x1301") {
-        return  PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x1601") {
-        return  PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x9301") {
-        return  PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packetver >= 20040705 && packet_id.value.unwrap().eq("0x7200") {
-        return  PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6400") {
-        return PacketCaLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6500") {
-        return PacketChEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6600") {
-        return PacketChSelectChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6700") {
-        return PacketChMakeChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7009") {
-        return PacketChMakeCharNoStats::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6800") {
-        return PacketChDeleteChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6900") {
-        return PacketAcAcceptLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc40a") {
-        return PacketAcAcceptLoginWithTwitter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6a00") {
-        return PacketAcRefuseLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6b00") {
-        return PacketHcAcceptEnterNeoUnion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6c00") {
-        return PacketHcRefuseEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6d00") {
-        return PacketHcAcceptMakeCharNeoUnion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6e00") {
-        return PacketHcRefuseMakeChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6f00") {
-        return PacketHcAcceptDeleteChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7000") {
-        return PacketHcRefuseDeleteChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7100") {
-        return PacketHcNotifyZoneSvr::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7200") {
-        return PacketCzEnterUnpadded::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7300") {
-        return PacketZcAcceptEnterNoFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7400") {
-        return PacketZcRefuseEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7500") {
-        return PacketZcNotifyInitChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7600") {
-        return PacketZcNotifyUpdateChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7700") {
-        return PacketZcNotifyUpdatePlayer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7800") {
-        return PacketZcNotifyStandEntrySplitWeapon::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7900") {
-        return PacketZcNotifyNewEntrySplitWeapon::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7a00") {
-        return PacketZcNotifyActEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7b00") {
-        return PacketZcNotifyMoveEntrySplitWeapon::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7c00") {
-        return PacketZcNotifyStandEntryNpc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7d00") {
-        return PacketCzNotifyActorInit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8708") {
-        return PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7f00") {
-        return PacketZcNotifyTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8000") {
-        return PacketZcNotifyVanish::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8100") {
-        return PacketZcNotifyBan::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8200") {
-        return PacketCzRequestQuit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8300") {
-        return PacketZcAcceptQuit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8400") {
-        return PacketZcRefuseQuit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3704") {
-        return PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8600") {
-        return PacketZcNotifyMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8700") {
-        return PacketZcNotifyPlayerMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8800") {
-        return PacketZcStopMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd208") {
-        return PacketZcFastMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8508") {
-        return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8a00") {
-        return PacketZcNotifyActShortDamage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8b00") {
-        return PacketZcNotifyActPosition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8c00") {
-        return PacketCzRequestChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8d00") {
-        return PacketZcNotifyChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8e00") {
-        return PacketZcNotifyPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8f00") {
-        return PacketZcServerEntryAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9000") {
-        return PacketCzContactNpc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9100") {
-        return PacketZcNpcAckMapMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9200") {
-        return PacketZcNpcAckServerMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9300") {
-        return PacketZcNpcAckEnable::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6a09") {
-        return PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9500") {
-        return PacketZcAckReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9600") {
-        return PacketCzWhisper::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9700") {
-        return PacketZcWhisper::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9800") {
-        return PacketZcAckWhisper::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9900") {
-        return PacketCzBroadcast::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9a00") {
-        return PacketZcBroadcast::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9008") {
-        return PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9c00") {
-        return PacketZcChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9d00") {
-        return PacketZcItemEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9e00") {
-        return PacketZcItemFallEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6508") {
-        return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa000") {
-        return PacketZcItemPickupAckNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa100") {
-        return PacketZcItemDisappear::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc402") {
-        return PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa300") {
-        return PacketZcNormalItemListNoCards::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa400") {
-        return PacketZcEquipmentItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa500") {
-        return PacketZcStoreNormalItemListNoCards::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa600") {
-        return PacketZcStoreEquipmentItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3904") {
-        return PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa800") {
-        return PacketZcUseItemAckNoAid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa900") {
-        return PacketCzReqWearEquip::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xaa00") {
-        return PacketZcReqWearEquipAckLegacy::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd008") {
-        return PacketZcReqWearEquipAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xab00") {
-        return PacketCzReqTakeoffEquip::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xac00") {
-        return PacketZcReqTakeoffEquipAckLegacy::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd108") {
-        return PacketZcReqTakeoffEquipAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xaf00") {
-        return PacketZcItemThrowAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb000") {
-        return PacketZcParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb100") {
-        return PacketZcLongParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb200") {
-        return PacketCzRestart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb300") {
-        return PacketZcRestartAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb400") {
-        return PacketZcSayDialog::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb500") {
-        return PacketZcWaitDialog::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb600") {
-        return PacketZcCloseDialog::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb700") {
-        return PacketZcMenuList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb800") {
-        return PacketCzChooseMenu::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb900") {
-        return PacketCzReqNextScript::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xba00") {
-        return PacketCzReqStatus::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbb00") {
-        return PacketCzStatusChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbc00") {
-        return PacketZcStatusChangeAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbd00") {
-        return PacketZcStatus::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbe00") {
-        return PacketZcStatusChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbf00") {
-        return PacketCzReqEmotion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc000") {
-        return PacketZcEmotion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc100") {
-        return PacketCzReqUserCount::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc200") {
-        return PacketZcUserCount::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc300") {
-        return PacketZcSpriteChangeByteValue::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc400") {
-        return PacketZcSelectDealType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc500") {
-        return PacketCzAckSelectDealType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc600") {
-        return PacketZcPcPurchaseItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc700") {
-        return PacketZcPcSellItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc800") {
-        return PacketCzPcPurchaseItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc900") {
-        return PacketCzPcSellItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xca00") {
-        return PacketZcPcPurchaseResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcb00") {
-        return PacketZcPcSellResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcc00") {
-        return PacketCzDisconnectCharacter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcd00") {
-        return PacketZcAckDisconnectCharacter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xce00") {
-        return PacketCzDisconnectAllCharacter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcf00") {
-        return PacketCzSettingWhisperPc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd000") {
-        return PacketCzSettingWhisperState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd100") {
-        return PacketZcSettingWhisperPc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd200") {
-        return PacketZcSettingWhisperState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd300") {
-        return PacketCzReqWhisperList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd400") {
-        return PacketZcWhisperList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd500") {
-        return PacketCzCreateChatRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd600") {
-        return PacketZcAckCreateChatRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd700") {
-        return PacketZcRoomNewEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd800") {
-        return PacketZcDestroyRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd900") {
-        return PacketCzReqEnterRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xda00") {
-        return PacketZcRefuseEnterRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdb00") {
-        return PacketZcEnterRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdc00") {
-        return PacketZcMemberNewEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdd00") {
-        return PacketZcMemberExit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xde00") {
-        return PacketCzChangeChatRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdf00") {
-        return PacketZcChangeChatRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe000") {
-        return PacketCzReqRoleChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe100") {
-        return PacketZcRoleChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe200") {
-        return PacketCzReqExpelMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe300") {
-        return PacketCzExitRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe400") {
-        return PacketCzReqExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe500") {
-        return PacketZcReqExchangeItemNoLevel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe600") {
-        return PacketCzAckExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe700") {
-        return PacketZcAckExchangeItemNoLevel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe800") {
-        return PacketCzAddExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe900") {
-        return PacketZcAddExchangeItemNoType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xea00") {
-        return PacketZcAckAddExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xeb00") {
-        return PacketCzConcludeExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xec00") {
-        return PacketZcConcludeExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xed00") {
-        return PacketCzCancelExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xee00") {
-        return PacketZcCancelExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xef00") {
-        return PacketCzExecExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf000") {
-        return PacketZcExecExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf100") {
-        return PacketZcExchangeItemUndo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf200") {
-        return PacketZcNotifyStoreItemCountInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf300") {
-        return PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf400") {
-        return PacketZcAddItemToStoreNoType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6309") {
-        return PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3b09") {
-        return PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf600") {
-        return PacketZcDeleteItemFromStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9301") {
-        return PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf800") {
-        return PacketZcCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf900") {
-        return PacketCzMakeGroupNoRules::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfa00") {
-        return PacketZcAckMakeGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfb00") {
-        return PacketZcGroupList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfc00") {
-        return PacketCzReqJoinGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfd00") {
-        return PacketZcAckReqJoinGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfe00") {
-        return PacketZcReqJoinGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xff00") {
-        return PacketCzJoinGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0001") {
-        return PacketCzReqLeaveGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0101") {
-        return PacketZcGroupInfoChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0201") {
-        return PacketCzChangeGroupExpOption::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0301") {
-        return PacketCzReqExpelGroupMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0401") {
-        return PacketZcAddMemberToGroupNoRules::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0501") {
-        return PacketZcDeleteMemberFromGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0601") {
-        return PacketZcNotifyHpToGroupMemberShortHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0701") {
-        return PacketZcNotifyPositionToGroupMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0801") {
-        return PacketCzRequestChatParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0901") {
-        return PacketZcNotifyChatParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0a01") {
-        return PacketZcMvpGettingItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0b01") {
-        return PacketZcMvpGettingSpecialExp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0c01") {
-        return PacketZcMvp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0d01") {
-        return PacketZcThrowMvpItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0e01") {
-        return PacketZcSkillInfoUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0f01") {
-        return PacketZcSkillInfoList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1001") {
-        return PacketZcAckToUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1101") {
-        return PacketZcAddSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1201") {
-        return PacketCzUpgradeSkillLevel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8908") {
-        return PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1401") {
-        return PacketZcNotifySkillShortDamage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1501") {
-        return PacketZcNotifySkillPosition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3804") {
-        return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1701") {
-        return PacketZcNotifyGroundSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1801") {
-        return PacketCzCancelLockOn::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1901") {
-        return PacketZcStateChangeShortEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1a01") {
-        return PacketZcUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1b01") {
-        return PacketCzSelectWarpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1c01") {
-        return PacketZcWarpList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1d01") {
-        return PacketCzRememberWarpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1e01") {
-        return PacketZcAckRememberWarpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1f01") {
-        return PacketZcSkillEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2001") {
-        return PacketZcSkillDisappear::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2101") {
-        return PacketZcNotifyCartItemCountInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2201") {
-        return PacketZcCartEquipmentItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2301") {
-        return PacketZcCartNormalItemListNoCards::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2401") {
-        return PacketZcAddItemToCartNoType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2501") {
-        return PacketZcDeleteItemFromCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2601") {
-        return PacketCzMoveItemFromBodyToCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2701") {
-        return PacketCzMoveItemFromCartToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2801") {
-        return PacketCzMoveItemFromStoreToCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2901") {
-        return PacketCzMoveItemFromCartToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2a01") {
-        return PacketCzReqCartOff::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2b01") {
-        return PacketZcCartOff::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2c01") {
-        return PacketZcAckAddItemToCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2d01") {
-        return PacketZcOpenStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x280a") {
-        return PacketZcAckOpenStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2e01") {
-        return PacketCzReqCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2f01") {
-        return PacketCzReqOpenStoreNoResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3001") {
-        return PacketCzReqBuyFromMc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3101") {
-        return PacketZcStoreEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3201") {
-        return PacketZcDisappearEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3301") {
-        return PacketZcPcPurchaseItemListFromMcNoUniqueId::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3401") {
-        return PacketCzPcPurchaseItemListFromMcNoUniqueId::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3501") {
-        return PacketZcPcPurchaseResultFromMc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3601") {
-        return PacketZcPcPurchaseMyItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3701") {
-        return PacketZcDeleteItemFromMcStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3801") {
-        return PacketCzPkModeChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3901") {
-        return PacketZcAttackFailureForDistance::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3a01") {
-        return PacketZcAttackRange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3b01") {
-        return PacketZcActionFailure::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3c01") {
-        return PacketZcEquipArrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3d01") {
-        return PacketZcRecovery::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3e01") {
-        return PacketZcUseSkillAckNoDisposable::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3f01") {
-        return PacketCzItemCreate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4001") {
-        return PacketCzMoveToMap::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4101") {
-        return PacketZcStatusValues::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4201") {
-        return PacketZcOpenEditDlg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4301") {
-        return PacketCzInputEditDlg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4401") {
-        return PacketZcCompass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4501") {
-        return PacketZcShowImageShortName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4601") {
-        return PacketCzCloseDialog::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4701") {
-        return PacketZcAutoRunSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4801") {
-        return PacketZcResurrection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4901") {
-        return PacketCzReqGiveMannerPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4a01") {
-        return PacketZcAckGiveMannerPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4b01") {
-        return PacketZcNotifyMannerPointGiven::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4c01") {
-        return PacketZcMyGuildBasicInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4d01") {
-        return PacketCzReqGuildMenuInterface::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4e01") {
-        return PacketZcAckGuildMenuInterface::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4f01") {
-        return PacketCzReqGuildMenu::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5001") {
-        return PacketZcGuildInfoNoZeny::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5101") {
-        return PacketCzReqGuildEmblemImg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5201") {
-        return PacketZcGuildEmblemImg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5301") {
-        return PacketCzRegisterGuildEmblemImg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5401") {
-        return PacketZcMemberMgrInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5501") {
-        return PacketCzReqChangeMemberPos::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5601") {
-        return PacketZcAckReqChangeMembers::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5701") {
-        return PacketCzReqOpenMemberInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5801") {
-        return PacketZcAckOpenMemberInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5901") {
-        return PacketCzReqLeaveGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5a01") {
-        return PacketZcAckLeaveGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5b01") {
-        return PacketCzReqBanGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5c01") {
-        return PacketZcAckBanGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5d01") {
-        return PacketCzReqDisorganizeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5e01") {
-        return PacketZcAckDisorganizeGuildResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5f01") {
-        return PacketZcAckDisorganizeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6001") {
-        return PacketZcPositionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6101") {
-        return PacketCzRegChangeGuildPositionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6201") {
-        return PacketZcGuildSkillInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6301") {
-        return PacketZcBanList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6401") {
-        return PacketZcOtherGuildList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6501") {
-        return PacketCzReqMakeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6601") {
-        return PacketZcPositionIdNameInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6701") {
-        return PacketZcResultMakeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6801") {
-        return PacketCzReqJoinGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6901") {
-        return PacketZcAckReqJoinGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6a01") {
-        return PacketZcReqJoinGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6b01") {
-        return PacketCzJoinGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6c01") {
-        return PacketZcUpdateGdid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6d01") {
-        return PacketZcUpdateCharStatStatusOnly::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6e01") {
-        return PacketCzGuildNotice::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6f01") {
-        return PacketZcGuildNotice::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7001") {
-        return PacketCzReqAllyGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7101") {
-        return PacketZcReqAllyGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7201") {
-        return PacketCzAllyGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7301") {
-        return PacketZcAckReqAllyGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7401") {
-        return PacketZcAckChangeGuildPositionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7501") {
-        return PacketCzReqGuildMemberInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7601") {
-        return PacketZcAckGuildMemberInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7701") {
-        return PacketZcItemIdentifyList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7801") {
-        return PacketCzReqItemIdentify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7901") {
-        return PacketZcAckItemIdentify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7a01") {
-        return PacketCzReqItemCompositionList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7b01") {
-        return PacketZcItemCompositionList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7c01") {
-        return PacketCzReqItemComposition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7d01") {
-        return PacketZcAckItemComposition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7e01") {
-        return PacketCzGuildChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7f01") {
-        return PacketZcGuildChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8001") {
-        return PacketCzReqHostileGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8101") {
-        return PacketZcAckReqHostileGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8201") {
-        return PacketZcMemberAdd::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8301") {
-        return PacketCzReqDeleteRelatedGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8401") {
-        return PacketZcDeleteRelatedGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8501") {
-        return PacketZcAddRelatedGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8601") {
-        return PacketZcCollectorDead::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8701") {
-        return PacketBiPing::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8801") {
-        return PacketZcAckItemRefining::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8901") {
-        return PacketZcNotifyMapInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8a01") {
-        return PacketCzReqDisconnect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8b01") {
-        return PacketZcAckReqDisconnect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8c01") {
-        return PacketZcMonsterInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8d01") {
-        return PacketZcMakableItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8e01") {
-        return PacketCzReqMakingItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8f01") {
-        return PacketZcAckReqMakingItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6603") {
-        return PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9101") {
-        return PacketZcTalkBoxChatContents::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9201") {
-        return PacketZcUpdateMapInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6803") {
-        return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9401") {
-        return PacketZcAckReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9501") {
-        return PacketZcAckReqNameAll::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9601") {
-        return PacketZcMsgStateChangeNoTimer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9701") {
-        return PacketCzReset::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9801") {
-        return PacketCzChangeMapType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9901") {
-        return PacketZcNotifyMapProperty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9a01") {
-        return PacketZcNotifyRanking::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9b01") {
-        return PacketZcNotifyEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9d01") {
-        return PacketCzChangeEffectState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9e01") {
-        return PacketZcStartCapture::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9f01") {
-        return PacketCzTryCaptureMonster::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa001") {
-        return PacketZcTryCaptureMonster::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa101") {
-        return PacketCzCommandPet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa201") {
-        return PacketZcPropertyPet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa301") {
-        return PacketZcFeedPet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa401") {
-        return PacketZcChangeStatePet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa501") {
-        return PacketCzRenamePet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa601") {
-        return PacketZcPetEggList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa701") {
-        return PacketCzSelectPetEgg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa801") {
-        return PacketCzPetEggInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa901") {
-        return PacketCzPetAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xaa01") {
-        return PacketZcPetAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xab01") {
-        return PacketZcParChangeUser::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xac01") {
-        return PacketZcSkillUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xad01") {
-        return PacketZcMakingArrowList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xae01") {
-        return PacketCzReqMakingArrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xaf01") {
-        return PacketCzReqChangeCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb001") {
-        return PacketZcNpcSpriteChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb101") {
-        return PacketZcShowDigit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb201") {
-        return PacketCzReqOpenStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb301") {
-        return PacketZcShowImage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb401") {
-        return PacketZcChangeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb501") {
-        return PacketHcBillingInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb601") {
-        return PacketZcGuildInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb701") {
-        return PacketCzGuildZeny::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb801") {
-        return PacketZcGuildZenyAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb901") {
-        return PacketZcDispel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xba01") {
-        return PacketCzRemoveAid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbb01") {
-        return PacketCzShift::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbc01") {
-        return PacketCzRecall::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbd01") {
-        return PacketCzRecallGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbe01") {
-        return PacketAcAskPnGameRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbf01") {
-        return PacketCaReplyPnGameRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc001") {
-        return PacketCzReqRemainTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc101") {
-        return PacketZcReplyRemainTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc201") {
-        return PacketZcInfoRemainTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc301") {
-        return PacketZcBroadcastStyled::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc401") {
-        return PacketZcAddItemToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc501") {
-        return PacketZcAddItemToCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc601") {
-        return PacketCaReqEncryption::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc701") {
-        return PacketAcAckEncryption::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc801") {
-        return PacketZcUseItemAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc901") {
-        return PacketZcSkillEntryWithMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xca01") {
-        return PacketCzReqMakingHomun::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcb01") {
-        return PacketCzMonsterTalk::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcc01") {
-        return PacketZcMonsterTalk::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcd01") {
-        return PacketZcAutoSpellList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xce01") {
-        return PacketCzSelectAutoSpell::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcf01") {
-        return PacketZcDevotionList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd001") {
-        return PacketZcSpirits::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd101") {
-        return PacketZcBladestop::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd201") {
-        return PacketZcComboDelay::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd301") {
-        return PacketZcSound::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd401") {
-        return PacketZcOpenEditDlgStr::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd501") {
-        return PacketCzInputEditDlgStr::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd601") {
-        return PacketZcNotifyMapTypeProperty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd701") {
-        return PacketZcSpriteChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd801") {
-        return PacketZcNotifyStandEntryShortEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd901") {
-        return PacketZcNotifyNewEntryShortEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xda01") {
-        return PacketZcNotifyMoveEntryShortEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdb01") {
-        return PacketCaReqHash::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdc01") {
-        return PacketAcAckHash::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdd01") {
-        return PacketCaLoginHashed::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xde01") {
-        return PacketZcNotifySkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdf01") {
-        return PacketCzReqAccountName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe001") {
-        return PacketZcAckAccountName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe101") {
-        return PacketZcSpiritsSingle::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe201") {
-        return PacketZcReqCouple::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe301") {
-        return PacketCzJoinCouple::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe401") {
-        return PacketZcStartCouple::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe501") {
-        return PacketCzReqJoinCouple::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe601") {
-        return PacketZcCoupleName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe701") {
-        return PacketCzDoridori::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe801") {
-        return PacketCzMakeGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe901") {
-        return PacketZcAddMemberToGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xea01") {
-        return PacketZcCongratulation::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xeb01") {
-        return PacketZcNotifyPositionToGuildMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xec01") {
-        return PacketZcGuildMemberMapChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xed01") {
-        return PacketCzChopokgi::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xee01") {
-        return PacketZcNormalItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xef01") {
-        return PacketZcCartNormalItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf001") {
-        return PacketZcStoreNormalItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf101") {
-        return PacketAcNotifyError::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf201") {
-        return PacketZcUpdateCharStat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf301") {
-        return PacketZcNotifyEffectSpecial::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf401") {
-        return PacketZcReqExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf501") {
-        return PacketZcAckExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf601") {
-        return PacketZcReqBaby::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf701") {
-        return PacketCzJoinBaby::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf801") {
-        return PacketZcStartBaby::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf901") {
-        return PacketCzReqJoinBaby::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfa01") {
-        return PacketCaLoginHashedClientInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfb01") {
-        return PacketChDeleteCharLongKey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfc01") {
-        return PacketZcRepairItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfd01") {
-        return PacketCzReqItemRepair::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfe01") {
-        return PacketZcAckItemRepair::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xff01") {
-        return PacketZcHighJump::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0002") {
-        return PacketCaConnectInfoChanged::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0102") {
-        return PacketZcFriendsList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6903") {
-        return PacketCzAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0302") {
-        return PacketCzDeleteFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0402") {
-        return PacketCaExeHashCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0502") {
-        return PacketZcDivorce::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0602") {
-        return PacketZcFriendsState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0702") {
-        return PacketZcReqAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0802") {
-        return PacketCzAckReqAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0902") {
-        return PacketZcAddFriendsList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0a02") {
-        return PacketZcDeleteFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0b02") {
-        return PacketAcRefuseLoginIntCodeNewer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0c02") {
-        return PacketCzExeHashCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0d02") {
-        return PacketHcBlockCharacter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0e02") {
-        return PacketZcStarSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0f02") {
-        return PacketCzReqPvpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1002") {
-        return PacketZcAckPvpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1102") {
-        return PacketZcMovePvpWorld::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1202") {
-        return PacketCzReqGiveMannerByName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1302") {
-        return PacketCzReqStatusGm::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1402") {
-        return PacketZcAckStatusGm::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1502") {
-        return PacketZcSkillMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1602") {
-        return PacketZcBabyMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1702") {
-        return PacketCzBlacksmithRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1802") {
-        return PacketCzAlchemistRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1902") {
-        return PacketZcBlacksmithRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1a02") {
-        return PacketZcAlchemistRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1b02") {
-        return PacketZcBlacksmithPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1c02") {
-        return PacketZcAlchemistPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1d02") {
-        return PacketCzLessEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1e02") {
-        return PacketZcLessEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1f02") {
-        return PacketZcNotifyPkInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2002") {
-        return PacketZcNotifyCrazyKiller::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2102") {
-        return PacketZcNotifyWeaponItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2202") {
-        return PacketCzReqWeaponRefine::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2302") {
-        return PacketZcAckWeaponRefine::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2402") {
-        return PacketZcTaekwonPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2502") {
-        return PacketCzTaekwonRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2602") {
-        return PacketZcTaekwonRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2702") {
-        return PacketZcGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2802") {
-        return PacketCzAckGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2902") {
-        return PacketZcStateChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2a02") {
-        return PacketZcNotifyStandEntryNoFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2b02") {
-        return PacketZcNotifyNewEntryNoFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2c02") {
-        return PacketZcNotifyMoveEntryNoFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2d02") {
-        return PacketCzCommandMer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2e02") {
-        return PacketZcPropertyHomun::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2f02") {
-        return PacketZcFeedMer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3002") {
-        return PacketZcChangeStateMer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3102") {
-        return PacketCzRenameMer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3202") {
-        return PacketCzRequestMoveNpc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3302") {
-        return PacketCzRequestActNpc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3402") {
-        return PacketCzRequestMoveToOwner::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3502") {
-        return PacketZcHoSkillInfoList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3902") {
-        return PacketZcHoSkillInfoUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3a02") {
-        return PacketZcReqStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6108") {
-        return PacketCzAckStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3c02") {
-        return PacketZcResultStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3d02") {
-        return PacketAcEventResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3e02") {
-        return PacketHcRequestCharacterPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3f02") {
-        return PacketCzMailGetList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4002") {
-        return PacketZcMailReqGetList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4102") {
-        return PacketCzMailOpen::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4202") {
-        return PacketZcMailReqOpen::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4302") {
-        return PacketCzMailDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4402") {
-        return PacketCzMailGetItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4502") {
-        return PacketZcMailReqGetItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4602") {
-        return PacketCzMailResetItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4702") {
-        return PacketCzMailAddItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4802") {
-        return PacketCzMailSend::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4902") {
-        return PacketZcMailReqSend::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4a02") {
-        return PacketZcMailReceive::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4b02") {
-        return PacketCzAuctionCreate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4c02") {
-        return PacketCzAuctionAddItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4d02") {
-        return PacketCzAuctionAdd::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4e02") {
-        return PacketCzAuctionAddCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4f02") {
-        return PacketCzAuctionBuy::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5002") {
-        return PacketZcAuctionResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5102") {
-        return PacketCzAuctionItemSearch::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5202") {
-        return PacketZcAuctionItemReqSearch::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5302") {
-        return PacketZcStarPlace::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5402") {
-        return PacketCzAgreeStarPlace::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5502") {
-        return PacketZcAckMailAddItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5602") {
-        return PacketZcAckAuctionAddItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5702") {
-        return PacketZcAckMailDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5802") {
-        return PacketCaReqGameGuardCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5902") {
-        return PacketAcAckGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5a02") {
-        return PacketZcMakingItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5b02") {
-        return PacketCzReqMakingItemByType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5c02") {
-        return PacketCzAuctionReqMyInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5d02") {
-        return PacketCzAuctionReqMySellStop::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5e02") {
-        return PacketZcAuctionAckMySellStop::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5f02") {
-        return PacketZcAuctionWindows::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6002") {
-        return PacketZcMailWindows::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6102") {
-        return PacketAcReqLoginOldEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6202") {
-        return PacketAcReqLoginNewEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6302") {
-        return PacketAcReqLoginCardPass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6402") {
-        return PacketCaAckLoginOldEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6502") {
-        return PacketCaAckLoginNewEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6602") {
-        return PacketCaAckLoginCardPass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6702") {
-        return PacketAcAckEkeyFailNotExist::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6802") {
-        return PacketAcAckEkeyFailNotUseSekey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6902") {
-        return PacketAcAckEkeyFailNotUsedEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6a02") {
-        return PacketAcAckEkeyFailAuthRefuse::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6b02") {
-        return PacketAcAckEkeyFailInputEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6c02") {
-        return PacketAcAckEkeyFailNotice::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6d02") {
-        return PacketAcAckEkeyFailNeedCardPass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6e02") {
-        return PacketAcAckAuthEkeyFailNotMatchCardPass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6f02") {
-        return PacketAcAckFirstLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7002") {
-        return PacketAcReqLoginAccountInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7102") {
-        return PacketCaAckLoginAccountInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7202") {
-        return PacketAcAckPtIdInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7302") {
-        return PacketCzReqMailReturn::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7402") {
-        return PacketZcAckMailReturn::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7502") {
-        return PacketChEnterWithMac::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7602") {
-        return PacketCaAcceptLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7702") {
-        return PacketCaLoginPcBang::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7802") {
-        return PacketZcNotifyPcBang::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7902") {
-        return PacketCzHuntingList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7a02") {
-        return PacketZcHuntingList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7b02") {
-        return PacketZcPcBangEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7c02") {
-        return PacketCaLoginHashedMac::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7d02") {
-        return PacketZcPropertyMerce::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7e02") {
-        return PacketZcShandaProtect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x7f02") {
-        return PacketCaClientType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8002") {
-        return PacketZcGangsiPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8102") {
-        return PacketCzGangsiRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8202") {
-        return PacketZcGangsiRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8302") {
-        return PacketZcAid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8402") {
-        return PacketZcNotifyEffectWithNum::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8502") {
-        return PacketZcDeathQuestion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8602") {
-        return PacketCzDeathQuestion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8702") {
-        return PacketZcPcCashPointItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8802") {
-        return PacketCzPcBuyCashPointItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8902") {
-        return PacketZcPcCashPointUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8a02") {
-        return PacketZcNpcShowEfstUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8c02") {
-        return PacketChSelectCharGoingToBeUsed::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8d02") {
-        return PacketChReqIsValidCharName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8e02") {
-        return PacketHcAckIsValidCharName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8f02") {
-        return PacketChReqChangeCharName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9002") {
-        return PacketHcAckChangeCharName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9102") {
-        return PacketZcMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9202") {
-        return PacketCzStandingResurrection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9302") {
-        return PacketZcBossInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9402") {
-        return PacketZcReadBook::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9502") {
-        return PacketZcEquipmentItemListNoBind::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9602") {
-        return PacketZcStoreEquipmentItemListNoBind::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9702") {
-        return PacketZcCartEquipmentItemListNoBind::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9802") {
-        return PacketZcCashTimeCounter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9902") {
-        return PacketZcCashItemDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9a02") {
-        return PacketZcItemPickupAckNoBind::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9b02") {
-        return PacketZcMerInit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9c02") {
-        return PacketZcMerProperty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9d02") {
-        return PacketZcMerSkillInfoList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9e02") {
-        return PacketZcMerSkillInfoUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9f02") {
-        return PacketCzMerCommand::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa002") {
-        return PacketCzMerUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa102") {
-        return PacketCzMerUpgradeSkillLevel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa202") {
-        return PacketZcMerParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa302") {
-        return PacketZcGameGuardLingoKey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xa502") {
-        return PacketCzKsyEvent::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xaa02") {
-        return PacketZcReqCashPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xab02") {
-        return PacketCzAckCashPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xac02") {
-        return PacketZcResultCashPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xad02") {
-        return PacketAcRequestSecondPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb002") {
-        return PacketCaLoginHan::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb102") {
-        return PacketZcAllQuestList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb202") {
-        return PacketZcAllQuestMission::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb302") {
-        return PacketZcAddQuest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb402") {
-        return PacketZcDelQuest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb502") {
-        return PacketZcUpdateMissionHunt::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb602") {
-        return PacketCzActiveQuest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb702") {
-        return PacketZcActiveQuest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb802") {
-        return PacketZcItemPickupParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb902") {
-        return PacketZcShortcutKeyListFewerSlots::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xba02") {
-        return PacketCzShortcutKeyChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbb02") {
-        return PacketZcEquipItemDamaged::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbc02") {
-        return PacketZcNotifyPcBangPlayingTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xbf02") {
-        return PacketZcSrPacketInit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc002") {
-        return PacketCzSrPacketStart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc102") {
-        return PacketZcNpcChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc202") {
-        return PacketZcFormatStringMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc402") {
-        return PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc502") {
-        return PacketZcPartyJoinReqAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc602") {
-        return PacketZcPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc702") {
-        return PacketCzPartyJoinReqAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc802") {
-        return PacketCzPartyConfig::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc902") {
-        return PacketZcPartyConfig::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xca02") {
-        return PacketHcRefuseSelectChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcb02") {
-        return PacketZcMemorialDungeonSubscriptionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcc02") {
-        return PacketZcMemorialDungeonSubscriptionNotify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcd02") {
-        return PacketZcMemorialDungeonInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xce02") {
-        return PacketZcMemorialDungeonNotify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcf02") {
-        return PacketCzMemorialDungeonCommand::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd002") {
-        return PacketZcEquipmentItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd102") {
-        return PacketZcStoreEquipmentItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd202") {
-        return PacketZcCartEquipmentItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd302") {
-        return PacketZcNotifyBindOnEquip::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd402") {
-        return PacketZcItemPickupAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd502") {
-        return PacketZcIsvrDisconnect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd602") {
-        return PacketCzEquipWinMicroscope::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd702") {
-        return PacketZcEquipWinMicroscope::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd802") {
-        return PacketCzConfig::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd902") {
-        return PacketZcConfig::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xda02") {
-        return PacketZcConfigNotify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdb02") {
-        return PacketCzBattlefieldChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdc02") {
-        return PacketZcBattlefieldChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdd02") {
-        return PacketZcBattlefieldNotifyCampInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xde02") {
-        return PacketZcBattlefieldNotifyPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdf02") {
-        return PacketZcBattlefieldNotifyPosition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe002") {
-        return PacketZcBattlefieldNotifyHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe102") {
-        return PacketZcNotifyAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe602") {
-        return PacketCzBotCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe702") {
-        return PacketZcMapProperty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe802") {
-        return PacketZcNormalItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe902") {
-        return PacketZcCartNormalItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xea02") {
-        return PacketZcStoreNormalItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xeb02") {
-        return PacketZcAcceptEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xec02") {
-        return PacketZcNotifyMoveEntryFixedLength::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xed02") {
-        return PacketZcNotifyNewEntryFixedLength::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xee02") {
-        return PacketZcNotifyStandEntryFixedLength::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xef02") {
-        return PacketZcNotifyFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf002") {
-        return PacketZcProgress::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf102") {
-        return PacketCzProgress::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf202") {
-        return PacketZcProgressCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5c03") {
-        return PacketCzOpenSimpleCashShopItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5d03") {
-        return PacketZcSimpleCashShopPointItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5e03") {
-        return PacketCzCloseWindow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdd03") {
-        return PacketAcGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xde03") {
-        return PacketCaAckGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6a08") {
-        return PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3d04") {
-        return PacketZcSkillPostDelay::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3e04") {
-        return PacketZcSkillPostDelayList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3f04") {
-        return PacketZcMsgStateChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4004") {
-        return PacketZcMillenniumShield::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4104") {
-        return PacketZcSkillInfoDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4204") {
-        return PacketZcSkillSelectRequest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4304") {
-        return PacketCzSkillSelectResponse::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4404") {
-        return PacketZcSimpleCashPointItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4504") {
-        return PacketCzSimpleBuyCashPointItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4604") {
-        return PacketZcQuestNotifyEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4804") {
-        return PacketHcCharacterList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4904") {
-        return PacketZcHackShieldErrorMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4a04") {
-        return PacketCzClientVersion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4b04") {
-        return PacketCzCloseSimpleCashShop::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd007") {
-        return PacketZcEsResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd107") {
-        return PacketCzEsGetList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd207") {
-        return PacketZcEsList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd307") {
-        return PacketCzEsChoose::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd407") {
-        return PacketCzEsCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd507") {
-        return PacketZcEsReady::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd607") {
-        return PacketZcEsGoto::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd707") {
-        return PacketCzGroupInfoChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd807") {
-        return PacketZcReqGroupInfoChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xd907") {
-        return PacketZcShortcutKeyList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xda07") {
-        return PacketCzChangeGroupMaster::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdb07") {
-        return PacketZcHoParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdc07") {
-        return PacketCzSeekParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdd07") {
-        return PacketZcSeekParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xde07") {
-        return PacketCzSeekPartyMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xdf07") {
-        return PacketZcSeekPartyMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe007") {
-        return PacketZcEsNotiMyInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe107") {
-        return PacketZcSkillInfoUpdateWithType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe207") {
-        return PacketZcMsgValue::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe307") {
-        return PacketZcItemListWinOpen::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe407") {
-        return PacketCzItemListWinRes::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe507") {
-        return PacketChEnterCheckBot::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe607") {
-        return PacketZcMsgSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe707") {
-        return PacketChCheckBot::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe807") {
-        return PacketHcCheckBot::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xe907") {
-        return PacketHcCheckBotResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xea07") {
-        return PacketCzBattleFieldList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xeb07") {
-        return PacketZcBattleFieldList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xec07") {
-        return PacketCzJoinBattleField::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xed07") {
-        return PacketZcJoinBattleField::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xee07") {
-        return PacketCzCancelBattleField::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xef07") {
-        return PacketZcCancelBattleField::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf007") {
-        return PacketCzReqBattleStateMonitor::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf107") {
-        return PacketZcAckBattleStateMonitor::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf207") {
-        return PacketZcBattleNotiStartStep::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf307") {
-        return PacketZcBattleJoinNotiDefer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf407") {
-        return PacketZcBattleJoinDisableState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf507") {
-        return PacketCzGmFullStrip::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xf607") {
-        return PacketZcNotifyExp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5608") {
-        return PacketZcNotifyMoveEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5808") {
-        return PacketZcNotifyNewEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5708") {
-        return PacketZcNotifyStandEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfa07") {
-        return PacketZcDeleteItemFromBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfb07") {
-        return PacketZcUseSkillAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfc07") {
-        return PacketZcChangeGroupMaster::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfe07") {
-        return PacketZcPlayNpcBgm::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xff07") {
-        return PacketZcDefineCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0008") {
-        return PacketZcPcPurchaseItemListFromMc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0108") {
-        return PacketCzPcPurchaseItemListFromMc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6503") {
-        return PacketCzPartyBookingReqRegister::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0308") {
-        return PacketZcPartyBookingAckRegister::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0408") {
-        return PacketCzPartyBookingReqSearch::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0508") {
-        return PacketZcPartyBookingAckSearch::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0608") {
-        return PacketCzPartyBookingReqDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0708") {
-        return PacketZcPartyBookingAckDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0808") {
-        return PacketCzPartyBookingReqUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0908") {
-        return PacketZcPartyBookingNotifyInsert::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0a08") {
-        return PacketZcPartyBookingNotifyUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0b08") {
-        return PacketZcPartyBookingNotifyDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0c08") {
-        return PacketCzSimpleCashBtnShow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0d08") {
-        return PacketZcSimpleCashBtnShow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0e08") {
-        return PacketZcNotifyHpToGroupMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0f08") {
-        return PacketZcAddExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1008") {
-        return PacketZcOpenBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1508") {
-        return PacketCzReqOpenBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1208") {
-        return PacketZcFailedOpenBuyingStoreToBuyer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1308") {
-        return PacketZcMyItemListBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1408") {
-        return PacketZcBuyingStoreEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1708") {
-        return PacketCzReqCloseBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1608") {
-        return PacketZcDisappearBuyingStoreEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x6003") {
-        return PacketCzReqClickToBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1808") {
-        return PacketZcAckItemListBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1108") {
-        return PacketCzReqTradeBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1a08") {
-        return PacketZcFailedTradeBuyingStoreToBuyer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1b08") {
-        return PacketZcUpdateItemFromBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1c08") {
-        return PacketZcItemDeleteBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1d08") {
-        return PacketZcElInit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1e08") {
-        return PacketZcElParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1f08") {
-        return PacketZcBroadcastRgb::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2008") {
-        return PacketZcCostumeSpriteChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2108") {
-        return PacketAcOtpUser::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2208") {
-        return PacketCaOtpAuthReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2308") {
-        return PacketAcOtpAuthAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2408") {
-        return PacketZcFailedTradeBuyingStoreToSeller::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x5a82") {
-        return PacketCaSsoLoginReqToken::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2508") {
-        return PacketCaSsoLoginReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2608") {
-        return PacketAcSsoLoginAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2708") {
-        return PacketChDeleteCharReserved::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2808") {
-        return PacketHcDeleteCharReserved::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2908") {
-        return PacketChDeleteCharAccept::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2a08") {
-        return PacketHcDeleteCharAccept::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2b08") {
-        return PacketChDeleteCharCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2c08") {
-        return PacketHcDeleteCharCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x8408") {
-        return PacketCzSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3608") {
-        return PacketZcSearchStoreInfoAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3708") {
-        return PacketZcSearchStoreInfoFailed::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3508") {
-        return PacketCzSearchStoreInfoNextPage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3908") {
-        return PacketZcAckBanGuildSso::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3a08") {
-        return PacketZcOpenSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3b08") {
-        return PacketCzCloseSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3c08") {
-        return PacketCzSsiListItemClick::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3d08") {
-        return PacketZcSsiListItemClickAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3e08") {
-        return PacketAcRefuseLoginIntCode::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4108") {
-        return PacketChSelectAccessibleMapName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4008") {
-        return PacketHcNotifyAccessibleMapName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc50a") {
-        return PacketChSendMapInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x2d08") {
-        return PacketHcAcceptEnterNeoUnionHeader::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xb908") {
-        return PacketHcPincodeLoginState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x390a") {
-        return PacketChMakeCharWithClass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x180b") {
-        return PacketZcInventoryExpansionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xde0a") {
-        return PacketZcOverweightPercent::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x300a") {
-        return PacketZcAckReqNameAllWithTitle::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xcd09") {
-        return PacketZcMsgColor::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x9b09") {
-        return PacketZcNotifyMapPropertyWithFlags::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x3b0a") {
-        return PacketZcHatEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x4704") {
-        return PacketCzBlockingPlayCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1B0B") {
-        return PacketZcLoadConfirm::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xff09") {
-        return PacketZcNotifyStandEntryWithName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1509") {
-        return PacketZcNotifyStandEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x0f09") {
-        return PacketZcNotifyNewEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xfd09") {
-        return PacketZcNotifyMoveEntryWithName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0x1409") {
-        return PacketZcNotifyMoveEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    if packet_id.value.unwrap().eq("0xc808") {
-        return PacketZcNotifyActSpDamage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
-    }
-    }
-    PacketUnknown::from_json(entries, packetver).map(|p| Box::new(p)  as Box<dyn Packet>)
+    let entries: Vec<json_flat_parser::FlatJsonValue<&str>> =
+        json_flat_parser::JSONParser::parse(json, json_flat_parser::ParseOptions::default().keep_object_raw_data(false))?.json;
+    if let Some(packet_id) = entries.iter().find(|entry| entry.pointer.pointer.eq("/packet_id")) {
+        if packetver >= 20130320 && packet_id.value.unwrap().eq("0x6d08") {
+            return PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120418 && packet_id.value.unwrap().eq("0x0208") {
+            return PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120410 && packet_id.value.unwrap().eq("0x1c09") {
+            return PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x8708") {
+            return PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3704") {
+            return PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x8508") {
+            return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6a09") {
+            return PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x9008") {
+            return PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6508") {
+            return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0xc402") {
+            return PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3904") {
+            return PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6309") {
+            return PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3b09") {
+            return PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x9301") {
+            return PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x8908") {
+            return PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3804") {
+            return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6603") {
+            return PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6803") {
+            return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6903") {
+            return PacketCzAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6108") {
+            return PacketCzAckStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x2909") {
+            return PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6a08") {
+            return PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6503") {
+            return PacketCzPartyBookingReqRegister::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x1508") {
+            return PacketCzReqOpenBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x1708") {
+            return PacketCzReqCloseBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x6003") {
+            return PacketCzReqClickToBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x1108") {
+            return PacketCzReqTradeBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x8408") {
+            return PacketCzSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20120307 && packet_id.value.unwrap().eq("0x3508") {
+            return PacketCzSearchStoreInfoNextPage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0xaa08") {
+            return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0xc402") {
+            return PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0x3604") {
+            return PacketCzAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0x8102") {
+            return PacketCzAckStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0x8d08") {
+            return PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0x3c08") {
+            return PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0xa508") {
+            return PacketCzPartyBookingReqRegister::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0x3508") {
+            return PacketCzReqOpenBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0x9b08") {
+            return PacketCzReqCloseBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0xa108") {
+            return PacketCzReqClickToBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0x9e08") {
+            return PacketCzReqTradeBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0xab08") {
+            return PacketCzSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111102 && packet_id.value.unwrap().eq("0x8b08") {
+            return PacketCzSearchStoreInfoNextPage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x1708") {
+            return PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x6403") {
+            return PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x8a08") {
+            return PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x6603") {
+            return PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x1508") {
+            return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x8508") {
+            return PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x9708") {
+            return PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x9308") {
+            return PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x6903") {
+            return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0xad08") {
+            return PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20111005 && packet_id.value.unwrap().eq("0x3808") {
+            return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6003") {
+            return PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x5f03") {
+            return PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6803") {
+            return PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6103") {
+            return PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6203") {
+            return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6303") {
+            return PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6503") {
+            return PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6403") {
+            return PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6603") {
+            return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6703") {
+            return PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x6903") {
+            return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x5608") {
+            return PacketZcNotifyMoveEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x5808") {
+            return PacketZcNotifyNewEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20101124 && packet_id.value.unwrap().eq("0x5708") {
+            return PacketZcNotifyStandEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20091103 && packet_id.value.unwrap().eq("0xf707") {
+            return PacketZcNotifyMoveEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20091103 && packet_id.value.unwrap().eq("0xf807") {
+            return PacketZcNotifyNewEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20091103 && packet_id.value.unwrap().eq("0xf907") {
+            return PacketZcNotifyStandEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20080910 && packet_id.value.unwrap().eq("0x3704") {
+            return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20080910 && packet_id.value.unwrap().eq("0x3904") {
+            return PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20080910 && packet_id.value.unwrap().eq("0x3804") {
+            return PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20080910 && packet_id.value.unwrap().eq("0x3604") {
+            return PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050530 && packet_id.value.unwrap().eq("0x3b02") {
+            return PacketCzAckStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0x9001") {
+            return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0x8500") {
+            return PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0xf500") {
+            return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0x9f00") {
+            return PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0xf300") {
+            return PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0xf700") {
+            return PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0x9301") {
+            return PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0x1301") {
+            return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0x7e00") {
+            return PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0xa200") {
+            return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20050110 && packet_id.value.unwrap().eq("0x9b00") {
+            return PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x8900") {
+            return PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0xa700") {
+            return PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x9f00") {
+            return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x8c00") {
+            return PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0xa200") {
+            return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x1601") {
+            return PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x9001") {
+            return PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x8500") {
+            return PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x9400") {
+            return PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x9b00") {
+            return PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x7200") {
+            return PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x7e00") {
+            return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0x1301") {
+            return PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20041129 && packet_id.value.unwrap().eq("0xf700") {
+            return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x1601") {
+            return PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x8900") {
+            return PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x8500") {
+            return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9b00") {
+            return PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0xf300") {
+            return PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x1301") {
+            return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9400") {
+            return PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x7200") {
+            return PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9f00") {
+            return PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9301") {
+            return PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x7e00") {
+            return PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0xf700") {
+            return PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x9001") {
+            return PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0xa700") {
+            return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0x8c00") {
+            return PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0xa200") {
+            return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040906 && packet_id.value.unwrap().eq("0xf500") {
+            return PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0xf700") {
+            return PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9b00") {
+            return PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9301") {
+            return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x8900") {
+            return PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9f00") {
+            return PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9400") {
+            return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x7200") {
+            return PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0xf500") {
+            return PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0xf300") {
+            return PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x9001") {
+            return PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x1301") {
+            return PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x1601") {
+            return PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x8500") {
+            return PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x8c00") {
+            return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0xa200") {
+            return PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0xa700") {
+            return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040726 && packet_id.value.unwrap().eq("0x7e00") {
+            return PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x7e00") {
+            return PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x8500") {
+            return PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x8900") {
+            return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x9400") {
+            return PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x9b00") {
+            return PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x9f00") {
+            return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0xa200") {
+            return PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0xa700") {
+            return PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x8c00") {
+            return PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0xf500") {
+            return PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0xf300") {
+            return PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x1301") {
+            return PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x1601") {
+            return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x9301") {
+            return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packetver >= 20040705 && packet_id.value.unwrap().eq("0x7200") {
+            return PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6400") {
+            return PacketCaLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6500") {
+            return PacketChEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6600") {
+            return PacketChSelectChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6700") {
+            return PacketChMakeChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7009") {
+            return PacketChMakeCharNoStats::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6800") {
+            return PacketChDeleteChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6900") {
+            return PacketAcAcceptLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc40a") {
+            return PacketAcAcceptLoginWithTwitter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6a00") {
+            return PacketAcRefuseLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6b00") {
+            return PacketHcAcceptEnterNeoUnion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6c00") {
+            return PacketHcRefuseEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6d00") {
+            return PacketHcAcceptMakeCharNeoUnion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6e00") {
+            return PacketHcRefuseMakeChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6f00") {
+            return PacketHcAcceptDeleteChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7000") {
+            return PacketHcRefuseDeleteChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7100") {
+            return PacketHcNotifyZoneSvr::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7200") {
+            return PacketCzEnterUnpadded::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7300") {
+            return PacketZcAcceptEnterNoFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7400") {
+            return PacketZcRefuseEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7500") {
+            return PacketZcNotifyInitChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7600") {
+            return PacketZcNotifyUpdateChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7700") {
+            return PacketZcNotifyUpdatePlayer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7800") {
+            return PacketZcNotifyStandEntrySplitWeapon::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7900") {
+            return PacketZcNotifyNewEntrySplitWeapon::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7a00") {
+            return PacketZcNotifyActEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7b00") {
+            return PacketZcNotifyMoveEntrySplitWeapon::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7c00") {
+            return PacketZcNotifyStandEntryNpc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7d00") {
+            return PacketCzNotifyActorInit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8708") {
+            return PacketCzRequestTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7f00") {
+            return PacketZcNotifyTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8000") {
+            return PacketZcNotifyVanish::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8100") {
+            return PacketZcNotifyBan::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8200") {
+            return PacketCzRequestQuit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8300") {
+            return PacketZcAcceptQuit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8400") {
+            return PacketZcRefuseQuit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3704") {
+            return PacketCzRequestMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8600") {
+            return PacketZcNotifyMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8700") {
+            return PacketZcNotifyPlayerMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8800") {
+            return PacketZcStopMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd208") {
+            return PacketZcFastMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8508") {
+            return PacketCzRequestAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8a00") {
+            return PacketZcNotifyActShortDamage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8b00") {
+            return PacketZcNotifyActPosition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8c00") {
+            return PacketCzRequestChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8d00") {
+            return PacketZcNotifyChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8e00") {
+            return PacketZcNotifyPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8f00") {
+            return PacketZcServerEntryAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9000") {
+            return PacketCzContactNpc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9100") {
+            return PacketZcNpcAckMapMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9200") {
+            return PacketZcNpcAckServerMove::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9300") {
+            return PacketZcNpcAckEnable::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6a09") {
+            return PacketCzReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9500") {
+            return PacketZcAckReqName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9600") {
+            return PacketCzWhisper::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9700") {
+            return PacketZcWhisper::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9800") {
+            return PacketZcAckWhisper::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9900") {
+            return PacketCzBroadcast::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9a00") {
+            return PacketZcBroadcast::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9008") {
+            return PacketCzChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9c00") {
+            return PacketZcChangeDirection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9d00") {
+            return PacketZcItemEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9e00") {
+            return PacketZcItemFallEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6508") {
+            return PacketCzItemPickup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa000") {
+            return PacketZcItemPickupAckNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa100") {
+            return PacketZcItemDisappear::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc402") {
+            return PacketCzItemThrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa300") {
+            return PacketZcNormalItemListNoCards::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa400") {
+            return PacketZcEquipmentItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa500") {
+            return PacketZcStoreNormalItemListNoCards::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa600") {
+            return PacketZcStoreEquipmentItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3904") {
+            return PacketCzUseItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa800") {
+            return PacketZcUseItemAckNoAid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa900") {
+            return PacketCzReqWearEquip::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xaa00") {
+            return PacketZcReqWearEquipAckLegacy::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd008") {
+            return PacketZcReqWearEquipAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xab00") {
+            return PacketCzReqTakeoffEquip::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xac00") {
+            return PacketZcReqTakeoffEquipAckLegacy::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd108") {
+            return PacketZcReqTakeoffEquipAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xaf00") {
+            return PacketZcItemThrowAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb000") {
+            return PacketZcParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb100") {
+            return PacketZcLongParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb200") {
+            return PacketCzRestart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb300") {
+            return PacketZcRestartAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb400") {
+            return PacketZcSayDialog::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb500") {
+            return PacketZcWaitDialog::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb600") {
+            return PacketZcCloseDialog::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb700") {
+            return PacketZcMenuList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb800") {
+            return PacketCzChooseMenu::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb900") {
+            return PacketCzReqNextScript::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xba00") {
+            return PacketCzReqStatus::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbb00") {
+            return PacketCzStatusChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbc00") {
+            return PacketZcStatusChangeAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbd00") {
+            return PacketZcStatus::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbe00") {
+            return PacketZcStatusChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbf00") {
+            return PacketCzReqEmotion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc000") {
+            return PacketZcEmotion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc100") {
+            return PacketCzReqUserCount::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc200") {
+            return PacketZcUserCount::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc300") {
+            return PacketZcSpriteChangeByteValue::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc400") {
+            return PacketZcSelectDealType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc500") {
+            return PacketCzAckSelectDealType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc600") {
+            return PacketZcPcPurchaseItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc700") {
+            return PacketZcPcSellItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc800") {
+            return PacketCzPcPurchaseItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc900") {
+            return PacketCzPcSellItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xca00") {
+            return PacketZcPcPurchaseResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcb00") {
+            return PacketZcPcSellResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcc00") {
+            return PacketCzDisconnectCharacter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcd00") {
+            return PacketZcAckDisconnectCharacter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xce00") {
+            return PacketCzDisconnectAllCharacter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcf00") {
+            return PacketCzSettingWhisperPc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd000") {
+            return PacketCzSettingWhisperState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd100") {
+            return PacketZcSettingWhisperPc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd200") {
+            return PacketZcSettingWhisperState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd300") {
+            return PacketCzReqWhisperList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd400") {
+            return PacketZcWhisperList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd500") {
+            return PacketCzCreateChatRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd600") {
+            return PacketZcAckCreateChatRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd700") {
+            return PacketZcRoomNewEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd800") {
+            return PacketZcDestroyRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd900") {
+            return PacketCzReqEnterRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xda00") {
+            return PacketZcRefuseEnterRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdb00") {
+            return PacketZcEnterRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdc00") {
+            return PacketZcMemberNewEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdd00") {
+            return PacketZcMemberExit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xde00") {
+            return PacketCzChangeChatRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdf00") {
+            return PacketZcChangeChatRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe000") {
+            return PacketCzReqRoleChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe100") {
+            return PacketZcRoleChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe200") {
+            return PacketCzReqExpelMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe300") {
+            return PacketCzExitRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe400") {
+            return PacketCzReqExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe500") {
+            return PacketZcReqExchangeItemNoLevel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe600") {
+            return PacketCzAckExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe700") {
+            return PacketZcAckExchangeItemNoLevel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe800") {
+            return PacketCzAddExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe900") {
+            return PacketZcAddExchangeItemNoType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xea00") {
+            return PacketZcAckAddExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xeb00") {
+            return PacketCzConcludeExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xec00") {
+            return PacketZcConcludeExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xed00") {
+            return PacketCzCancelExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xee00") {
+            return PacketZcCancelExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xef00") {
+            return PacketCzExecExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf000") {
+            return PacketZcExecExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf100") {
+            return PacketZcExchangeItemUndo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf200") {
+            return PacketZcNotifyStoreItemCountInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf300") {
+            return PacketCzPlayerChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf400") {
+            return PacketZcAddItemToStoreNoType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6309") {
+            return PacketCzMoveItemFromStoreToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3b09") {
+            return PacketCzMoveItemFromBodyToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf600") {
+            return PacketZcDeleteItemFromStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9301") {
+            return PacketCzCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf800") {
+            return PacketZcCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf900") {
+            return PacketCzMakeGroupNoRules::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfa00") {
+            return PacketZcAckMakeGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfb00") {
+            return PacketZcGroupList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfc00") {
+            return PacketCzReqJoinGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfd00") {
+            return PacketZcAckReqJoinGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfe00") {
+            return PacketZcReqJoinGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xff00") {
+            return PacketCzJoinGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0001") {
+            return PacketCzReqLeaveGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0101") {
+            return PacketZcGroupInfoChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0201") {
+            return PacketCzChangeGroupExpOption::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0301") {
+            return PacketCzReqExpelGroupMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0401") {
+            return PacketZcAddMemberToGroupNoRules::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0501") {
+            return PacketZcDeleteMemberFromGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0601") {
+            return PacketZcNotifyHpToGroupMemberShortHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0701") {
+            return PacketZcNotifyPositionToGroupMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0801") {
+            return PacketCzRequestChatParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0901") {
+            return PacketZcNotifyChatParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0a01") {
+            return PacketZcMvpGettingItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0b01") {
+            return PacketZcMvpGettingSpecialExp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0c01") {
+            return PacketZcMvp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0d01") {
+            return PacketZcThrowMvpItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0e01") {
+            return PacketZcSkillInfoUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0f01") {
+            return PacketZcSkillInfoList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1001") {
+            return PacketZcAckToUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1101") {
+            return PacketZcAddSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1201") {
+            return PacketCzUpgradeSkillLevel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8908") {
+            return PacketCzUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1401") {
+            return PacketZcNotifySkillShortDamage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1501") {
+            return PacketZcNotifySkillPosition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3804") {
+            return PacketCzUseSkillToGround::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1701") {
+            return PacketZcNotifyGroundSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1801") {
+            return PacketCzCancelLockOn::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1901") {
+            return PacketZcStateChangeShortEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1a01") {
+            return PacketZcUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1b01") {
+            return PacketCzSelectWarpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1c01") {
+            return PacketZcWarpList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1d01") {
+            return PacketCzRememberWarpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1e01") {
+            return PacketZcAckRememberWarpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1f01") {
+            return PacketZcSkillEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2001") {
+            return PacketZcSkillDisappear::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2101") {
+            return PacketZcNotifyCartItemCountInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2201") {
+            return PacketZcCartEquipmentItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2301") {
+            return PacketZcCartNormalItemListNoCards::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2401") {
+            return PacketZcAddItemToCartNoType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2501") {
+            return PacketZcDeleteItemFromCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2601") {
+            return PacketCzMoveItemFromBodyToCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2701") {
+            return PacketCzMoveItemFromCartToBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2801") {
+            return PacketCzMoveItemFromStoreToCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2901") {
+            return PacketCzMoveItemFromCartToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2a01") {
+            return PacketCzReqCartOff::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2b01") {
+            return PacketZcCartOff::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2c01") {
+            return PacketZcAckAddItemToCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2d01") {
+            return PacketZcOpenStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x280a") {
+            return PacketZcAckOpenStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2e01") {
+            return PacketCzReqCloseStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2f01") {
+            return PacketCzReqOpenStoreNoResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3001") {
+            return PacketCzReqBuyFromMc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3101") {
+            return PacketZcStoreEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3201") {
+            return PacketZcDisappearEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3301") {
+            return PacketZcPcPurchaseItemListFromMcNoUniqueId::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3401") {
+            return PacketCzPcPurchaseItemListFromMcNoUniqueId::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3501") {
+            return PacketZcPcPurchaseResultFromMc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3601") {
+            return PacketZcPcPurchaseMyItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3701") {
+            return PacketZcDeleteItemFromMcStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3801") {
+            return PacketCzPkModeChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3901") {
+            return PacketZcAttackFailureForDistance::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3a01") {
+            return PacketZcAttackRange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3b01") {
+            return PacketZcActionFailure::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3c01") {
+            return PacketZcEquipArrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3d01") {
+            return PacketZcRecovery::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3e01") {
+            return PacketZcUseSkillAckNoDisposable::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3f01") {
+            return PacketCzItemCreate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4001") {
+            return PacketCzMoveToMap::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4101") {
+            return PacketZcStatusValues::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4201") {
+            return PacketZcOpenEditDlg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4301") {
+            return PacketCzInputEditDlg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4401") {
+            return PacketZcCompass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4501") {
+            return PacketZcShowImageShortName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4601") {
+            return PacketCzCloseDialog::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4701") {
+            return PacketZcAutoRunSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4801") {
+            return PacketZcResurrection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4901") {
+            return PacketCzReqGiveMannerPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4a01") {
+            return PacketZcAckGiveMannerPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4b01") {
+            return PacketZcNotifyMannerPointGiven::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4c01") {
+            return PacketZcMyGuildBasicInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4d01") {
+            return PacketCzReqGuildMenuInterface::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4e01") {
+            return PacketZcAckGuildMenuInterface::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4f01") {
+            return PacketCzReqGuildMenu::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5001") {
+            return PacketZcGuildInfoNoZeny::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5101") {
+            return PacketCzReqGuildEmblemImg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5201") {
+            return PacketZcGuildEmblemImg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5301") {
+            return PacketCzRegisterGuildEmblemImg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5401") {
+            return PacketZcMemberMgrInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5501") {
+            return PacketCzReqChangeMemberPos::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5601") {
+            return PacketZcAckReqChangeMembers::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5701") {
+            return PacketCzReqOpenMemberInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5801") {
+            return PacketZcAckOpenMemberInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5901") {
+            return PacketCzReqLeaveGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5a01") {
+            return PacketZcAckLeaveGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5b01") {
+            return PacketCzReqBanGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5c01") {
+            return PacketZcAckBanGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5d01") {
+            return PacketCzReqDisorganizeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5e01") {
+            return PacketZcAckDisorganizeGuildResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5f01") {
+            return PacketZcAckDisorganizeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6001") {
+            return PacketZcPositionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6101") {
+            return PacketCzRegChangeGuildPositionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6201") {
+            return PacketZcGuildSkillInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6301") {
+            return PacketZcBanList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6401") {
+            return PacketZcOtherGuildList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6501") {
+            return PacketCzReqMakeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6601") {
+            return PacketZcPositionIdNameInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6701") {
+            return PacketZcResultMakeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6801") {
+            return PacketCzReqJoinGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6901") {
+            return PacketZcAckReqJoinGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6a01") {
+            return PacketZcReqJoinGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6b01") {
+            return PacketCzJoinGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6c01") {
+            return PacketZcUpdateGdid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6d01") {
+            return PacketZcUpdateCharStatStatusOnly::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6e01") {
+            return PacketCzGuildNotice::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6f01") {
+            return PacketZcGuildNotice::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7001") {
+            return PacketCzReqAllyGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7101") {
+            return PacketZcReqAllyGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7201") {
+            return PacketCzAllyGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7301") {
+            return PacketZcAckReqAllyGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7401") {
+            return PacketZcAckChangeGuildPositionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7501") {
+            return PacketCzReqGuildMemberInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7601") {
+            return PacketZcAckGuildMemberInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7701") {
+            return PacketZcItemIdentifyList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7801") {
+            return PacketCzReqItemIdentify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7901") {
+            return PacketZcAckItemIdentify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7a01") {
+            return PacketCzReqItemCompositionList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7b01") {
+            return PacketZcItemCompositionList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7c01") {
+            return PacketCzReqItemComposition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7d01") {
+            return PacketZcAckItemComposition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7e01") {
+            return PacketCzGuildChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7f01") {
+            return PacketZcGuildChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8001") {
+            return PacketCzReqHostileGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8101") {
+            return PacketZcAckReqHostileGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8201") {
+            return PacketZcMemberAdd::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8301") {
+            return PacketCzReqDeleteRelatedGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8401") {
+            return PacketZcDeleteRelatedGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8501") {
+            return PacketZcAddRelatedGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8601") {
+            return PacketZcCollectorDead::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8701") {
+            return PacketBiPing::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8801") {
+            return PacketZcAckItemRefining::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8901") {
+            return PacketZcNotifyMapInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8a01") {
+            return PacketCzReqDisconnect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8b01") {
+            return PacketZcAckReqDisconnect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8c01") {
+            return PacketZcMonsterInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8d01") {
+            return PacketZcMakableItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8e01") {
+            return PacketCzReqMakingItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8f01") {
+            return PacketZcAckReqMakingItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6603") {
+            return PacketCzUseSkillToGroundWithTalkBox::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9101") {
+            return PacketZcTalkBoxChatContents::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9201") {
+            return PacketZcUpdateMapInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6803") {
+            return PacketCzReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9401") {
+            return PacketZcAckReqNameByGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9501") {
+            return PacketZcAckReqNameAll::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9601") {
+            return PacketZcMsgStateChangeNoTimer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9701") {
+            return PacketCzReset::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9801") {
+            return PacketCzChangeMapType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9901") {
+            return PacketZcNotifyMapProperty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9a01") {
+            return PacketZcNotifyRanking::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9b01") {
+            return PacketZcNotifyEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9d01") {
+            return PacketCzChangeEffectState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9e01") {
+            return PacketZcStartCapture::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9f01") {
+            return PacketCzTryCaptureMonster::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa001") {
+            return PacketZcTryCaptureMonster::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa101") {
+            return PacketCzCommandPet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa201") {
+            return PacketZcPropertyPet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa301") {
+            return PacketZcFeedPet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa401") {
+            return PacketZcChangeStatePet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa501") {
+            return PacketCzRenamePet::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa601") {
+            return PacketZcPetEggList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa701") {
+            return PacketCzSelectPetEgg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa801") {
+            return PacketCzPetEggInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa901") {
+            return PacketCzPetAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xaa01") {
+            return PacketZcPetAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xab01") {
+            return PacketZcParChangeUser::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xac01") {
+            return PacketZcSkillUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xad01") {
+            return PacketZcMakingArrowList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xae01") {
+            return PacketCzReqMakingArrow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xaf01") {
+            return PacketCzReqChangeCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb001") {
+            return PacketZcNpcSpriteChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb101") {
+            return PacketZcShowDigit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb201") {
+            return PacketCzReqOpenStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb301") {
+            return PacketZcShowImage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb401") {
+            return PacketZcChangeGuild::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb501") {
+            return PacketHcBillingInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb601") {
+            return PacketZcGuildInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb701") {
+            return PacketCzGuildZeny::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb801") {
+            return PacketZcGuildZenyAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb901") {
+            return PacketZcDispel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xba01") {
+            return PacketCzRemoveAid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbb01") {
+            return PacketCzShift::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbc01") {
+            return PacketCzRecall::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbd01") {
+            return PacketCzRecallGid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbe01") {
+            return PacketAcAskPnGameRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbf01") {
+            return PacketCaReplyPnGameRoom::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc001") {
+            return PacketCzReqRemainTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc101") {
+            return PacketZcReplyRemainTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc201") {
+            return PacketZcInfoRemainTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc301") {
+            return PacketZcBroadcastStyled::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc401") {
+            return PacketZcAddItemToStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc501") {
+            return PacketZcAddItemToCart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc601") {
+            return PacketCaReqEncryption::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc701") {
+            return PacketAcAckEncryption::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc801") {
+            return PacketZcUseItemAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc901") {
+            return PacketZcSkillEntryWithMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xca01") {
+            return PacketCzReqMakingHomun::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcb01") {
+            return PacketCzMonsterTalk::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcc01") {
+            return PacketZcMonsterTalk::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcd01") {
+            return PacketZcAutoSpellList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xce01") {
+            return PacketCzSelectAutoSpell::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcf01") {
+            return PacketZcDevotionList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd001") {
+            return PacketZcSpirits::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd101") {
+            return PacketZcBladestop::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd201") {
+            return PacketZcComboDelay::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd301") {
+            return PacketZcSound::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd401") {
+            return PacketZcOpenEditDlgStr::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd501") {
+            return PacketCzInputEditDlgStr::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd601") {
+            return PacketZcNotifyMapTypeProperty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd701") {
+            return PacketZcSpriteChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd801") {
+            return PacketZcNotifyStandEntryShortEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd901") {
+            return PacketZcNotifyNewEntryShortEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xda01") {
+            return PacketZcNotifyMoveEntryShortEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdb01") {
+            return PacketCaReqHash::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdc01") {
+            return PacketAcAckHash::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdd01") {
+            return PacketCaLoginHashed::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xde01") {
+            return PacketZcNotifySkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdf01") {
+            return PacketCzReqAccountName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe001") {
+            return PacketZcAckAccountName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe101") {
+            return PacketZcSpiritsSingle::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe201") {
+            return PacketZcReqCouple::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe301") {
+            return PacketCzJoinCouple::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe401") {
+            return PacketZcStartCouple::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe501") {
+            return PacketCzReqJoinCouple::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe601") {
+            return PacketZcCoupleName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe701") {
+            return PacketCzDoridori::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe801") {
+            return PacketCzMakeGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe901") {
+            return PacketZcAddMemberToGroup::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xea01") {
+            return PacketZcCongratulation::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xeb01") {
+            return PacketZcNotifyPositionToGuildMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xec01") {
+            return PacketZcGuildMemberMapChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xed01") {
+            return PacketCzChopokgi::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xee01") {
+            return PacketZcNormalItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xef01") {
+            return PacketZcCartNormalItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf001") {
+            return PacketZcStoreNormalItemListNoExpire::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf101") {
+            return PacketAcNotifyError::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf201") {
+            return PacketZcUpdateCharStat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf301") {
+            return PacketZcNotifyEffectSpecial::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf401") {
+            return PacketZcReqExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf501") {
+            return PacketZcAckExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf601") {
+            return PacketZcReqBaby::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf701") {
+            return PacketCzJoinBaby::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf801") {
+            return PacketZcStartBaby::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf901") {
+            return PacketCzReqJoinBaby::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfa01") {
+            return PacketCaLoginHashedClientInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfb01") {
+            return PacketChDeleteCharLongKey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfc01") {
+            return PacketZcRepairItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfd01") {
+            return PacketCzReqItemRepair::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfe01") {
+            return PacketZcAckItemRepair::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xff01") {
+            return PacketZcHighJump::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0002") {
+            return PacketCaConnectInfoChanged::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0102") {
+            return PacketZcFriendsList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6903") {
+            return PacketCzAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0302") {
+            return PacketCzDeleteFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0402") {
+            return PacketCaExeHashCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0502") {
+            return PacketZcDivorce::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0602") {
+            return PacketZcFriendsState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0702") {
+            return PacketZcReqAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0802") {
+            return PacketCzAckReqAddFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0902") {
+            return PacketZcAddFriendsList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0a02") {
+            return PacketZcDeleteFriends::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0b02") {
+            return PacketAcRefuseLoginIntCodeNewer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0c02") {
+            return PacketCzExeHashCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0d02") {
+            return PacketHcBlockCharacter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0e02") {
+            return PacketZcStarSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0f02") {
+            return PacketCzReqPvpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1002") {
+            return PacketZcAckPvpPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1102") {
+            return PacketZcMovePvpWorld::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1202") {
+            return PacketCzReqGiveMannerByName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1302") {
+            return PacketCzReqStatusGm::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1402") {
+            return PacketZcAckStatusGm::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1502") {
+            return PacketZcSkillMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1602") {
+            return PacketZcBabyMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1702") {
+            return PacketCzBlacksmithRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1802") {
+            return PacketCzAlchemistRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1902") {
+            return PacketZcBlacksmithRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1a02") {
+            return PacketZcAlchemistRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1b02") {
+            return PacketZcBlacksmithPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1c02") {
+            return PacketZcAlchemistPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1d02") {
+            return PacketCzLessEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1e02") {
+            return PacketZcLessEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1f02") {
+            return PacketZcNotifyPkInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2002") {
+            return PacketZcNotifyCrazyKiller::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2102") {
+            return PacketZcNotifyWeaponItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2202") {
+            return PacketCzReqWeaponRefine::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2302") {
+            return PacketZcAckWeaponRefine::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2402") {
+            return PacketZcTaekwonPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2502") {
+            return PacketCzTaekwonRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2602") {
+            return PacketZcTaekwonRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2702") {
+            return PacketZcGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2802") {
+            return PacketCzAckGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2902") {
+            return PacketZcStateChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2a02") {
+            return PacketZcNotifyStandEntryNoFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2b02") {
+            return PacketZcNotifyNewEntryNoFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2c02") {
+            return PacketZcNotifyMoveEntryNoFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2d02") {
+            return PacketCzCommandMer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2e02") {
+            return PacketZcPropertyHomun::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2f02") {
+            return PacketZcFeedMer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3002") {
+            return PacketZcChangeStateMer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3102") {
+            return PacketCzRenameMer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3202") {
+            return PacketCzRequestMoveNpc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3302") {
+            return PacketCzRequestActNpc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3402") {
+            return PacketCzRequestMoveToOwner::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3502") {
+            return PacketZcHoSkillInfoList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3902") {
+            return PacketZcHoSkillInfoUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3a02") {
+            return PacketZcReqStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6108") {
+            return PacketCzAckStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3c02") {
+            return PacketZcResultStorePassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3d02") {
+            return PacketAcEventResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3e02") {
+            return PacketHcRequestCharacterPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3f02") {
+            return PacketCzMailGetList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4002") {
+            return PacketZcMailReqGetList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4102") {
+            return PacketCzMailOpen::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4202") {
+            return PacketZcMailReqOpen::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4302") {
+            return PacketCzMailDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4402") {
+            return PacketCzMailGetItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4502") {
+            return PacketZcMailReqGetItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4602") {
+            return PacketCzMailResetItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4702") {
+            return PacketCzMailAddItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4802") {
+            return PacketCzMailSend::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4902") {
+            return PacketZcMailReqSend::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4a02") {
+            return PacketZcMailReceive::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4b02") {
+            return PacketCzAuctionCreate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4c02") {
+            return PacketCzAuctionAddItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4d02") {
+            return PacketCzAuctionAdd::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4e02") {
+            return PacketCzAuctionAddCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4f02") {
+            return PacketCzAuctionBuy::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5002") {
+            return PacketZcAuctionResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5102") {
+            return PacketCzAuctionItemSearch::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5202") {
+            return PacketZcAuctionItemReqSearch::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5302") {
+            return PacketZcStarPlace::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5402") {
+            return PacketCzAgreeStarPlace::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5502") {
+            return PacketZcAckMailAddItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5602") {
+            return PacketZcAckAuctionAddItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5702") {
+            return PacketZcAckMailDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5802") {
+            return PacketCaReqGameGuardCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5902") {
+            return PacketAcAckGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5a02") {
+            return PacketZcMakingItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5b02") {
+            return PacketCzReqMakingItemByType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5c02") {
+            return PacketCzAuctionReqMyInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5d02") {
+            return PacketCzAuctionReqMySellStop::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5e02") {
+            return PacketZcAuctionAckMySellStop::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5f02") {
+            return PacketZcAuctionWindows::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6002") {
+            return PacketZcMailWindows::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6102") {
+            return PacketAcReqLoginOldEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6202") {
+            return PacketAcReqLoginNewEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6302") {
+            return PacketAcReqLoginCardPass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6402") {
+            return PacketCaAckLoginOldEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6502") {
+            return PacketCaAckLoginNewEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6602") {
+            return PacketCaAckLoginCardPass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6702") {
+            return PacketAcAckEkeyFailNotExist::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6802") {
+            return PacketAcAckEkeyFailNotUseSekey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6902") {
+            return PacketAcAckEkeyFailNotUsedEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6a02") {
+            return PacketAcAckEkeyFailAuthRefuse::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6b02") {
+            return PacketAcAckEkeyFailInputEkey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6c02") {
+            return PacketAcAckEkeyFailNotice::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6d02") {
+            return PacketAcAckEkeyFailNeedCardPass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6e02") {
+            return PacketAcAckAuthEkeyFailNotMatchCardPass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6f02") {
+            return PacketAcAckFirstLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7002") {
+            return PacketAcReqLoginAccountInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7102") {
+            return PacketCaAckLoginAccountInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7202") {
+            return PacketAcAckPtIdInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7302") {
+            return PacketCzReqMailReturn::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7402") {
+            return PacketZcAckMailReturn::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7502") {
+            return PacketChEnterWithMac::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7602") {
+            return PacketCaAcceptLogin::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7702") {
+            return PacketCaLoginPcBang::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7802") {
+            return PacketZcNotifyPcBang::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7902") {
+            return PacketCzHuntingList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7a02") {
+            return PacketZcHuntingList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7b02") {
+            return PacketZcPcBangEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7c02") {
+            return PacketCaLoginHashedMac::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7d02") {
+            return PacketZcPropertyMerce::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7e02") {
+            return PacketZcShandaProtect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x7f02") {
+            return PacketCaClientType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8002") {
+            return PacketZcGangsiPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8102") {
+            return PacketCzGangsiRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8202") {
+            return PacketZcGangsiRank::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8302") {
+            return PacketZcAid::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8402") {
+            return PacketZcNotifyEffectWithNum::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8502") {
+            return PacketZcDeathQuestion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8602") {
+            return PacketCzDeathQuestion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8702") {
+            return PacketZcPcCashPointItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8802") {
+            return PacketCzPcBuyCashPointItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8902") {
+            return PacketZcPcCashPointUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8a02") {
+            return PacketZcNpcShowEfstUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8c02") {
+            return PacketChSelectCharGoingToBeUsed::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8d02") {
+            return PacketChReqIsValidCharName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8e02") {
+            return PacketHcAckIsValidCharName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8f02") {
+            return PacketChReqChangeCharName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9002") {
+            return PacketHcAckChangeCharName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9102") {
+            return PacketZcMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9202") {
+            return PacketCzStandingResurrection::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9302") {
+            return PacketZcBossInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9402") {
+            return PacketZcReadBook::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9502") {
+            return PacketZcEquipmentItemListNoBind::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9602") {
+            return PacketZcStoreEquipmentItemListNoBind::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9702") {
+            return PacketZcCartEquipmentItemListNoBind::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9802") {
+            return PacketZcCashTimeCounter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9902") {
+            return PacketZcCashItemDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9a02") {
+            return PacketZcItemPickupAckNoBind::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9b02") {
+            return PacketZcMerInit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9c02") {
+            return PacketZcMerProperty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9d02") {
+            return PacketZcMerSkillInfoList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9e02") {
+            return PacketZcMerSkillInfoUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9f02") {
+            return PacketCzMerCommand::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa002") {
+            return PacketCzMerUseSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa102") {
+            return PacketCzMerUpgradeSkillLevel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa202") {
+            return PacketZcMerParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa302") {
+            return PacketZcGameGuardLingoKey::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xa502") {
+            return PacketCzKsyEvent::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xaa02") {
+            return PacketZcReqCashPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xab02") {
+            return PacketCzAckCashPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xac02") {
+            return PacketZcResultCashPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xad02") {
+            return PacketAcRequestSecondPassword::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb002") {
+            return PacketCaLoginHan::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb102") {
+            return PacketZcAllQuestList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb202") {
+            return PacketZcAllQuestMission::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb302") {
+            return PacketZcAddQuest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb402") {
+            return PacketZcDelQuest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb502") {
+            return PacketZcUpdateMissionHunt::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb602") {
+            return PacketCzActiveQuest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb702") {
+            return PacketZcActiveQuest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb802") {
+            return PacketZcItemPickupParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb902") {
+            return PacketZcShortcutKeyListFewerSlots::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xba02") {
+            return PacketCzShortcutKeyChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbb02") {
+            return PacketZcEquipItemDamaged::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbc02") {
+            return PacketZcNotifyPcBangPlayingTime::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xbf02") {
+            return PacketZcSrPacketInit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc002") {
+            return PacketCzSrPacketStart::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc102") {
+            return PacketZcNpcChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc202") {
+            return PacketZcFormatStringMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc402") {
+            return PacketCzPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc502") {
+            return PacketZcPartyJoinReqAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc602") {
+            return PacketZcPartyJoinReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc702") {
+            return PacketCzPartyJoinReqAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc802") {
+            return PacketCzPartyConfig::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc902") {
+            return PacketZcPartyConfig::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xca02") {
+            return PacketHcRefuseSelectChar::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcb02") {
+            return PacketZcMemorialDungeonSubscriptionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcc02") {
+            return PacketZcMemorialDungeonSubscriptionNotify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcd02") {
+            return PacketZcMemorialDungeonInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xce02") {
+            return PacketZcMemorialDungeonNotify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcf02") {
+            return PacketCzMemorialDungeonCommand::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd002") {
+            return PacketZcEquipmentItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd102") {
+            return PacketZcStoreEquipmentItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd202") {
+            return PacketZcCartEquipmentItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd302") {
+            return PacketZcNotifyBindOnEquip::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd402") {
+            return PacketZcItemPickupAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd502") {
+            return PacketZcIsvrDisconnect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd602") {
+            return PacketCzEquipWinMicroscope::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd702") {
+            return PacketZcEquipWinMicroscope::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd802") {
+            return PacketCzConfig::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd902") {
+            return PacketZcConfig::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xda02") {
+            return PacketZcConfigNotify::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdb02") {
+            return PacketCzBattlefieldChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdc02") {
+            return PacketZcBattlefieldChat::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdd02") {
+            return PacketZcBattlefieldNotifyCampInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xde02") {
+            return PacketZcBattlefieldNotifyPoint::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdf02") {
+            return PacketZcBattlefieldNotifyPosition::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe002") {
+            return PacketZcBattlefieldNotifyHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe102") {
+            return PacketZcNotifyAct::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe602") {
+            return PacketCzBotCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe702") {
+            return PacketZcMapProperty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe802") {
+            return PacketZcNormalItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe902") {
+            return PacketZcCartNormalItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xea02") {
+            return PacketZcStoreNormalItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xeb02") {
+            return PacketZcAcceptEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xec02") {
+            return PacketZcNotifyMoveEntryFixedLength::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xed02") {
+            return PacketZcNotifyNewEntryFixedLength::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xee02") {
+            return PacketZcNotifyStandEntryFixedLength::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xef02") {
+            return PacketZcNotifyFont::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf002") {
+            return PacketZcProgress::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf102") {
+            return PacketCzProgress::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf202") {
+            return PacketZcProgressCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5c03") {
+            return PacketCzOpenSimpleCashShopItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5d03") {
+            return PacketZcSimpleCashShopPointItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5e03") {
+            return PacketCzCloseWindow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdd03") {
+            return PacketAcGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xde03") {
+            return PacketCaAckGameGuard::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6a08") {
+            return PacketCzEnter::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3d04") {
+            return PacketZcSkillPostDelay::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3e04") {
+            return PacketZcSkillPostDelayList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3f04") {
+            return PacketZcMsgStateChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4004") {
+            return PacketZcMillenniumShield::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4104") {
+            return PacketZcSkillInfoDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4204") {
+            return PacketZcSkillSelectRequest::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4304") {
+            return PacketCzSkillSelectResponse::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4404") {
+            return PacketZcSimpleCashPointItemList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4504") {
+            return PacketCzSimpleBuyCashPointItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4604") {
+            return PacketZcQuestNotifyEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4804") {
+            return PacketHcCharacterList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4904") {
+            return PacketZcHackShieldErrorMsg::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4a04") {
+            return PacketCzClientVersion::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4b04") {
+            return PacketCzCloseSimpleCashShop::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd007") {
+            return PacketZcEsResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd107") {
+            return PacketCzEsGetList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd207") {
+            return PacketZcEsList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd307") {
+            return PacketCzEsChoose::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd407") {
+            return PacketCzEsCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd507") {
+            return PacketZcEsReady::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd607") {
+            return PacketZcEsGoto::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd707") {
+            return PacketCzGroupInfoChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd807") {
+            return PacketZcReqGroupInfoChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xd907") {
+            return PacketZcShortcutKeyList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xda07") {
+            return PacketCzChangeGroupMaster::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdb07") {
+            return PacketZcHoParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdc07") {
+            return PacketCzSeekParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdd07") {
+            return PacketZcSeekParty::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xde07") {
+            return PacketCzSeekPartyMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xdf07") {
+            return PacketZcSeekPartyMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe007") {
+            return PacketZcEsNotiMyInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe107") {
+            return PacketZcSkillInfoUpdateWithType::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe207") {
+            return PacketZcMsgValue::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe307") {
+            return PacketZcItemListWinOpen::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe407") {
+            return PacketCzItemListWinRes::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe507") {
+            return PacketChEnterCheckBot::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe607") {
+            return PacketZcMsgSkill::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe707") {
+            return PacketChCheckBot::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe807") {
+            return PacketHcCheckBot::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xe907") {
+            return PacketHcCheckBotResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xea07") {
+            return PacketCzBattleFieldList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xeb07") {
+            return PacketZcBattleFieldList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xec07") {
+            return PacketCzJoinBattleField::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xed07") {
+            return PacketZcJoinBattleField::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xee07") {
+            return PacketCzCancelBattleField::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xef07") {
+            return PacketZcCancelBattleField::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf007") {
+            return PacketCzReqBattleStateMonitor::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf107") {
+            return PacketZcAckBattleStateMonitor::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf207") {
+            return PacketZcBattleNotiStartStep::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf307") {
+            return PacketZcBattleJoinNotiDefer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf407") {
+            return PacketZcBattleJoinDisableState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf507") {
+            return PacketCzGmFullStrip::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xf607") {
+            return PacketZcNotifyExp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5608") {
+            return PacketZcNotifyMoveEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5808") {
+            return PacketZcNotifyNewEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5708") {
+            return PacketZcNotifyStandEntryNoHp::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfa07") {
+            return PacketZcDeleteItemFromBody::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfb07") {
+            return PacketZcUseSkillAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfc07") {
+            return PacketZcChangeGroupMaster::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfe07") {
+            return PacketZcPlayNpcBgm::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xff07") {
+            return PacketZcDefineCheck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0008") {
+            return PacketZcPcPurchaseItemListFromMc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0108") {
+            return PacketCzPcPurchaseItemListFromMc::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6503") {
+            return PacketCzPartyBookingReqRegister::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0308") {
+            return PacketZcPartyBookingAckRegister::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0408") {
+            return PacketCzPartyBookingReqSearch::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0508") {
+            return PacketZcPartyBookingAckSearch::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0608") {
+            return PacketCzPartyBookingReqDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0708") {
+            return PacketZcPartyBookingAckDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0808") {
+            return PacketCzPartyBookingReqUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0908") {
+            return PacketZcPartyBookingNotifyInsert::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0a08") {
+            return PacketZcPartyBookingNotifyUpdate::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0b08") {
+            return PacketZcPartyBookingNotifyDelete::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0c08") {
+            return PacketCzSimpleCashBtnShow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0d08") {
+            return PacketZcSimpleCashBtnShow::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0e08") {
+            return PacketZcNotifyHpToGroupMember::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0f08") {
+            return PacketZcAddExchangeItem::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1008") {
+            return PacketZcOpenBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1508") {
+            return PacketCzReqOpenBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1208") {
+            return PacketZcFailedOpenBuyingStoreToBuyer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1308") {
+            return PacketZcMyItemListBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1408") {
+            return PacketZcBuyingStoreEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1708") {
+            return PacketCzReqCloseBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1608") {
+            return PacketZcDisappearBuyingStoreEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x6003") {
+            return PacketCzReqClickToBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1808") {
+            return PacketZcAckItemListBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1108") {
+            return PacketCzReqTradeBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1a08") {
+            return PacketZcFailedTradeBuyingStoreToBuyer::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1b08") {
+            return PacketZcUpdateItemFromBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1c08") {
+            return PacketZcItemDeleteBuyingStore::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1d08") {
+            return PacketZcElInit::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1e08") {
+            return PacketZcElParChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1f08") {
+            return PacketZcBroadcastRgb::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2008") {
+            return PacketZcCostumeSpriteChange::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2108") {
+            return PacketAcOtpUser::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2208") {
+            return PacketCaOtpAuthReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2308") {
+            return PacketAcOtpAuthAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2408") {
+            return PacketZcFailedTradeBuyingStoreToSeller::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x5a82") {
+            return PacketCaSsoLoginReqToken::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2508") {
+            return PacketCaSsoLoginReq::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2608") {
+            return PacketAcSsoLoginAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2708") {
+            return PacketChDeleteCharReserved::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2808") {
+            return PacketHcDeleteCharReserved::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2908") {
+            return PacketChDeleteCharAccept::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2a08") {
+            return PacketHcDeleteCharAccept::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2b08") {
+            return PacketChDeleteCharCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2c08") {
+            return PacketHcDeleteCharCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x8408") {
+            return PacketCzSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3608") {
+            return PacketZcSearchStoreInfoAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3708") {
+            return PacketZcSearchStoreInfoFailed::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3508") {
+            return PacketCzSearchStoreInfoNextPage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3908") {
+            return PacketZcAckBanGuildSso::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3a08") {
+            return PacketZcOpenSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3b08") {
+            return PacketCzCloseSearchStoreInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3c08") {
+            return PacketCzSsiListItemClick::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3d08") {
+            return PacketZcSsiListItemClickAck::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3e08") {
+            return PacketAcRefuseLoginIntCode::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4108") {
+            return PacketChSelectAccessibleMapName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4008") {
+            return PacketHcNotifyAccessibleMapName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc50a") {
+            return PacketChSendMapInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x2d08") {
+            return PacketHcAcceptEnterNeoUnionHeader::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xb908") {
+            return PacketHcPincodeLoginState::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x390a") {
+            return PacketChMakeCharWithClass::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x180b") {
+            return PacketZcInventoryExpansionInfo::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xde0a") {
+            return PacketZcOverweightPercent::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x300a") {
+            return PacketZcAckReqNameAllWithTitle::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xcd09") {
+            return PacketZcMsgColor::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x9b09") {
+            return PacketZcNotifyMapPropertyWithFlags::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x3b0a") {
+            return PacketZcHatEffect::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x4704") {
+            return PacketCzBlockingPlayCancel::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1B0B") {
+            return PacketZcLoadConfirm::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xff09") {
+            return PacketZcNotifyStandEntryWithName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1509") {
+            return PacketZcNotifyStandEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0f09") {
+            return PacketZcNotifyNewEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xfd09") {
+            return PacketZcNotifyMoveEntryWithName::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x1409") {
+            return PacketZcNotifyMoveEntry::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0xc808") {
+            return PacketZcNotifyActSpDamage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+    }
+    PacketUnknown::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>)
 }
-

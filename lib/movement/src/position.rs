@@ -1,5 +1,6 @@
-use packets::packets::PacketCzRequestMove;
 use std::fmt::Formatter;
+
+use packets::packets::PacketCzRequestMove;
 
 #[derive(Debug, Copy, Clone, PartialEq)]
 pub struct Position {

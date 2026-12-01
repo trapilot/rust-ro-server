@@ -1,30 +1,31 @@
 use std::collections::HashSet;
 use std::io;
 use std::io::Write;
-use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
+use std::sync::mpsc::SyncSender;
 
 use futures::task::Spawn;
+use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
-use models::enums::class::{JobName, JOB_BASE_MASK};
+use models::enums::class::{JOB_BASE_MASK, JobName};
 use models::enums::client_effect_icon::ClientEffectIcon;
 use models::enums::effect::Effect;
 use models::enums::look::LookType;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusTypes;
-use models::enums::EnumWithNumberValue;
-use movement::position::Position;
 use models::status::{KnownSkill, Status, StatusSnapshot};
+use movement::position::Position;
 use packets::packets::{
-    Packet, PacketZcAttackRange, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongParChange, PacketZcMsgStateChangeNoTimer,
-    PacketZcMsgStateChange, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyPlayerMove,
-    PacketZcNotifyStandEntryNoHp, PacketZcNotifyStandEntry, PacketZcNotifyVanish, PacketZcNpcAckMapMove, PacketZcParChange,
-    PacketZcShortcutKeyList, PacketZcSpriteChange, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopMove, ShortCutKey,
+    Packet, PacketZcAttackRange, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongParChange, PacketZcMsgStateChange,
+    PacketZcMsgStateChangeNoTimer, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyPlayerMove, PacketZcNotifyStandEntry,
+    PacketZcNotifyStandEntryNoHp, PacketZcNotifyVanish, PacketZcNpcAckMapMove, PacketZcParChange, PacketZcShortcutKeyList,
+    PacketZcSpriteChange, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopMove, ShortCutKey,
 };
 use tokio::runtime::Runtime;
 
-use crate::repository::model::item_model::InventoryItemModel;
 use crate::repository::CharacterRepository;
+use crate::repository::model::item_model::InventoryItemModel;
+use crate::server::PLAYER_FOV;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
@@ -44,7 +45,6 @@ use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::server::ServerState;
-use crate::server::PLAYER_FOV;
 use crate::util::packet::{NotifyAct, build_notify_act, chain_packets, chain_packets_raws_by_value};
 use crate::util::string::StringUtil;
 use crate::util::tick::{get_tick, get_tick_client};
@@ -274,11 +274,13 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_status_change(status update) to client"));
     }
 
-    /// Apply damage to character and send HP update. Returns true if character died.
-    /// TODO damage should be an enum we should now attack kind (physical, magic, range, etc) and element
+    /// Apply damage to character and send HP update. Returns true if character
+    /// died. TODO damage should be an enum we should now attack kind
+    /// (physical, magic, range, etc) and element
     pub fn take_damage(&self, character: &mut Character, damage: u32) -> bool {
         let current_hp = character.status.hp();
-        // TODO this is very simplistic, we should use status snapshot to calculate actual damage
+        // TODO this is very simplistic, we should use status snapshot to calculate
+        // actual damage
         let new_hp = if damage >= current_hp { 0 } else { current_hp - damage };
         character.status.set_hp(new_hp);
 
@@ -306,12 +308,15 @@ impl CharacterService {
         packet_zc_msg_state_change.set_remain_ms(9999);
         packet_zc_msg_state_change.set_state(true);
         packet_zc_msg_state_change.fill_raw();
-        let packet_zc_notify_act = build_notify_act(self.configuration_service.packetver(), NotifyAct {
-            gid: character.char_id,
-            target_gid: character.char_id,
-            action: ActionType::Sit.value() as u8,
-            ..Default::default()
-        });
+        let packet_zc_notify_act = build_notify_act(
+            self.configuration_service.packetver(),
+            NotifyAct {
+                gid: character.char_id,
+                target_gid: character.char_id,
+                action: ActionType::Sit.value() as u8,
+                ..Default::default()
+            },
+        );
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
                 character.char_id,
@@ -329,12 +334,15 @@ impl CharacterService {
         packet_zc_msg_state_change.set_index(ClientEffectIcon::Sit as i16);
         packet_zc_msg_state_change.set_state(false);
         packet_zc_msg_state_change.fill_raw();
-        let packet_zc_notify_act = build_notify_act(self.configuration_service.packetver(), NotifyAct {
-            gid: character.char_id,
-            target_gid: character.char_id,
-            action: ActionType::Stand.value() as u8,
-            ..Default::default()
-        });
+        let packet_zc_notify_act = build_notify_act(
+            self.configuration_service.packetver(),
+            NotifyAct {
+                gid: character.char_id,
+                target_gid: character.char_id,
+                action: ActionType::Stand.value() as u8,
+                ..Default::default()
+            },
+        );
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
                 character.char_id,

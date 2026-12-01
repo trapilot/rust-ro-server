@@ -285,13 +285,16 @@ mod tests {
     fn notify_act_packet_id_by_packetver() {
         let expected = [0x008A, 0x02E1, 0x08C8, 0x08C8];
         for (packetver, expected_id) in VERSIONS.into_iter().zip(expected) {
-            let raw = build_notify_act(packetver, NotifyAct {
-                gid: 1,
-                target_gid: 2,
-                damage: 10,
-                count: 1,
-                ..Default::default()
-            });
+            let raw = build_notify_act(
+                packetver,
+                NotifyAct {
+                    gid: 1,
+                    target_gid: 2,
+                    damage: 10,
+                    count: 1,
+                    ..Default::default()
+                },
+            );
             assert_eq!(packet_id(&raw), expected_id, "packetver {packetver}");
         }
         assert_eq!(packet_id(&build_notify_act(20120307, NotifyAct::default())), 0x02E1);
@@ -322,10 +325,13 @@ mod tests {
 
     #[test]
     fn notify_act_short_damage_saturates_instead_of_wrapping() {
-        let raw = build_notify_act(20060101, NotifyAct {
-            damage: 70000,
-            ..Default::default()
-        });
+        let raw = build_notify_act(
+            20060101,
+            NotifyAct {
+                damage: 70000,
+                ..Default::default()
+            },
+        );
         let parsed = parse(&raw, 20060101);
         let packet = parsed
             .as_any()
@@ -384,10 +390,13 @@ mod tests {
 
     #[test]
     fn notify_act_short_damage_saturates_negative_damage() {
-        let raw = build_notify_act(20060101, NotifyAct {
-            damage: -70000,
-            ..Default::default()
-        });
+        let raw = build_notify_act(
+            20060101,
+            NotifyAct {
+                damage: -70000,
+                ..Default::default()
+            },
+        );
         let parsed = parse(&raw, 20060101);
         let packet = parsed
             .as_any()

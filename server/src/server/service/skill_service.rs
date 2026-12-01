@@ -1,13 +1,15 @@
 use std::mem;
 use std::sync::mpsc::SyncSender;
 
+use models::enums::EnumWithNumberValue;
 use models::enums::client_effect_icon::ClientEffectIcon;
 use models::enums::skill::{SkillType, UseSkillFailure, UseSkillFailureClientSideType};
 use models::enums::skill_enums::SkillEnum;
-use models::enums::EnumWithNumberValue;
 use models::item::NormalInventoryItem;
 use models::status::StatusSnapshot;
-use packets::packets::{PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcMsgStateChange, PacketZcNotifySkill, PacketZcUseSkill, PacketZcUseSkillAck};
+use packets::packets::{
+    PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcMsgStateChange, PacketZcNotifySkill, PacketZcUseSkill, PacketZcUseSkillAck,
+};
 use skills::OffensiveSkill;
 
 use crate::packets::packets::Packet;

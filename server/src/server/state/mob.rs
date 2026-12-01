@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use movement::position::Position;
 use models::status::StatusSnapshot;
+use movement::position::Position;
 
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
@@ -267,7 +267,8 @@ impl Mob {
         self.last_moved_at = tick;
     }
 
-    /// Check if mob can move at the given tick (atomic check for movement thread)
+    /// Check if mob can move at the given tick (atomic check for movement
+    /// thread)
     pub fn can_move(&self, tick: u128) -> bool {
         tick >= self.timing.get_canmove_tick()
     }
@@ -335,7 +336,8 @@ impl Mob {
     }
 
     /// Transition to Chasing from Idle or Moving
-    /// Transition to Chasing from Idle, Moving, or Attacking (when target moves away)
+    /// Transition to Chasing from Idle, Moving, or Attacking (when target moves
+    /// away)
     pub fn transition_to_chasing(&mut self, target_id: u32) -> bool {
         match self.action {
             MobAction::Idle | MobAction::Moving | MobAction::Attacking { .. } => {

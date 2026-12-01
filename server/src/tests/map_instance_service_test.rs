@@ -66,12 +66,12 @@ mod tests {
     use crate::server::model::map_item::{MapItem, MapItemType};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
-    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, has_sent_notification, task_queue_contains_event_at_tick,
     };
     use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
     use crate::tests::common::mob_helper::create_mob;
+    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::tests::map_instance_service_test::before_each;
     use crate::util::tick::{delayed_tick, get_tick};
     use crate::{assert_eq_with_variance, assert_sent_packet_in_current_packetver, assert_task_queue_contains_event_at_tick};
@@ -332,9 +332,13 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(50, 50, vec![SentPacket::with_id(PacketZcItemDisappear::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_fov(
+                50,
+                50,
+                vec![SentPacket::with_id(PacketZcItemDisappear::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue.clone(),

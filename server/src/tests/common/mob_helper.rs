@@ -12,15 +12,15 @@ pub fn create_test_mob_status(hp: u32, atk1: u16, atk2: u16) -> StatusSnapshot {
     StatusSnapshot::new_for_mob(
         1002, // mob_id (PORING)
         hp,
-        0,    // sp
-        hp,   // max_hp
-        0,    // max_sp
-        1,    // str
-        1,    // agi
-        1,    // vit
-        1,    // int
-        1,    // dex
-        1,    // luk
+        0,  // sp
+        hp, // max_hp
+        0,  // max_sp
+        1,  // str
+        1,  // agi
+        1,  // vit
+        1,  // int
+        1,  // dex
+        1,  // luk
         atk1,
         atk2,
         atk1, // matk1

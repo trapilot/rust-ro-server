@@ -150,10 +150,10 @@ mod tests {
     use models::enums::bonus::BonusType;
     use models::enums::skill_enums::SkillEnum;
     use models::item::DroppedItem;
-    use movement::position::Position;
     use models::status::KnownSkill;
     use models::status_bonus::{StatusBonus, StatusBonuses};
-    use packets::packets::{PacketZcMsgStateChangeNoTimer, PacketZcMsgStateChange};
+    use movement::position::Position;
+    use packets::packets::{PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer};
 
     use crate::server::Server;
     use crate::server::model::events::game_event::CharacterUseSkill;
@@ -161,13 +161,13 @@ mod tests {
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
-    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
     use crate::tests::common::character_helper::create_character;
     use crate::tests::common::map_instance_helper::create_empty_map_instance;
     use crate::tests::common::server_helper::create_empty_server_state;
+    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::tests::server_service_test::before_each;
     use crate::util::tick::get_tick;
     use crate::{assert_sent_packet_in_current_packetver, assert_vec_equals, status_snapshot};
@@ -549,22 +549,28 @@ mod tests {
             );
             assert_sent_packet_in_current_packetver!(
                 context,
-                NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                    PacketZcMsgStateChange::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )])
+                NotificationExpectation::of_char(
+                    character.char_id,
+                    vec![SentPacket::with_count(
+                        PacketZcMsgStateChange::packet_id(GlobalConfigService::instance().packetver()),
+                        1
+                    )]
+                )
             );
         }
         // Then
         let character = mem::take(&mut server_state_mut.characters_mut().get_mut(&char_id)).unwrap();
         assert!(!character.status.temporary_bonuses.is_empty());
-        assert_vec_equals!(character.status.temporary_bonuses.to_vec(), vec![
-            StatusBonus::new(BonusType::Dex(110)),
-            StatusBonus::new(BonusType::Str(10)),
-            StatusBonus::new(BonusType::Int(10)),
-            StatusBonus::new(BonusType::Agi(12)),
-            StatusBonus::new(BonusType::SpeedPercentage(25))
-        ]);
+        assert_vec_equals!(
+            character.status.temporary_bonuses.to_vec(),
+            vec![
+                StatusBonus::new(BonusType::Dex(110)),
+                StatusBonus::new(BonusType::Str(10)),
+                StatusBonus::new(BonusType::Int(10)),
+                StatusBonus::new(BonusType::Agi(12)),
+                StatusBonus::new(BonusType::SpeedPercentage(25))
+            ]
+        );
 
         // Then after skills duration, temporary bonuses have expired, a packet is sent
         // to client
@@ -574,10 +580,13 @@ mod tests {
 
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcMsgStateChangeNoTimer::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(
+                    PacketZcMsgStateChangeNoTimer::packet_id(GlobalConfigService::instance().packetver()),
+                    1
+                )]
+            )
         );
     }
 }

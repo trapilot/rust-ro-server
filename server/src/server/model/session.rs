@@ -23,8 +23,8 @@ pub struct Session {
     pub char_id: Option<u32>,
     pub packetver: u32,
     pub is_simulated: bool,
-    /// Index in `config.maps.starting_maps` chosen by the client during character
-    /// creation. Used as the new character's spawn point.
+    /// Index in `config.maps.starting_maps` chosen by the client during
+    /// character creation. Used as the new character's spawn point.
     pub start_map_index: Option<usize>,
     pub script_handler_channel_sender: Mutex<Option<Sender<Vec<u8>>>>, /* TODO keep track on creation. Abort script thread after X
                                                                         * minutes + abort on new script interaction */

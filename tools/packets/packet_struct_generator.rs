@@ -154,10 +154,8 @@ fn write_packet_parser(file: &mut File, packets: &[PacketStructDefinition]) {
 /// a whole packet has arrived before parsing it. Variable-length packets carry
 /// their length in the header and are left out (`None`).
 fn write_packet_len_lookup(file: &mut File, packets: &[PacketStructDefinition]) {
-    file.write_all(
-        "pub fn packet_len(packet_id: [u8; 2], packetver: u32) -> Option<usize> {\n".as_bytes(),
-    )
-    .unwrap();
+    file.write_all("pub fn packet_len(packet_id: [u8; 2], packetver: u32) -> Option<usize> {\n".as_bytes())
+        .unwrap();
     #[derive(Clone)]
     struct PacketAndVersion {
         id: String,
@@ -223,11 +221,8 @@ fn write_packet_len_lookup(file: &mut File, packets: &[PacketStructDefinition]) 
 }
 
 fn write_variable_length_check(file: &mut File, packets: &[PacketStructDefinition]) {
-    file.write_all(
-        "pub fn is_variable_length(packet_id: [u8; 2], packetver: u32) -> bool {\n"
-            .as_bytes(),
-    )
-    .unwrap();
+    file.write_all("pub fn is_variable_length(packet_id: [u8; 2], packetver: u32) -> bool {\n".as_bytes())
+        .unwrap();
     #[derive(Clone)]
     struct PacketAndVersion {
         id: String,
@@ -275,11 +270,8 @@ fn write_variable_length_check(file: &mut File, packets: &[PacketStructDefinitio
     for packet in without_version.iter() {
         let id = packet_id(&packet.id).replace("0x", "");
         let (first_byte, second_byte) = id.split_at(2);
-        file.write_all(
-            format!("    if packet_id == [0x{first_byte}, 0x{second_byte}] {{ return true; }}\n")
-                .as_bytes(),
-        )
-        .unwrap();
+        file.write_all(format!("    if packet_id == [0x{first_byte}, 0x{second_byte}] {{ return true; }}\n").as_bytes())
+            .unwrap();
     }
     file.write_all("    false\n".as_bytes()).unwrap();
     file.write_all("}\n\n".as_bytes()).unwrap();
@@ -803,16 +795,16 @@ fn write_struct_base_len_method(file: &mut File, struct_definition: &StructDefin
         .iter()
         .filter(|f| f.condition.is_none() && f.data_type.name == "Vec" && f.array_count.is_some())
         .collect();
-    // A nested struct whose db entry carries no `// Size` comment has no static length,
-    // so its bytes are counted through its own base_len, exactly as `from` reads them.
+    // A nested struct whose db entry carries no `// Size` comment has no static
+    // length, so its bytes are counted through its own base_len, exactly as
+    // `from` reads them.
     let sized_nested_structs: Vec<&StructField> = struct_definition
         .fields
         .iter()
         .filter(|f| f.condition.is_none() && f.data_type.name == "Struct" && f.length < 0)
         .collect();
-    let base_len_is_mut = struct_definition.fields.iter().any(|f| f.condition.is_some())
-        || !fixed_count_vecs.is_empty()
-        || !sized_nested_structs.is_empty();
+    let base_len_is_mut =
+        struct_definition.fields.iter().any(|f| f.condition.is_some()) || !fixed_count_vecs.is_empty() || !sized_nested_structs.is_empty();
     file.write_all(
         format!(
             "        let {} base_len: usize = {};\n",
@@ -840,7 +832,11 @@ fn write_struct_base_len_method(file: &mut File, struct_definition: &StructDefin
     }
     for f in sized_nested_structs {
         file.write_all(
-            format!("        base_len += {}::base_len(packetver);\n", f.complex_type.as_ref().unwrap()).as_bytes(),
+            format!(
+                "        base_len += {}::base_len(packetver);\n",
+                f.complex_type.as_ref().unwrap()
+            )
+            .as_bytes(),
         )
         .unwrap();
     }
@@ -991,16 +987,19 @@ fn write_vec_field(file: &mut File, struct_definition: &StructDefinition, field:
     )
     .unwrap();
     for f in &preceding_conditional {
-        file.write_all(format!("        {}", packetver_if("packetver", f)).as_bytes()).unwrap();
-        file.write_all(format!("            vec_start += {};\n", f.length).as_bytes()).unwrap();
+        file.write_all(format!("        {}", packetver_if("packetver", f)).as_bytes())
+            .unwrap();
+        file.write_all(format!("            vec_start += {};\n", f.length).as_bytes())
+            .unwrap();
         file.write_all("        }\n".to_string().as_bytes()).unwrap();
     }
     if let Some(count) = field.array_count {
-        file.write_all(format!("        let iter_count = {};\n", count).as_bytes())
-            .unwrap();
+        file.write_all(format!("        let iter_count = {};\n", count).as_bytes()).unwrap();
     } else {
         file.write_all(
-            "        let iter_count = (&buffer.len() - vec_start) / vec_type_len;\n".to_string().as_bytes(),
+            "        let iter_count = (&buffer.len() - vec_start) / vec_type_len;\n"
+                .to_string()
+                .as_bytes(),
         )
         .unwrap();
     }
@@ -1014,8 +1013,12 @@ fn write_vec_field(file: &mut File, struct_definition: &StructDefinition, field:
     .unwrap();
     file.write_all("        let mut i = 1;\n".to_string().as_bytes()).unwrap();
     file.write_all("        while i <= iter_count {\n".to_string().as_bytes()).unwrap();
-    file.write_all("            let start_pos = vec_start + (vec_type_len * (i - 1));\n".to_string().as_bytes())
-        .unwrap();
+    file.write_all(
+        "            let start_pos = vec_start + (vec_type_len * (i - 1));\n"
+            .to_string()
+            .as_bytes(),
+    )
+    .unwrap();
     file.write_all("            let end_pos = vec_start + vec_type_len * i;\n".to_string().as_bytes())
         .unwrap();
     file.write_all(
@@ -1393,8 +1396,7 @@ fn struct_impl_field_value(field: &StructField) -> String {
                 if element_size > 1 {
                     let read_entry = read_le_bytes_expr(sub_type_name, "start", element_size);
                     array_block = format!("{array_block}                for index in 0..{length} {{\n");
-                    array_block =
-                        format!("{array_block}                    let start = offset + index * {element_size};\n");
+                    array_block = format!("{array_block}                    let start = offset + index * {element_size};\n");
                     array_block = format!("{array_block}                    dst[index] = {read_entry};\n");
                     array_block = format!("{array_block}                }}\n");
                 } else {
@@ -1746,11 +1748,15 @@ fn field_default_value(field: &StructField) -> String {
 }
 
 fn packetver_if(packetver_variable: &str, field: &StructField) -> String {
-    format!("if {} {} {{\n", packetver_variable, match field.condition.as_ref().unwrap() {
-        Condition::GTE(ver) => format!(">= {ver}"),
-        Condition::GT(ver) => format!("> {ver}"),
-        Condition::LTE(ver) => format!("<= {ver}"),
-        Condition::LT(ver) => format!("< {ver}"),
-        Condition::Range(start, end) => format!(">= {start} && {packetver_variable} < {end}"),
-    })
+    format!(
+        "if {} {} {{\n",
+        packetver_variable,
+        match field.condition.as_ref().unwrap() {
+            Condition::GTE(ver) => format!(">= {ver}"),
+            Condition::GT(ver) => format!("> {ver}"),
+            Condition::LTE(ver) => format!("<= {ver}"),
+            Condition::LT(ver) => format!("< {ver}"),
+            Condition::Range(start, end) => format!(">= {start} && {packetver_variable} < {end}"),
+        }
+    )
 }

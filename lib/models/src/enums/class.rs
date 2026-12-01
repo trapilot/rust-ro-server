@@ -218,38 +218,62 @@ impl JobName {
     }
 
     pub fn is_taekwon(&self) -> bool {
-        matches!(self, JobName::Taekwon | JobName::StarGladiator | JobName::StarGladiatorUnion | JobName::SoulLinker)
+        matches!(
+            self,
+            JobName::Taekwon | JobName::StarGladiator | JobName::StarGladiatorUnion | JobName::SoulLinker
+        )
     }
 
     pub fn job_family(&self) -> JobFamily {
         match self {
-            JobName::Novice | JobName::SuperNovice | JobName::NoviceHigh
-            | JobName::BabyNovice | JobName::SuperBaby => JobFamily::Novice,
+            JobName::Novice | JobName::SuperNovice | JobName::NoviceHigh | JobName::BabyNovice | JobName::SuperBaby => JobFamily::Novice,
 
-            JobName::Swordsman | JobName::SwordsmanHigh | JobName::Knight
-            | JobName::Crusader | JobName::BabySwordsman | JobName::BabyKnight
-            | JobName::BabyCrusader | JobName::LordKnight | JobName::Paladin => JobFamily::Swordsman,
+            JobName::Swordsman
+            | JobName::SwordsmanHigh
+            | JobName::Knight
+            | JobName::Crusader
+            | JobName::BabySwordsman
+            | JobName::BabyKnight
+            | JobName::BabyCrusader
+            | JobName::LordKnight
+            | JobName::Paladin => JobFamily::Swordsman,
 
-            JobName::Mage | JobName::MageHigh | JobName::Wizard | JobName::Sage
-            | JobName::BabyMage | JobName::BabyWizard | JobName::BabySage
-            | JobName::HighWizard | JobName::Professor => JobFamily::Mage,
+            JobName::Mage
+            | JobName::MageHigh
+            | JobName::Wizard
+            | JobName::Sage
+            | JobName::BabyMage
+            | JobName::BabyWizard
+            | JobName::BabySage
+            | JobName::HighWizard
+            | JobName::Professor => JobFamily::Mage,
 
-            JobName::Archer | JobName::ArcherHigh | JobName::Hunter
-            | JobName::BabyArcher | JobName::BabyHunter
-            | JobName::Sniper => JobFamily::Archer,
+            JobName::Archer | JobName::ArcherHigh | JobName::Hunter | JobName::BabyArcher | JobName::BabyHunter | JobName::Sniper => {
+                JobFamily::Archer
+            }
 
-            JobName::Acolyte | JobName::AcolyteHigh | JobName::Priest
-            | JobName::BabyAcolyte | JobName::BabyPriest
+            JobName::Acolyte
+            | JobName::AcolyteHigh
+            | JobName::Priest
+            | JobName::BabyAcolyte
+            | JobName::BabyPriest
             | JobName::HighPriest => JobFamily::Acolyte,
 
             JobName::Monk | JobName::BabyMonk | JobName::Champion => JobFamily::Monk,
 
-            JobName::Merchant | JobName::MerchantHigh | JobName::Blacksmith
-            | JobName::Alchemist | JobName::BabyMerchant | JobName::BabyBlacksmith
-            | JobName::BabyAlchemist | JobName::Creator | JobName::Whitesmith => JobFamily::Merchant,
+            JobName::Merchant
+            | JobName::MerchantHigh
+            | JobName::Blacksmith
+            | JobName::Alchemist
+            | JobName::BabyMerchant
+            | JobName::BabyBlacksmith
+            | JobName::BabyAlchemist
+            | JobName::Creator
+            | JobName::Whitesmith => JobFamily::Merchant,
 
-            JobName::Thief | JobName::ThiefHigh | JobName::Rogue
-            | JobName::BabyThief | JobName::BabyRogue | JobName::Stalker => JobFamily::Thief,
+            JobName::Thief | JobName::ThiefHigh | JobName::Rogue | JobName::BabyThief | JobName::BabyRogue | JobName::Stalker => {
+                JobFamily::Thief
+            }
 
             JobName::Assassin | JobName::BabyAssassin | JobName::AssassinCross => JobFamily::Assassin,
 

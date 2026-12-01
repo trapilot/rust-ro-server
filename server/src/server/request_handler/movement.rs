@@ -3,13 +3,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use movement::position::Position;
 use packets::packets::PacketCzRequestMove;
 
+use crate::server::Server;
 use crate::server::model::events::game_event::CharacterMovement;
 use crate::server::model::events::game_event::GameEvent::CharacterMove;
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{get_cell_index_of, path_search_client_side_algorithm};
 use crate::server::model::position::PositionPacket;
 use crate::server::model::request::Request;
-use crate::server::Server;
 
 pub fn handle_char_move(server: &Server, context: Request) {
     let move_packet = cast!(context.packet(), PacketCzRequestMove);
@@ -48,7 +48,11 @@ pub fn handle_char_move(server: &Server, context: Request) {
     if path.is_empty() {
         let state = map_instance.state();
         let cells = state.cells();
-        let is_walkable = |x: u16, y: u16| cells.get(get_cell_index_of(x, y, map_instance.x_size())).is_some_and(|cell| cell & 1 == 1);
+        let is_walkable = |x: u16, y: u16| {
+            cells
+                .get(get_cell_index_of(x, y, map_instance.x_size()))
+                .is_some_and(|cell| cell & 1 == 1)
+        };
         warn!(
             "No path for char {} on {} ({}x{}) from {},{} (walkable: {}) to {},{} (walkable: {}), moving: {}",
             character.char_id,

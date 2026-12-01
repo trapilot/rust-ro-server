@@ -163,10 +163,10 @@ impl BattleService {
         let vitdef_lower_part = 0;
         let vitdef_higher_part = 0.max(((target_status.vit() as f32 / 20.0).floor() as i16).pow(2) - 1) as u16;
         let vitdef = match self.battle_result_mode {
-            BattleResultMode::TestMin => target_status.vit() + vitdef_higher_part, /* When mode is "min" it means when we do min damage,
-                                                                                     * so mob has the higher vitdef */
-            BattleResultMode::TestMax => target_status.vit() + vitdef_lower_part, /* When mode is "max" it means when we do max damage,
-                                                                                    * so mob has the lower vitdef */
+            BattleResultMode::TestMin => target_status.vit() + vitdef_higher_part, /* When mode is "min" it means when we do min damage, */
+            // so mob has the higher vitdef
+            BattleResultMode::TestMax => target_status.vit() + vitdef_lower_part, /* When mode is "max" it means when we do max damage, */
+            // so mob has the lower vitdef
             BattleResultMode::Normal => target_status.vit() + rng.u16(vitdef_lower_part..=vitdef_higher_part),
         };
         vitdef as f32
@@ -364,21 +364,27 @@ impl BattleService {
         }
         let (damage, target_damage_motion) = if matches!(target.map_item.object_type(), MapItemType::Mob) {
             let mob = self.configuration_service.get_mob(target.map_item.client_item_class() as i32);
-            (self.calculate_damage(source_status, target_status, None), mob.damage_motion as u32)
+            (
+                self.calculate_damage(source_status, target_status, None),
+                mob.damage_motion as u32,
+            )
         } else {
             // Player default damage motion
             const PLAYER_DAMAGE_MOTION: u32 = 480;
             (0, PLAYER_DAMAGE_MOTION)
         };
-        let packet_zc_notify_act = build_notify_act(self.configuration_service.packetver(), NotifyAct {
-            gid: character.char_id,
-            target_gid: attack.target,
-            action: ActionType::Attack.value() as u8,
-            attack_mt: attack_motion as i32 / 2,
-            attacked_mt: target_damage_motion as i32,
-            damage: damage as i32,
-            count: 1,
-        });
+        let packet_zc_notify_act = build_notify_act(
+            self.configuration_service.packetver(),
+            NotifyAct {
+                gid: character.char_id,
+                target_gid: attack.target,
+                action: ActionType::Attack.value() as u8,
+                attack_mt: attack_motion as i32 / 2,
+                attacked_mt: target_damage_motion as i32,
+                damage: damage as i32,
+                count: 1,
+            },
+        );
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::new(
                 character.current_map_name().clone(),

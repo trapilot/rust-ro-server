@@ -4,6 +4,9 @@ use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
+#[path = "../generated_fmt.rs"]
+mod generated_fmt;
+
 use configuration::configuration::{BonusPerLevel, JobSkillTree, SkillConfig, SkillsConfig};
 use convert_case::{Case, Casing};
 use lazy_static::lazy_static;
@@ -15,6 +18,8 @@ use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringVal
 use models::status_bonus::StatusBonusFlag;
 use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
+
+use crate::generated_fmt::format_generated_files;
 
 lazy_static! {
     pub static ref SHORT_CLASS_NAME: BTreeMap<&'static str, &'static str> = BTreeMap::from([
@@ -141,6 +146,7 @@ pub fn main() {
         &jobs_with_skills,
     );
     generate_skills_enum_to_object(output_path, &skills, &skill_tree, &skills_already_generated, &jobs_with_skills);
+    format_generated_files(&[&output_path.join("lib.rs"), &output_enum_path.join("skill_enums.rs")]);
 }
 
 fn generate_skills_impl(
@@ -1295,8 +1301,12 @@ fn generate_skills_enum(
     // End from_id
 
     // Start try_from_value
-    file.write_all("    pub fn try_from_value(id: u32) -> Result<Self, String> {\n".to_string().as_bytes())
-        .unwrap();
+    file.write_all(
+        "    pub fn try_from_value(id: u32) -> Result<Self, String> {\n"
+            .to_string()
+            .as_bytes(),
+    )
+    .unwrap();
     file.write_all("        match id {\n".to_string().as_bytes()).unwrap();
     for skill in skills.iter() {
         let enum_name = to_enum_name(skill);

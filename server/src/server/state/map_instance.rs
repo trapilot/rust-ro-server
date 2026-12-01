@@ -5,7 +5,7 @@ use models::enums::cell::CellType;
 use models::item::DroppedItem;
 
 use crate::server::model::map_instance::MapInstanceKey;
-use crate::server::model::map_item::{MapItem, MapItems, MapItemSnapshot, ToMapItem};
+use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItems, ToMapItem};
 use crate::server::state::mob::Mob;
 use crate::util::coordinate;
 use crate::util::hasher::NoopHasherU32;

@@ -9,9 +9,9 @@ use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::skill::SkillType;
 use models::enums::skill_enums::SkillEnum;
-use movement::position::Position;
 use models::status::{Status, StatusSnapshot};
 use models::status_bonus::BonusExpiry;
+use movement::position::Position;
 use packets::packets::{Packet, PacketZcMsgStateChangeNoTimer};
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use tokio::runtime::Runtime;
@@ -309,7 +309,8 @@ impl ServerService {
                                     return false;
                                 }
                                 icons.borrow_mut().insert(icon);
-                                let mut packet_zc_msg_state_change = PacketZcMsgStateChangeNoTimer::new(self.configuration_service.packetver());
+                                let mut packet_zc_msg_state_change =
+                                    PacketZcMsgStateChangeNoTimer::new(self.configuration_service.packetver());
                                 packet_zc_msg_state_change.set_state(false);
                                 packet_zc_msg_state_change.set_aid(character.char_id);
                                 packet_zc_msg_state_change.set_index(temporary_bonus.icon().unwrap() as i16);
@@ -607,11 +608,14 @@ impl ServerService {
                     },
                     character,
                 );
-                let packet_zc_notify_act = build_notify_act(self.configuration_service.packetver(), NotifyAct {
-                    gid: character.char_id,
-                    action: ActionType::Itempickup.value() as u8,
-                    ..Default::default()
-                });
+                let packet_zc_notify_act = build_notify_act(
+                    self.configuration_service.packetver(),
+                    NotifyAct {
+                        gid: character.char_id,
+                        action: ActionType::Itempickup.value() as u8,
+                        ..Default::default()
+                    },
+                );
                 self.client_notification_sender
                     .send(Notification::Area(AreaNotification::new(
                         map_instance.key().map_name().clone(),
