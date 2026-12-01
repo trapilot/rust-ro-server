@@ -23,7 +23,7 @@ use crate::server::map_instance_loop::MapInstanceLoop;
 use crate::server::model::action::Damage;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{
-    CharacterAddItems, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, GameEvent,
+    CharacterAddItems, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, CharacterWarp, GameEvent,
 };
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::map::{Map, RANDOM_CELL};
@@ -180,8 +180,14 @@ impl ServerService {
         map_instance_ref
     }
 
-    pub fn request_warp(&self, _destination_map: &str, _x: u16, _y: u16, _char_id: u32) {
-        todo!("request_warp")
+    /// Safe from any thread: it only queues, the game loop does the warp.
+    pub fn request_warp(&self, destination_map: &str, x: u16, y: u16, char_id: u32) {
+        self.server_task_queue.add_to_first_index(GameEvent::CharacterWarp(CharacterWarp {
+            char_id,
+            map_name: destination_map.to_string(),
+            x,
+            y,
+        }));
     }
 
     pub fn schedule_warp_to_walkable_cell(&self, server_state: &mut ServerState, destination_map: &str, x: u16, y: u16, char_id: u32) {
