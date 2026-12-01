@@ -8,6 +8,7 @@ use movement::position::Position;
 
 use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::MapInstance;
+use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems, ToMapItem, ToMapItemSnapshot};
 use crate::server::model::request::Request;
 use crate::server::model::script::Script;
@@ -153,46 +154,39 @@ impl ServerState {
     #[inline]
     pub fn map_item_x_y(&self, map_item: &MapItem, map_name: &String, map_instance_id: u8) -> Option<Position> {
         match map_item.object_type() {
-            MapItemType::Character => {
-                let characters = self.characters();
-                if let Some(character) = characters.get(&map_item.id()) {
-                    return Some(Position {
-                        x: character.x(),
-                        y: character.y(),
-                        dir: 3,
-                    }); // TODO add dir to character
-                }
-                None
-            }
-            MapItemType::Mob | MapItemType::DroppedItem => self
-                .get_map_instance(map_name, map_instance_id)
-                .and_then(|map_instance| map_instance.view().position_of(map_item)),
-            MapItemType::Warp => {
-                if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-                    if let Some(warp) = map_instance.get_warp(map_item.id()) {
-                        return Some(Position {
-                            x: warp.x(),
-                            y: warp.y(),
-                            dir: 0,
-                        });
-                    }
-                }
-                None
-            }
+            MapItemType::Character => self.character_position(map_item.id()),
             MapItemType::Unknown => None,
-            MapItemType::Npc => {
-                if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-                    if let Some(script) = map_instance.get_script(map_item.id()) {
-                        return Some(Position {
-                            x: script.x(),
-                            y: script.y(),
-                            dir: script.dir(),
-                        });
-                    }
-                }
-                None
+            _ => {
+                let map_instance = self.get_map_instance(map_name, map_instance_id)?;
+                self.map_item_x_y_in_view(map_item, &map_instance, &map_instance.view())
             }
         }
+    }
+
+    pub fn map_item_x_y_in_view(&self, map_item: &MapItem, map_instance: &MapInstance, view: &MapInstanceView) -> Option<Position> {
+        match map_item.object_type() {
+            MapItemType::Character => self.character_position(map_item.id()),
+            MapItemType::Mob | MapItemType::DroppedItem => view.position_of(map_item),
+            MapItemType::Warp => map_instance.get_warp(map_item.id()).map(|warp| Position {
+                x: warp.x(),
+                y: warp.y(),
+                dir: 0,
+            }),
+            MapItemType::Npc => map_instance.get_script(map_item.id()).map(|script| Position {
+                x: script.x(),
+                y: script.y(),
+                dir: script.dir(),
+            }),
+            MapItemType::Unknown => None,
+        }
+    }
+
+    fn character_position(&self, char_id: u32) -> Option<Position> {
+        self.characters().get(&char_id).map(|character| Position {
+            x: character.x(),
+            y: character.y(),
+            dir: 3, // TODO add dir to character
+        })
     }
 
     #[inline]
@@ -243,22 +237,24 @@ impl ServerState {
 
     #[inline]
     pub fn map_item(&self, map_item_id: u32, map_name: &String, map_instance_id: u8) -> Option<MapItem> {
-        let characters = self.characters();
-        if let Some(character) = characters.get(&map_item_id) {
+        if let Some(character) = self.characters().get(&map_item_id) {
             return Some(character.to_map_item());
         }
-        if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-            if let Some(mob) = map_instance.view().get_mob(map_item_id) {
-                return Some(mob.to_map_item());
-            }
-            if let Some(warp) = map_instance.get_warp(map_item_id) {
-                return Some(warp.to_map_item());
-            }
-            if let Some(script) = map_instance.get_script(map_item_id) {
-                return Some(script.to_map_item());
-            }
+        let map_instance = self.get_map_instance(map_name, map_instance_id)?;
+        self.map_item_in_view(map_item_id, &map_instance, &map_instance.view())
+    }
+
+    pub fn map_item_in_view(&self, map_item_id: u32, map_instance: &MapInstance, view: &MapInstanceView) -> Option<MapItem> {
+        if let Some(character) = self.characters().get(&map_item_id) {
+            return Some(character.to_map_item());
         }
-        None
+        if let Some(mob) = view.get_mob(map_item_id) {
+            return Some(mob.to_map_item());
+        }
+        if let Some(warp) = map_instance.get_warp(map_item_id) {
+            return Some(warp.to_map_item());
+        }
+        map_instance.get_script(map_item_id).map(|script| script.to_map_item())
     }
 
     pub fn map_item_script(&self, map_item: &MapItem, map_name: &String, map_instance_id: u8) -> Option<Arc<Script>> {
@@ -283,35 +279,30 @@ impl ServerState {
     }
 
     pub fn map_item_mob_status(&self, map_item: &MapItem, map_name: &String, map_instance_id: u8) -> Option<StatusSnapshot> {
+        let map_instance = self.get_map_instance(map_name, map_instance_id)?;
+        self.map_item_mob_status_in_view(map_item, &map_instance.view())
+    }
+
+    pub fn map_item_mob_status_in_view(&self, map_item: &MapItem, view: &MapInstanceView) -> Option<StatusSnapshot> {
         match map_item.object_type() {
-            MapItemType::Mob => {
-                if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-                    if let Some(mob) = map_instance.view().get_mob(map_item.id()) {
-                        return Some(mob.status.clone());
-                    }
-                }
-                None
-            }
+            MapItemType::Mob => view.get_mob(map_item.id()).map(|mob| mob.status.clone()),
             _ => None,
         }
     }
 
     pub fn map_item_snapshot(&self, map_item_id: u32, map_name: &String, map_instance_id: u8) -> Option<MapItemSnapshot> {
-        let characters = self.characters();
-        if let Some(character) = characters.get(&map_item_id) {
+        if let Some(character) = self.characters().get(&map_item_id) {
             return Some(character.to_map_item_snapshot());
         }
-        if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-            if let Some(mob) = map_instance.view().get_mob(map_item_id) {
-                return Some(mob.to_map_item_snapshot());
-            }
-            if let Some(_warp) = map_instance.get_warp(map_item_id) {
-                return None;
-            }
-            if let Some(_script) = map_instance.get_script(map_item_id) {
-                return None;
-            }
+        let map_instance = self.get_map_instance(map_name, map_instance_id)?;
+        self.map_item_snapshot_in_view(map_item_id, &map_instance.view())
+    }
+
+    /// Warps and scripts have no snapshot.
+    pub fn map_item_snapshot_in_view(&self, map_item_id: u32, view: &MapInstanceView) -> Option<MapItemSnapshot> {
+        if let Some(character) = self.characters().get(&map_item_id) {
+            return Some(character.to_map_item_snapshot());
         }
-        None
+        view.get_mob(map_item_id).map(|mob| mob.to_map_item_snapshot())
     }
 }

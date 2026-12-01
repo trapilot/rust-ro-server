@@ -249,74 +249,77 @@ impl ServerService {
             return;
         }
 
-        let map_item = server_state.map_item(
-            character.attack().target,
-            character.current_map_name(),
-            character.current_map_instance(),
-        );
-        if let Some(map_item) = map_item {
-            let range = character.status.attack_range();
-            let target_position = server_state
-                .map_item_x_y(&map_item, character.current_map_name(), character.current_map_instance())
-                .unwrap();
-            let is_in_range = range as i16 >= manhattan_distance(character.x, character.y, target_position.x, target_position.y) as i16 - 1;
-            let maybe_map_instance = server_state.get_map_instance(character.current_map_name(), character.current_map_instance());
-            let map_instance = maybe_map_instance.as_ref().unwrap();
-            if !is_in_range && !character.is_moving() {
-                let path = path_search_client_side_algorithm(
-                    map_instance.x_size(),
-                    map_instance.y_size(),
-                    map_instance.cells(),
-                    character.x,
-                    character.y,
-                    target_position.x,
-                    target_position.y,
-                );
-                let path = Movement::from_path(path, tick);
-                let current_position = Position {
-                    x: character.x,
-                    y: character.y,
-                    dir: 0,
-                };
-                debug!(
-                    "Too far from target, moving from {} toward it: {}",
-                    current_position, target_position
-                );
-                self.movement_task_queue
-                    .add_to_first_index(GameEvent::CharacterMove(CharacterMovement {
-                        char_id: character.char_id,
-                        start_at: tick,
-                        destination: target_position,
-                        current_position,
-                        path,
-                        cancel_attack: false,
-                    }));
-            } else if is_in_range {
-                if character.is_moving() {
-                    self.character_service.cancel_movement(character, tick);
-                }
-                let snapshot = server_state
-                    .map_item_snapshot(map_item.id(), character.current_map_name(), character.current_map_instance())
-                    .unwrap();
-                let mut maybe_damage = None;
-                if matches!(*map_item.object_type(), MapItemType::Mob) {
-                    let mob_status = server_state
-                        .map_item_mob_status(&map_item, character.current_map_name(), character.current_map_instance())
-                        .unwrap();
-                    maybe_damage = self.battle_service.basic_attack(
-                        character,
-                        snapshot,
-                        &self.get_status_snapshot(&character.status, tick),
-                        &mob_status,
-                        tick,
-                    );
-                }
-                if let Some(damage) = maybe_damage {
-                    self.apply_damage(*map_item.object_type(), map_instance, damage);
-                }
-            }
-        } else {
+        let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) else {
             character.clear_attack();
+            return;
+        };
+        // The map loop publishes new views at any time: one view for the whole
+        // attack, so a target found here can't vanish between two lookups.
+        let view = map_instance.view();
+        let Some(map_item) = server_state.map_item_in_view(character.attack().target, &map_instance, &view) else {
+            character.clear_attack();
+            return;
+        };
+        let Some(target_position) = server_state.map_item_x_y_in_view(&map_item, &map_instance, &view) else {
+            character.clear_attack();
+            return;
+        };
+        let range = character.status.attack_range();
+        let is_in_range = range as i16 >= manhattan_distance(character.x, character.y, target_position.x, target_position.y) as i16 - 1;
+        if !is_in_range && !character.is_moving() {
+            let path = path_search_client_side_algorithm(
+                map_instance.x_size(),
+                map_instance.y_size(),
+                map_instance.cells(),
+                character.x,
+                character.y,
+                target_position.x,
+                target_position.y,
+            );
+            let path = Movement::from_path(path, tick);
+            let current_position = Position {
+                x: character.x,
+                y: character.y,
+                dir: 0,
+            };
+            debug!(
+                "Too far from target, moving from {} toward it: {}",
+                current_position, target_position
+            );
+            self.movement_task_queue
+                .add_to_first_index(GameEvent::CharacterMove(CharacterMovement {
+                    char_id: character.char_id,
+                    start_at: tick,
+                    destination: target_position,
+                    current_position,
+                    path,
+                    cancel_attack: false,
+                }));
+        } else if is_in_range {
+            if character.is_moving() {
+                self.character_service.cancel_movement(character, tick);
+            }
+            let Some(snapshot) = server_state.map_item_snapshot_in_view(map_item.id(), &view) else {
+                character.clear_attack();
+                return;
+            };
+            let mut maybe_damage = None;
+            if matches!(*map_item.object_type(), MapItemType::Mob) {
+                let Some(mob_status) = server_state.map_item_mob_status_in_view(&map_item, &view) else {
+                    character.clear_attack();
+                    return;
+                };
+                maybe_damage = self.battle_service.basic_attack(
+                    character,
+                    snapshot,
+                    &self.get_status_snapshot(&character.status, tick),
+                    &mob_status,
+                    tick,
+                );
+            }
+            if let Some(damage) = maybe_damage {
+                self.apply_damage(*map_item.object_type(), &map_instance, damage);
+            }
         }
     }
 
