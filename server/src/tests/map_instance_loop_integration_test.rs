@@ -212,7 +212,7 @@ mod loop_thread_tests {
         }
 
         fn paused(&self) -> bool {
-            self.0.state().mob_movement_paused()
+            self.0.view().mob_movement_paused()
         }
 
         fn toggle_pause_and_wait(&self) {
@@ -303,12 +303,13 @@ mod loop_thread_tests {
                 position: Position { x: 85, y: 90, dir: 0 },
             }]);
         }
+        map_instance.publish_view();
         // Queued before the thread starts, so the pause applies before the first AI run
         // is due.
         map_instance.add_to_next_tick(MapEvent::AdminTogglePauseMobMovement);
         // When
         let running = RunningMapInstance::start(map_instance.clone());
-        let mob = |id: u32| map_instance.state().as_ref().get_mob(id).unwrap();
+        let mob = |id: u32| map_instance.view().get_mob(id).cloned().unwrap();
         wait_until("walker to finish its path", TIMEOUT, || !mob(WALKER).is_moving());
         // Several periods of mob_action_refresh_frequency (0.2 s in the test config).
         thread::sleep(Duration::from_millis(800));
