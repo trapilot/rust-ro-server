@@ -122,7 +122,8 @@ mod enter_server {
 
     use crate::server::Server;
     use crate::server::model::events::game_event::{CharacterEnterServer, GameEvent, NewCharacter};
-    use crate::server::request_handler::char::wait_enter_server_ack;
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::server::request_handler::char::{ENTER_SERVER_TICK_INDEX, leave_game_events, wait_enter_server_ack};
     use crate::tests::common::character_helper::create_character;
     use crate::tests::server_service_test::before_each;
 
@@ -207,5 +208,28 @@ mod enter_server {
         Server::game_loop_iteration(&context.server, 0);
         // Then
         assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(42));
+    }
+
+    #[test]
+    fn enter_server_runs_after_pending_leave_game() {
+        // Given a restart immediately followed by a character selection
+        let queue = TasksQueue::new();
+        for (event, tick) in leave_game_events(CHAR_ID, "prontera".to_string(), 0, 1) {
+            queue.add_to_index(event, tick);
+        }
+        let (event, _ack) = CharacterEnterServer::new(selected_character(42));
+        queue.add_to_index(GameEvent::CharacterEnterServer(event), ENTER_SERVER_TICK_INDEX);
+        // When
+        let ticks: Vec<Vec<GameEvent>> = std::iter::from_fn(|| queue.pop()).collect();
+        // Then
+        let tick_of = |matches_event: fn(&GameEvent) -> bool| {
+            ticks
+                .iter()
+                .position(|events| events.iter().any(matches_event))
+                .expect("event should be queued")
+        };
+        let leave_tick = tick_of(|event| matches!(event, GameEvent::CharacterLeaveGame(_)));
+        let enter_tick = tick_of(|event| matches!(event, GameEvent::CharacterEnterServer(_)));
+        assert!(leave_tick < enter_tick, "leave tick {leave_tick}, enter tick {enter_tick}");
     }
 }
