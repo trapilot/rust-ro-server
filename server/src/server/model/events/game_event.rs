@@ -49,6 +49,16 @@ pub enum GameEvent {
     CharacterRestoreAllHpAndSP(u32),
     CharacterRequestCardCompositionList(CharacterEquipItem),
     CharacterSlotCard(CharacterSlotCard),
+    CharacterWarp(CharacterWarp),
+}
+
+/// `x`/`y` may be `RANDOM_CELL`.
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterWarp {
+    pub char_id: u32,
+    pub map_name: String,
+    pub x: u16,
+    pub y: u16,
 }
 
 #[derive(Debug, PartialEq, Clone)]

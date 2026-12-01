@@ -358,6 +358,7 @@ impl Server {
                             .inventory_service()
                             .slot_card(server_ref.runtime(), character, character_slot_card);
                     }
+                    GameEvent::CharacterWarp(_event) => todo!("CharacterWarp arm"),
                 }
             }
         }

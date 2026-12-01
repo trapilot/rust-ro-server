@@ -180,6 +180,10 @@ impl ServerService {
         map_instance_ref
     }
 
+    pub fn request_warp(&self, _destination_map: &str, _x: u16, _y: u16, _char_id: u32) {
+        todo!("request_warp")
+    }
+
     pub fn schedule_warp_to_walkable_cell(&self, server_state: &mut ServerState, destination_map: &str, x: u16, y: u16, char_id: u32) {
         self.server_task_queue.add_to_first_index(GameEvent::CharacterClearFov(char_id));
         let character_ref = server_state.get_character_unsafe(char_id);
@@ -529,7 +533,7 @@ impl ServerService {
     }
 
     // TODO cache per tick
-    fn get_target_status(
+    pub(crate) fn get_target_status(
         &self,
         server_state: &ServerState,
         character: &Character,
