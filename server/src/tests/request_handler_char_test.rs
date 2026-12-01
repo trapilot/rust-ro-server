@@ -117,12 +117,11 @@ fn starting_map_honours_a_valid_selected_index() {
 
 #[cfg(not(feature = "integration_tests"))]
 mod enter_server {
-    use std::sync::mpsc::{TryRecvError, sync_channel};
-    use std::time::{Duration, Instant};
-
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::mpsc::{TryRecvError, sync_channel};
     use std::thread::{self, JoinHandle};
+    use std::time::{Duration, Instant};
 
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -334,7 +333,10 @@ mod enter_server {
         };
         let leave_tick = tick_of(|event| matches!(event, GameEvent::CharacterLeaveGame(_)));
         let barrier_tick = tick_of(|event| matches!(event, GameEvent::LoopBarrier(_)));
-        assert!(leave_tick < barrier_tick, "leave tick {leave_tick}, barrier tick {barrier_tick}");
+        assert!(
+            leave_tick < barrier_tick,
+            "leave tick {leave_tick}, barrier tick {barrier_tick}"
+        );
     }
 
     #[test]
@@ -517,6 +519,9 @@ mod enter_server {
         let entered = wait_enter_server(&ack, &cancel, Duration::from_millis(20));
         // Then
         late_ack.join().unwrap();
-        assert!(entered, "a character already taken by the game loop was reported as not entered");
+        assert!(
+            entered,
+            "a character already taken by the game loop was reported as not entered"
+        );
     }
 }

@@ -289,7 +289,9 @@ fn movement_iteration_skips_character_that_left() {
 fn state_mut_allowed_for_owner_or_unclaimed() {
     let context = saving_server();
     let server = context.server.clone();
-    thread::spawn(move || insert_idle_character(&server, 1)).join().expect("unclaimed state");
+    thread::spawn(move || insert_idle_character(&server, 1))
+        .join()
+        .expect("unclaimed state");
 
     context.server.claim_state_owner();
     insert_idle_character(&context.server, 2);
