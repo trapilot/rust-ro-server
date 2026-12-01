@@ -25,13 +25,13 @@ use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{ServerBuilder, TestContext, create_mpsc, test_script_vm};
 
-struct ServerServiceTestContext {
+pub(crate) struct ServerServiceTestContext {
     test_context: TestContext,
     client_notification_sender: SyncSender<Notification>,
-    server_task_queue: Arc<TasksQueue<GameEvent>>,
+    pub(crate) server_task_queue: Arc<TasksQueue<GameEvent>>,
     movement_task_queue: Arc<TasksQueue<GameEvent>>,
     status_service: &'static StatusService,
-    server: Server,
+    pub(crate) server: Server,
     runtime: Arc<Runtime>,
 }
 
@@ -41,7 +41,7 @@ impl ServerServiceTestContext {
     }
 }
 
-fn before_each() -> ServerServiceTestContext {
+pub(crate) fn before_each() -> ServerServiceTestContext {
     before_each_with_latch(0)
 }
 
@@ -143,8 +143,9 @@ fn before_each_with_latch(latch_size: usize) -> ServerServiceTestContext {
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
-    use std::mem;
-    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, mpsc};
+    use std::{mem, thread};
 
     use models::enums::bonus::BonusType;
     use models::enums::skill_enums::SkillEnum;
@@ -156,21 +157,26 @@ mod tests {
 
     use crate::server::Server;
     use crate::server::map_instance_loop::MapInstanceLoop;
-    use crate::server::model::events::game_event::{CharacterUseSkill, GameEvent};
+    use crate::server::model::events::game_event::{
+        CharacterChangeMap, CharacterRemoveFromMap, CharacterUseSkill, CharacterWarp, GameEvent,
+    };
     use crate::server::model::events::map_event::MapEvent;
+    use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::server::service::map_instance_service::MapInstanceService;
     use crate::server::service::mob_service::MobService;
+    use crate::server::state::character::Character;
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
     use crate::tests::common::character_helper::create_character;
     use crate::tests::common::map_instance_helper::create_empty_map_instance;
+    use crate::tests::common::mob_helper::create_mob;
     use crate::tests::common::server_helper::create_empty_server_state;
     use crate::tests::common::sync_helper::LATCH_TIMEOUT;
-    use crate::tests::server_service_test::before_each;
+    use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
     use crate::util::tick::get_tick;
     use crate::{assert_sent_packet_in_current_packetver, assert_vec_equals};
 
@@ -718,5 +724,334 @@ mod tests {
                 )]
             )
         );
+    }
+
+    const CHAR_ID: u32 = 150000;
+    const MOB_ID: u32 = 300123;
+    const ATTACK_TICK: u128 = 100_000;
+
+    fn insert_empty_instance(context: &ServerServiceTestContext) -> Arc<MapInstance> {
+        let map_instance = Arc::new(create_empty_map_instance(
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        ));
+        context
+            .server
+            .state_mut()
+            .map_instances_mut()
+            .insert("empty".to_string(), vec![map_instance.clone()]);
+        map_instance
+    }
+
+    /// Not loaded from client side, so the game loop only runs the queued
+    /// events.
+    fn character_on_map(map_name: &str) -> Character {
+        let mut character = create_character();
+        character.map_instance_key = MapInstanceKey::new(map_name.to_string(), 0);
+        character.loaded_from_client_side = false;
+        character.x = 50;
+        character.y = 50;
+        character
+    }
+
+    fn publish_mob(map_instance: &MapInstance, x: u16, y: u16) {
+        let mut mob = create_mob(MOB_ID, "PORING");
+        mob.x = x;
+        mob.y = y;
+        mob.status.set_hp(33);
+        map_instance.state_mut().insert_mob(mob);
+        map_instance.publish_view();
+    }
+
+    fn warp_event(map_name: &str, x: u16, y: u16) -> GameEvent {
+        GameEvent::CharacterWarp(CharacterWarp {
+            char_id: CHAR_ID,
+            map_name: map_name.to_string(),
+            x,
+            y,
+        })
+    }
+
+    #[test]
+    fn off_loop_warp_missing_character_is_ignored() {
+        // Given
+        let context = before_each();
+        insert_empty_instance(&context);
+        context.server.add_to_next_tick(warp_event("empty", 10, 12));
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then
+        assert_eq!(context.server_task_queue.pop(), None);
+    }
+
+    #[test]
+    fn off_loop_warp_unknown_map_is_ignored() {
+        // Given
+        let context = before_each();
+        context.server.state_mut().insert_character(character_on_map("empty"));
+        context.server.add_to_next_tick(warp_event("no_such_map", 10, 12));
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then
+        assert_eq!(context.server_task_queue.pop(), None);
+        assert!(context.server.state().map_instances().is_empty());
+    }
+
+    #[test]
+    fn attack_view_missing_mob_clears_attack() {
+        // Given
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        let mut character = character_on_map("empty");
+        character.set_attack(MOB_ID, true, 0);
+        // When
+        context
+            .server
+            .server_service()
+            .character_attack(context.server.state(), ATTACK_TICK, &mut character);
+        // Then
+        assert!(!character.is_attacking());
+        assert!(map_instance.pop_task().is_none());
+        assert!(context.movement_task_queue.pop().is_none());
+    }
+
+    #[test]
+    fn attack_view_missing_instance_clears_attack() {
+        // Given a target found in state while the attacker's map has no instance
+        const OTHER_CHAR_ID: u32 = CHAR_ID + 1;
+        let context = before_each();
+        let mut other = character_on_map("empty");
+        other.char_id = OTHER_CHAR_ID;
+        context.server.state_mut().insert_character(other);
+        for target_id in [OTHER_CHAR_ID, MOB_ID] {
+            let mut character = character_on_map("nowhere");
+            character.set_attack(target_id, true, 0);
+            // When
+            context
+                .server
+                .server_service()
+                .character_attack(context.server.state(), ATTACK_TICK, &mut character);
+            // Then
+            assert!(!character.is_attacking(), "target {target_id}");
+        }
+        assert!(context.movement_task_queue.pop().is_none());
+    }
+
+    #[test]
+    fn attack_view_out_of_range_moves_toward_mob() {
+        // Given
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        publish_mob(&map_instance, 60, 50);
+        // The state moves on without publishing.
+        map_instance
+            .state_mut()
+            .mobs_mut()
+            .get_mut(&MOB_ID)
+            .unwrap()
+            .update_position(61, 50);
+        let mut character = character_on_map("empty");
+        character.set_attack(MOB_ID, true, 0);
+        // When
+        context
+            .server
+            .server_service()
+            .character_attack(context.server.state(), ATTACK_TICK, &mut character);
+        // Then
+        let tasks = context.movement_task_queue.pop().expect("a movement should be queued");
+        assert_eq!(tasks.len(), 1);
+        let GameEvent::CharacterMove(movement) = &tasks[0] else {
+            panic!("expected CharacterMove, got {:?}", tasks[0]);
+        };
+        assert_eq!(movement.char_id, CHAR_ID);
+        assert_eq!((movement.destination.x, movement.destination.y), (60, 50));
+        assert!(map_instance.pop_task().is_none());
+    }
+
+    #[test]
+    fn attack_view_target_status_edge_cases() {
+        // Given
+        const OTHER_CHAR_ID: u32 = CHAR_ID + 1;
+        let context = before_each();
+        insert_empty_instance(&context);
+        let mut other = character_on_map("empty");
+        other.char_id = OTHER_CHAR_ID;
+        other.status.str = 77;
+        context.server.state_mut().insert_character(other);
+        let character = character_on_map("empty");
+        let target_status = |character: &Character, target_id: Option<u32>| {
+            context
+                .server
+                .server_service()
+                .get_target_status(context.server.state(), character, target_id, ATTACK_TICK)
+        };
+        // Then
+        assert!(target_status(&character, None).is_none());
+        assert!(target_status(&character, Some(MOB_ID)).is_none());
+        assert!(target_status(&character_on_map("nowhere"), Some(MOB_ID)).is_none());
+        assert_eq!(
+            target_status(&character, Some(OTHER_CHAR_ID)).map(|status| status.str()),
+            Some(77)
+        );
+    }
+
+    #[test]
+    fn off_loop_warp_request_only_queues_event() {
+        // Given
+        let context = before_each();
+        // When
+        context.server.server_service().request_warp("prontera", 150, 150, CHAR_ID);
+        // Then
+        assert_eq!(context.server_task_queue.pop(), Some(vec![warp_event("prontera", 150, 150)]));
+        assert_eq!(context.server_task_queue.pop(), None);
+        assert!(!context.server.state().map_instances().contains_key("prontera"));
+    }
+
+    #[test]
+    fn off_loop_warp_loop_arm_queues_leave_before_change_map() {
+        // Given
+        let context = before_each();
+        insert_empty_instance(&context);
+        context.server.state_mut().insert_character(character_on_map("empty"));
+        context.server.add_to_next_tick(warp_event("empty", 10, 12));
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then
+        assert_eq!(
+            context.server_task_queue.pop(),
+            Some(vec![
+                GameEvent::CharacterClearFov(CHAR_ID),
+                GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
+                    char_id: CHAR_ID,
+                    map_name: "empty.gat".to_string(),
+                    instance_id: 0,
+                }),
+            ])
+        );
+        assert_eq!(context.server_task_queue.pop(), Some(vec![]));
+        assert_eq!(
+            context.server_task_queue.pop(),
+            Some(vec![GameEvent::CharacterChangeMap(CharacterChangeMap {
+                char_id: CHAR_ID,
+                new_map_name: "empty".to_string(),
+                new_instance_id: 0,
+                new_position: Some(Position { x: 10, y: 12, dir: 3 }),
+            })])
+        );
+        assert_eq!(context.server_task_queue.pop(), None);
+    }
+
+    #[test]
+    fn attack_view_character_attack_reads_view_once() {
+        // Given
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        publish_mob(&map_instance, 51, 50);
+        let mut character = character_on_map("empty");
+        character.set_attack(MOB_ID, false, 0);
+        let view_reads = map_instance.view_reads();
+        // When
+        context
+            .server
+            .server_service()
+            .character_attack(context.server.state(), ATTACK_TICK, &mut character);
+        // Then
+        assert_eq!(map_instance.view_reads() - view_reads, 1);
+        let tasks = map_instance.pop_task().expect("damage should be queued");
+        assert!(
+            matches!(tasks.as_slice(), [MapEvent::MobDamage(damage)] if damage.target_id == MOB_ID && damage.attacker_id == CHAR_ID),
+            "{tasks:?}"
+        );
+    }
+
+    #[test]
+    fn attack_view_target_status_reads_view_once() {
+        // Given
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        publish_mob(&map_instance, 51, 50);
+        let character = character_on_map("empty");
+        let view_reads = map_instance.view_reads();
+        // When
+        let status = context
+            .server
+            .server_service()
+            .get_target_status(context.server.state(), &character, Some(MOB_ID), ATTACK_TICK);
+        // Then
+        assert_eq!(map_instance.view_reads() - view_reads, 1);
+        assert_eq!(status.map(|status| status.hp()), Some(33));
+    }
+
+    // The warp is queued one tick after its request, so these can now run after
+    // a `CharacterLeaveGame` that was already pending.
+    #[test]
+    fn off_loop_warp_steps_after_character_left_are_ignored() {
+        // Given
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        context.server.add_to_next_tick(GameEvent::CharacterClearFov(CHAR_ID));
+        context
+            .server
+            .add_to_next_tick(GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
+                char_id: CHAR_ID,
+                map_name: "empty.gat".to_string(),
+                instance_id: 0,
+            }));
+        context.server.add_to_next_tick(GameEvent::CharacterChangeMap(CharacterChangeMap {
+            char_id: CHAR_ID,
+            new_map_name: "empty".to_string(),
+            new_instance_id: 0,
+            new_position: Some(Position { x: 10, y: 12, dir: 3 }),
+        }));
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then only the loop's own mob FOV update reached the instance
+        let map_events = map_instance.pop_task().unwrap_or_default();
+        assert!(
+            matches!(map_events.as_slice(), [MapEvent::UpdateMobsFov(characters)] if characters.is_empty()),
+            "{map_events:?}"
+        );
+        assert_eq!(context.server_task_queue.pop(), None);
+    }
+
+    #[test]
+    fn attack_view_stress_mob_removed_concurrently() {
+        // Given a writer standing in for the map instance loop
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        let mut mob = create_mob(MOB_ID, "PORING");
+        mob.x = 51;
+        mob.y = 50;
+        let stop = Arc::new(AtomicBool::new(false));
+        let (started_sender, started) = mpsc::sync_channel(1);
+        let writer = thread::spawn({
+            let map_instance = map_instance.clone();
+            let stop = stop.clone();
+            move || {
+                while !stop.load(Ordering::Relaxed) {
+                    map_instance.state_mut().insert_mob(mob.clone());
+                    map_instance.publish_view();
+                    map_instance.state_mut().remove_mob(MOB_ID);
+                    map_instance.publish_view();
+                    started_sender.try_send(()).ok();
+                }
+            }
+        });
+        started.recv().unwrap();
+        let mut character = character_on_map("empty");
+        // When
+        for attempt in 1..=20_000_u128 {
+            if !character.is_attacking() {
+                character.set_attack(MOB_ID, true, 0);
+            }
+            context
+                .server
+                .server_service()
+                .character_attack(context.server.state(), attempt * ATTACK_TICK, &mut character);
+            map_instance.pop_task();
+        }
+        // Then
+        stop.store(true, Ordering::Relaxed);
+        writer.join().unwrap();
     }
 }

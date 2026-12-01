@@ -167,35 +167,23 @@ pub fn handle_go(server: &Server, session: Arc<Session>, args: Vec<&str>) -> Str
         _ => (),
     }
 
-    server
-        .server_service()
-        .schedule_warp_to_walkable_cell(server.state_mut().as_mut(), &city.name, city.x, city.y, session.char_id());
+    server.server_service().request_warp(&city.name, city.x, city.y, session.char_id());
     format!("Warping at {} {},{}", city.name.clone(), city.x, city.y)
 }
 
 pub fn handle_warp(server: &Server, session: Arc<Session>, args: Vec<&str>) -> String {
     let map_name = args[0].to_string();
-    if GlobalConfigService::instance().maps().contains_key(&map_name) {
-        let mut x = RANDOM_CELL.0;
-        let mut y = RANDOM_CELL.1;
-        if args.len() > 2 {
-            let parse_x_res = args[1].parse::<u16>();
-            let parse_y_res = args[2].parse::<u16>();
-            if let Ok(parse_x_res) = parse_x_res {
-                x = parse_x_res;
-            }
-            if let Ok(parse_y_res) = parse_y_res {
-                y = parse_y_res;
-            }
-        }
-        server
-            .server_service()
-            .schedule_warp_to_walkable_cell(server.state_mut().as_mut(), &map_name, x, y, session.char_id());
-        let char_id = session.char_id();
-        let character = server.state().get_character_unsafe(char_id);
-        return format!("Warp to map {} at {},{}", map_name, character.x(), character.y());
+    if !GlobalConfigService::instance().maps().contains_key(&map_name) {
+        return format!("Map not found: {map_name}");
     }
-    format!("Map not found: {map_name}")
+    let coordinate = |index: usize| args.get(index).and_then(|arg| arg.parse::<u16>().ok());
+    // One coordinate alone would be paired with the `u16::MAX` of `RANDOM_CELL`.
+    let (x, y, destination) = match (coordinate(1), coordinate(2)) {
+        (Some(x), Some(y)) => (x, y, format!("{x},{y}")),
+        _ => (RANDOM_CELL.0, RANDOM_CELL.1, "a random cell".to_string()),
+    };
+    server.server_service().request_warp(&map_name, x, y, session.char_id());
+    format!("Warp to map {map_name} at {destination}")
 }
 
 pub fn handle_item(server: &Server, session: Arc<Session>, args: Vec<&str>) -> String {

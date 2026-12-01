@@ -1,6 +1,7 @@
 use std::net::Shutdown::Both;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::mpsc::Receiver;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use byteorder::{LittleEndian, WriteBytesExt};
 use configuration::configuration::CityConfig;
@@ -19,16 +20,25 @@ use packets::packets::{
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
-use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
+use crate::server::model::events::game_event::{CharacterEnterServer, CharacterRemoveFromMap, GameEvent, NewCharacter};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::Map;
+use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::request::Request;
 use crate::server::model::status::StatusFromDb;
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::state::character::Character;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::get_tick_client;
+
+/// After the `CharacterLeaveGame` a restart just queued, which would otherwise
+/// drop the character selected next.
+pub(crate) const ENTER_SERVER_TICK_INDEX: usize = 3;
+pub(crate) const ENTER_SERVER_ACK_TIMEOUT: Duration = Duration::from_secs(5);
+
+pub(crate) fn wait_enter_server_ack(ack: &Receiver<()>, timeout: Duration) -> bool {
+    ack.recv_timeout(timeout).is_ok()
+}
 
 /// Maps offered as a starting point when creating a character, in display
 /// order. The client defaults to the first entry.
@@ -406,22 +416,32 @@ pub fn handle_select_char(server: &Server, context: Request) {
         last_map = "prontera".to_string();
     }
 
-    let character = Character::new(
-        char_model.name.clone(),
-        char_id,
-        session_id,
-        StatusFromDb::from_char_model(&char_model, &server.configuration.game, skills),
-        last_x,
-        last_y,
-        0,
-        last_map,
-        if char_model.sex == "M" { 1 } else { 0 },
-        hotkeys,
-    );
-    let char_id = character.char_id;
     let mut map_name = [0 as char; 16];
-    character.current_map_name().fill_char_array(map_name.as_mut());
-    server.state_mut().insert_character(character);
+    MapInstanceKey::new(last_map.clone(), 0)
+        .map_name()
+        .fill_char_array(map_name.as_mut());
+    let (enter_server, entered) = CharacterEnterServer::new(NewCharacter {
+        name: char_model.name.clone(),
+        char_id,
+        account_id: session_id,
+        status: StatusFromDb::from_char_model(&char_model, &server.configuration.game, skills),
+        x: last_x,
+        y: last_y,
+        dir: 0,
+        map_name: last_map,
+        sex: if char_model.sex == "M" { 1 } else { 0 },
+        hotkeys,
+    });
+    server.add_to_tick(GameEvent::CharacterEnterServer(enter_server), ENTER_SERVER_TICK_INDEX);
+    // The client enters the map right after our answer, the character must be in
+    // state by then.
+    if !wait_enter_server_ack(&entered, ENTER_SERVER_ACK_TIMEOUT) {
+        error!("Character {char_id} did not enter the server in time, closing its connection");
+        write_lock!(context.socket())
+            .shutdown(Both)
+            .unwrap_or_else(|err| error!("Unable to shutdown incoming socket: {err}"));
+        return;
+    }
     if context.session().char_id.is_none() {
         let session = Arc::new(context.session().recreate_with_character(char_id));
         server.state().add_session(session_id, session);
@@ -513,8 +533,7 @@ pub fn handle_enter_game(server: &Server, context: Request) {
     packet_accept_enter.fill_raw();
 
     server.add_to_next_tick(CharacterJoinGame(char_id));
-    server.server_service.schedule_warp_to_walkable_cell(
-        server.state_mut().as_mut(),
+    server.server_service.request_warp(
         &Map::name_without_ext(character.current_map_name()),
         character.x(),
         character.y(),

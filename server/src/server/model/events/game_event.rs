@@ -1,5 +1,10 @@
+use std::fmt::{Debug, Formatter};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::{Arc, Mutex, PoisonError};
+
 use models::enums::class::JobName;
 use models::enums::look::LookType;
+use models::status::Status;
 use movement::position::Position;
 
 use crate::repository::model::item_model::InventoryItemModel;
@@ -49,6 +54,73 @@ pub enum GameEvent {
     CharacterRestoreAllHpAndSP(u32),
     CharacterRequestCardCompositionList(CharacterEquipItem),
     CharacterSlotCard(CharacterSlotCard),
+    CharacterWarp(CharacterWarp),
+    CharacterEnterServer(CharacterEnterServer),
+}
+
+/// The arguments of `Character::new`. `Character` itself is not `Send`, so the
+/// game loop builds it.
+pub struct NewCharacter {
+    pub name: String,
+    pub char_id: u32,
+    pub account_id: u32,
+    pub status: Status,
+    pub x: u16,
+    pub y: u16,
+    pub dir: u16,
+    pub map_name: String,
+    pub sex: u8,
+    pub hotkeys: Vec<Hotkey>,
+}
+
+#[derive(Clone)]
+pub struct CharacterEnterServer {
+    pub char_id: u32,
+    character: Arc<Mutex<Option<NewCharacter>>>,
+    ack: SyncSender<()>,
+}
+
+impl CharacterEnterServer {
+    pub fn new(new_character: NewCharacter) -> (Self, Receiver<()>) {
+        let (ack, ack_receiver) = sync_channel(1);
+        let event = Self {
+            char_id: new_character.char_id,
+            character: Arc::new(Mutex::new(Some(new_character))),
+            ack,
+        };
+        (event, ack_receiver)
+    }
+
+    /// `None` once a clone of this event has taken it.
+    pub(crate) fn take(&self) -> Option<NewCharacter> {
+        self.character.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+
+    /// Never blocks the game loop, the handler may have stopped waiting.
+    pub(crate) fn acknowledge(&self) {
+        self.ack.try_send(()).ok();
+    }
+}
+
+impl PartialEq for CharacterEnterServer {
+    fn eq(&self, other: &Self) -> bool {
+        self.char_id == other.char_id && Arc::ptr_eq(&self.character, &other.character)
+    }
+}
+
+impl Debug for CharacterEnterServer {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CharacterEnterServer").field("char_id", &self.char_id).finish()
+    }
+}
+
+/// `x`/`y` may be `RANDOM_CELL`.
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterWarp {
+    pub char_id: u32,
+    pub map_name: String,
+    pub x: u16,
+    pub y: u16,
 }
 
 #[derive(Debug, PartialEq, Clone)]

@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 use std::collections::HashMap;
+#[cfg(test)]
+use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
@@ -82,6 +84,8 @@ pub struct MapInstance {
     view: RwLock<Arc<MapInstanceView>>,
     loop_thread: OnceLock<ThreadId>,
     shutdown: AtomicBool,
+    #[cfg(test)]
+    view_reads: AtomicUsize,
 }
 unsafe impl Sync for MapInstance {}
 unsafe impl Send for MapInstance {}
@@ -135,6 +139,8 @@ impl MapInstance {
             state: MyUnsafeCell::new(state),
             loop_thread: OnceLock::new(),
             shutdown: AtomicBool::new(false),
+            #[cfg(test)]
+            view_reads: AtomicUsize::new(0),
         }
     }
 
@@ -281,7 +287,14 @@ impl MapInstance {
     /// Latest published snapshot. The lock is released before returning, so
     /// callers may nest calls.
     pub fn view(&self) -> Arc<MapInstanceView> {
+        #[cfg(test)]
+        self.view_reads.fetch_add(1, Ordering::Relaxed);
         self.view.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn view_reads(&self) -> usize {
+        self.view_reads.load(Ordering::Relaxed)
     }
 
     #[cfg(test)]

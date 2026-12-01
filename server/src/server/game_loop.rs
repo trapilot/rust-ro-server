@@ -17,6 +17,7 @@ use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
+use crate::server::state::character::Character;
 
 const MOVEMENT_TICK_RATE: u128 = 20;
 pub const GAME_TICK_RATE: u128 = 40;
@@ -65,6 +66,9 @@ impl Server {
                             .load_temporary_bonuses_from_db(server_ref.runtime.as_ref(), character);
                     }
                     GameEvent::CharacterChangeMap(event) => {
+                        if !server_state_mut.characters().contains_key(&event.char_id) {
+                            continue;
+                        }
                         let map_instance = server_ref
                             .state()
                             .get_map_instance(&event.new_map_name, event.new_instance_id)
@@ -86,10 +90,9 @@ impl Server {
                         server_state_mut.insert_map_item(account_id, char_map_item);
                     }
                     GameEvent::CharacterRemoveFromMap(character_remove_from_map) => {
-                        let character = server_state_mut
-                            .characters_mut()
-                            .get_mut(&character_remove_from_map.char_id)
-                            .unwrap();
+                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_from_map.char_id) else {
+                            continue;
+                        };
                         character.movements = vec![];
                         if let Some(instance) = server_ref
                             .state()
@@ -99,7 +102,9 @@ impl Server {
                         }
                     }
                     GameEvent::CharacterClearFov(char_id) => {
-                        let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
+                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                            continue;
+                        };
                         character.clear_map_view();
                     }
                     GameEvent::CharacterLoadedFromClientSide(char_id) => {
@@ -358,6 +363,34 @@ impl Server {
                             .inventory_service()
                             .slot_card(server_ref.runtime(), character, character_slot_card);
                     }
+                    GameEvent::CharacterEnterServer(event) => {
+                        let Some(new) = event.take() else {
+                            continue;
+                        };
+                        if server_state_mut.characters().contains_key(&new.char_id) {
+                            warn!("Character {} is still in server state, replacing it", new.char_id);
+                        }
+                        server_state_mut.insert_character(Character::new(
+                            new.name,
+                            new.char_id,
+                            new.account_id,
+                            new.status,
+                            new.x,
+                            new.y,
+                            new.dir,
+                            new.map_name,
+                            new.sex,
+                            new.hotkeys,
+                        ));
+                        event.acknowledge();
+                    }
+                    GameEvent::CharacterWarp(event) => server_ref.server_service.schedule_warp_to_walkable_cell(
+                        server_state_mut.as_mut(),
+                        &event.map_name,
+                        event.x,
+                        event.y,
+                        event.char_id,
+                    ),
                 }
             }
         }
@@ -531,8 +564,7 @@ impl Server {
                         if let Some(map_ref) = map_ref {
                             if map_ref.is_warp_cell(movement.position().x, movement.position().y) {
                                 let warp = map_ref.get_warp_at(movement.position().x, movement.position().y).unwrap();
-                                server_ref.server_service.schedule_warp_to_walkable_cell(
-                                    server_ref.state_mut().as_mut(),
+                                server_ref.server_service.request_warp(
                                     warp.dest_map_name.as_str(),
                                     warp.to_x,
                                     warp.to_y,

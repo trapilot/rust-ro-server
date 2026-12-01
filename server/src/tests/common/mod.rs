@@ -13,6 +13,7 @@ pub mod mocked_repository;
 pub mod server_helper;
 pub mod sync_helper;
 
+use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
@@ -29,6 +30,7 @@ use crate::server::Server;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::events::persistence_event::PersistenceEvent;
+use crate::server::model::map::Map;
 use crate::server::model::map_item::MapItems;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::item_service::ItemService;
@@ -232,18 +234,26 @@ pub fn before_all() {
         // static mut singleton kept as is, refactoring is out of scope for PL-51
         #[allow(static_mut_refs)]
         let config = unsafe { CONFIGS.clone().unwrap() };
-        crate::GlobalConfigService::init(
-            config,
-            items,
-            mobs,
-            job_configs,
-            job_skills_tree,
-            skills_config,
-            Default::default(),
-        );
+        crate::GlobalConfigService::init(config, items, mobs, job_configs, job_skills_tree, skills_config, test_maps());
     });
     // unsafe { GlobalConfigService::instance_mut().set_config(CONFIGS.clone().
     // unwrap()); }
+}
+
+/// Known map names only: no cells, no instance can be built from them. The
+/// integration tests replace them with the real maps.
+fn test_maps() -> HashMap<String, Map> {
+    let prontera = Map::new(
+        100,
+        100,
+        100 * 100,
+        "prontera".to_string(),
+        "prontera.gat".to_string(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+    );
+    HashMap::from([("prontera".to_string(), prontera)])
 }
 
 pub fn mocked_repository() -> Arc<MockedRepository> {
