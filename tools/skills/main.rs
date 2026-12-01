@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::fs::File;
 use std::io::Write;
@@ -115,7 +115,7 @@ pub fn main() {
         _ => {}
     }
     let skills_config: SkillsConfig = result.unwrap();
-    let skill_tree: Vec<JobSkillTree> = configuration::configuration::Config::load_jobs_skill_tree(".").unwrap();
+    let skill_tree: Vec<JobSkillTree> = load_skill_tree_sorted_by_name(".");
     let mut vec: Vec<(u32, SkillConfig)> = skills_config.skills.into_iter().collect::<Vec<(u32, SkillConfig)>>();
     vec.sort_by_key(|&(k, _)| k);
     let skills: Vec<SkillConfig> = vec.into_iter().map(|(_, v)| v).collect();
@@ -911,17 +911,20 @@ fn generate_inflict_status(job_skills_file: &mut File, skill_config: &SkillConfi
             job_skills_file.write_all(b"        vec![]\n").unwrap();
         } else {
             // We need to group per effect, because skills like meteor assault can cause
-            // multiple effect
-            let mut map: HashMap<String, Vec<BonusPerLevel>> = HashMap::new();
+            // multiple effect. Groups keep their order of appearance in skill.json because
+            // each group draws one RNG roll.
+            let mut change_to_inflict_status_effects_grouped: Vec<Vec<BonusPerLevel>> = vec![];
             for bonus in change_to_inflict_status_effects {
-                match bonus.value.0 {
-                    BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) => {
-                        map.entry(format!("{:?}", effect)).or_insert_with(Vec::new).push(bonus.clone());
+                if let BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) = bonus.value.0 {
+                    let group = change_to_inflict_status_effects_grouped.iter_mut().find(|group| {
+                        matches!(group[0].value.0, BonusType::ChanceToInflictStatusOnAttackPercentage(group_effect, _) if group_effect == effect)
+                    });
+                    match group {
+                        Some(group) => group.push(bonus.clone()),
+                        None => change_to_inflict_status_effects_grouped.push(vec![bonus.clone()]),
                     }
-                    _ => {}
                 }
             }
-            let change_to_inflict_status_effects_grouped: Vec<Vec<BonusPerLevel>> = map.into_values().collect::<Vec<Vec<BonusPerLevel>>>();
             job_skills_file
                 .write_all(
                     format!(
@@ -1652,4 +1655,104 @@ fn is_interactive(skill_config: &SkillConfig) -> bool {
     skill_config
         .skill_type()
         .map_or(false, |skill_type| matches!(skill_type, SkillType::Interactive))
+}
+
+// The loader builds the tree from a HashMap; sorting keeps generated files
+// stable between runs.
+fn load_skill_tree_sorted_by_name(root: &str) -> Vec<JobSkillTree> {
+    let mut skill_tree = configuration::configuration::Config::load_jobs_skill_tree(root).unwrap();
+    skill_tree.sort_by(|a, b| a.name().cmp(b.name()));
+    skill_tree
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::fs::File;
+
+    use configuration::configuration::Config;
+    use models::enums::bonus::BonusType;
+
+    use super::{generate_inflict_status, load_skill_tree_sorted_by_name};
+
+    const REPO_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    const ASC_METEORASSAULT: u32 = 406;
+
+    fn inflicted_status_order(generated: &str) -> Vec<String> {
+        let mut order: Vec<String> = vec![];
+        for line in generated.lines() {
+            if let Some(effect) = line.trim().strip_prefix("effects.push(StatusEffect::") {
+                let effect = effect.trim_end_matches(");").to_string();
+                if !order.contains(&effect) {
+                    order.push(effect);
+                }
+            }
+        }
+        order
+    }
+
+    #[test]
+    fn inflict_status_rolls_follow_skill_json_order() {
+        let skills = Config::load_skills_config(REPO_ROOT).unwrap();
+        let meteor_assault = skills.get(&ASC_METEORASSAULT).unwrap();
+        let output = std::env::temp_dir().join(format!("skills-generator-inflict-{}.rs", std::process::id()));
+        // HashMap iteration order changes per instance, so several runs are needed to
+        // catch a regression.
+        for _ in 0..16 {
+            generate_inflict_status(&mut File::create(&output).unwrap(), meteor_assault);
+            let generated = fs::read_to_string(&output).unwrap();
+            assert_eq!(inflicted_status_order(&generated), vec!["Blind", "Stun", "Bleeding"]);
+        }
+        fs::remove_file(&output).unwrap();
+    }
+
+    // Every skill, not only meteor assault: a generator change that reorders groups
+    // for any multi-effect skill silently changes RNG draw order in lib/skills.
+    #[test]
+    fn qa_every_skill_rolls_inflict_status_in_skill_json_order() {
+        let skills = Config::load_skills_config(REPO_ROOT).unwrap();
+        let output = std::env::temp_dir().join(format!("skills-generator-qa-all-{}.rs", std::process::id()));
+        let mut multi_effect_skills = 0;
+        for (id, skill) in skills.iter() {
+            let mut source_order: Vec<String> = vec![];
+            for bonus in skill.bonus_to_target_before_hit().iter() {
+                if let BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) = bonus.value.0 {
+                    let effect = format!("{effect:?}");
+                    if !source_order.contains(&effect) {
+                        source_order.push(effect);
+                    }
+                }
+            }
+            if source_order.len() > 1 {
+                multi_effect_skills += 1;
+            }
+            generate_inflict_status(&mut File::create(&output).unwrap(), skill);
+            let generated = fs::read_to_string(&output).unwrap();
+            assert_eq!(
+                inflicted_status_order(&generated),
+                source_order,
+                "skill {id} ({})",
+                skill.name()
+            );
+            assert_eq!(
+                generated.matches("let chance = _rng.u8(1..=100);").count(),
+                source_order.len(),
+                "skill {id} ({}) must draw one roll per effect",
+                skill.name()
+            );
+        }
+        assert!(multi_effect_skills >= 3, "fixture lost its multi-effect skills");
+        fs::remove_file(&output).unwrap();
+    }
+
+    #[test]
+    fn skill_tree_is_sorted_by_job_name() {
+        let names: Vec<String> = load_skill_tree_sorted_by_name(REPO_ROOT)
+            .iter()
+            .map(|job_tree| job_tree.name().clone())
+            .collect();
+        let mut sorted = names.clone();
+        sorted.sort();
+        assert_eq!(names, sorted);
+    }
 }
