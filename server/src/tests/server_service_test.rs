@@ -1013,4 +1013,45 @@ mod tests {
         );
         assert_eq!(context.server_task_queue.pop(), None);
     }
+
+    #[test]
+    fn attack_view_stress_mob_removed_concurrently() {
+        // Given a writer standing in for the map instance loop
+        let context = before_each();
+        let map_instance = insert_empty_instance(&context);
+        let mut mob = create_mob(MOB_ID, "PORING");
+        mob.x = 51;
+        mob.y = 50;
+        let stop = Arc::new(AtomicBool::new(false));
+        let (started_sender, started) = mpsc::channel();
+        let writer = thread::spawn({
+            let map_instance = map_instance.clone();
+            let stop = stop.clone();
+            move || {
+                while !stop.load(Ordering::Relaxed) {
+                    map_instance.state_mut().insert_mob(mob.clone());
+                    map_instance.publish_view();
+                    map_instance.state_mut().remove_mob(MOB_ID);
+                    map_instance.publish_view();
+                    started_sender.send(()).ok();
+                }
+            }
+        });
+        started.recv().unwrap();
+        let mut character = character_on_map("empty");
+        // When
+        for attempt in 1..=20_000_u128 {
+            if !character.is_attacking() {
+                character.set_attack(MOB_ID, true, 0);
+            }
+            context
+                .server
+                .server_service()
+                .character_attack(context.server.state(), attempt * ATTACK_TICK, &mut character);
+            map_instance.pop_task();
+        }
+        // Then
+        stop.store(true, Ordering::Relaxed);
+        writer.join().unwrap();
+    }
 }
