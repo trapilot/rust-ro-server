@@ -124,6 +124,9 @@ mod enter_server {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::thread::{self, JoinHandle};
 
+    use rand::rngs::StdRng;
+    use rand::{Rng, SeedableRng};
+
     use crate::server::Server;
     use crate::server::model::events::game_event::{CharacterEnterServer, GameEvent, LoopBarrier, NewCharacter};
     use crate::server::model::tasks_queue::TasksQueue;
@@ -440,6 +443,62 @@ mod enter_server {
         assert!(
             context.server.state().get_character(CHAR_ID).is_none(),
             "a character whose selection timed out was inserted"
+        );
+    }
+
+    #[test]
+    fn select_char_stress_result_matches_state() {
+        let context = saving_server();
+        let mut rng = StdRng::seed_from_u64(55);
+        let (mut entered_count, mut timed_out_after_load_count) = (0, 0);
+        for iteration in 0..200 {
+            // Given
+            let timeout = Duration::from_millis(rng.gen_range(0..=30));
+            let stall = Duration::from_millis(rng.gen_range(0..=30));
+            let loaded = Arc::new(AtomicBool::new(false));
+            // When
+            let selection = {
+                let (server, loaded) = (context.server.clone(), loaded.clone());
+                thread::spawn(move || {
+                    enter_server_after_pending_leave(&server, timeout, || {
+                        loaded.store(true, Ordering::SeqCst);
+                        selected_character(42)
+                    })
+                })
+            };
+            // The loop stalls once before the first tick following the load, so
+            // that some enters time out with their event still queued.
+            let deadline = Instant::now() + Duration::from_secs(10);
+            let mut stalled = false;
+            while !selection.is_finished() {
+                assert!(Instant::now() < deadline, "iteration {iteration}: the selection never returned");
+                if !stalled && loaded.load(Ordering::SeqCst) {
+                    thread::sleep(stall);
+                    stalled = true;
+                }
+                Server::game_loop_iteration(&context.server, 0);
+                thread::sleep(Duration::from_millis(1));
+            }
+            let entered = selection.join().unwrap();
+            for _ in 0..2 {
+                Server::game_loop_iteration(&context.server, 0);
+            }
+            // Then
+            assert_eq!(
+                entered,
+                context.server.state().get_character(CHAR_ID).is_some(),
+                "iteration {iteration}: result does not match state, timeout {timeout:?}, stall {stall:?}"
+            );
+            if entered {
+                entered_count += 1;
+            } else if loaded.load(Ordering::SeqCst) {
+                timed_out_after_load_count += 1;
+            }
+            context.server.state_mut().characters_mut().remove(&CHAR_ID);
+        }
+        assert!(
+            entered_count > 0 && timed_out_after_load_count > 0,
+            "both outcomes must be exercised: entered {entered_count}, timed out {timed_out_after_load_count}"
         );
     }
 }
