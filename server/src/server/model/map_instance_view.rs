@@ -22,6 +22,7 @@ impl MapInstanceView {
     pub fn from_state(state: &MapInstanceState) -> Self {
         Self {
             map_items: state.map_items().clone(),
+            dropped_items: state.dropped_items().clone(),
             mob_movement_paused: state.mob_movement_paused(),
             ..Default::default()
         }

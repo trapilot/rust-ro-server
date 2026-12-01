@@ -280,6 +280,12 @@ impl MapInstance {
         self.view.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
+    /// Only the loop thread may call this once it runs.
+    pub(crate) fn publish_view(&self) {
+        let view = Arc::new(MapInstanceView::from_state(&self.state()));
+        *self.view.write().unwrap_or_else(PoisonError::into_inner) = view;
+    }
+
     pub fn state(&self) -> MyRef<'_, MapInstanceState> {
         self.state.borrow()
     }

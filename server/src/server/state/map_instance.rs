@@ -121,7 +121,7 @@ impl MapInstanceState {
         self.dropped_items().get(&dropped_item_id)
     }
 
-    fn dropped_items(&self) -> &hashbrown::HashMap<u32, DroppedItem, NoopHasherU32> {
+    pub(crate) fn dropped_items(&self) -> &hashbrown::HashMap<u32, DroppedItem, NoopHasherU32> {
         &self.dropped_items
     }
 

@@ -109,6 +109,7 @@ impl MapInstanceLoop {
                             }
                         }
                     }
+                    map_instance.publish_view();
                     let time_spent = now.elapsed();
                     // Sub-millisecond precision: a short iteration would make the pop gate above
                     // skip a turn.
