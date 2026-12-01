@@ -343,13 +343,7 @@ impl NativeMethodHandler for PlayerScriptHandler {
             } else {
                 execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID)
             };
-            self.server.server_service.schedule_warp_to_walkable_cell(
-                self.server.state_mut().as_mut(),
-                map_name,
-                x as u16,
-                y as u16,
-                char_id,
-            );
+            self.server.server_service.request_warp(map_name, x as u16, y as u16, char_id);
         } else if native.name.eq("sprintf") {
             let template = params[0].string_value().unwrap();
             let mut sprintf_args: Vec<&dyn Printf> = vec![];

@@ -70,8 +70,7 @@ impl ScriptSkillService {
             SkillEnum::AlPneuma => {}
             SkillEnum::AlTeleport => {
                 if level == 1 {
-                    server.server_service.schedule_warp_to_walkable_cell(
-                        server.state_mut().as_mut(),
+                    server.server_service.request_warp(
                         Map::name_without_ext(character_ref.current_map_name().as_str()).as_str(),
                         RANDOM_CELL.0,
                         RANDOM_CELL.1,

@@ -190,23 +190,42 @@ impl ServerService {
         }));
     }
 
-    pub fn schedule_warp_to_walkable_cell(&self, server_state: &mut ServerState, destination_map: &str, x: u16, y: u16, char_id: u32) {
-        self.server_task_queue.add_to_first_index(GameEvent::CharacterClearFov(char_id));
-        let character_ref = server_state.get_character_unsafe(char_id);
-        self.server_task_queue.add_to_index(
-            GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
-                char_id,
-                map_name: character_ref.current_map_name().clone(),
-                instance_id: character_ref.current_map_instance(),
-            }),
-            0,
-        );
+    /// Game loop thread only (or before the server runs), other threads use
+    /// `request_warp`.
+    pub(crate) fn schedule_warp_to_walkable_cell(
+        &self,
+        server_state: &mut ServerState,
+        destination_map: &str,
+        x: u16,
+        y: u16,
+        char_id: u32,
+    ) {
+        let Some(character) = server_state.get_character(char_id) else {
+            warn!("Can't warp character {char_id}, it is not in server state");
+            return;
+        };
+        let leave_current_map = CharacterRemoveFromMap {
+            char_id,
+            map_name: character.current_map_name().clone(),
+            instance_id: character.current_map_instance(),
+        };
 
         let map_name: String = Map::name_without_ext(destination_map);
+        let map_instance = match server_state.get_map_instance(&map_name, 0) {
+            Some(map_instance) => map_instance,
+            None => {
+                let Some(map) = self.configuration_service.maps().get(&map_name) else {
+                    warn!("Can't warp character {char_id}, map {map_name} does not exist");
+                    return;
+                };
+                self.create_map_instance(server_state, map, 0)
+            }
+        };
+
+        self.server_task_queue.add_to_first_index(GameEvent::CharacterClearFov(char_id));
+        self.server_task_queue
+            .add_to_index(GameEvent::CharacterRemoveFromMap(leave_current_map), 0);
         debug!("Char enter on map {}", map_name);
-        let map_instance = server_state
-            .get_map_instance(&map_name, 0)
-            .unwrap_or_else(|| self.create_map_instance(server_state, self.configuration_service.get_map(map_name.as_str()), 0));
         let (x, y) = if x == RANDOM_CELL.0 && y == RANDOM_CELL.1 {
             let walkable_cell = Map::find_random_walkable_cell(map_instance.cells(), map_instance.x_size());
             (walkable_cell.0, walkable_cell.1)
