@@ -115,7 +115,7 @@ pub fn main() {
         _ => {}
     }
     let skills_config: SkillsConfig = result.unwrap();
-    let skill_tree: Vec<JobSkillTree> = configuration::configuration::Config::load_jobs_skill_tree(".").unwrap();
+    let skill_tree: Vec<JobSkillTree> = load_skill_tree_sorted_by_name(".");
     let mut vec: Vec<(u32, SkillConfig)> = skills_config.skills.into_iter().collect::<Vec<(u32, SkillConfig)>>();
     vec.sort_by_key(|&(k, _)| k);
     let skills: Vec<SkillConfig> = vec.into_iter().map(|(_, v)| v).collect();
@@ -1652,4 +1652,60 @@ fn is_interactive(skill_config: &SkillConfig) -> bool {
     skill_config
         .skill_type()
         .map_or(false, |skill_type| matches!(skill_type, SkillType::Interactive))
+}
+
+fn load_skill_tree_sorted_by_name(root: &str) -> Vec<JobSkillTree> {
+    configuration::configuration::Config::load_jobs_skill_tree(root).unwrap()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::fs::File;
+
+    use configuration::configuration::Config;
+
+    use super::{generate_inflict_status, load_skill_tree_sorted_by_name};
+
+    const REPO_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    const ASC_METEORASSAULT: u32 = 406;
+
+    fn inflicted_status_order(generated: &str) -> Vec<String> {
+        let mut order: Vec<String> = vec![];
+        for line in generated.lines() {
+            if let Some(effect) = line.trim().strip_prefix("effects.push(StatusEffect::") {
+                let effect = effect.trim_end_matches(");").to_string();
+                if !order.contains(&effect) {
+                    order.push(effect);
+                }
+            }
+        }
+        order
+    }
+
+    #[test]
+    fn inflict_status_rolls_follow_skill_json_order() {
+        let skills = Config::load_skills_config(REPO_ROOT).unwrap();
+        let meteor_assault = skills.get(&ASC_METEORASSAULT).unwrap();
+        let output = std::env::temp_dir().join(format!("skills-generator-inflict-{}.rs", std::process::id()));
+        // HashMap iteration order changes per instance, so several runs are needed to
+        // catch a regression.
+        for _ in 0..16 {
+            generate_inflict_status(&mut File::create(&output).unwrap(), meteor_assault);
+            let generated = fs::read_to_string(&output).unwrap();
+            assert_eq!(inflicted_status_order(&generated), vec!["Blind", "Stun", "Bleeding"]);
+        }
+        fs::remove_file(&output).unwrap();
+    }
+
+    #[test]
+    fn skill_tree_is_sorted_by_job_name() {
+        let names: Vec<String> = load_skill_tree_sorted_by_name(REPO_ROOT)
+            .iter()
+            .map(|job_tree| job_tree.name().clone())
+            .collect();
+        let mut sorted = names.clone();
+        sorted.sort();
+        assert_eq!(names, sorted);
+    }
 }
