@@ -7,7 +7,6 @@ group_imports = "StdExternalCrate"
 hex_literal_case = "Upper"
 imports_granularity = "Module"
 max_width = 140
-overflow_delimited_expr = true
 reorder_impl_items = true
 style_edition = "2024"
 use_field_init_shorthand = true
