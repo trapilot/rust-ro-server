@@ -324,6 +324,7 @@ mod tests {
         context
             .map_instance_service
             .remove_dropped_item_from_map(&mut map_instance_state, clover.map_item_id);
+        context.map_instance_service.notify_item_removed(clover.map_item_id);
         // Then
         context
             .test_context

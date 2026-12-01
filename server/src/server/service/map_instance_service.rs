@@ -501,6 +501,8 @@ impl MapInstanceService {
             .add_to_first_index(GameEvent::MapNotifyItemRemoved(dropped_item_id));
     }
 
+    pub fn notify_item_removed(&self, _dropped_item_id: u32) {}
+
     fn add_to_delayed_tick(map_instance_tasks_queue: &TasksQueue<MapEvent>, event: MapEvent, delay: u128) {
         map_instance_tasks_queue.add_to_index(event, delayed_tick(delay, MAP_LOOP_TICK_RATE));
     }

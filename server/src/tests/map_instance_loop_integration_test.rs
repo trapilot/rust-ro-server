@@ -101,18 +101,20 @@ mod loop_thread_tests {
     use std::process::Command;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::Receiver;
     use std::time::{Duration, Instant};
     use std::{env, fs, thread};
 
     use models::enums::EnumWithMaskValueU16;
     use models::enums::cell::CellType;
+    use models::item::DroppedItem;
     use movement::position::Position;
     use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 
     use crate::server::map_instance_loop::MapInstanceLoop;
     use crate::repository::model::item_model::InventoryItemModel;
     use crate::server::model::events::client_notification::Notification;
-    use crate::server::model::events::game_event::CharacterRemoveItem;
+    use crate::server::model::events::game_event::{CharacterRemoveItem, GameEvent};
     use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
     use crate::server::model::map::Map;
     use crate::server::model::map_instance::MapInstance;
@@ -572,5 +574,103 @@ mod loop_thread_tests {
         }
         // The loop thread survived the load.
         running.toggle_pause_and_wait();
+    }
+
+    struct RemovalSetup {
+        map_instance: Arc<MapInstance>,
+        service: MapInstanceService,
+        server_task_queue: Arc<TasksQueue<GameEvent>>,
+        notifications: Receiver<Notification>,
+        dropped_item_id: u32,
+    }
+
+    /// A published dropped item, on an instance whose loop is not running so
+    /// events can be handled from the test thread.
+    fn instance_with_published_item(name: &str) -> RemovalSetup {
+        let map_instance = empty_map_instance(name);
+        let dropped_item_id = 86001;
+        map_instance.state_mut().insert_dropped_item(DroppedItem {
+            map_item_id: dropped_item_id,
+            item_id: 501,
+            location: Position { x: 50, y: 50, dir: 0 },
+            sub_location: Position { x: 3, y: 3, dir: 0 },
+            owner_id: None,
+            dropped_at: 0,
+            amount: 1,
+            is_identified: true,
+        });
+        map_instance.publish_view();
+        let (sender, notifications) = create_mpsc::<Notification>();
+        let server_task_queue = Arc::new(TasksQueue::new());
+        let service = MapInstanceService::new(
+            sender.clone(),
+            GlobalConfigService::instance(),
+            MobService::new(sender, GlobalConfigService::instance()),
+            server_task_queue.clone(),
+        );
+        RemovalSetup {
+            map_instance,
+            service,
+            server_task_queue,
+            notifications,
+            dropped_item_id,
+        }
+    }
+
+    // PL-52 S6
+    #[test]
+    fn removing_a_dropped_item_updates_the_view_and_notifies_the_game_loop() {
+        // Given
+        let setup = instance_with_published_item("r6_s6");
+        assert!(setup.map_instance.view().get_dropped_item(setup.dropped_item_id).is_some());
+        assert!(setup.server_task_queue.is_empty());
+        let notifications = setup.notifications;
+        thread::spawn(move || notifications.iter().for_each(drop));
+        // When
+        MapInstanceLoop::handle_event(
+            &setup.map_instance,
+            &setup.service,
+            MapEvent::RemoveDroppedItemFromMap(setup.dropped_item_id),
+            0,
+        );
+        // Then
+        assert!(setup.map_instance.view().get_dropped_item(setup.dropped_item_id).is_none());
+        assert!(setup.map_instance.view().get_map_item(setup.dropped_item_id).is_none());
+        assert_eq!(
+            setup.server_task_queue.pop(),
+            Some(vec![GameEvent::MapNotifyItemRemoved(setup.dropped_item_id)])
+        );
+        assert!(setup.server_task_queue.pop().is_none());
+    }
+
+    // PL-52 S6, ordering: the game loop unlocks the item when notified, so the view
+    // has to be up to date by then.
+    #[test]
+    fn game_loop_is_not_notified_before_the_view_is_published() {
+        // Given
+        let setup = instance_with_published_item("o6_s6");
+        thread::scope(|scope| {
+            // A reader holding the view lock keeps the publication pending.
+            let reader = setup.map_instance.view_lock().read().unwrap();
+            // When
+            scope.spawn(|| {
+                MapInstanceLoop::handle_event(
+                    &setup.map_instance,
+                    &setup.service,
+                    MapEvent::RemoveDroppedItemFromMap(setup.dropped_item_id),
+                    0,
+                )
+            });
+            // The disappear packet is sent right before the publication.
+            setup.notifications.recv_timeout(TIMEOUT).expect("item disappear packet");
+            thread::sleep(Duration::from_millis(200));
+            // Then
+            assert!(setup.server_task_queue.is_empty(), "notified while the view is still stale");
+            drop(reader);
+        });
+        assert_eq!(
+            setup.server_task_queue.pop(),
+            Some(vec![GameEvent::MapNotifyItemRemoved(setup.dropped_item_id)])
+        );
     }
 }

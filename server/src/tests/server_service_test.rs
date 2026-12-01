@@ -155,11 +155,14 @@ mod tests {
     use packets::packets::{PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer};
 
     use crate::server::Server;
-    use crate::server::model::events::game_event::CharacterUseSkill;
+    use crate::server::map_instance_loop::MapInstanceLoop;
+    use crate::server::model::events::game_event::{CharacterUseSkill, GameEvent};
     use crate::server::model::events::map_event::MapEvent;
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::map_instance_service::MapInstanceService;
+    use crate::server::service::mob_service::MobService;
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
@@ -555,6 +558,60 @@ mod tests {
         assert!(character_state.get_item_from_inventory(0).is_none());
         assert!(!server_state.contains_locked_map_item(item.map_item_id));
         assert!(task_queue.is_empty());
+    }
+
+    // PL-52 S7
+    #[test]
+    fn character_pickup_item_should_not_duplicate_an_item_already_removed_from_the_map() {
+        // Given
+        let context = before_each();
+        let mut server_state = create_empty_server_state();
+        let mut first_character = create_character();
+        let mut second_character = create_character();
+        second_character.char_id += 1;
+        let map_task_queue = Arc::new(TasksQueue::new());
+        let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), map_task_queue.clone());
+        let item = dropped_red_potions(1000);
+        first_character.map_view.insert(item.to_map_item());
+        second_character.map_view.insert(item.to_map_item());
+        map_instance.state_mut().insert_dropped_item(item);
+        map_instance.publish_view();
+        context.server.server_service().character_pickup_item(
+            &mut server_state,
+            &mut first_character,
+            item.map_item_id,
+            &map_instance,
+            context.runtime(),
+        );
+        assert!(first_character.get_item_from_inventory(0).is_some());
+        let server_task_queue = Arc::new(TasksQueue::new());
+        let map_instance_service = MapInstanceService::new(
+            context.client_notification_sender.clone(),
+            GlobalConfigService::instance(),
+            MobService::new(context.client_notification_sender.clone(), GlobalConfigService::instance()),
+            server_task_queue.clone(),
+        );
+        // The map loop removes the item, then the game loop handles its notification.
+        for event in map_task_queue.pop().unwrap() {
+            MapInstanceLoop::handle_event(&map_instance, &map_instance_service, event, 0);
+        }
+        assert_eq!(
+            server_task_queue.pop(),
+            Some(vec![GameEvent::MapNotifyItemRemoved(item.map_item_id)])
+        );
+        server_state.remove_locked_map_item(item.map_item_id);
+        // When
+        context.server.server_service().character_pickup_item(
+            &mut server_state,
+            &mut second_character,
+            item.map_item_id,
+            &map_instance,
+            context.runtime(),
+        );
+        // Then
+        assert!(second_character.get_item_from_inventory(0).is_none());
+        assert!(!server_state.contains_locked_map_item(item.map_item_id));
+        assert!(map_task_queue.is_empty());
     }
 
     #[test]

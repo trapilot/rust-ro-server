@@ -280,6 +280,11 @@ impl MapInstance {
         self.view.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
+    #[cfg(test)]
+    pub(crate) fn view_lock(&self) -> &RwLock<Arc<MapInstanceView>> {
+        &self.view
+    }
+
     /// Only the loop thread may call this once it runs.
     pub(crate) fn publish_view(&self) {
         let view = Arc::new(MapInstanceView::from_state(&self.state()));
