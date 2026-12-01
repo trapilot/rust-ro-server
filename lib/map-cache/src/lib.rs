@@ -216,7 +216,9 @@ fn read_rathena_file(path: &Path) -> Result<Vec<u8>, MapCacheError> {
     Ok(raw)
 }
 
-fn rathena_records(raw: &[u8], path: &Path) -> Result<Vec<(String, u16, u16, Range<usize>)>, MapCacheError> {
+type RathenaRecord = (String, u16, u16, Range<usize>);
+
+fn rathena_records(raw: &[u8], path: &Path) -> Result<Vec<RathenaRecord>, MapCacheError> {
     let count = u16::from_le_bytes([raw[4], raw[5]]) as usize;
     let mut records = Vec::with_capacity(count);
     let mut offset = RATHENA_HEADER_LEN;

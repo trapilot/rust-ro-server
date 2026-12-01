@@ -27,7 +27,6 @@ pub(crate) fn is_all_value(variant: &Variant, ident: &str) -> bool {
 
 pub(crate) fn get_enum_string_value(variant: &Variant, ident: &str, force_lowercase: bool) -> Vec<TokenStream2> {
     let variant_name = variant.ident.clone();
-    let string_value;
     let aliases = get_string_value(variant, ident)
         .iter()
         .filter(|maybe_value| maybe_value.is_some())
@@ -41,13 +40,12 @@ pub(crate) fn get_enum_string_value(variant: &Variant, ident: &str, force_lowerc
         .collect::<Vec<TokenStream2>>();
     if !aliases.is_empty() {
         return aliases;
-    } else {
-        if force_lowercase {
-            let string_value = format!("{variant_name}").to_lowercase();
-            return vec![quote! { #string_value }];
-        }
-        string_value = format!("{variant_name}");
     }
+    if force_lowercase {
+        let string_value = format!("{variant_name}").to_lowercase();
+        return vec![quote! { #string_value }];
+    }
+    let string_value = format!("{variant_name}");
     vec![quote! { #string_value }]
 }
 
@@ -81,11 +79,10 @@ pub(crate) fn field_type(field: &Field) -> Option<String> {
 pub(crate) fn is_numeric(field: &Field) -> bool {
     match &field.ty {
         Type::Path(_) => {
-            let is_numeric = match field_type(field).unwrap().as_str() {
-                "u8" | "i8" | "u16" | "i16" | "i32" | "u32" | "i64" | "u64" | "i128" | "u128" => true,
-                _ => false,
-            };
-            is_numeric
+            matches!(
+                field_type(field).unwrap().as_str(),
+                "u8" | "i8" | "u16" | "i16" | "i32" | "u32" | "i64" | "u64" | "i128" | "u128"
+            )
         }
         _ => false,
     }
