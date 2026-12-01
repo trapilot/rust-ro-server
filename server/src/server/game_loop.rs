@@ -65,6 +65,9 @@ impl Server {
                             .load_temporary_bonuses_from_db(server_ref.runtime.as_ref(), character);
                     }
                     GameEvent::CharacterChangeMap(event) => {
+                        if !server_state_mut.characters().contains_key(&event.char_id) {
+                            continue;
+                        }
                         let map_instance = server_ref
                             .state()
                             .get_map_instance(&event.new_map_name, event.new_instance_id)
@@ -86,10 +89,9 @@ impl Server {
                         server_state_mut.insert_map_item(account_id, char_map_item);
                     }
                     GameEvent::CharacterRemoveFromMap(character_remove_from_map) => {
-                        let character = server_state_mut
-                            .characters_mut()
-                            .get_mut(&character_remove_from_map.char_id)
-                            .unwrap();
+                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_from_map.char_id) else {
+                            continue;
+                        };
                         character.movements = vec![];
                         if let Some(instance) = server_ref
                             .state()
@@ -99,7 +101,9 @@ impl Server {
                         }
                     }
                     GameEvent::CharacterClearFov(char_id) => {
-                        let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
+                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                            continue;
+                        };
                         character.clear_map_view();
                     }
                     GameEvent::CharacterLoadedFromClientSide(char_id) => {
