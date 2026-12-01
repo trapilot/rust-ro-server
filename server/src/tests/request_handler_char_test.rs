@@ -114,3 +114,98 @@ fn starting_map_honours_a_valid_selected_index() {
     assert_eq!(pick_starting_map(&maps, Some(1)), ("new_1-1".to_string(), 53, 111));
     assert_eq!(pick_starting_map(&maps, Some(2)), ("prontera".to_string(), 156, 191));
 }
+
+#[cfg(not(feature = "integration_tests"))]
+mod enter_server {
+    use std::sync::mpsc::{TryRecvError, sync_channel};
+    use std::time::{Duration, Instant};
+
+    use crate::server::Server;
+    use crate::server::model::events::game_event::{CharacterEnterServer, GameEvent, NewCharacter};
+    use crate::server::request_handler::char::wait_enter_server_ack;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::server_service_test::before_each;
+
+    const CHAR_ID: u32 = 150000;
+
+    fn selected_character(x: u16) -> NewCharacter {
+        let mut status = create_character().status;
+        status.str = 7;
+        NewCharacter {
+            name: "Selected".to_string(),
+            char_id: CHAR_ID,
+            account_id: 2000000,
+            status,
+            x,
+            y: 43,
+            dir: 4,
+            map_name: "geffen".to_string(),
+            sex: 1,
+            hotkeys: vec![],
+        }
+    }
+
+    #[test]
+    fn enter_server_clone_is_ignored() {
+        // Given
+        let context = before_each();
+        let (event, ack) = CharacterEnterServer::new(selected_character(42));
+        context.server.add_to_next_tick(GameEvent::CharacterEnterServer(event.clone()));
+        Server::game_loop_iteration(&context.server, 0);
+        assert_eq!(ack.try_recv(), Ok(()));
+        context.server.state_mut().characters_mut().get_mut(&CHAR_ID).unwrap().x = 99;
+        context.server.add_to_next_tick(GameEvent::CharacterEnterServer(event));
+        // When
+        Server::game_loop_iteration(&context.server, 40);
+        // Then
+        assert_eq!(context.server.state().characters().len(), 1);
+        assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(99));
+        assert!(ack.try_recv().is_err(), "the clone must not ack again");
+    }
+
+    #[test]
+    fn enter_server_replaces_stale_character() {
+        // Given
+        let context = before_each();
+        let mut stale = create_character();
+        stale.loaded_from_client_side = false;
+        stale.x = 1;
+        context.server.state_mut().insert_character(stale);
+        let (event, ack) = CharacterEnterServer::new(selected_character(42));
+        context.server.add_to_next_tick(GameEvent::CharacterEnterServer(event));
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then
+        assert_eq!(context.server.state().characters().len(), 1);
+        assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(42));
+        assert_eq!(ack.try_recv(), Ok(()));
+    }
+
+    #[test]
+    fn enter_server_ack_timeout_and_success() {
+        let (sender, receiver) = sync_channel::<()>(1);
+        assert!(!wait_enter_server_ack(&receiver, Duration::from_millis(20)));
+
+        sender.send(()).unwrap();
+        assert!(wait_enter_server_ack(&receiver, Duration::from_secs(60)));
+
+        drop(sender);
+        let started = Instant::now();
+        assert!(!wait_enter_server_ack(&receiver, Duration::from_secs(60)));
+        assert!(started.elapsed() < Duration::from_secs(60), "a dropped sender must not wait");
+        assert_eq!(receiver.try_recv(), Err(TryRecvError::Disconnected));
+    }
+
+    #[test]
+    fn enter_server_ack_without_receiver_does_not_panic() {
+        // Given
+        let context = before_each();
+        let (event, ack) = CharacterEnterServer::new(selected_character(42));
+        drop(ack);
+        context.server.add_to_next_tick(GameEvent::CharacterEnterServer(event));
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then
+        assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(42));
+    }
+}

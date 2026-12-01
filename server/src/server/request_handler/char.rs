@@ -1,6 +1,7 @@
 use std::net::Shutdown::Both;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::mpsc::Receiver;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use byteorder::{LittleEndian, WriteBytesExt};
 use configuration::configuration::CityConfig;
@@ -29,6 +30,13 @@ use crate::server::state::character::Character;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::get_tick_client;
+
+pub(crate) const ENTER_SERVER_TICK_INDEX: usize = 0;
+pub(crate) const ENTER_SERVER_ACK_TIMEOUT: Duration = Duration::from_secs(5);
+
+pub(crate) fn wait_enter_server_ack(_ack: &Receiver<()>, _timeout: Duration) -> bool {
+    todo!("wait_enter_server_ack")
+}
 
 /// Maps offered as a starting point when creating a character, in display
 /// order. The client defaults to the first entry.
