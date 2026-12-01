@@ -579,7 +579,8 @@ impl ServerService {
         }
         // Limit pickable item on items present in player fov
         if character.is_map_item_in_fov(map_item_id) {
-            if let Some(dropped_item) = map_instance.state().get_dropped_item(map_item_id) {
+            let published_item = map_instance.view().get_dropped_item(map_item_id).copied();
+            if let Some(dropped_item) = published_item {
                 if let Some(owner) = dropped_item.owner_id {
                     if owner != character.char_id
                         && (get_tick() - dropped_item.dropped_at)
