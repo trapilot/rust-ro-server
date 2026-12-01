@@ -17,8 +17,8 @@ pub static DIR_SOUTH: u8 = 4;
 pub static DIR_EAST: u8 = 8;
 
 // Upper bound on expanded cells. Large enough to walk around long walls and
-// building blocks, small enough to keep an unreachable destination cheap for the
-// game loop.
+// building blocks, small enough to keep an unreachable destination cheap for
+// the game loop.
 const MAX_EXPANDED_NODES: usize = 4096;
 
 #[derive(Copy, Clone, Debug)]
@@ -51,10 +51,10 @@ impl PathNode {
     }
 }
 
-// Octile distance on the same cost scale as the move costs (10 straight, 14 diagonal).
-// A Manhattan heuristic is not admissible for 8-way movement and makes A* prefer
-// orthogonal steps, which turns every path into a square staircase instead of a
-// diagonal one.
+// Octile distance on the same cost scale as the move costs (10 straight, 14
+// diagonal). A Manhattan heuristic is not admissible for 8-way movement and
+// makes A* prefer orthogonal steps, which turns every path into a square
+// staircase instead of a diagonal one.
 #[inline]
 fn client_side_heuristic(x0: u16, y0: u16, x1: u16, y1: u16) -> u32 {
     let dx = (x1 as i32 - x0 as i32).unsigned_abs();
@@ -85,7 +85,9 @@ fn is_cell_walkable(cells: &[u16], x: u16, y: u16, x_size: u16) -> bool {
         return false;
     }
     let index = get_cell_index_of(x, y, x_size);
-    cells.get(index).is_some_and(|cell| (cell & 0b0000_0000_0000_0001) == 0b0000_0000_0000_0001)
+    cells
+        .get(index)
+        .is_some_and(|cell| (cell & 0b0000_0000_0000_0001) == 0b0000_0000_0000_0001)
 }
 
 struct SearchNode {
@@ -99,9 +101,9 @@ struct SearchNode {
 
 /**
  * Client use a A* algorithm for path finding.
- * Returns the steps from the cell after the source up to the destination, or an
- * empty path when the destination is unwalkable, unreachable, or farther than the
- * search budget allows.
+ * Returns the steps from the cell after the source up to the destination,
+ * or an empty path when the destination is unwalkable, unreachable, or
+ * farther than the search budget allows.
  */
 pub fn path_search_client_side_algorithm(
     x_size: u16,
@@ -279,9 +281,19 @@ mod tests {
         for node in path {
             let dx = (node.x as i32 - previous.0 as i32).abs();
             let dy = (node.y as i32 - previous.1 as i32).abs();
-            assert!(dx <= 1 && dy <= 1 && dx + dy > 0, "non adjacent step {previous:?} -> {},{}", node.x, node.y);
+            assert!(
+                dx <= 1 && dy <= 1 && dx + dy > 0,
+                "non adjacent step {previous:?} -> {},{}",
+                node.x,
+                node.y
+            );
             assert_eq!(node.is_diagonal, dx == 1 && dy == 1);
-            assert!(is_cell_walkable(cells, node.x, node.y, x_size), "step on blocked cell {},{}", node.x, node.y);
+            assert!(
+                is_cell_walkable(cells, node.x, node.y, x_size),
+                "step on blocked cell {},{}",
+                node.x,
+                node.y
+            );
             previous = (node.x, node.y);
         }
     }
@@ -316,7 +328,8 @@ mod tests {
 
     #[test]
     fn backs_out_of_dead_end() {
-        // U shaped pocket opening west, source inside, destination behind its east wall.
+        // U shaped pocket opening west, source inside, destination behind its east
+        // wall.
         let (x_size, y_size) = (60, 60);
         let mut cells = open_map(x_size, y_size);
         for x in 20..=40 {
@@ -328,7 +341,10 @@ mod tests {
         }
         let path = path_search_client_side_algorithm(x_size, y_size, &cells, 35, 30, 45, 30);
         assert!(!path.is_empty());
-        assert!(path.iter().any(|node| node.x < 20), "path should leave the pocket through its opening");
+        assert!(
+            path.iter().any(|node| node.x < 20),
+            "path should leave the pocket through its opening"
+        );
         assert_eq!((path.last().unwrap().x, path.last().unwrap().y), (45, 30));
         assert_valid_path(&cells, x_size, (35, 30), &path);
     }
@@ -343,9 +359,13 @@ mod tests {
         }
         let path = path_search_client_side_algorithm(x_size, y_size, &cells, 3, 4, 7, 4);
         assert_valid_path(&cells, x_size, (3, 4), &path);
-        let cost: u16 = path.iter().map(|node| if node.is_diagonal { MOVE_DIAGONAL_COST } else { MOVE_COST }).sum();
+        let cost: u16 = path
+            .iter()
+            .map(|node| if node.is_diagonal { MOVE_DIAGONAL_COST } else { MOVE_COST })
+            .sum();
         assert_eq!(path.last().unwrap().g_cost, cost);
-        // Through (5,9): (3,4)->(5,9) is 2 diagonals + 3 straight = 58, same on the way back down.
+        // Through (5,9): (3,4)->(5,9) is 2 diagonals + 3 straight = 58, same on the way
+        // back down.
         assert_eq!(cost, 116);
     }
 

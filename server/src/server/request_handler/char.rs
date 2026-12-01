@@ -5,19 +5,20 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use byteorder::{LittleEndian, WriteBytesExt};
 use configuration::configuration::CityConfig;
-use movement::position::Position;
 use models::status::KnownSkill;
+use movement::position::Position;
 use packets::packets::{
     AccessibleMapnameInfo, CharacterInfoNeoUnion, Packet, PacketChDeleteChar, PacketChDeleteCharReserved, PacketChEnter, PacketChMakeChar,
-    PacketChMakeCharNoStats, PacketChMakeCharWithClass, PacketChSelectAccessibleMapName, PacketChSelectChar, PacketChSendMapInfo, PacketCzEnter,
-    PacketCzRestart, PacketHcAcceptDeleteChar, PacketHcAcceptEnterNeoUnion, PacketHcAcceptEnterNeoUnionHeader,
+    PacketChMakeCharNoStats, PacketChMakeCharWithClass, PacketChSelectAccessibleMapName, PacketChSelectChar, PacketChSendMapInfo,
+    PacketCzEnter, PacketCzRestart, PacketHcAcceptDeleteChar, PacketHcAcceptEnterNeoUnion, PacketHcAcceptEnterNeoUnionHeader,
     PacketHcAcceptMakeCharNeoUnion, PacketHcBlockCharacter, PacketHcDeleteCharReserved, PacketHcNotifyAccessibleMapName,
-    PacketHcNotifyZoneSvr, PacketHcRefuseDeleteChar, PacketHcRefuseEnter, PacketHcRefuseMakeChar, PacketZcAid,
-    PacketHcPincodeLoginState, PacketZcAcceptEnter, PacketZcInventoryExpansionInfo, PacketZcLoadConfirm, PacketZcOverweightPercent,
-    PacketZcAckReqDisconnect, PacketZcRestartAck, ZserverAddr,
+    PacketHcNotifyZoneSvr, PacketHcPincodeLoginState, PacketHcRefuseDeleteChar, PacketHcRefuseEnter, PacketHcRefuseMakeChar,
+    PacketZcAcceptEnter, PacketZcAckReqDisconnect, PacketZcAid, PacketZcInventoryExpansionInfo, PacketZcLoadConfirm,
+    PacketZcOverweightPercent, PacketZcRestartAck, ZserverAddr,
 };
 
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
+use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::model::hotkey::Hotkey;
@@ -28,13 +29,12 @@ use crate::server::model::status::StatusFromDb;
 use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
-use crate::server::Server;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::get_tick_client;
 
-/// Maps offered as a starting point when creating a character, in display order.
-/// The client defaults to the first entry.
+/// Maps offered as a starting point when creating a character, in display
+/// order. The client defaults to the first entry.
 fn build_starting_maps_packet(server: &Server) -> PacketHcNotifyAccessibleMapName {
     let packetver = server.packetver();
     let maps: Vec<AccessibleMapnameInfo> = server
@@ -52,16 +52,16 @@ fn build_starting_maps_packet(server: &Server) -> PacketHcNotifyAccessibleMapNam
         })
         .collect();
     let mut packet = PacketHcNotifyAccessibleMapName::new(packetver);
-    let packet_length = PacketHcNotifyAccessibleMapName::base_len(packetver)
-        + AccessibleMapnameInfo::base_len(packetver) * maps.len();
+    let packet_length = PacketHcNotifyAccessibleMapName::base_len(packetver) + AccessibleMapnameInfo::base_len(packetver) * maps.len();
     packet.set_maps(maps);
     packet.set_packet_length(packet_length as i16);
     packet.fill_raw_with_packetver(Some(packetver));
     packet
 }
 
-/// Resolves the starting map (name, x, y) for a new character from the configured
-/// `starting_maps`, falling back to the first entry and finally to `tanthu`.
+/// Resolves the starting map (name, x, y) for a new character from the
+/// configured `starting_maps`, falling back to the first entry and finally to
+/// `tanthu`.
 fn resolve_starting_map(server: &Server, selected_index: Option<usize>) -> (String, i16, i16) {
     pick_starting_map(&server.configuration.maps.starting_maps, selected_index)
 }
@@ -361,8 +361,9 @@ pub(crate) struct DeleteReserveAck {
     pub delete_reserved_date: i32,
 }
 
-/// Clients before 2013 (rAthena `PACKETVER_CHAR_DELETEDATE` false) read `DeleteReservedDate` as an
-/// absolute unix timestamp, not as remaining seconds.
+/// Clients before 2013 (rAthena `PACKETVER_CHAR_DELETEDATE` false) read
+/// `DeleteReservedDate` as an absolute unix timestamp, not as remaining
+/// seconds.
 pub(crate) fn delete_reserve_ack(gid: u32, reserved: bool, now: SystemTime) -> DeleteReserveAck {
     if !reserved {
         return DeleteReserveAck {
@@ -555,8 +556,8 @@ pub fn handle_restart(server: &Server, context: Request) {
     socket_send!(context, restart_ack);
 }
 
-/// The character must leave its map instance before `disconnect_character` saves it and drops it
-/// from state.
+/// The character must leave its map instance before `disconnect_character`
+/// saves it and drops it from state.
 pub(crate) fn leave_game_events(char_id: u32, map_name: String, instance_id: u8, atype: u8) -> [(GameEvent, usize); 2] {
     [
         (
@@ -571,7 +572,8 @@ pub(crate) fn leave_game_events(char_id: u32, map_name: String, instance_id: u8,
     ]
 }
 
-/// Empty when the session has no character yet or the character is no longer in state.
+/// Empty when the session has no character yet or the character is no longer in
+/// state.
 pub(crate) fn disconnect_events(char_id: Option<u32>, current_map_of: impl FnOnce(u32) -> Option<(String, u8)>) -> Vec<(GameEvent, usize)> {
     let Some(char_id) = char_id else {
         return Vec::new();

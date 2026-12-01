@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use packets::packets::{
-    PacketCaLogin, PacketChDeleteChar, PacketChDeleteCharReserved, PacketChEnter, PacketChMakeChar, PacketChMakeCharNoStats, PacketChMakeCharWithClass,
-    PacketChSelectAccessibleMapName, PacketChSelectChar, PacketCzAckSelectDealType, PacketCzBlockingPlayCancel, PacketCzChooseMenu,
-    PacketCzContactNpc, PacketCzEnter, PacketCzInputEditDlg, PacketCzInputEditDlgStr, PacketCzItemPickup, PacketCzItemThrow,
-    PacketCzNotifyActorInit, PacketCzPcPurchaseItemList, PacketCzPcSellItemList, PacketCzPlayerChat, PacketCzReqDisconnect,
-    PacketCzReqItemComposition, PacketCzReqItemCompositionList, PacketCzReqNextScript, PacketCzReqTakeoffEquip, PacketCzReqWearEquip,
-    PacketCzReqName, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime,
-    PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkillLevel, PacketCzUseItem, PacketCzUseSkill,
-    PacketBiPing, PacketUnknown, PacketZcNotifyTime,
+    PacketBiPing, PacketCaLogin, PacketChDeleteChar, PacketChDeleteCharReserved, PacketChEnter, PacketChMakeChar, PacketChMakeCharNoStats,
+    PacketChMakeCharWithClass, PacketChSelectAccessibleMapName, PacketChSelectChar, PacketCzAckSelectDealType, PacketCzBlockingPlayCancel,
+    PacketCzChooseMenu, PacketCzContactNpc, PacketCzEnter, PacketCzInputEditDlg, PacketCzInputEditDlgStr, PacketCzItemPickup,
+    PacketCzItemThrow, PacketCzNotifyActorInit, PacketCzPcPurchaseItemList, PacketCzPcSellItemList, PacketCzPlayerChat,
+    PacketCzReqDisconnect, PacketCzReqItemComposition, PacketCzReqItemCompositionList, PacketCzReqName, PacketCzReqNextScript,
+    PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime, PacketCzRestart,
+    PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkillLevel, PacketCzUseItem, PacketCzUseSkill, PacketUnknown,
+    PacketZcNotifyTime,
 };
 
 use crate::packets::packets::Packet;
@@ -93,7 +93,12 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     }
     context.set_session(session);
     // Char creation: starting map chosen by the client
-    if context.packet().as_any().downcast_ref::<PacketChSelectAccessibleMapName>().is_some() {
+    if context
+        .packet()
+        .as_any()
+        .downcast_ref::<PacketChSelectAccessibleMapName>()
+        .is_some()
+    {
         debug!("PacketChSelectAccessibleMapName");
         return handle_select_accessible_map(server.as_ref(), context);
     }

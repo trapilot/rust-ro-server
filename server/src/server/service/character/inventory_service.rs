@@ -8,9 +8,9 @@ use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue};
 use models::item::{EquippedItem, Wearable};
 use packets::packets::{
     EQUIPSLOTINFO, EquipmentitemExtrainfo301, NormalitemExtrainfo3, Packet, PacketZcAckItemComposition, PacketZcAttackRange,
-    PacketZcEquipArrow, PacketZcEquipmentItemList, PacketZcItemPickupAck, PacketZcItemThrowAck,
-    PacketZcItemCompositionList, PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcReqTakeoffEquipAck, PacketZcReqWearEquipAck,
-    PacketZcSkillInfoList, PacketZcSpriteChange, SKILLINFO,
+    PacketZcEquipArrow, PacketZcEquipmentItemList, PacketZcItemCompositionList, PacketZcItemPickupAck, PacketZcItemThrowAck,
+    PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcReqTakeoffEquipAck, PacketZcReqWearEquipAck, PacketZcSkillInfoList,
+    PacketZcSpriteChange, SKILLINFO,
 };
 use rand::RngCore;
 use tokio::runtime::Runtime;

@@ -1,13 +1,12 @@
 use std::cell::RefCell;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
-use std::panic;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::sync::{Arc, RwLock, mpsc};
-use std::thread;
 use std::thread::Scope;
 use std::time::Duration;
+use std::{panic, thread};
 
 use configuration::configuration::Config;
 use model::events::client_notification::{AreaNotificationRangeType, Notification};
@@ -401,7 +400,8 @@ impl Server {
                                                 let packetver = server_shared_ref.packetver();
                                                 let mut offset = 0;
                                                 while offset < bytes_read {
-                                                    let packet = match panic::catch_unwind(|| parse(&buffer[offset..bytes_read], packetver)) {
+                                                    let packet = match panic::catch_unwind(|| parse(&buffer[offset..bytes_read], packetver))
+                                                    {
                                                         Ok(packet) => packet,
                                                         Err(_) => {
                                                             error!(
@@ -414,7 +414,10 @@ impl Server {
                                                     };
                                                     let consumed = packet.raw().len();
                                                     if consumed == 0 {
-                                                        error!("Packet at offset {} consumed 0 bytes, dropping the rest of the buffer", offset);
+                                                        error!(
+                                                            "Packet at offset {} consumed 0 bytes, dropping the rest of the buffer",
+                                                            offset
+                                                        );
                                                         break;
                                                     }
                                                     if GlobalConfigService::instance().config().server.trace_packet {

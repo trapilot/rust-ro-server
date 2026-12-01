@@ -311,7 +311,8 @@ impl Server {
                             character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
                             let died = server_ref.character_service().take_damage(character, damage.damage);
                             if died {
-                                // TODO: Handle character death - respawn logic, etc.
+                                // TODO: Handle character death - respawn logic,
+                                // etc.
                             }
                         }
                     }
@@ -375,7 +376,9 @@ impl Server {
                     .load_units_in_fov(server_ref.state(), character, map_instance.state().borrow().as_ref());
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
-            server_ref.server_service.character_pending_skill(server_ref.state(), tick, character);
+            server_ref
+                .server_service
+                .character_pending_skill(server_ref.state(), tick, character);
             server_ref.server_service.character_use_skill(server_ref.state(), tick, character);
             server_ref.character_service().regen_hp(character, tick);
             server_ref.character_service().regen_sp(character, tick);
@@ -389,8 +392,7 @@ impl Server {
                         .characters_mut()
                         .iter()
                         .filter(|(_, character)| {
-                            character.current_map_name() == map_name
-                                && character.current_map_instance() == instance_id
+                            character.current_map_name() == map_name && character.current_map_instance() == instance_id
                         })
                         .map(|(_, character)| character.to_map_item_snapshot())
                         .collect(),

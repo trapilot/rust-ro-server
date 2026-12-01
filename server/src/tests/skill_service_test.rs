@@ -8,7 +8,7 @@ use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
 use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
-use crate::tests::common::{create_mpsc, test_script_vm, TestContext};
+use crate::tests::common::{TestContext, create_mpsc, test_script_vm};
 
 struct SkillServiceTestContext {
     test_context: TestContext,
@@ -90,21 +90,21 @@ mod tests {
     use models::enums::skill::UseSkillFailure;
     use models::enums::skill_enums::SkillEnum;
     use models::enums::{EnumWithNumberValue, EnumWithStringValue};
-    use movement::position::Position;
     use models::status::{KnownSkill, Status};
     use models::status_bonus::{StatusBonus, StatusBonuses};
+    use movement::position::Position;
     use packets::packets::{PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcUseSkill, PacketZcUseSkillAck};
 
     use crate::server::model::map_item::{MapItemSnapshot, ToMapItem, ToMapItemSnapshot};
-    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::tests::common;
     use crate::tests::common::assert_helper::*;
     use crate::tests::common::character_helper::{
         add_item_in_inventory, create_character, equip_item_from_id, equip_item_from_name, takeoff_weapon,
     };
     use crate::tests::common::mob_helper::create_mob;
+    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::tests::skill_service_test::before_each;
-    use crate::{assert_sent_packet_in_current_packetver, assert_vec_equals, status_snapshot, GlobalConfigService};
+    use crate::{GlobalConfigService, assert_sent_packet_in_current_packetver, assert_vec_equals, status_snapshot};
 
     #[test]
     fn start_use_skill_should_validate_sp_requirement() {
@@ -146,10 +146,11 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseSkillAck::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseSkillAck::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -181,10 +182,10 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckToUseSkill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -225,10 +226,11 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseSkillAck::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseSkillAck::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -260,10 +262,10 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckToUseSkill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -314,10 +316,11 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseSkillAck::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseSkillAck::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -349,10 +352,10 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcActionFailure::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcActionFailure::packet_id(packetver), 1)]
+            )
         );
     }
 
@@ -404,10 +407,11 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseSkillAck::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseSkillAck::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -439,10 +443,10 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckToUseSkill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -492,10 +496,11 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseSkillAck::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseSkillAck::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -527,10 +532,10 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckToUseSkill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -584,10 +589,11 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseSkillAck::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseSkillAck::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -619,10 +625,10 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckToUseSkill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::packet_id(packetver), 1)]
+            )
         );
         let packets = context
             .test_context
@@ -711,10 +717,14 @@ mod tests {
             assert_vec_equals!(skill_use_response.bonuses.to_vec(), scenarii.expected_bonuses.into());
             assert_sent_packet_in_current_packetver!(
                 context,
-                NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                    PacketZcUseSkill::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )])
+                NotificationExpectation::of_fov(
+                    character.x,
+                    character.y,
+                    vec![SentPacket::with_count(
+                        PacketZcUseSkill::packet_id(GlobalConfigService::instance().packetver()),
+                        1
+                    )]
+                )
             );
         }
     }

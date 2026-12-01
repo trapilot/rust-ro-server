@@ -7,7 +7,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
-use crate::tests::common::{create_mpsc, test_script_vm, TestContext};
+use crate::tests::common::{TestContext, create_mpsc, test_script_vm};
 
 struct BattleServiceTestContext {
     test_context: TestContext,

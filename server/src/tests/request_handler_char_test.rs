@@ -1,13 +1,11 @@
-// Building a `Request` needs a live socket and a session, so the handlers' decisions live in pure
-// functions that are tested here.
+// Building a `Request` needs a live socket and a session, so the handlers'
+// decisions live in pure functions that are tested here.
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use configuration::configuration::CityConfig;
 
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
-use crate::server::request_handler::char::{
-    delete_reserve_ack, disconnect_events, leave_game_events, pick_starting_map, DeleteReserveAck,
-};
+use crate::server::request_handler::char::{DeleteReserveAck, delete_reserve_ack, disconnect_events, leave_game_events, pick_starting_map};
 
 const CHAR_ID: u32 = 150000;
 
@@ -76,13 +74,18 @@ fn delete_reserve_ack_sends_absolute_delete_date() {
 fn delete_reserve_ack_reports_db_error_instead_of_success() {
     let ack = delete_reserve_ack(CHAR_ID, false, SystemTime::now());
 
-    // The client opens the delete dialog for result 0 or 1 and shows "A database error occurred." for 3.
+    // The client opens the delete dialog for result 0 or 1 and shows "A database
+    // error occurred." for 3.
     assert_eq!(ack.result, 3);
     assert_eq!(ack.delete_reserved_date, 0);
 }
 
 fn city(name: &str, x: u16, y: u16) -> CityConfig {
-    CityConfig { name: name.to_string(), x, y }
+    CityConfig {
+        name: name.to_string(),
+        x,
+        y,
+    }
 }
 
 fn configured_starting_maps() -> Vec<CityConfig> {

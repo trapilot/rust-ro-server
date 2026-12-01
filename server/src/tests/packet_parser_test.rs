@@ -3,8 +3,8 @@
 // on, so Exit and char delete reservation silently fell through. Pin the struct
 // each supported packetver resolves to.
 use packets::packets::{
-    Packet, PacketChDeleteCharReserved, PacketCzReqDisconnect, PacketCzReqName, PacketCzRequestMove, PacketCzRequestTime, PacketCzUseItem,
-    PacketCzUseSkill, PacketHcDeleteCharReserved, PacketBiPing, PacketZcAckReqDisconnect, PacketZcAid,
+    Packet, PacketBiPing, PacketChDeleteCharReserved, PacketCzReqDisconnect, PacketCzReqName, PacketCzRequestMove, PacketCzRequestTime,
+    PacketCzUseItem, PacketCzUseSkill, PacketHcDeleteCharReserved, PacketZcAckReqDisconnect, PacketZcAid,
 };
 use packets::packets_parser::{packet_len, parse};
 

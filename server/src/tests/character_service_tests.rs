@@ -15,7 +15,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
-use crate::tests::common::{create_mpsc, test_script_vm, TestContext};
+use crate::tests::common::{TestContext, create_mpsc, test_script_vm};
 
 struct CharacterServiceTestContext {
     test_context: TestContext,
@@ -66,9 +66,9 @@ fn before_each_with_latch(character_repository: Arc<dyn CharacterRepository + Sy
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
+    use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
     use std::sync::atomic::Ordering::Relaxed;
-    use std::sync::Arc;
     use std::time::Duration;
 
     use async_trait::async_trait;
@@ -77,8 +77,8 @@ mod tests {
     use models::enums::skill_enums::SkillEnum;
     use models::enums::status::StatusTypes;
     use models::enums::{EnumWithNumberValue, EnumWithStringValue};
-    use movement::position::Position;
     use models::status::KnownSkill;
+    use movement::position::Position;
     use packets::packets::{
         PacketZcLongParChange, PacketZcNotifyEffect, PacketZcParChange, PacketZcSkillInfoList, PacketZcSpriteChange,
         PacketZcStatusChangeAck,
@@ -95,15 +95,15 @@ mod tests {
     use crate::server::model::movement::Movement;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
-    use crate::tests::character_service_tests::{before_each, GameEvent};
-    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
+    use crate::tests::character_service_tests::{GameEvent, before_each};
     use crate::tests::common::assert_helper::{
-        has_sent_notification, has_sent_persistence_event, task_queue_contains_event, task_queue_contains_event_at_tick, NotificationExpectation,
-        SentPacket,
+        NotificationExpectation, SentPacket, has_sent_notification, has_sent_persistence_event, task_queue_contains_event,
+        task_queue_contains_event_at_tick,
     };
     use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
     use crate::tests::common::map_instance_helper::create_empty_map_instance;
     use crate::tests::common::mocked_repository;
+    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::util::tick::get_tick;
     use crate::{
         assert_sent_packet_in_current_packetver, assert_sent_persistence_event, assert_task_queue_contains_event,
@@ -304,9 +304,13 @@ mod tests {
             .wait_expected_count_with_timeout(2, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
-                PacketZcSpriteChange::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
     }
 
@@ -324,9 +328,13 @@ mod tests {
             .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
-                PacketZcSpriteChange::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
     }
 
@@ -359,9 +367,12 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcLongParChange::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcLongParChange::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
     }
     #[test]
@@ -380,10 +391,13 @@ mod tests {
         assert_eq!(character.status.sp, 175);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                2
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(
+                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                    2
+                )]
+            )
         );
     }
 
@@ -485,15 +499,22 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcParChange::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcParChange::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
-                PacketZcNotifyEffect::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_id(PacketZcNotifyEffect::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
     }
 
@@ -845,15 +866,22 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcParChange::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcParChange::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
-                PacketZcNotifyEffect::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_id(PacketZcNotifyEffect::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
     }
 
@@ -1194,10 +1222,13 @@ mod tests {
             .wait_expected_count_with_timeout(5, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(
+                    PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
+                    1
+                )]
+            )
         );
     }
 
@@ -1309,10 +1340,13 @@ mod tests {
             // Platinium skill are not reset
             assert_sent_packet_in_current_packetver!(
                 context,
-                NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                    PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )])
+                NotificationExpectation::of_char(
+                    character.char_id,
+                    vec![SentPacket::with_count(
+                        PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
+                        1
+                    )]
+                )
             );
         }
     }
@@ -1349,9 +1383,13 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
-                PacketZcSpriteChange::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
     }
 
@@ -1983,9 +2021,12 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcParChange::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcParChange::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
     }
 
@@ -2059,10 +2100,13 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(
+                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                    1
+                )]
+            )
         );
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,
@@ -2171,10 +2215,13 @@ mod tests {
         // Platinium skill are not reset
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(
+                    PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
+                    1
+                )]
+            )
         );
     }
 
@@ -2450,17 +2497,23 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(
+                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                    1
+                )]
+            )
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(
+                    PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
+                    1
+                )]
+            )
         );
     }
 
@@ -2515,10 +2568,13 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(
+                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                    1
+                )]
+            )
         );
     }
 
@@ -2646,10 +2702,13 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(
+                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                    1
+                )]
+            )
         );
     }
 
@@ -2900,13 +2959,14 @@ mod tests {
         let context = before_each(mocked_repository());
         let mut character_state = create_character();
         // When
-        context
-            .character_service
-            .character_increase_stat(&mut character_state, CharacterUpdateStat {
+        context.character_service.character_increase_stat(
+            &mut character_state,
+            CharacterUpdateStat {
                 char_id: 150000,
                 stat_id: StatusTypes::Str.value() as u16,
                 change_amount: 1,
-            });
+            },
+        );
         // Then
         context
             .test_context
@@ -2914,9 +2974,12 @@ mod tests {
             .wait_expected_count_with_timeout(3, LATCH_TIMEOUT);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character_state.char_id, vec![SentPacket::with_id(
-                PacketZcStatusChangeAck::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_char(
+                character_state.char_id,
+                vec![SentPacket::with_id(PacketZcStatusChangeAck::packet_id(
+                    GlobalConfigService::instance().packetver()
+                ))]
+            )
         );
     }
 

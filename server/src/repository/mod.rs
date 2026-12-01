@@ -108,8 +108,8 @@ pub trait CharacterRepository {
     async fn characters_info(&self, _account_id: u32) -> Vec<CharacterInfoNeoUnionWrapped> {
         todo!()
     }
-    /// Every `char_num` the account already owns, including characters queued for
-    /// deletion (they still hold their slot in the database).
+    /// Every `char_num` the account already owns, including characters queued
+    /// for deletion (they still hold their slot in the database).
     async fn used_char_nums(&self, _account_id: u32) -> Vec<i16> {
         todo!()
     }

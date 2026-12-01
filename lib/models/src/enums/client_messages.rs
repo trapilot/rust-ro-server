@@ -13627,8 +13627,8 @@ pub enum ClientMessages {
     */
     MsgIda99,
     /*20141001 to latest
-    * Commission 3% / Minimum 1 Crackers comission deducted
-    */
+     * Commission 3% / Minimum 1 Crackers comission deducted
+     */
     MsgIda9A,
     /*20141001 to latest
     The Crackers.
@@ -15919,12 +15919,12 @@ pub enum ClientMessages {
     */
     MsgIdc96,
     /*20170405 to latest
-    * When selling an item, you receive Zeny equal to the actual price.
-    */
+     * When selling an item, you receive Zeny equal to the actual price.
+     */
     MsgIdc97,
     /*20170405 to latest
-    * When buying an item, Zeny equal to the actual price is deducted.
-    */
+     * When buying an item, Zeny equal to the actual price is deducted.
+     */
     MsgIdc98,
     /*20170405 to latest
     Create Chat Room
@@ -32202,8 +32202,8 @@ impl ClientMessages {
             */
             ClientMessages::MsgIda99 => 0xA99,
             /*20141001 to latest
-            * Commission 3% / Minimum 1 Crackers comission deducted
-            */
+             * Commission 3% / Minimum 1 Crackers comission deducted
+             */
             ClientMessages::MsgIda9A => 0xA9A,
             /*20141001 to latest
             The Crackers.
@@ -34494,12 +34494,12 @@ impl ClientMessages {
             */
             ClientMessages::MsgIdc96 => 0xC96,
             /*20170405 to latest
-            * When selling an item, you receive Zeny equal to the actual price.
-            */
+             * When selling an item, you receive Zeny equal to the actual price.
+             */
             ClientMessages::MsgIdc97 => 0xC97,
             /*20170405 to latest
-            * When buying an item, Zeny equal to the actual price is deducted.
-            */
+             * When buying an item, Zeny equal to the actual price is deducted.
+             */
             ClientMessages::MsgIdc98 => 0xC98,
             /*20170405 to latest
             Create Chat Room

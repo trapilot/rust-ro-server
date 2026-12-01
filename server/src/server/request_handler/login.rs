@@ -4,8 +4,8 @@ use std::sync::{Arc, RwLock};
 use std::thread::spawn;
 
 use packets::packets::{
-    Packet, PacketAcAcceptLogin, PacketAcAcceptLoginWithTwitter, PacketAcRefuseLogin, PacketAcRefuseLoginIntCode, PacketAcRefuseLoginIntCodeNewer, PacketCaLogin,
-    ServerAddr, ServerAddr2,
+    Packet, PacketAcAcceptLogin, PacketAcAcceptLoginWithTwitter, PacketAcRefuseLogin, PacketAcRefuseLoginIntCode,
+    PacketAcRefuseLoginIntCodeNewer, PacketCaLogin, ServerAddr, ServerAddr2,
 };
 use packets::packets_parser::parse;
 use rand::Rng;
@@ -99,8 +99,9 @@ pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Pa
             return Box::new(ac_accept_login);
         } else {
             let mut ac_accept_login2 = PacketAcAcceptLoginWithTwitter::new(GlobalConfigService::instance().packetver());
-            ac_accept_login2
-                .set_packet_length((PacketAcAcceptLoginWithTwitter::base_len(server.packetver()) + ServerAddr2::base_len(server.packetver())) as i16);
+            ac_accept_login2.set_packet_length(
+                (PacketAcAcceptLoginWithTwitter::base_len(server.packetver()) + ServerAddr2::base_len(server.packetver())) as i16,
+            );
             ac_accept_login2.set_aid(account_id);
             ac_accept_login2.set_auth_code(rng.gen::<i32>());
             ac_accept_login2.set_user_level(rng.gen::<u32>());

@@ -1301,8 +1301,12 @@ fn generate_skills_enum(
     // End from_id
 
     // Start try_from_value
-    file.write_all("    pub fn try_from_value(id: u32) -> Result<Self, String> {\n".to_string().as_bytes())
-        .unwrap();
+    file.write_all(
+        "    pub fn try_from_value(id: u32) -> Result<Self, String> {\n"
+            .to_string()
+            .as_bytes(),
+    )
+    .unwrap();
     file.write_all("        match id {\n".to_string().as_bytes()).unwrap();
     for skill in skills.iter() {
         let enum_name = to_enum_name(skill);
