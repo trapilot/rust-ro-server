@@ -224,7 +224,7 @@ impl VisualDebugger {
         let map_instance = map_instances.first().unwrap();
         let map_name = map_instance.name().to_string();
         let map_instance_id = map_instance.id();
-        let map_items_clone = map_instance.state().map_items().clone();
+        let map_items_clone = map_instance.view().map_items().clone();
         let server_characters = self.server.state().characters();
         let characters = map_items_clone
             .iter()
@@ -253,8 +253,8 @@ impl VisualDebugger {
 
                         if let Some(map_item) = self.selected_map_item.as_ref() {
                             ui.separator();
-                            let state = map_instance.state();
-                            if let Some(mob_ref) = state.get_mob(map_item.id()) {
+                            let view = map_instance.view();
+                            if let Some(mob_ref) = view.get_mob(map_item.id()) {
                                 ui.label(format!(
                                     "Selected map item: {}: {} ({})",
                                     map_item.object_type(),
@@ -262,7 +262,7 @@ impl VisualDebugger {
                                     map_item.id()
                                 ));
                                 if *map_item.object_type() == MapItemType::Mob {
-                                    ui.label(format!("{},{}", mob_ref.x(), mob_ref.y()));
+                                    ui.label(format!("{},{}", mob_ref.x, mob_ref.y));
                                 }
                             }
                         }
@@ -287,21 +287,8 @@ impl VisualDebugger {
                                 let item_name = self.server.state().map_item_name(map_item, &map_name, map_instance_id).unwrap();
                                 ui.label(format!("{}: {}", map_item.object_type(), item_name));
                                 if *map_item.object_type() == MapItemType::Mob {
-                                    let state = map_instance.state();
-                                    let mob_ref = state.get_mob(map_item.id()).unwrap();
-                                    let mob = mob_ref;
+                                    // Mobs do not publish a field of view, nothing fills it.
                                     ui.label("Items in Field of view");
-                                    mob.map_view.iter().for_each(|item| {
-                                        let item_name = self.server.state().map_item_name(item, &map_name, map_instance_id).unwrap();
-                                        let position = self.server.state().map_item_x_y(item, &map_name, map_instance_id).unwrap();
-                                        ui.label(format!(
-                                            "{}: {} {},{}",
-                                            item.object_type(),
-                                            item_name,
-                                            position.x(),
-                                            position.y()
-                                        ));
-                                    });
                                 } else if *map_item.object_type() == MapItemType::Character {
                                     let character = self.server.state().map_item_character(map_item).unwrap();
                                     ui.label("Items in Field of view");
