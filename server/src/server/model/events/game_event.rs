@@ -130,7 +130,7 @@ pub struct EnterServerCancel {
 impl EnterServerCancel {
     /// `false` when the game loop already took the character.
     pub(crate) fn cancel(&self) -> bool {
-        todo!()
+        self.character.lock().unwrap_or_else(PoisonError::into_inner).take().is_some()
     }
 }
 

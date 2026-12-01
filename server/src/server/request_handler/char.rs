@@ -42,8 +42,12 @@ pub(crate) fn wait_enter_server_ack(ack: &Receiver<()>, timeout: Duration) -> bo
     ack.recv_timeout(timeout).is_ok()
 }
 
-pub(crate) fn wait_enter_server(ack: &Receiver<()>, _cancel: &EnterServerCancel, timeout: Duration) -> bool {
-    wait_enter_server_ack(ack, timeout)
+pub(crate) fn wait_enter_server(ack: &Receiver<()>, cancel: &EnterServerCancel, timeout: Duration) -> bool {
+    if wait_enter_server_ack(ack, timeout) {
+        return true;
+    }
+    cancel.cancel();
+    false
 }
 
 /// `load` reads the database, so it must only run once a pending leave of the
@@ -55,8 +59,9 @@ pub(crate) fn enter_server_after_pending_leave(server: &Server, timeout: Duratio
         return false;
     }
     let (enter_server, entered) = CharacterEnterServer::new(load());
+    let cancel = enter_server.cancel_handle();
     server.add_to_next_tick(GameEvent::CharacterEnterServer(enter_server));
-    wait_enter_server_ack(&entered, timeout)
+    wait_enter_server(&entered, &cancel, timeout)
 }
 
 /// Maps offered as a starting point when creating a character, in display
