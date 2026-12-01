@@ -31,7 +31,9 @@ use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::get_tick_client;
 
-pub(crate) const ENTER_SERVER_TICK_INDEX: usize = 0;
+/// After the `CharacterLeaveGame` a restart just queued, which would otherwise
+/// drop the character selected next.
+pub(crate) const ENTER_SERVER_TICK_INDEX: usize = 3;
 pub(crate) const ENTER_SERVER_ACK_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) fn wait_enter_server_ack(_ack: &Receiver<()>, _timeout: Duration) -> bool {
