@@ -1,21 +1,114 @@
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+const FALLBACK_EDITION: &str = "2021";
 
 /// Formats generated sources so that regenerating keeps `cargo fmt --all --
 /// --check` clean. rustfmt reads the repository `rustfmt.toml`; `--edition`
-/// matches what `cargo fmt` passes for the generated crates (edition in their
-/// Cargo.toml). Run from the repository root, like the generators.
+/// is the one `cargo fmt` passes, read from the Cargo.toml of the crate owning
+/// each file. Run from the repository root, like the generators.
 pub fn format_generated_files(paths: &[&Path]) {
-    let status = Command::new("rustfmt")
-        .args(["--edition", "2021"])
-        .args(paths)
-        .status()
-        .unwrap_or_else(|err| panic!("could not run rustfmt on generated files {paths:?}: {err}"));
-    assert!(status.success(), "rustfmt failed on generated files {paths:?}");
+    let mut paths_per_edition: BTreeMap<String, Vec<&Path>> = BTreeMap::new();
+    for path in paths {
+        let edition = match owning_manifest(path) {
+            Some(manifest) => read_edition(&manifest),
+            None => {
+                eprintln!(
+                    "warning: no Cargo.toml found for {}, formatting with edition {FALLBACK_EDITION}",
+                    path.display()
+                );
+                FALLBACK_EDITION.to_string()
+            }
+        };
+        paths_per_edition.entry(edition).or_default().push(path);
+    }
+    for (edition, paths) in paths_per_edition {
+        let status = Command::new("rustfmt")
+            .args(["--edition", edition.as_str()])
+            .args(&paths)
+            .status()
+            .unwrap_or_else(|err| panic!("could not run rustfmt on generated files {paths:?}: {err}"));
+        assert!(status.success(), "rustfmt failed on generated files {paths:?}");
+    }
 }
 
-pub fn read_edition(_manifest: &Path) -> String {
-    "2021".to_string()
+/// Edition of the crate described by `manifest`: `[package] edition`, resolving
+/// `edition.workspace = true`, or `[workspace.package] edition` for a workspace
+/// root. Falls back to 2021 with a warning.
+pub fn read_edition(manifest: &Path) -> String {
+    let edition = match fs::read_to_string(manifest) {
+        Ok(content) => match edition_entry(&content, "package") {
+            Some(EditionEntry::Value(edition)) => Some(edition),
+            Some(EditionEntry::InheritedFromWorkspace) | None => workspace_edition(manifest),
+        },
+        Err(err) => {
+            eprintln!("warning: could not read {}: {err}", manifest.display());
+            None
+        }
+    };
+    edition.unwrap_or_else(|| {
+        eprintln!(
+            "warning: no edition in {}, formatting with edition {FALLBACK_EDITION}",
+            manifest.display()
+        );
+        FALLBACK_EDITION.to_string()
+    })
+}
+
+enum EditionEntry {
+    Value(String),
+    InheritedFromWorkspace,
+}
+
+fn owning_manifest(path: &Path) -> Option<PathBuf> {
+    path.ancestors()
+        .skip(1)
+        .map(|dir| dir.join("Cargo.toml"))
+        .find(|manifest| manifest.is_file())
+}
+
+fn workspace_edition(manifest: &Path) -> Option<String> {
+    manifest
+        .parent()?
+        .ancestors()
+        .map(|dir| dir.join("Cargo.toml"))
+        .filter_map(|candidate| fs::read_to_string(candidate).ok())
+        .find_map(|content| match edition_entry(&content, "workspace.package") {
+            Some(EditionEntry::Value(edition)) => Some(edition),
+            _ => None,
+        })
+}
+
+// Minimal TOML scan: the tools crate has no TOML parser and only `edition` in a
+// known table is needed.
+fn edition_entry(manifest: &str, table: &str) -> Option<EditionEntry> {
+    let mut current_table = "";
+    for line in manifest.lines().map(str::trim) {
+        if line.starts_with('[') {
+            current_table = line.trim_start_matches('[').split(']').next().unwrap_or_default().trim();
+            continue;
+        }
+        if current_table != table {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let (key, value) = (key.trim(), value.trim());
+        if key == "edition.workspace" || (key == "edition" && value.starts_with('{') && value.contains("workspace")) {
+            return Some(EditionEntry::InheritedFromWorkspace);
+        }
+        if key == "edition" {
+            return value
+                .strip_prefix('"')
+                .and_then(|value| value.split('"').next())
+                .map(str::to_string)
+                .map(EditionEntry::Value);
+        }
+    }
+    None
 }
 
 #[cfg(test)]

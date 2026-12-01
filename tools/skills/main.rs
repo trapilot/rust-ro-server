@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::fs::File;
 use std::io::Write;
@@ -911,17 +911,20 @@ fn generate_inflict_status(job_skills_file: &mut File, skill_config: &SkillConfi
             job_skills_file.write_all(b"        vec![]\n").unwrap();
         } else {
             // We need to group per effect, because skills like meteor assault can cause
-            // multiple effect
-            let mut map: HashMap<String, Vec<BonusPerLevel>> = HashMap::new();
+            // multiple effect. Groups keep their order of appearance in skill.json because
+            // each group draws one RNG roll.
+            let mut change_to_inflict_status_effects_grouped: Vec<Vec<BonusPerLevel>> = vec![];
             for bonus in change_to_inflict_status_effects {
-                match bonus.value.0 {
-                    BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) => {
-                        map.entry(format!("{:?}", effect)).or_insert_with(Vec::new).push(bonus.clone());
+                if let BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) = bonus.value.0 {
+                    let group = change_to_inflict_status_effects_grouped.iter_mut().find(|group| {
+                        matches!(group[0].value.0, BonusType::ChanceToInflictStatusOnAttackPercentage(group_effect, _) if group_effect == effect)
+                    });
+                    match group {
+                        Some(group) => group.push(bonus.clone()),
+                        None => change_to_inflict_status_effects_grouped.push(vec![bonus.clone()]),
                     }
-                    _ => {}
                 }
             }
-            let change_to_inflict_status_effects_grouped: Vec<Vec<BonusPerLevel>> = map.into_values().collect::<Vec<Vec<BonusPerLevel>>>();
             job_skills_file
                 .write_all(
                     format!(
@@ -1654,8 +1657,12 @@ fn is_interactive(skill_config: &SkillConfig) -> bool {
         .map_or(false, |skill_type| matches!(skill_type, SkillType::Interactive))
 }
 
+// The loader builds the tree from a HashMap; sorting keeps generated files
+// stable between runs.
 fn load_skill_tree_sorted_by_name(root: &str) -> Vec<JobSkillTree> {
-    configuration::configuration::Config::load_jobs_skill_tree(root).unwrap()
+    let mut skill_tree = configuration::configuration::Config::load_jobs_skill_tree(root).unwrap();
+    skill_tree.sort_by(|a, b| a.name().cmp(b.name()));
+    skill_tree
 }
 
 #[cfg(test)]
