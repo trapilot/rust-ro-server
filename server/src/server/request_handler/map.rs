@@ -9,6 +9,17 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::packet::{MAP_PROPERTY_NOTHING, build_ack_req_name_all, build_notify_map_property, chain_packets_raws_by_value};
 use crate::util::string::StringUtil;
 
+// The client keys its own entity by account id, while map items are keyed by
+// char id. Only the session's own account id is translated: map item ids can
+// overlap other account ids.
+pub fn name_request_lookup_id(requested_id: u32, session_account_id: u32, session_char_id: u32) -> u32 {
+    if requested_id == session_account_id {
+        session_char_id
+    } else {
+        requested_id
+    }
+}
+
 pub fn handle_map_item_name(server: &Server, context: Request) {
     let gid = if context.packet().as_any().downcast_ref::<PacketCzReqName>().is_some() {
         let packet_cz_req_name = cast!(context.packet(), PacketCzReqName);
@@ -17,11 +28,12 @@ pub fn handle_map_item_name(server: &Server, context: Request) {
         0
     };
     let character = server.state().get_character_from_context_unsafe(&context);
+    let lookup_id = name_request_lookup_id(gid, context.session().account_id, character.char_id);
     let maybe_map_item = server
         .state()
-        .map_item(gid, character.current_map_name(), character.current_map_instance());
+        .map_item(lookup_id, character.current_map_name(), character.current_map_instance());
     if maybe_map_item.is_none() {
-        error!("Can't find map item with id: {}", gid);
+        debug!("Can't find map item with id: {}", gid);
         return;
     }
     let map_item = maybe_map_item.unwrap();
