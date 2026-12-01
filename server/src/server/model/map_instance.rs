@@ -1,8 +1,8 @@
 #![allow(dead_code)]
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use models::enums::EnumWithMaskValueU16;
 use models::enums::cell::CellType;
@@ -77,6 +77,7 @@ pub struct MapInstance {
     /// Never written after construction, so every thread may read it.
     cells: Arc<[u16]>,
     state: MyUnsafeCell<MapInstanceState>,
+    view: RwLock<Arc<MapInstanceView>>,
     shutdown: AtomicBool,
 }
 unsafe impl Sync for MapInstance {}
@@ -109,24 +110,26 @@ impl MapInstance {
         });
         let key = MapInstanceKey::new(map.name().to_string(), id);
         let cells: Arc<[u16]> = cells.into();
+        let state = MapInstanceState::new(
+            key.clone(),
+            map.x_size(),
+            map.y_size(),
+            cells.clone(),
+            map_items,
+            map.mob_spawns()
+                .iter()
+                .map(|spawn| (spawn.id, MobSpawnTrack::default(spawn.id)))
+                .collect::<HashMap<u32, MobSpawnTrack>>(),
+        );
         MapInstance {
-            key: key.clone(),
+            key,
             client_notification_channel,
             tasks_queue,
             map,
             scripts,
-            cells: cells.clone(),
-            state: MyUnsafeCell::new(MapInstanceState::new(
-                key,
-                map.x_size(),
-                map.y_size(),
-                cells,
-                map_items,
-                map.mob_spawns()
-                    .iter()
-                    .map(|spawn| (spawn.id, MobSpawnTrack::default(spawn.id)))
-                    .collect::<HashMap<u32, MobSpawnTrack>>(),
-            )),
+            cells,
+            view: RwLock::new(Arc::new(MapInstanceView::from_state(&state))),
+            state: MyUnsafeCell::new(state),
             shutdown: AtomicBool::new(false),
         }
     }
@@ -271,8 +274,10 @@ impl MapInstance {
         }
     }
 
+    /// Latest published snapshot. The lock is released before returning, so
+    /// callers may nest calls.
     pub fn view(&self) -> Arc<MapInstanceView> {
-        Default::default()
+        self.view.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     pub fn state(&self) -> MyRef<'_, MapInstanceState> {
