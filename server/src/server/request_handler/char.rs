@@ -42,8 +42,8 @@ pub(crate) fn wait_enter_server_ack(ack: &Receiver<()>, timeout: Duration) -> bo
     ack.recv_timeout(timeout).is_ok()
 }
 
-pub(crate) fn wait_enter_server(_ack: &Receiver<()>, _cancel: &EnterServerCancel, _timeout: Duration) -> bool {
-    todo!()
+pub(crate) fn wait_enter_server(ack: &Receiver<()>, _cancel: &EnterServerCancel, timeout: Duration) -> bool {
+    wait_enter_server_ack(ack, timeout)
 }
 
 /// `load` reads the database, so it must only run once a pending leave of the

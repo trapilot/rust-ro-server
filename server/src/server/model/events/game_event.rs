@@ -93,7 +93,9 @@ impl CharacterEnterServer {
     }
 
     pub fn cancel_handle(&self) -> EnterServerCancel {
-        todo!()
+        EnterServerCancel {
+            character: self.character.clone(),
+        }
     }
 
     /// `None` once a clone of this event has taken it.

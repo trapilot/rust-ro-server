@@ -424,4 +424,22 @@ mod enter_server {
         );
         assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(42));
     }
+
+    #[test]
+    fn enter_server_timeout_cancels_insert() {
+        // Given
+        let context = before_each();
+        let (event, ack) = CharacterEnterServer::new(selected_character(42));
+        let cancel = event.cancel_handle();
+        context.server.add_to_next_tick(GameEvent::CharacterEnterServer(event));
+        // When
+        let entered = wait_enter_server(&ack, &cancel, Duration::from_millis(20));
+        Server::game_loop_iteration(&context.server, 0);
+        // Then
+        assert!(!entered);
+        assert!(
+            context.server.state().get_character(CHAR_ID).is_none(),
+            "a character whose selection timed out was inserted"
+        );
+    }
 }
