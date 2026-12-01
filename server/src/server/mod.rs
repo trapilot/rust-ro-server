@@ -3,8 +3,8 @@ use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, RwLock, mpsc};
-use std::thread::Scope;
+use std::sync::{Arc, OnceLock, RwLock, mpsc};
+use std::thread::{Scope, ThreadId};
 use std::time::Duration;
 use std::{panic, thread};
 
@@ -59,6 +59,8 @@ pub struct Server {
     pub configuration: &'static Config,
     pub repository: Arc<dyn Repository>,
     state: MyUnsafeCell<ServerState>,
+    /// The only thread allowed to mutate `state`, once claimed.
+    state_owner: OnceLock<ThreadId>,
     tasks_queue: Arc<TasksQueue<GameEvent>>,
     movement_tasks_queue: Arc<TasksQueue<GameEvent>>,
     server_service: ServerService,
@@ -77,10 +79,18 @@ impl Server {
     }
 
     pub fn state_mut(&self) -> MyRefMut<'_, ServerState> {
+        debug_assert!(
+            self.state_owner.get().is_none_or(|owner| *owner == thread::current().id()),
+            "ServerState mutated off its owner thread"
+        );
         self.state.borrow_mut()
     }
 
-    pub(crate) fn claim_state_owner(&self) {}
+    pub(crate) fn claim_state_owner(&self) {
+        let current = thread::current().id();
+        let owner = *self.state_owner.get_or_init(|| current);
+        assert!(owner == current, "ServerState owner already claimed");
+    }
 
     pub(crate) fn pop_task(&self) -> Option<Vec<GameEvent>> {
         self.tasks_queue.pop()
@@ -179,6 +189,7 @@ impl Server {
             state: MyUnsafeCell::new(ServerState::new(map_items)),
             movement_tasks_queue,
             server_service,
+            state_owner: OnceLock::new(),
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             runtime,
@@ -200,6 +211,7 @@ impl Server {
             tasks_queue,
             movement_tasks_queue: Arc::new(Default::default()),
             server_service,
+            state_owner: OnceLock::new(),
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             runtime,
