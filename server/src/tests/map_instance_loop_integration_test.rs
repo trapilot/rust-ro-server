@@ -97,8 +97,10 @@ mod tests {
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod loop_thread_tests {
+    use std::collections::HashSet;
     use std::process::Command;
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
     use std::{env, fs, thread};
 
@@ -114,7 +116,8 @@ mod loop_thread_tests {
     use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
     use crate::server::model::map::Map;
     use crate::server::model::map_instance::MapInstance;
-    use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems};
+    use crate::server::model::map_instance_view::{MapInstanceView, MobView};
+    use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems, ToMapItem, ToMapItemSnapshot};
     use crate::server::model::mob_spawn::MobSpawn;
     use crate::server::model::movement::{Movable, Movement};
     use crate::server::model::tasks_queue::TasksQueue;
@@ -124,6 +127,7 @@ mod loop_thread_tests {
     use crate::server::state::mob::Mob;
     use crate::tests::common;
     use crate::tests::common::create_mpsc;
+    use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
     use crate::tests::common::mob_helper::create_mob;
 
     const TIMEOUT: Duration = Duration::from_secs(5);
@@ -448,5 +452,125 @@ mod loop_thread_tests {
         assert!((49..=50).contains(&dropped.location.y), "y: {}", dropped.location.y);
         let map_item = view.get_map_item(*id).unwrap();
         assert_eq!(*map_item.object_type(), MapItemType::DroppedItem);
+    }
+
+    fn assert_view_matches_mob(view: &MobView, mob: &Mob) {
+        assert_eq!(view.id, mob.id);
+        assert_eq!(view.mob_id, mob.mob_id);
+        assert_eq!(view.name_english, mob.name_english);
+        assert_eq!((view.x, view.y), (mob.x, mob.y));
+        assert_eq!(view.position(), mob.position());
+        assert_eq!(view.is_moving(), mob.is_moving());
+        assert_eq!(view.is_idle(), mob.is_idle());
+        assert_eq!(view.is_chasing(), mob.is_chasing());
+        assert_eq!(view.next_step, mob.movements.first().map(|movement| *movement.position()));
+        assert_eq!(view.status.hp(), mob.status.hp());
+        assert_eq!(view.status.speed(), mob.status.speed());
+        let (view_item, mob_item) = (view.to_map_item(), mob.to_map_item());
+        assert_eq!(view_item.id(), mob_item.id());
+        assert_eq!(view_item.client_item_class(), mob_item.client_item_class());
+        assert_eq!(view_item.object_type(), mob_item.object_type());
+        assert_eq!(view.to_map_item_snapshot(), mob.to_map_item_snapshot());
+    }
+
+    // PL-52 S5
+    #[test]
+    fn mob_view_reports_what_the_mob_reports() {
+        const WALKER: u32 = 84001;
+        const IDLE: u32 = 84002;
+        const CHASER: u32 = 84003;
+        // Given
+        common::before_all();
+        let mut state = create_empty_map_instance_state();
+        let mut walker = create_mob(WALKER, "PORING");
+        walker.x = 10;
+        walker.y = 11;
+        walker.status.set_speed(123);
+        walker.status.set_hp(7);
+        walker.movements = vec![Movement::new(12, 11, 0), Movement::new(11, 11, 0)];
+        assert!(walker.transition_to_moving());
+        let mut chaser = create_mob(CHASER, "PORING");
+        assert!(chaser.transition_to_chasing(150000));
+        state.insert_mob(walker.clone());
+        state.insert_mob(create_mob(IDLE, "PORING"));
+        state.insert_mob(chaser.clone());
+        // When
+        let view = MapInstanceView::from_state(&state);
+        // Then
+        assert_eq!(view.mobs().len(), 3);
+        assert_view_matches_mob(view.get_mob(WALKER).unwrap(), &walker);
+        assert_view_matches_mob(view.get_mob(IDLE).unwrap(), state.get_mob(IDLE).unwrap());
+        assert_view_matches_mob(view.get_mob(CHASER).unwrap(), &chaser);
+        assert!(view.get_mob(WALKER).unwrap().is_moving());
+        assert!(view.get_mob(IDLE).unwrap().is_idle());
+        assert!(view.get_mob(CHASER).unwrap().is_chasing());
+    }
+
+    fn poring_spawn(amount: i16) -> MobSpawn {
+        common::before_all();
+        let mut spawn = MobSpawn::default();
+        spawn.id = 1;
+        spawn.mob_id = 1002;
+        spawn.to_spawn_amount = amount;
+        spawn.info = GlobalConfigService::instance().get_mob(1002).clone();
+        spawn
+    }
+
+    // PL-52 S13
+    #[test]
+    fn view_snapshots_stay_consistent_while_mobs_are_killed_and_respawned() {
+        const MOBS: usize = 50;
+        // Given
+        let map_instance = map_instance_with("w3_s13", walkable_cells(), MapItems::new(0), vec![poring_spawn(MOBS as i16)]);
+        {
+            let mut state = map_instance.state_mut();
+            for id in 85000..85000 + MOBS as u32 {
+                let mut mob = create_mob(id, "PORING");
+                mob.movements = (91..=99).rev().map(|x| Movement::new(x, 90, 0)).collect();
+                assert!(mob.transition_to_moving());
+                state.insert_mob(mob);
+            }
+        }
+        map_instance.publish_view();
+        let running = RunningMapInstance::start(map_instance.clone());
+        let stop = Arc::new(AtomicBool::new(false));
+        // When
+        let readers: Vec<_> = (0..2)
+            .map(|_| {
+                let map_instance = map_instance.clone();
+                let stop = stop.clone();
+                thread::spawn(move || {
+                    let mut seen = HashSet::new();
+                    let mut orphans = 0;
+                    while !stop.load(Ordering::Relaxed) {
+                        let view = map_instance.view();
+                        for (id, item) in view.map_items().iter() {
+                            if *item.object_type() == MapItemType::Mob {
+                                seen.insert(*id);
+                                if view.get_mob(*id).is_none() {
+                                    orphans += 1;
+                                }
+                            }
+                        }
+                        thread::yield_now();
+                    }
+                    (seen, orphans)
+                })
+            })
+            .collect();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            running.0.add_to_next_tick(MapEvent::AdminKillAllMobs(150000));
+            thread::sleep(Duration::from_millis(20));
+        }
+        stop.store(true, Ordering::Relaxed);
+        // Then
+        for reader in readers {
+            let (seen, orphans) = reader.join().expect("reader thread panicked");
+            assert_eq!(orphans, 0, "map items of kind Mob without a mob in the same snapshot");
+            assert!(seen.len() > MOBS, "mobs were not killed and respawned, saw only {}", seen.len());
+        }
+        // The loop thread survived the load.
+        running.toggle_pause_and_wait();
     }
 }

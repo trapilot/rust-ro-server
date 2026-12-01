@@ -1,8 +1,11 @@
 use hashbrown::HashMap;
 use models::item::DroppedItem;
+use models::status::StatusSnapshot;
+use movement::position::Position;
 
-use crate::server::model::map_item::MapItem;
+use crate::server::model::map_item::{MapItem, MapItemSnapshot, ToMapItem, ToMapItemSnapshot};
 use crate::server::state::map_instance::MapInstanceState;
+use crate::server::state::mob::MobAction;
 use crate::util::hasher::NoopHasherU32;
 
 /// Immutable copy of a map instance, published by its loop thread for every other
@@ -16,7 +19,46 @@ pub struct MapInstanceView {
 }
 
 #[derive(Clone)]
-pub struct MobView {}
+pub struct MobView {
+    pub id: u32,
+    pub mob_id: i16,
+    pub name_english: String,
+    pub x: u16,
+    pub y: u16,
+    pub status: StatusSnapshot,
+    pub action: MobAction,
+    pub next_step: Option<Position>,
+}
+
+impl MobView {
+    pub fn position(&self) -> Position {
+        todo!()
+    }
+
+    pub fn is_moving(&self) -> bool {
+        todo!()
+    }
+
+    pub fn is_idle(&self) -> bool {
+        todo!()
+    }
+
+    pub fn is_chasing(&self) -> bool {
+        todo!()
+    }
+}
+
+impl ToMapItem for MobView {
+    fn to_map_item(&self) -> MapItem {
+        todo!()
+    }
+}
+
+impl ToMapItemSnapshot for MobView {
+    fn to_map_item_snapshot(&self) -> MapItemSnapshot {
+        todo!()
+    }
+}
 
 impl MapInstanceView {
     pub fn from_state(state: &MapInstanceState) -> Self {
