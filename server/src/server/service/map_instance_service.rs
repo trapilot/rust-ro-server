@@ -497,11 +497,14 @@ impl MapInstanceService {
                 )))
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_item_disappear to client"));
         }
+    }
+
+    /// Lets the game loop unlock the item, so only call it once a view without the
+    /// item is published, otherwise it can be picked up twice.
+    pub fn notify_item_removed(&self, dropped_item_id: u32) {
         self.server_task_queue
             .add_to_first_index(GameEvent::MapNotifyItemRemoved(dropped_item_id));
     }
-
-    pub fn notify_item_removed(&self, _dropped_item_id: u32) {}
 
     fn add_to_delayed_tick(map_instance_tasks_queue: &TasksQueue<MapEvent>, event: MapEvent, delay: u128) {
         map_instance_tasks_queue.add_to_index(event, delayed_tick(delay, MAP_LOOP_TICK_RATE));

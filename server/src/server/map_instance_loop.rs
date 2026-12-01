@@ -105,6 +105,8 @@ impl MapInstanceLoop {
             }
             MapEvent::RemoveDroppedItemFromMap(dropped_item_id) => {
                 map_instance_service.remove_dropped_item_from_map(map_instance.state_mut().as_mut(), dropped_item_id);
+                map_instance.publish_view();
+                map_instance_service.notify_item_removed(dropped_item_id);
             }
             MapEvent::CharDropItems(character_drop_items) => {
                 map_instance_service.character_drop_items_and_send_packet(map_instance.state_mut().as_mut(), character_drop_items);
