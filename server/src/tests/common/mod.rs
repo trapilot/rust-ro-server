@@ -214,6 +214,8 @@ pub fn before_all() {
             config.game.mob_spawn_refresh_frequency = 0.2;
             config.game.mob_action_refresh_frequency = 0.2;
             CONFIGS = Some(config);
+            // static mut singleton kept as is, refactoring is out of scope for PL-51
+            #[allow(static_mut_refs)]
             setup_logger(CONFIGS.as_ref().unwrap());
         }
         let skills_config = Config::load_skills_config("..").unwrap();
@@ -227,6 +229,8 @@ pub fn before_all() {
 
         let job_configs = Config::load_jobs_config("..").unwrap();
         let job_skills_tree = Config::load_jobs_skill_tree("..").unwrap();
+        // static mut singleton kept as is, refactoring is out of scope for PL-51
+        #[allow(static_mut_refs)]
         let config = unsafe { CONFIGS.clone().unwrap() };
         crate::GlobalConfigService::init(
             config,

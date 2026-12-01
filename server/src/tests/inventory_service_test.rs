@@ -63,14 +63,13 @@ fn before_each_with_latch(inventory_repository: Arc<dyn InventoryRepository + Sy
 mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
-    use std::time::Duration;
 
     use async_trait::async_trait;
     use models::enums::class::JobName;
     use models::enums::item::EquipmentLocation;
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use packets::packets::{
-        Packet, PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
+        PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
         PacketZcPcPurchaseResult, PacketZcReqTakeoffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
     };
     use sqlx::Error;
@@ -1081,29 +1080,32 @@ mod tests {
         add_items_in_inventory(&mut character, "Jellopy", 10);
         add_items_in_inventory(&mut character, "Knife", 1);
         // When
-        context.inventory_service.remove_item_from_inventory(
-            context.runtime(),
-            CharacterRemoveItems {
-                char_id: character.char_id,
-                sell: false,
-                items: vec![
-                    CharacterRemoveItem {
-                        char_id: character.char_id,
-                        index: 0,
-                        amount: 7,
-                        price: 0,
-                    },
-                    CharacterRemoveItem {
-                        char_id: character.char_id,
-                        index: 1,
-                        amount: 1,
-                        price: 0,
-                    },
-                ],
-                notify_client: true,
-            },
-            &mut character,
-        );
+        context
+            .inventory_service
+            .remove_item_from_inventory(
+                context.runtime(),
+                CharacterRemoveItems {
+                    char_id: character.char_id,
+                    sell: false,
+                    items: vec![
+                        CharacterRemoveItem {
+                            char_id: character.char_id,
+                            index: 0,
+                            amount: 7,
+                            price: 0,
+                        },
+                        CharacterRemoveItem {
+                            char_id: character.char_id,
+                            index: 1,
+                            amount: 1,
+                            price: 0,
+                        },
+                    ],
+                    notify_client: true,
+                },
+                &mut character,
+            )
+            .unwrap();
         // Then
         assert_eq!(character.inventory.len(), 2);
         character.inventory.iter().for_each(|i| println!("{i:?}"));
@@ -1130,29 +1132,32 @@ mod tests {
         add_items_in_inventory(&mut character, "Jellopy", 10);
         add_items_in_inventory(&mut character, "Knife", 1);
         // When
-        context.inventory_service.remove_item_from_inventory(
-            context.runtime(),
-            CharacterRemoveItems {
-                char_id: character.char_id,
-                sell: false,
-                items: vec![
-                    CharacterRemoveItem {
-                        char_id: character.char_id,
-                        index: 0,
-                        amount: 7,
-                        price: 0,
-                    },
-                    CharacterRemoveItem {
-                        char_id: character.char_id,
-                        index: 1,
-                        amount: 1,
-                        price: 0,
-                    },
-                ],
-                notify_client: true,
-            },
-            &mut character,
-        );
+        context
+            .inventory_service
+            .remove_item_from_inventory(
+                context.runtime(),
+                CharacterRemoveItems {
+                    char_id: character.char_id,
+                    sell: false,
+                    items: vec![
+                        CharacterRemoveItem {
+                            char_id: character.char_id,
+                            index: 0,
+                            amount: 7,
+                            price: 0,
+                        },
+                        CharacterRemoveItem {
+                            char_id: character.char_id,
+                            index: 1,
+                            amount: 1,
+                            price: 0,
+                        },
+                    ],
+                    notify_client: true,
+                },
+                &mut character,
+            )
+            .unwrap();
         // Then
         context
             .test_context
@@ -1433,7 +1438,7 @@ mod tests {
     #[test]
     fn test_send_card_composition_list_should_send_list_of_slotable_items() {
         // Given
-        let mut context = before_each_with_latch(mocked_repository(), 1);
+        let context = before_each_with_latch(mocked_repository(), 1);
         let packetver = GlobalConfigService::instance().packetver();
         let mut character = create_character();
         add_items_in_inventory(&mut character, "Wilow_Card", 1);
@@ -1539,7 +1544,7 @@ mod tests {
         );
 
         // Verify card was removed from inventory
-        assert!(character.inventory.get(0).is_none() || character.inventory.get(0).unwrap().is_none());
+        assert!(character.inventory.is_empty() || character.inventory.first().unwrap().is_none());
         let inventory_database = inventory_repository.inventory_update_items.lock().unwrap();
         assert!(inventory_database.len() == 1);
 
@@ -1608,7 +1613,7 @@ mod tests {
         );
 
         // Verify card was NOT removed from inventory (failure case)
-        assert!(character.inventory.get(0).is_some() && character.inventory.get(0).unwrap().is_some());
+        assert!(!character.inventory.is_empty() && character.inventory.first().unwrap().is_some());
 
         // Verify failure response packet was sent
         let packetver = GlobalConfigService::instance().packetver();

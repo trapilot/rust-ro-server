@@ -643,7 +643,8 @@ mod tests {
             compilation_result.unwrap().pop().as_ref().unwrap(),
             Box::new(&script_handler),
             vec![],
-        );
+        )
+        .unwrap();
         // Then
         assert!(matches!(script_handler.bonuses.read().unwrap()[0], BonusType::Str(10)))
     }
@@ -668,7 +669,8 @@ mod tests {
             compilation_result.unwrap().pop().as_ref().unwrap(),
             Box::new(&script_handler),
             vec![],
-        );
+        )
+        .unwrap();
         // Then
         assert!(matches!(script_handler.bonuses.read().unwrap()[0], BonusType::Str(-10)))
     }
@@ -693,7 +695,8 @@ mod tests {
             compilation_result.unwrap().pop().as_ref().unwrap(),
             Box::new(&script_handler),
             vec![],
-        );
+        )
+        .unwrap();
         // Then
         assert!(matches!(
             script_handler.bonuses.read().unwrap()[0],

@@ -40,7 +40,11 @@ pub fn create_empty_map() -> &'static Map {
             Default::default(),
         ));
     });
-    unsafe { EMPTY_MAP.as_ref().unwrap() }
+    // static mut singleton kept as is, refactoring is out of scope for PL-51
+    #[allow(static_mut_refs)]
+    unsafe {
+        EMPTY_MAP.as_ref().unwrap()
+    }
 }
 pub fn create_empty_map_instance(
     client_notification_channel: SyncSender<Notification>,

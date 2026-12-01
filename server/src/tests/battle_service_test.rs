@@ -61,7 +61,7 @@ fn before_each_with_latch(latch_size: usize) -> BattleServiceTestContext {
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
     use std::fs::File;
-    use std::io::{Seek, SeekFrom, Write};
+    use std::io::{Seek, Write};
     use std::mem;
     use std::path::Path;
 
@@ -561,8 +561,10 @@ mod tests {
         let context = before_each();
         let _character = create_character();
         for vit in [0, 1, 2, 45, 88].iter() {
-            let mut status = Status::default();
-            status.vit = *vit;
+            let status = Status {
+                vit: *vit,
+                ..Default::default()
+            };
             // When
             let actual_vit = context.battle_service.mob_vitdef(&context.status_service.to_snapshot(&status));
             // Then
@@ -723,7 +725,7 @@ mod tests {
             true,
             scenario,
             test_id,
-            &context.status_service,
+            context.status_service,
             &context.battle_min_service,
             &context.battle_max_service,
         )
@@ -856,6 +858,7 @@ mod tests {
         // phendark Card
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn battle_test_cases(
         fixture_file: &str,
         result_file_path: &str,
@@ -867,7 +870,6 @@ mod tests {
         battle_min_service: &BattleService,
         battle_max_service: &BattleService,
     ) {
-        let mut i = -1;
         let mut results: Vec<TestResult> = Vec::with_capacity(scenario.len());
         for mut scenarii in scenario {
             if let Some(test_id) = test_id {
@@ -875,7 +877,6 @@ mod tests {
                     continue;
                 }
             }
-            i += 1;
             let mut character = create_character();
             scenarii.all_equipments().iter().for_each(|e| {
                 equip_item_from_id_with_cards(
@@ -885,7 +886,7 @@ mod tests {
                 );
             });
             scenarii.ammo_id().as_ref().map(|ammo| equip_item_from_id(&mut character, *ammo));
-            let mut character_status = &mut character.status;
+            let character_status = &mut character.status;
             let job = JobName::from_string(scenarii.job().as_str());
             character_status.job = job.value() as u32;
             character_status.job_level = scenarii.job_level();
@@ -896,16 +897,12 @@ mod tests {
             character_status.int = scenarii.base_int();
             character_status.luk = scenarii.base_luk();
             character_status.base_level = scenarii.base_level();
-            let status_snapshot = status_service.to_snapshot(&character_status);
+            let status_snapshot = status_service.to_snapshot(character_status);
             let target = create_mob_by_id(1, scenarii.target_id());
-            let is_ranged = status_snapshot
-                .right_hand_weapon()
-                .map(|w| w.weapon_type().is_ranged())
-                .unwrap_or(false);
             let max_dmg = battle_max_service.calculate_damage(&status_snapshot, &target.status, None);
             let min_dmg = battle_min_service.calculate_damage(&status_snapshot, &target.status, None);
 
-            let mut result = TestResult {
+            let result = TestResult {
                 id: scenarii.id().clone(),
                 job: job.as_str().to_string(),
                 job_level: scenarii.job_level() as usize,
@@ -940,7 +937,7 @@ mod tests {
             let mut equipped_gears = result.status.equipped_weapons().iter().collect::<Vec<&WearWeapon>>();
             equipped_gears.sort_by(|a, b| a.item_id.cmp(&b.item_id));
             equipped_gears.iter().for_each(|weapon| {
-                let item = GlobalConfigService::instance().get_item(weapon.item_id() as i32);
+                let item = GlobalConfigService::instance().get_item(weapon.item_id());
                 if weapon.card0() > 0 {
                     let card = GlobalConfigService::instance().get_item(weapon.card0() as i32);
                     let mut bonuses = vec![];
@@ -980,13 +977,13 @@ mod tests {
                 }
             });
             result.status.equipped_ammo().map(|ammo| {
-                bonuses_desc.push(format!("{}", GlobalConfigService::instance().get_item(ammo.item_id).name_aegis));
+                bonuses_desc.push(GlobalConfigService::instance().get_item(ammo.item_id).name_aegis.to_string());
             });
 
             let mut equipped_gears = result.status.equipped_gears().iter().collect::<Vec<&WearGear>>();
             equipped_gears.sort_by(|a, b| a.item_id.cmp(&b.item_id));
             equipped_gears.iter().for_each(|equipment| {
-                let item = GlobalConfigService::instance().get_item(equipment.item_id() as i32);
+                let item = GlobalConfigService::instance().get_item(equipment.item_id());
                 if equipment.card0() > 0 {
                     let card = GlobalConfigService::instance().get_item(equipment.card0() as i32);
                     let mut bonuses = vec![];
@@ -1048,10 +1045,10 @@ mod tests {
                 );
             }
             let text = format!(
-                "|{}|{}|{}|{}|{}|{}|{}|{}|\n",
+                "|{}|{}|<ul>{}</ul>|{}|{}|{}|{}|{}|\n",
                 result.id,
                 job,
-                format!("<ul>{}</ul>", bonuses_desc),
+                bonuses_desc,
                 skill,
                 result.expected.target(),
                 format_result!(result.passed, result.passed),
@@ -1073,12 +1070,12 @@ mod tests {
             }
         }
         markdown_rows_failed.iter().for_each(|r| {
-            result_file.write(r.as_bytes()).unwrap();
+            result_file.write_all(r.as_bytes()).unwrap();
         });
         markdown_rows_passed.iter().for_each(|r| {
-            result_file.write(r.as_bytes()).unwrap();
+            result_file.write_all(r.as_bytes()).unwrap();
         });
-        result_file.seek(SeekFrom::Start(0));
+        result_file.rewind().unwrap();
         result_file
             .write_all(format!("{}/{} tests passed\n", passed_count, results.len()).as_bytes())
             .unwrap();

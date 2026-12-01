@@ -120,7 +120,7 @@ mod tests {
             expected_max_weight: u32,
         }
         // Note that client side display weight values / 10.
-        let expectations = vec![
+        let expectations = [
             WeightExpectation {
                 job: "Novice",
                 str: 1,
@@ -1743,7 +1743,7 @@ mod tests {
         character.status.str = 99;
         character.status.vit = 99;
         // When
-        let result = context.character_service.should_reset_stats(&mut character);
+        let result = context.character_service.should_reset_stats(&character);
         // Then
         assert!(result);
     }
@@ -1758,7 +1758,7 @@ mod tests {
         character.status.vit = 9;
         character.status.agi = 9;
         // When
-        let result = context.character_service.should_reset_stats(&mut character);
+        let result = context.character_service.should_reset_stats(&character);
         // Then
         assert!(!result);
     }
@@ -1984,7 +1984,7 @@ mod tests {
             character.status.known_skills = scenarii.skills;
             character.status.skill_point = scenarii.skill_points as u32;
             // When
-            let result = context.character_service.should_reset_skills(&mut character);
+            let result = context.character_service.should_reset_skills(&character);
             // Then
             assert_eq!(
                 result,
