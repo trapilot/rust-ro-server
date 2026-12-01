@@ -228,7 +228,7 @@ impl Server {
         self.character_service()
             .save_characters_state(self.state.borrow().characters().values().collect(), get_tick())
             .await;
-        self.state_mut()
+        self.state()
             .sessions()
             .write()
             .unwrap()
@@ -596,25 +596,17 @@ impl Server {
                 info!("Server does not listen client requests");
             }
             let server_ref_clone = server_ref.clone();
-            thread::Builder::new()
-                .name("game_loop_thread".to_string())
-                .spawn_scoped(server_thread_scope, move || {
-                    Self::game_loop(server_ref_clone);
-                    info!("Shutdown game_loop_thread");
-                })
-                .unwrap();
-            let server_ref_clone = server_ref.clone();
             let client_notification_sender_clone = client_notification_sender.clone();
             let persistence_event_sender_clone = persistence_event_sender.clone();
             thread::Builder::new()
-                .name("movement_loop_thread".to_string())
+                .name("world_loop_thread".to_string())
                 .spawn_scoped(server_thread_scope, move || {
-                    Self::character_movement_loop(
+                    Self::world_loop(
                         server_ref_clone,
                         client_notification_sender_clone,
                         persistence_event_sender_clone,
                     );
-                    info!("Shutdown movement_loop_thread");
+                    info!("Shutdown world_loop_thread");
                 })
                 .unwrap();
             let server_ref_clone = server_ref.clone();
