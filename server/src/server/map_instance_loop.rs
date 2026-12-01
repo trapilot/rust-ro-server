@@ -18,10 +18,11 @@ impl MapInstanceLoop {
     pub fn start_map_instance_thread(map_instance: Arc<MapInstance>, map_instance_service: MapInstanceService) {
         info!("Start thread for {}", map_instance.name());
         // MapInstanceState has no lock: this must stay the only thread of the instance
-        // writing it.
+        // touching it, others read the published view.
         thread::Builder::new()
             .name(format!("map_instance_{}_loop_thread", map_instance.name()))
             .spawn(move || {
+                map_instance.bind_loop_thread();
                 let mut last_mobs_spawn = Instant::now();
                 let mut last_mobs_action = Instant::now();
                 let mut last_task_pop: Option<Instant> = None;
