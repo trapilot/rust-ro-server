@@ -386,4 +386,25 @@ mod loop_thread_tests {
         assert!(!is_warp);
         assert!(map_instance.cells().is_empty());
     }
+
+    const WARP_ITEM: u32 = 400001;
+
+    // PL-52 S3
+    #[test]
+    fn view_is_published_when_the_instance_is_created() {
+        // Given
+        let mut map_items = MapItems::new(0);
+        map_items.insert(WARP_ITEM, MapItem::new(WARP_ITEM, 45, MapItemType::Warp));
+        // When
+        let map_instance = map_instance_with("s3_view", walkable_cells(), map_items, Default::default());
+        let view = map_instance.view();
+        // Then
+        assert_eq!(view.map_items().len(), 1);
+        let warp = view.get_map_item(WARP_ITEM).unwrap();
+        assert_eq!(*warp.object_type(), MapItemType::Warp);
+        assert_eq!(warp.client_item_class(), 45);
+        assert!(view.mobs().is_empty());
+        assert!(view.dropped_items().is_empty());
+        assert!(!view.mob_movement_paused());
+    }
 }

@@ -12,6 +12,7 @@ use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::map::{MAP_EXT, Map};
+use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItems, ToMapItem};
 use crate::server::model::script::Script;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -268,6 +269,10 @@ impl MapInstance {
             Some(value) => (value & CellType::Warp.as_flag()) == CellType::Warp.as_flag(),
             None => false,
         }
+    }
+
+    pub fn view(&self) -> Arc<MapInstanceView> {
+        Default::default()
     }
 
     pub fn state(&self) -> MyRef<'_, MapInstanceState> {
