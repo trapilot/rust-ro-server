@@ -121,7 +121,7 @@ mod enter_server {
     use std::time::{Duration, Instant};
 
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::thread::{self, JoinHandle};
 
     use crate::server::Server;
@@ -377,6 +377,51 @@ mod enter_server {
         // Then
         assert!(entered);
         assert!(!cancel.cancel());
+        assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(42));
+    }
+
+    #[test]
+    fn select_char_loads_after_pending_leave_save() {
+        // Given a restart just queued the leave of the character selected next
+        let context = saving_server();
+        insert_idle_character(&context.server, 1);
+        for (event, tick) in leave_game_events(CHAR_ID, "prontera.gat".to_string(), 0, 1) {
+            context.server.add_to_tick(event, tick);
+        }
+        let leave_done = Arc::new(AtomicBool::new(false));
+        let loaded_after_leave = Arc::new(AtomicBool::new(false));
+        // When
+        let selection = {
+            let server = context.server.clone();
+            let (leave_done, loaded_after_leave) = (leave_done.clone(), loaded_after_leave.clone());
+            thread::spawn(move || {
+                enter_server_after_pending_leave(&server, Duration::from_secs(5), || {
+                    loaded_after_leave.store(leave_done.load(Ordering::SeqCst), Ordering::SeqCst);
+                    selected_character(42)
+                })
+            })
+        };
+        // The loop must not run before the selection queued its first event,
+        // otherwise a premature load could still happen after the leave.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !["LoopBarrier", "CharacterEnterServer"]
+            .iter()
+            .any(|event| context.tasks_queue.content_as_str().contains(event))
+        {
+            assert!(Instant::now() < deadline, "the selection queued nothing");
+            thread::sleep(Duration::from_millis(1));
+        }
+        run_game_loop_until_finished(&context.server, &selection, || {
+            if context.server.state().get_character(CHAR_ID).is_none() {
+                leave_done.store(true, Ordering::SeqCst);
+            }
+        });
+        // Then
+        assert!(selection.join().unwrap());
+        assert!(
+            loaded_after_leave.load(Ordering::SeqCst),
+            "the character was loaded before the pending leave saved it"
+        );
         assert_eq!(context.server.state().get_character(CHAR_ID).map(|c| c.x), Some(42));
     }
 }

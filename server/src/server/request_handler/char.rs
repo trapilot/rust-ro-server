@@ -46,8 +46,10 @@ pub(crate) fn wait_enter_server(_ack: &Receiver<()>, _cancel: &EnterServerCancel
     todo!()
 }
 
-pub(crate) fn enter_server_after_pending_leave(_server: &Server, _timeout: Duration, _load: impl FnOnce() -> NewCharacter) -> bool {
-    todo!()
+pub(crate) fn enter_server_after_pending_leave(server: &Server, timeout: Duration, load: impl FnOnce() -> NewCharacter) -> bool {
+    let (enter_server, entered) = CharacterEnterServer::new(load());
+    server.add_to_tick(GameEvent::CharacterEnterServer(enter_server), ENTER_SERVER_TICK_INDEX);
+    wait_enter_server_ack(&entered, timeout)
 }
 
 /// Maps offered as a starting point when creating a character, in display
