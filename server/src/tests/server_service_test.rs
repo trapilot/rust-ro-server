@@ -894,4 +894,16 @@ mod tests {
             Some(77)
         );
     }
+
+    #[test]
+    fn off_loop_warp_request_only_queues_event() {
+        // Given
+        let context = before_each();
+        // When
+        context.server.server_service().request_warp("prontera", 150, 150, CHAR_ID);
+        // Then
+        assert_eq!(context.server_task_queue.pop(), Some(vec![warp_event("prontera", 150, 150)]));
+        assert_eq!(context.server_task_queue.pop(), None);
+        assert!(!context.server.state().map_instances().contains_key("prontera"));
+    }
 }
