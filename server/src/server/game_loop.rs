@@ -155,7 +155,7 @@ impl Server {
                         character.clear_map_view();
                     }
                     GameEvent::CharacterMove(_) => {
-                        // handled by dedicated thread
+                        // handled by character_movement_iteration
                     }
                     GameEvent::CharacterUpdateLook(character_look) => {
                         let character = server_state_mut.characters_mut().get_mut(&character_look.char_id).unwrap();
