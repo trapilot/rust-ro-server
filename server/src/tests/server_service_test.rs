@@ -906,4 +906,38 @@ mod tests {
         assert_eq!(context.server_task_queue.pop(), None);
         assert!(!context.server.state().map_instances().contains_key("prontera"));
     }
+
+    #[test]
+    fn off_loop_warp_loop_arm_queues_leave_before_change_map() {
+        // Given
+        let context = before_each();
+        insert_empty_instance(&context);
+        context.server.state_mut().insert_character(character_on_map("empty"));
+        context.server.add_to_next_tick(warp_event("empty", 10, 12));
+        // When
+        Server::game_loop_iteration(&context.server, 0);
+        // Then
+        assert_eq!(
+            context.server_task_queue.pop(),
+            Some(vec![
+                GameEvent::CharacterClearFov(CHAR_ID),
+                GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
+                    char_id: CHAR_ID,
+                    map_name: "empty.gat".to_string(),
+                    instance_id: 0,
+                }),
+            ])
+        );
+        assert_eq!(context.server_task_queue.pop(), Some(vec![]));
+        assert_eq!(
+            context.server_task_queue.pop(),
+            Some(vec![GameEvent::CharacterChangeMap(CharacterChangeMap {
+                char_id: CHAR_ID,
+                new_map_name: "empty".to_string(),
+                new_instance_id: 0,
+                new_position: Some(Position { x: 10, y: 12, dir: 3 }),
+            })])
+        );
+        assert_eq!(context.server_task_queue.pop(), None);
+    }
 }
