@@ -1139,8 +1139,8 @@ fn write_struct_to_json(file: &mut File, struct_definition: &StructDefinition) {
         } else {
             match field.data_type.name.as_str() {
                 "Array" => {
-                    if field.sub_type.is_some() {
-                        let sub_type_name = &field.sub_type.unwrap().name;
+                    if let Some(sub_type) = field.sub_type {
+                        let sub_type_name = &sub_type.name;
                         // Special case for pos and dest so it is easier to read/edit json
                         if field.name.eq("pos_dir") || field.name.eq("dest") {
                             file.write_all(
@@ -1161,25 +1161,19 @@ fn write_struct_to_json(file: &mut File, struct_definition: &StructDefinition) {
                             .unwrap();
                             file.write_all(format!("        let dir: u16 = (self.{}[2] & 0x0f) as u16;\n", field.name).as_bytes())
                                 .unwrap();
-                            json_value = format!("format!(\"{{{{\\\"x\\\": {{}}, \\\"y\\\": {{}}, \\\"dir\\\": {{}}}}}}\", x, y, dir)");
+                            json_value = "format!(\"{{\\\"x\\\": {}, \\\"y\\\": {}, \\\"dir\\\": {}}}\", x, y, dir)".to_string();
                         } else if sub_type_name == "char" {
-                            json_value = format!(
-                                "format!(\"\\\"{{}}\\\"\", {})",
-                                format!("self.{}.iter().collect::<String>()", field.name)
-                            );
+                            json_value = format!("format!(\"\\\"{{}}\\\"\", self.{}.iter().collect::<String>())", field.name);
                         } else {
                             json_value = format!(
-                                "format!(\"[{{}}]\", {})",
-                                format!(
-                                    "self.{}.iter().map(|byte| byte.to_string()).collect::<Vec<String>>().join(\",\")",
-                                    field.name
-                                )
+                                "format!(\"[{{}}]\", self.{}.iter().map(|byte| byte.to_string()).collect::<Vec<String>>().join(\",\"))",
+                                field.name
                             );
                         }
                     }
                 }
                 "String" | "char" => {
-                    json_value = format!("format!(\"\\\"{{}}\\\"\", {})", format!("self.{}", field.name));
+                    json_value = format!("format!(\"\\\"{{}}\\\"\", self.{})", field.name);
                 }
                 "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "bool" => {
                     json_value = format!("self.{}.to_string()", field.name);
@@ -1221,66 +1215,63 @@ fn write_struct_from_json(file: &mut File, struct_definition: &StructDefinition)
         if field.name.eq("packet_id") {
             continue;
         }
-        match field.data_type.name.as_str() {
-            "Array" => {
-                if let Some(sub_type) = field.sub_type {
-                    if field.name.eq("pos_dir") || field.name.eq("dest") {
-                        file.write_all(
-                            format!(
-                                "                let x: u16 = entries.iter().find(|entry| \
-                                 entry.pointer.pointer.eq(\"/{}/x\")).unwrap().value.unwrap().parse().map_err(|_| \"Invalid value x for \
-                                 {}\".to_string())?;\n",
-                                field.name, field.name
-                            )
-                            .as_bytes(),
+        if field.data_type.name.as_str() == "Array" {
+            if let Some(sub_type) = field.sub_type {
+                if field.name.eq("pos_dir") || field.name.eq("dest") {
+                    file.write_all(
+                        format!(
+                            "                let x: u16 = entries.iter().find(|entry| \
+                             entry.pointer.pointer.eq(\"/{}/x\")).unwrap().value.unwrap().parse().map_err(|_| \"Invalid value x for \
+                             {}\".to_string())?;\n",
+                            field.name, field.name
                         )
-                        .unwrap();
-                        file.write_all(
-                            format!(
-                                "                let y: u16 = entries.iter().find(|entry| \
-                                 entry.pointer.pointer.eq(\"/{}/y\")).unwrap().value.unwrap().parse().map_err(|_| \"Invalid value y for \
-                                 {}\".to_string())?;\n",
-                                field.name, field.name
-                            )
-                            .as_bytes(),
+                        .as_bytes(),
+                    )
+                    .unwrap();
+                    file.write_all(
+                        format!(
+                            "                let y: u16 = entries.iter().find(|entry| \
+                             entry.pointer.pointer.eq(\"/{}/y\")).unwrap().value.unwrap().parse().map_err(|_| \"Invalid value y for \
+                             {}\".to_string())?;\n",
+                            field.name, field.name
                         )
-                        .unwrap();
-                        file.write_all(
-                            format!(
-                                "                let dir: u16 = entries.iter().find(|entry| \
-                                 entry.pointer.pointer.eq(\"/{}/dir\")).unwrap().value.unwrap().parse().map_err(|_| \"Invalid value dir \
-                                 for {}\".to_string())?;\n",
-                                field.name, field.name
-                            )
-                            .as_bytes(),
+                        .as_bytes(),
+                    )
+                    .unwrap();
+                    file.write_all(
+                        format!(
+                            "                let dir: u16 = entries.iter().find(|entry| \
+                             entry.pointer.pointer.eq(\"/{}/dir\")).unwrap().value.unwrap().parse().map_err(|_| \"Invalid value dir for \
+                             {}\".to_string())?;\n",
+                            field.name, field.name
                         )
+                        .as_bytes(),
+                    )
+                    .unwrap();
+                    file.write_all(format!("                let mut move_data: [{}; 3] = [0; 3];\n", sub_type.name).as_bytes())
                         .unwrap();
-                        file.write_all(format!("                let mut move_data: [{}; 3] = [0; 3];\n", sub_type.name).as_bytes())
-                            .unwrap();
-                        file.write_all(format!("                move_data[0] = (x >> 2) as {};\n", sub_type.name).as_bytes())
-                            .unwrap();
-                        file.write_all(
-                            format!(
-                                "                move_data[1] = ((x << 6) | ((y >> 4) & 0x3f)) as {};\n",
-                                sub_type.name
-                            )
-                            .as_bytes(),
+                    file.write_all(format!("                move_data[0] = (x >> 2) as {};\n", sub_type.name).as_bytes())
+                        .unwrap();
+                    file.write_all(
+                        format!(
+                            "                move_data[1] = ((x << 6) | ((y >> 4) & 0x3f)) as {};\n",
+                            sub_type.name
                         )
-                        .unwrap();
-                        file.write_all(
-                            format!(
-                                "                move_data[2] = ((y << 4) | (dir & 0xf)) as {};\n",
-                                sub_type.name
-                            )
-                            .as_bytes(),
+                        .as_bytes(),
+                    )
+                    .unwrap();
+                    file.write_all(
+                        format!(
+                            "                move_data[2] = ((y << 4) | (dir & 0xf)) as {};\n",
+                            sub_type.name
                         )
+                        .as_bytes(),
+                    )
+                    .unwrap();
+                    file.write_all(format!("                packet.set_{}(move_data);\n", field.name).as_bytes())
                         .unwrap();
-                        file.write_all(format!("                packet.set_{}(move_data);\n", field.name).as_bytes())
-                            .unwrap();
-                    }
                 }
             }
-            _ => {}
         }
         file.write_all(
             format!(
@@ -1316,7 +1307,6 @@ fn write_struct_from_json(file: &mut File, struct_definition: &StructDefinition)
                         file.write_all("                }\n".as_bytes()).unwrap();
                         file.write_all(format!("                packet.set_{}(char_value);\n", field.name).as_bytes())
                             .unwrap();
-                    } else {
                     }
                 }
             }
@@ -1381,8 +1371,8 @@ fn struct_impl_field_value(field: &StructField) -> String {
         "Array" => {
             let mut array_block = " {\n".to_string();
             let length = &field.length;
-            if field.sub_type.is_some() && field.length > -1 {
-                let sub_type_name = &field.sub_type.unwrap().name;
+            if let Some(sub_type) = field.sub_type.filter(|_| field.length > -1) {
+                let sub_type_name = &sub_type.name;
                 if sub_type_name == "char" {
                     array_block = format!(
                         "{array_block}                let mut dst: [{sub_type_name}; {length}] = [0 as {sub_type_name}; {length}];\n"
@@ -1392,7 +1382,7 @@ fn struct_impl_field_value(field: &StructField) -> String {
                         format!("{array_block}                let mut dst: [{sub_type_name}; {length}] = [0_{sub_type_name}; {length}];\n");
                 }
 
-                let element_size = field.sub_type.unwrap().length.unwrap_or(1);
+                let element_size = sub_type.length.unwrap_or(1);
                 if element_size > 1 {
                     let read_entry = read_le_bytes_expr(sub_type_name, "start", element_size);
                     array_block = format!("{array_block}                for index in 0..{length} {{\n");
@@ -1413,8 +1403,8 @@ fn struct_impl_field_value(field: &StructField) -> String {
                     "{}                dst.clone_from_slice(&buffer[offset..offset + {}]);\n",
                     array_block, field.length
                 );
-            } else if field.sub_type.is_some() {
-                let sub_type_name = &field.sub_type.unwrap().name;
+            } else if let Some(sub_type) = field.sub_type {
+                let sub_type_name = &sub_type.name;
                 array_block = format!("{array_block}                let mut dst: Vec<{sub_type_name}> = vec![];\n");
                 let (read_array_entry, len) = match sub_type_name.as_str() {
                     "u8" => (String::from("u8::from_le_bytes([buffer[offset]])"), 1),
@@ -1483,8 +1473,8 @@ fn struct_impl_default_field_value(field: &StructField) -> String {
         "bool" => String::from("false"),
         "String" => String::from("String::new()"),
         "Array" => {
-            if field.sub_type.is_some() {
-                let sub_type_name = &field.sub_type.unwrap().name;
+            if let Some(sub_type) = field.sub_type {
+                let sub_type_name = &sub_type.name;
                 let length = &field.length;
                 if sub_type_name == "char" {
                     format!("[0 as char; {length}]")
@@ -1543,9 +1533,8 @@ fn field_serialization(field: &StructField) -> String {
             format!("        self.{}_raw = self.{}.as_bytes().to_vec();", field.name, field.name)
         }
         "Array" => {
-            if field.sub_type.is_some() {
+            if let Some(sub_type) = field.sub_type {
                 res = "        wtr = vec![];\n".to_string();
-                let sub_type = field.sub_type.unwrap();
                 if sub_type.name == "u8" || sub_type.name == "i8" {
                     res = format!("{}        for item in self.{} {{\n", res, field.name);
                     res = format!("{}            wtr.write_{}(item).unwrap();\n", res, sub_type.name);
@@ -1638,8 +1627,7 @@ fn packet_id(packet_id: &str) -> String {
 }
 
 fn display_type(field: &StructField) -> String {
-    if field.data_type.name == "Array" && field.sub_type.is_some() {
-        let sub_type = field.sub_type.unwrap();
+    if let Some(sub_type) = field.sub_type.filter(|_| field.data_type.name == "Array") {
         return format!("({}[] as {}[])", sub_type.cname, sub_type.name);
     }
 
@@ -1652,10 +1640,10 @@ fn field_type(field: &StructField) -> String {
     } else if field.data_type.name == "Struct" {
         field.complex_type.as_ref().unwrap().to_string()
     } else if field.data_type.name == "Array" {
-        if field.sub_type.is_some() && field.length > -1 {
-            format!("[{}; {}]", &field.sub_type.unwrap().name, field.length)
-        } else if field.sub_type.is_some() {
-            format!("Vec<{}>", &field.sub_type.unwrap().name)
+        if let Some(sub_type) = field.sub_type.filter(|_| field.length > -1) {
+            format!("[{}; {}]", &sub_type.name, field.length)
+        } else if let Some(sub_type) = field.sub_type {
+            format!("Vec<{}>", &sub_type.name)
         } else {
             "Vec<u8>".to_string()
         }

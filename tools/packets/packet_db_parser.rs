@@ -168,7 +168,7 @@ lazy_static! {
     static ref CONDITION_REGEX: Regex = Regex::new(r"#V\s([A-Z]{2,5})\s(\d{8})(?:\s(\d{8}))?").unwrap();
 }
 
-pub fn parse(packet_db_path: &Path) -> (Vec<PacketStructDefinition>, Vec<StructDefinition>) {
+pub fn parse(packet_db_path: &Path) -> (Vec<PacketStructDefinition<'_>>, Vec<StructDefinition<'_>>) {
     let file = File::open(packet_db_path).unwrap();
     let reader = io::BufReader::new(file);
     let mut packets: Vec<PacketStructDefinition> = Vec::new();
@@ -319,8 +319,8 @@ fn get_field<'a>(field_line: String, position: i16) -> StructField<'a> {
     let name = get_field_name(&field_line);
     let mut length: i16 = -1;
     let mut sub_type = None;
-    if field_type.length.is_some() {
-        length = field_type.length.unwrap();
+    if let Some(type_length) = field_type.length {
+        length = type_length;
     } else if field_type.name == "String" {
         length = get_string_field_length(&field_line);
     }
