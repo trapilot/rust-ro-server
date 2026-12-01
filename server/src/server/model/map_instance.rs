@@ -4,6 +4,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
 
+use models::enums::EnumWithMaskValueU16;
+use models::enums::cell::CellType;
 use rathena_script_lang_interpreter::lang::vm::Vm;
 
 use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
@@ -17,6 +19,7 @@ use crate::server::model::warp::Warp;
 use crate::server::script::MapScriptHandler;
 use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack};
 use crate::util::cell::{MyRef, MyRefMut, MyUnsafeCell};
+use crate::util::coordinate;
 use crate::util::string::StringUtil;
 use crate::util::tick::delayed_tick;
 
@@ -70,6 +73,8 @@ pub struct MapInstance {
     tasks_queue: Arc<TasksQueue<MapEvent>>,
     map: &'static Map,
     scripts: Vec<Arc<Script>>,
+    /// Never written after construction, so every thread may read it.
+    cells: Arc<[u16]>,
     state: MyUnsafeCell<MapInstanceState>,
     shutdown: AtomicBool,
 }
@@ -102,12 +107,14 @@ impl MapInstance {
             scripts.push(script_arc);
         });
         let key = MapInstanceKey::new(map.name().to_string(), id);
+        let cells: Arc<[u16]> = cells.into();
         MapInstance {
             key: key.clone(),
             client_notification_channel,
             tasks_queue,
             map,
             scripts,
+            cells: cells.clone(),
             state: MyUnsafeCell::new(MapInstanceState::new(
                 key,
                 map.x_size(),
@@ -245,15 +252,22 @@ impl MapInstance {
     }
 
     pub fn cells(&self) -> &[u16] {
-        todo!()
+        &self.cells
     }
 
     pub(crate) fn cells_arc(&self) -> Arc<[u16]> {
-        todo!()
+        self.cells.clone()
     }
 
-    pub fn is_warp_cell(&self, _x: u16, _y: u16) -> bool {
-        todo!()
+    pub fn is_warp_cell(&self, x: u16, y: u16) -> bool {
+        if self.cells.is_empty() {
+            warn!("Cannot call is_warp_cell as cells are not initialized, returning false");
+            return false;
+        }
+        match self.cells.get(coordinate::get_cell_index_of(x, y, self.x_size())) {
+            Some(value) => (value & CellType::Warp.as_flag()) == CellType::Warp.as_flag(),
+            None => false,
+        }
     }
 
     pub fn state(&self) -> MyRef<'_, MapInstanceState> {

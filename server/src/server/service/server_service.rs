@@ -198,7 +198,7 @@ impl ServerService {
             .get_map_instance(&map_name, 0)
             .unwrap_or_else(|| self.create_map_instance(server_state, self.configuration_service.get_map(map_name.as_str()), 0));
         let (x, y) = if x == RANDOM_CELL.0 && y == RANDOM_CELL.1 {
-            let walkable_cell = Map::find_random_walkable_cell(map_instance.state().cells(), map_instance.x_size());
+            let walkable_cell = Map::find_random_walkable_cell(map_instance.cells(), map_instance.x_size());
             (walkable_cell.0, walkable_cell.1)
         } else {
             (x, y)
@@ -237,7 +237,7 @@ impl ServerService {
                 let path = path_search_client_side_algorithm(
                     map_instance.x_size(),
                     map_instance.y_size(),
-                    map_instance.state().cells(),
+                    map_instance.cells(),
                     character.x,
                     character.y,
                     target_position.x,
@@ -392,7 +392,7 @@ impl ServerService {
             let path = path_search_client_side_algorithm(
                 map_instance.x_size(),
                 map_instance.y_size(),
-                map_instance.state().cells(),
+                map_instance.cells(),
                 character.x,
                 character.y,
                 target_snapshot.position.x,

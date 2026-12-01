@@ -46,8 +46,7 @@ impl Map {
         }
     }
 
-    #[allow(clippy::ptr_arg)] // a different type would change this public signature
-    pub fn find_random_walkable_cell(cells: &Vec<u16>, x_size: u16) -> (u16, u16) {
+    pub fn find_random_walkable_cell(cells: &[u16], x_size: u16) -> (u16, u16) {
         let mut rng = fastrand::Rng::new();
 
         loop {
@@ -58,8 +57,7 @@ impl Map {
         }
     }
 
-    #[allow(clippy::ptr_arg)] // a different type would change this public signature
-    pub fn find_random_free_cell_around(cells: &Vec<u16>, x_size: u16, x: u16, y: u16) -> (u16, u16) {
+    pub fn find_random_free_cell_around(cells: &[u16], x_size: u16, x: u16, y: u16) -> (u16, u16) {
         let mut rng = fastrand::Rng::new();
 
         loop {
