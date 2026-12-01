@@ -17,6 +17,7 @@ use crate::server::script::{
 use crate::server::service::global_config_service::GlobalConfigService;
 
 impl PlayerInteractionScriptHandler {
+    #[allow(clippy::ptr_arg)] // a different type would change this public signature
     pub fn handle_shop(&self, native: &Native, params: &Vec<Value>, execution_thread: &Thread, _call_frame: &CallFrame) -> bool {
         if native.name.eq("callshop") {
             let mut packet_zc_select_deal_type = PacketZcSelectDealType::new(GlobalConfigService::instance().packetver());

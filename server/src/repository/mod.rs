@@ -145,7 +145,7 @@ pub trait CharacterRepository {
     }
     async fn characters_update(
         &self,
-        statuses: Vec<&Status>,
+        _character_statuses: Vec<&Status>,
         _statuses: Vec<StatusSnapshot>,
         _char_ids: Vec<i32>,
         _x: Vec<i16>,

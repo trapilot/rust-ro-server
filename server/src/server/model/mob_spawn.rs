@@ -39,6 +39,7 @@ impl MobType {
 }
 
 impl MobSpawn {
+    #[allow(clippy::should_implement_trait)] // a Default impl would add public API
     pub fn default() -> MobSpawn {
         MobSpawn {
             map_name: "".to_string(),

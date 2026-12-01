@@ -67,10 +67,9 @@ impl<'character> NativeMethodHandler for DynamicItemScriptHandler<'character> {
             let mut match_count = 0;
             let equipments = self.status.all_equipped_items();
             for param in params.iter() {
-                equipments
-                    .iter()
-                    .find(|e| e.item_id() == param.number_value().unwrap())
-                    .map(|_| match_count += 1);
+                if equipments.iter().any(|e| e.item_id() == param.number_value().unwrap()) {
+                    match_count += 1;
+                }
             }
             if match_count == params.len() {
                 execution_thread.push_constant_on_stack(Value::new_number(1));

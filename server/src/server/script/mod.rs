@@ -20,7 +20,6 @@ use crate::server::Server;
 use crate::server::model::events::client_notification::{CharNotification, Notification};
 use crate::server::model::events::game_event::GameEvent::CharacterUpdateLook;
 use crate::server::model::events::game_event::{CharacterChangeJob, CharacterLook, GameEvent};
-use crate::server::request_handler::atcommand::handle_set_job;
 use crate::server::script::constant::{get_battle_flag, load_constant};
 use crate::server::service::global_config_service::GlobalConfigService;
 
@@ -144,6 +143,8 @@ pub struct PlayerScriptHandler {
 }
 
 impl PlayerScriptHandler {
+    // static mut singleton kept as is, refactoring is out of scope for PL-51
+    #[allow(static_mut_refs)]
     pub fn instance() -> &'static PlayerScriptHandler {
         unsafe { SERVICE_INSTANCE.as_ref().unwrap() }
     }

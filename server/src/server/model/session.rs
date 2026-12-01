@@ -60,7 +60,7 @@ pub struct Position {
     dir: u16,
 }
 
-const PACKET_TO_RECORDS: &'static [&'static str; 2] = &["PacketCzRequestMove", "PacketCzPlayerChat"];
+const PACKET_TO_RECORDS: &[&str; 2] = &["PacketCzRequestMove", "PacketCzPlayerChat"];
 impl SessionRecord {
     pub fn new(character: &Character, packetver: u32) -> Self {
         Self {
@@ -100,7 +100,7 @@ impl SessionRecord {
             return;
         }
         let mut file = File::create(format!("target/session_{}.json", self.session_id)).unwrap();
-        file.write_all(&serde_json::to_string_pretty(self).unwrap().as_bytes()).unwrap();
+        file.write_all(serde_json::to_string_pretty(self).unwrap().as_bytes()).unwrap();
     }
 
     pub fn format_entries(&mut self) -> &String {
@@ -146,7 +146,7 @@ impl Clone for SessionRecord {
     fn clone(&self) -> Self {
         Self {
             session_id: self.session_id,
-            char_id: self.char_id.clone(),
+            char_id: self.char_id,
             map_name: self.map_name.clone(),
             position: self.position.clone(),
             packetver: self.packetver,
@@ -184,6 +184,7 @@ impl Clone for SessionRecordEntry {
 }
 
 impl SessionRecordEntry {
+    #[allow(clippy::borrowed_box)] // a different type would change this public signature
     pub fn packet(&mut self) -> &Box<dyn Packet> {
         if let Some(ref packet) = self.packet {
             return packet;
@@ -210,8 +211,8 @@ pub trait SessionsIter {
 impl SessionsIter for HashMap<u32, Arc<Session>> {
     fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32> {
         let map_entry_option = self.iter().find(|(_, session)| {
-            if session.map_server_socket.is_some() {
-                let map_server_socket = read_lock!(session.map_server_socket.as_ref().unwrap());
+            if let Some(socket) = session.map_server_socket.as_ref() {
+                let map_server_socket = read_lock!(socket);
                 let is_map_stream = if session.is_simulated {
                     map_server_socket.peer_addr().is_ok() && map_server_socket.local_addr().unwrap() == tcp_stream.peer_addr().unwrap()
                 } else {
@@ -372,13 +373,13 @@ impl Session {
     pub fn disconnect(&self) {
         if let Some(socket) = self.char_server_socket.as_ref() {
             let write_guard = socket.write().unwrap();
-            if let Ok(_) = write_guard.shutdown(Shutdown::Both) {
+            if write_guard.shutdown(Shutdown::Both).is_ok() {
                 debug!("Disconnected from char server");
             }
         }
         if let Some(socket) = self.map_server_socket.as_ref() {
             let write_guard = socket.write().unwrap();
-            if let Ok(_) = write_guard.shutdown(Shutdown::Both) {
+            if write_guard.shutdown(Shutdown::Both).is_ok() {
                 debug!("Disconnected from map server");
             }
         }

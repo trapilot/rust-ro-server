@@ -361,9 +361,13 @@ impl BonusScriptHandler {
                     )
                 }
                 "badddamageclass" => {
+                    // Built but never pushed (pre-existing); pushing it would change behavior
+                    #[allow(clippy::no_effect)]
                     BonusType::PhysicalDamageAgainstMobIdPercentage(value1 as u32, value2 as i8);
                 }
                 "badddefmonster" => {
+                    // Built but never pushed (pre-existing); pushing it would change behavior
+                    #[allow(clippy::no_effect)]
                     BonusType::ResistancePhysicalAttackFromMobIdPercentage(value1 as u32, value2 as i8);
                 }
                 "baddeff" => {

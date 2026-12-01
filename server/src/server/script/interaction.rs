@@ -304,7 +304,7 @@ impl PlayerInteractionScriptHandler {
         false
     }
 
-    fn handle_menu(&self, execution_thread: &Thread, params: &Vec<value::Value>) -> Option<usize> {
+    fn handle_menu(&self, execution_thread: &Thread, params: &[value::Value]) -> Option<usize> {
         let menu_str = params
             .iter()
             .map(|p| {

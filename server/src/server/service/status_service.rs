@@ -32,6 +32,8 @@ impl StatusService {
         }
     }
 
+    // static mut singleton kept as is, refactoring is out of scope for PL-51
+    #[allow(static_mut_refs)]
     pub fn instance() -> &'static StatusService {
         unsafe { SERVICE_INSTANCE.as_ref().unwrap() }
     }
@@ -43,7 +45,7 @@ impl StatusService {
     }
 
     #[inline(always)]
-    pub fn to_snapshot_cached(&self, status: &Status, tick: u128) -> StatusSnapshot {
+    pub fn to_snapshot_cached(&self, status: &Status, _tick: u128) -> StatusSnapshot {
         self.to_snapshot(status)
     }
 
@@ -54,14 +56,14 @@ impl StatusService {
         let job_config = self.configuration_service.get_job_config(snapshot.job());
         let index_for_job_level = (status.job_level.max(1) - 1) as usize;
         let index_for_base_level = (status.base_level.max(1) - 1).min(99) as usize; // TODO if we want to scale some stats after lvl 99, need to remove min(99) and implement formula
-        job_config.bonus_stats().get(index_for_job_level).map(|bonus| {
+        if let Some(bonus) = job_config.bonus_stats().get(index_for_job_level) {
             snapshot.set_bonus_str(*bonus.get("str").unwrap_or(&0_i16));
             snapshot.set_bonus_agi(*bonus.get("agi").unwrap_or(&0_i16));
             snapshot.set_bonus_dex(*bonus.get("dex").unwrap_or(&0_i16));
             snapshot.set_bonus_vit(*bonus.get("vit").unwrap_or(&0_i16));
             snapshot.set_bonus_int(*bonus.get("int").unwrap_or(&0_i16));
             snapshot.set_bonus_luk(*bonus.get("luk").unwrap_or(&0_i16));
-        });
+        }
         let mut bonuses: Vec<BonusType> = vec![];
 
         for equipment in status.equipped_weapons().iter() {
@@ -359,10 +361,8 @@ impl StatusService {
         // var HPR = Math.max( 1, Math.floor(MAX_HP / 200) );
         // HPR += Math.floor( VIT / 5 );
         // HPR = Math.floor( HPR * (1 + HPR_MOD * 0.01) );
-        let hp_regen =
-            1.0_f32.max((status_snapshot.max_hp() as f32 / 200.0).floor()) as u32 + (status_snapshot.vit() as f32 / 5.0).floor() as u32;
         // TODO hp_regen bonus
-        hp_regen
+        1.0_f32.max((status_snapshot.max_hp() as f32 / 200.0).floor()) as u32 + (status_snapshot.vit() as f32 / 5.0).floor() as u32
     }
 
     pub fn character_regen_sp(&self, status_snapshot: &StatusSnapshot) -> u32 {
@@ -375,7 +375,7 @@ impl StatusService {
         // SPR = Math.floor( SPR * (1 + SPR_MOD * 0.01) );
         let mut sp_regen =
             1 + (status_snapshot.max_sp() as f32 / 100.0).floor() as u32 + (status_snapshot.int() as f32 / 6.0).floor() as u32;
-        if (status_snapshot.int() > 120) {
+        if status_snapshot.int() > 120 {
             sp_regen += ((status_snapshot.int() as f32 / 2.0) - 56.0).floor() as u32;
         }
         // TODO sp_regen bonus

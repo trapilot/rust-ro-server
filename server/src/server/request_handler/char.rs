@@ -1,6 +1,5 @@
-use std::collections::HashSet;
 use std::net::Shutdown::Both;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use byteorder::{LittleEndian, WriteBytesExt};
@@ -23,10 +22,8 @@ use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::Map;
-use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::request::Request;
 use crate::server::model::status::StatusFromDb;
-use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 use crate::util::packet::chain_packets;

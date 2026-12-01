@@ -6,8 +6,7 @@ use packets::packets::{
 use crate::packets::packets::Packet;
 use crate::server::Server;
 use crate::server::model::events::game_event::{
-    CharacterEquipItem, CharacterRemoveItem, CharacterRequestCardCompositionList, CharacterSlotCard, CharacterTakeoffEquipItem,
-    CharacterUseItem, GameEvent,
+    CharacterEquipItem, CharacterRemoveItem, CharacterSlotCard, CharacterTakeoffEquipItem, CharacterUseItem, GameEvent,
 };
 use crate::server::model::request::Request;
 use crate::server::service::global_config_service::GlobalConfigService;

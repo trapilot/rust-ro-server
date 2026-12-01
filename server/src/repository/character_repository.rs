@@ -392,13 +392,7 @@ impl CharacterRepository for PgRepository {
         for bonus in persist_bonuses {
             let (bonus_type_id, val1, val2) = bonus.bonus().serialize_to_sc_data();
             let remaining_duration = match bonus.expirency() {
-                models::status_bonus::BonusExpiry::Time(until) => {
-                    if *until > now {
-                        *until - now
-                    } else {
-                        0
-                    }
-                }
+                models::status_bonus::BonusExpiry::Time(until) => (*until).saturating_sub(now),
                 models::status_bonus::BonusExpiry::Never => 0,
                 models::status_bonus::BonusExpiry::Counter(_) => 0,
             };

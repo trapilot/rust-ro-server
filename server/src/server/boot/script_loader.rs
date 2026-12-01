@@ -16,13 +16,15 @@ use crate::server::script::constant::load_constant;
 static SCRIPT_ROOT_PATH: &str = "./config/npc";
 static SCRIPT_CONF_FILE: &str = "scripts_custom.conf";
 
+type LoadedScripts = (
+    HashMap<String, Vec<Script>>,
+    Vec<ClassFile>,
+    HashMap<String, Vec<CompilationError>>,
+);
+
 pub struct ScriptLoader;
 impl ScriptLoader {
-    pub fn load_scripts() -> (
-        HashMap<String, Vec<Script>>,
-        Vec<ClassFile>,
-        HashMap<String, Vec<CompilationError>>,
-    ) {
+    pub fn load_scripts() -> LoadedScripts {
         let mut npcs_by_map = HashMap::<String, Vec<Script>>::new();
         let conf_file = File::open(Path::new(SCRIPT_ROOT_PATH).join(SCRIPT_CONF_FILE)).unwrap();
         let reader = BufReader::new(&conf_file);

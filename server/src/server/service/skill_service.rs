@@ -55,6 +55,7 @@ impl SkillService {
         self
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn start_use_skill(
         &self,
         character: &mut Character,

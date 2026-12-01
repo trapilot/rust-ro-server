@@ -444,6 +444,7 @@ impl MapInstanceService {
         item_to_drop
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn drop_items(
         &self,
         map_instance_state: &mut MapInstanceState,

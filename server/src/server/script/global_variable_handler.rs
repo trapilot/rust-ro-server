@@ -179,6 +179,7 @@ impl PlayerScriptHandler {
         }
     }
 
+    #[allow(clippy::ptr_arg)] // a different type would change this public signature
     pub fn handle_setglobalarray(&self, params: &Vec<Value>, execution_thread: &Thread) {
         let variable_name = params[0].string_value().unwrap();
         let variable_scope = params[1].string_value().unwrap();

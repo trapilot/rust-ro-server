@@ -469,7 +469,7 @@ impl Server {
                         let moved_at = movement.move_at() as u32;
                         packet_zc_notify_playermove.set_move_start_time(moved_at); // todo: time conversion check on client side ???
                         let movement = character_movement.current_position.to_move_data(&character_movement.destination);
-                        packet_zc_notify_playermove.set_move_data(movement.clone());
+                        packet_zc_notify_playermove.set_move_data(movement);
                         packet_zc_notify_playermove.fill_raw();
                         client_notification_sender_clone
                             .send(Notification::Char(CharNotification::new(
@@ -480,7 +480,7 @@ impl Server {
                         let mut packet_zc_notify_move = PacketZcNotifyMove::new(GlobalConfigService::instance().packetver());
                         packet_zc_notify_move.set_move_data(movement);
                         packet_zc_notify_move.set_gid(character.char_id);
-                        packet_zc_notify_move.set_move_start_time(moved_at as u32);
+                        packet_zc_notify_move.set_move_start_time(moved_at);
                         packet_zc_notify_move.fill_raw();
                         client_notification_sender_clone
                             .send(Notification::Area(AreaNotification::from_character_exclude_self(

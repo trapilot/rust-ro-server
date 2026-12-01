@@ -321,16 +321,18 @@ impl BattleService {
         // spirit ball, shouldcount spirit ball wehn casting fingeroffensive, otherwise
         // use current value
         let mut current_atk = current_atk;
-        BonusType::get_enum_value(
+        if let Some(value) = BonusType::get_enum_value(
             &BonusType::PhysicalDamageAgainstElementPercentage(*target_status.element(), 0),
             &source_status.bonuses_raw(),
-        )
-        .map(|value| current_atk = (current_atk * (100.0 + value) / 100.0).floor());
-        BonusType::get_enum_value(
+        ) {
+            current_atk = (current_atk * (100.0 + value) / 100.0).floor();
+        }
+        if let Some(value) = BonusType::get_enum_value(
             &BonusType::PhysicalDamageAgainstRacePercentage(*target_status.race(), 0),
             &source_status.bonuses_raw(),
-        )
-        .map(|value| current_atk = (current_atk * (100.0 + value) / 100.0).floor());
+        ) {
+            current_atk = (current_atk * (100.0 + value) / 100.0).floor();
+        }
         current_atk
     }
 
@@ -381,7 +383,7 @@ impl BattleService {
                 action: ActionType::Attack.value() as u8,
                 attack_mt: attack_motion as i32 / 2,
                 attacked_mt: target_damage_motion as i32,
-                damage: damage as i32,
+                damage,
                 count: 1,
             },
         );
@@ -817,9 +819,7 @@ impl BattleService {
                 Element::Earth => {
                     if matches!(element, Element::Fire) {
                         2.0
-                    } else if matches!(element, Element::Earth) {
-                        0.0
-                    } else if matches!(element, Element::Wind) {
+                    } else if matches!(element, Element::Earth | Element::Wind) {
                         0.0
                     } else if matches!(element, Element::Ghost) || matches!(element, Element::Undead) {
                         0.5
