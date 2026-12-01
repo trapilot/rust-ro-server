@@ -501,4 +501,22 @@ mod enter_server {
             "both outcomes must be exercised: entered {entered_count}, timed out {timed_out_after_load_count}"
         );
     }
+
+    #[test]
+    fn enter_server_late_ack_after_take_succeeds() {
+        // Given the game loop took the character but has not acknowledged yet
+        let (event, ack) = CharacterEnterServer::new(selected_character(42));
+        let cancel = event.cancel_handle();
+        let game_loop_event = event.clone();
+        assert!(game_loop_event.take().is_some());
+        let late_ack = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(50));
+            game_loop_event.acknowledge();
+        });
+        // When
+        let entered = wait_enter_server(&ack, &cancel, Duration::from_millis(20));
+        // Then
+        late_ack.join().unwrap();
+        assert!(entered, "a character already taken by the game loop was reported as not entered");
+    }
 }
