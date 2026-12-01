@@ -20,7 +20,9 @@ use packets::packets::{
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
-use crate::server::model::events::game_event::{CharacterEnterServer, CharacterRemoveFromMap, GameEvent, NewCharacter};
+use crate::server::model::events::game_event::{
+    CharacterEnterServer, CharacterRemoveFromMap, EnterServerCancel, GameEvent, LoopBarrier, NewCharacter,
+};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstanceKey;
@@ -38,6 +40,34 @@ pub(crate) const ENTER_SERVER_ACK_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) fn wait_enter_server_ack(ack: &Receiver<()>, timeout: Duration) -> bool {
     ack.recv_timeout(timeout).is_ok()
+}
+
+/// On timeout the queued enter is cancelled, so that `false` always means the
+/// character will not be inserted.
+pub(crate) fn wait_enter_server(ack: &Receiver<()>, cancel: &EnterServerCancel, timeout: Duration) -> bool {
+    if wait_enter_server_ack(ack, timeout) {
+        return true;
+    }
+    if cancel.cancel() {
+        return false;
+    }
+    // The game loop took the character: it acknowledges right after inserting,
+    // or drops the event, so this cannot hang.
+    ack.recv().is_ok()
+}
+
+/// `load` reads the database, so it must only run once a pending leave of the
+/// same character has saved it.
+pub(crate) fn enter_server_after_pending_leave(server: &Server, timeout: Duration, load: impl FnOnce() -> NewCharacter) -> bool {
+    let (barrier, passed) = LoopBarrier::new();
+    server.add_to_tick(GameEvent::LoopBarrier(barrier), ENTER_SERVER_TICK_INDEX);
+    if !wait_enter_server_ack(&passed, timeout) {
+        return false;
+    }
+    let (enter_server, entered) = CharacterEnterServer::new(load());
+    let cancel = enter_server.cancel_handle();
+    server.add_to_next_tick(GameEvent::CharacterEnterServer(enter_server));
+    wait_enter_server(&entered, &cancel, timeout)
 }
 
 /// Maps offered as a starting point when creating a character, in display
@@ -390,58 +420,59 @@ pub(crate) fn delete_reserve_ack(gid: u32, reserved: bool, now: SystemTime) -> D
 pub fn handle_select_char(server: &Server, context: Request) {
     let packet_select_char = cast!(context.packet(), PacketChSelectChar);
     let session_id = context.session().account_id;
-    let char_model: CharSelectModel = server.runtime().block_on(async {
-        if let Some(char_id) = context.session().char_id {
-            server.repository.character_with_id_fetch(char_id).await.unwrap()
-        } else {
-            server
-                .repository
-                .character_fetch(session_id, packet_select_char.char_num)
-                .await
-                .unwrap()
-        }
-    });
-    let skills: Vec<KnownSkill> = server
-        .runtime()
-        .block_on(async { server.repository.character_skills(char_model.char_id as u32).await.unwrap() });
-    let hotkeys: Vec<Hotkey> = server
-        .runtime()
-        .block_on(async { server.repository.load_hotkeys(char_model.char_id as u32).await.unwrap() });
-
-    let char_id: u32 = char_model.char_id as u32;
-    let last_x: u16 = char_model.last_x as u16;
-    let last_y: u16 = char_model.last_y as u16;
-    let mut last_map: String = char_model.last_map.clone();
-    if last_map.is_empty() {
-        last_map = "prontera".to_string();
-    }
-
-    let mut map_name = [0 as char; 16];
-    MapInstanceKey::new(last_map.clone(), 0)
-        .map_name()
-        .fill_char_array(map_name.as_mut());
-    let (enter_server, entered) = CharacterEnterServer::new(NewCharacter {
-        name: char_model.name.clone(),
-        char_id,
-        account_id: session_id,
-        status: StatusFromDb::from_char_model(&char_model, &server.configuration.game, skills),
-        x: last_x,
-        y: last_y,
-        dir: 0,
-        map_name: last_map,
-        sex: if char_model.sex == "M" { 1 } else { 0 },
-        hotkeys,
-    });
-    server.add_to_tick(GameEvent::CharacterEnterServer(enter_server), ENTER_SERVER_TICK_INDEX);
+    let mut selected: Option<(u32, String)> = None;
     // The client enters the map right after our answer, the character must be in
     // state by then.
-    if !wait_enter_server_ack(&entered, ENTER_SERVER_ACK_TIMEOUT) {
-        error!("Character {char_id} did not enter the server in time, closing its connection");
+    let entered = enter_server_after_pending_leave(server, ENTER_SERVER_ACK_TIMEOUT, || {
+        let char_model: CharSelectModel = server.runtime().block_on(async {
+            if let Some(char_id) = context.session().char_id {
+                server.repository.character_with_id_fetch(char_id).await.unwrap()
+            } else {
+                server
+                    .repository
+                    .character_fetch(session_id, packet_select_char.char_num)
+                    .await
+                    .unwrap()
+            }
+        });
+        let skills: Vec<KnownSkill> = server
+            .runtime()
+            .block_on(async { server.repository.character_skills(char_model.char_id as u32).await.unwrap() });
+        let hotkeys: Vec<Hotkey> = server
+            .runtime()
+            .block_on(async { server.repository.load_hotkeys(char_model.char_id as u32).await.unwrap() });
+
+        let char_id: u32 = char_model.char_id as u32;
+        let last_x: u16 = char_model.last_x as u16;
+        let last_y: u16 = char_model.last_y as u16;
+        let mut last_map: String = char_model.last_map.clone();
+        if last_map.is_empty() {
+            last_map = "prontera".to_string();
+        }
+        selected = Some((char_id, last_map.clone()));
+        NewCharacter {
+            name: char_model.name.clone(),
+            char_id,
+            account_id: session_id,
+            status: StatusFromDb::from_char_model(&char_model, &server.configuration.game, skills),
+            x: last_x,
+            y: last_y,
+            dir: 0,
+            map_name: last_map,
+            sex: if char_model.sex == "M" { 1 } else { 0 },
+            hotkeys,
+        }
+    });
+    let Some((char_id, last_map)) = selected.filter(|_| entered) else {
+        error!("Character selected by account {session_id} did not enter the server in time, closing its connection");
         write_lock!(context.socket())
             .shutdown(Both)
             .unwrap_or_else(|err| error!("Unable to shutdown incoming socket: {err}"));
         return;
-    }
+    };
+
+    let mut map_name = [0 as char; 16];
+    MapInstanceKey::new(last_map, 0).map_name().fill_char_array(map_name.as_mut());
     if context.session().char_id.is_none() {
         let session = Arc::new(context.session().recreate_with_character(char_id));
         server.state().add_session(session_id, session);

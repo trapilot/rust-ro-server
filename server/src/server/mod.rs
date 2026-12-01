@@ -3,8 +3,8 @@ use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, RwLock, mpsc};
-use std::thread::Scope;
+use std::sync::{Arc, OnceLock, RwLock, mpsc};
+use std::thread::{Scope, ThreadId};
 use std::time::Duration;
 use std::{panic, thread};
 
@@ -41,7 +41,7 @@ use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec
 use crate::util::tick::{delayed_tick, get_tick};
 
 pub mod boot;
-mod game_loop;
+pub(crate) mod game_loop;
 pub mod map_instance_loop;
 pub mod model;
 pub mod persistence;
@@ -59,6 +59,8 @@ pub struct Server {
     pub configuration: &'static Config,
     pub repository: Arc<dyn Repository>,
     state: MyUnsafeCell<ServerState>,
+    /// The only thread allowed to mutate `state`, once claimed.
+    state_owner: OnceLock<ThreadId>,
     tasks_queue: Arc<TasksQueue<GameEvent>>,
     movement_tasks_queue: Arc<TasksQueue<GameEvent>>,
     server_service: ServerService,
@@ -77,7 +79,17 @@ impl Server {
     }
 
     pub fn state_mut(&self) -> MyRefMut<'_, ServerState> {
+        debug_assert!(
+            self.state_owner.get().is_none_or(|owner| *owner == thread::current().id()),
+            "ServerState mutated off its owner thread"
+        );
         self.state.borrow_mut()
+    }
+
+    pub(crate) fn claim_state_owner(&self) {
+        let current = thread::current().id();
+        let owner = *self.state_owner.get_or_init(|| current);
+        assert!(owner == current, "ServerState owner already claimed");
     }
 
     pub(crate) fn pop_task(&self) -> Option<Vec<GameEvent>> {
@@ -177,6 +189,7 @@ impl Server {
             state: MyUnsafeCell::new(ServerState::new(map_items)),
             movement_tasks_queue,
             server_service,
+            state_owner: OnceLock::new(),
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             runtime,
@@ -198,6 +211,7 @@ impl Server {
             tasks_queue,
             movement_tasks_queue: Arc::new(Default::default()),
             server_service,
+            state_owner: OnceLock::new(),
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             runtime,
@@ -214,7 +228,7 @@ impl Server {
         self.character_service()
             .save_characters_state(self.state.borrow().characters().values().collect(), get_tick())
             .await;
-        self.state_mut()
+        self.state()
             .sessions()
             .write()
             .unwrap()
@@ -582,25 +596,17 @@ impl Server {
                 info!("Server does not listen client requests");
             }
             let server_ref_clone = server_ref.clone();
-            thread::Builder::new()
-                .name("game_loop_thread".to_string())
-                .spawn_scoped(server_thread_scope, move || {
-                    Self::game_loop(server_ref_clone);
-                    info!("Shutdown game_loop_thread");
-                })
-                .unwrap();
-            let server_ref_clone = server_ref.clone();
             let client_notification_sender_clone = client_notification_sender.clone();
             let persistence_event_sender_clone = persistence_event_sender.clone();
             thread::Builder::new()
-                .name("movement_loop_thread".to_string())
+                .name("world_loop_thread".to_string())
                 .spawn_scoped(server_thread_scope, move || {
-                    Self::character_movement_loop(
+                    Self::world_loop(
                         server_ref_clone,
                         client_notification_sender_clone,
                         persistence_event_sender_clone,
                     );
-                    info!("Shutdown movement_loop_thread");
+                    info!("Shutdown world_loop_thread");
                 })
                 .unwrap();
             let server_ref_clone = server_ref.clone();

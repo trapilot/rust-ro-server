@@ -56,6 +56,7 @@ pub enum GameEvent {
     CharacterSlotCard(CharacterSlotCard),
     CharacterWarp(CharacterWarp),
     CharacterEnterServer(CharacterEnterServer),
+    LoopBarrier(LoopBarrier),
 }
 
 /// The arguments of `Character::new`. `Character` itself is not `Send`, so the
@@ -91,6 +92,12 @@ impl CharacterEnterServer {
         (event, ack_receiver)
     }
 
+    pub fn cancel_handle(&self) -> EnterServerCancel {
+        EnterServerCancel {
+            character: self.character.clone(),
+        }
+    }
+
     /// `None` once a clone of this event has taken it.
     pub(crate) fn take(&self) -> Option<NewCharacter> {
         self.character.lock().unwrap_or_else(PoisonError::into_inner).take()
@@ -111,6 +118,52 @@ impl PartialEq for CharacterEnterServer {
 impl Debug for CharacterEnterServer {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CharacterEnterServer").field("char_id", &self.char_id).finish()
+    }
+}
+
+/// Withdraws a queued `CharacterEnterServer`. It holds no ack sender, so a
+/// dropped event still disconnects the receiver.
+pub struct EnterServerCancel {
+    character: Arc<Mutex<Option<NewCharacter>>>,
+}
+
+impl EnterServerCancel {
+    /// `false` when the game loop already took the character.
+    pub(crate) fn cancel(&self) -> bool {
+        self.character.lock().unwrap_or_else(PoisonError::into_inner).take().is_some()
+    }
+}
+
+/// Acknowledged by the game loop once everything queued for earlier ticks has
+/// run.
+#[derive(Clone)]
+pub struct LoopBarrier {
+    ack: SyncSender<()>,
+    token: Arc<()>,
+}
+
+impl LoopBarrier {
+    pub fn new() -> (Self, Receiver<()>) {
+        let (ack, ack_receiver) = sync_channel(1);
+        let barrier = Self { ack, token: Arc::new(()) };
+        (barrier, ack_receiver)
+    }
+
+    /// Never blocks the game loop, the handler may have stopped waiting.
+    pub(crate) fn acknowledge(&self) {
+        self.ack.try_send(()).ok();
+    }
+}
+
+impl PartialEq for LoopBarrier {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.token, &other.token)
+    }
+}
+
+impl Debug for LoopBarrier {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LoopBarrier").finish()
     }
 }
 
