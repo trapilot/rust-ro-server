@@ -367,6 +367,9 @@ impl Server {
                         let Some(new) = event.take() else {
                             continue;
                         };
+                        if server_state_mut.characters().contains_key(&new.char_id) {
+                            warn!("Character {} is still in server state, replacing it", new.char_id);
+                        }
                         server_state_mut.insert_character(Character::new(
                             new.name,
                             new.char_id,
