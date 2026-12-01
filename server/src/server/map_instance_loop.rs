@@ -1,11 +1,10 @@
 use std::sync::Arc;
 use std::thread;
 use std::thread::sleep;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::map_instance::MapInstance;
-use crate::server::model::movement::{Movable, Movement};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::map_instance_service::MapInstanceService;
 use crate::util::tick::get_tick;
@@ -17,47 +16,55 @@ pub const MAP_LOOP_TICK_RATE: u128 = 40;
 
 impl MapInstanceLoop {
     pub fn start_map_instance_thread(map_instance: Arc<MapInstance>, map_instance_service: MapInstanceService) {
-        let map_instance_clone_for_thread = map_instance.clone();
-        let map_instance_service = Arc::new(map_instance_service);
         info!("Start thread for {}", map_instance.name());
-        let map_instance_service_clone = map_instance_service.clone();
+        // MapInstanceState has no lock: this must stay the only thread of the instance
+        // writing it.
         thread::Builder::new()
             .name(format!("map_instance_{}_loop_thread", map_instance.name()))
             .spawn(move || {
-                let map_instance = map_instance_clone_for_thread;
                 let mut last_mobs_spawn = Instant::now();
                 let mut last_mobs_action = Instant::now();
+                let mut last_task_pop: Option<Instant> = None;
                 loop {
                     if !map_instance.is_alive() {
                         break;
                     }
-                    let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
+                    let tick = get_tick();
                     let now = Instant::now();
+                    map_instance_service.mobs_movement(map_instance.state_mut().as_mut(), tick);
                     if !map_instance.state().mob_movement_paused()
                         && last_mobs_action.elapsed().as_millis()
                             >= (GlobalConfigService::instance().config().game.mob_action_refresh_frequency * 1000.0) as u128
                     {
                         let map_instance_state = map_instance.state_mut().as_mut();
-                        map_instance_service_clone.mobs_action(map_instance_state, map_instance.task_queue(), tick);
+                        map_instance_service.mobs_action(map_instance_state, map_instance.task_queue(), tick);
                         last_mobs_action = now;
                     }
                     if last_mobs_spawn.elapsed().as_millis()
                         >= (GlobalConfigService::instance().config().game.mob_spawn_refresh_frequency * 1000.0) as u128
                     {
-                        map_instance_service_clone.spawn_mobs(map_instance.map(), map_instance.state_mut().as_mut());
+                        map_instance_service.spawn_mobs(map_instance.map(), map_instance.state_mut().as_mut());
                         last_mobs_spawn = now;
                     }
 
-                    if let Some(tasks) = map_instance.pop_task() {
+                    // Delayed events are queued with delayed_tick(delay, MAP_LOOP_TICK_RATE),
+                    // so a queue index has to last that long even though the loop runs faster.
+                    let tasks = if last_task_pop.is_none_or(|last| now.duration_since(last).as_millis() >= MAP_LOOP_TICK_RATE) {
+                        last_task_pop = Some(now);
+                        map_instance.pop_task()
+                    } else {
+                        None
+                    };
+                    if let Some(tasks) = tasks {
                         for task in tasks {
                             match task {
                                 MapEvent::UpdateMobsFov(characters) => {
                                     let map_instance_state = map_instance.state_mut().as_mut();
-                                    map_instance_service_clone.update_mobs_fov(map_instance_state, characters);
+                                    map_instance_service.update_mobs_fov(map_instance_state, characters);
                                 }
                                 MapEvent::MobDamage(damage) => {
                                     let mut map_instance_state = map_instance.state_mut();
-                                    map_instance_service_clone.mob_being_attacked(
+                                    map_instance_service.mob_being_attacked(
                                         map_instance_state.as_mut(),
                                         damage,
                                         map_instance.task_queue(),
@@ -66,7 +73,7 @@ impl MapInstanceLoop {
                                 }
                                 MapEvent::MobDeathClientNotification(mob_location) => {
                                     let map_instance_state = map_instance.state();
-                                    map_instance_service_clone.mob_die_client_notification(map_instance_state.as_ref(), mob_location);
+                                    map_instance_service.mob_die_client_notification(map_instance_state.as_ref(), mob_location);
                                 }
                                 MapEvent::RemoveCharFromMap(char_id) => {
                                     map_instance.state_mut().remove_item_with_id(char_id);
@@ -75,19 +82,17 @@ impl MapInstanceLoop {
                                     map_instance.state_mut().insert_item(map_item);
                                 }
                                 MapEvent::MobDropItems(mob_drop_items) => {
-                                    map_instance_service_clone
-                                        .mob_drop_items_and_send_packet(map_instance.state_mut().as_mut(), mob_drop_items);
+                                    map_instance_service.mob_drop_items_and_send_packet(map_instance.state_mut().as_mut(), mob_drop_items);
                                 }
                                 MapEvent::RemoveDroppedItemFromMap(dropped_item_id) => {
-                                    map_instance_service_clone
-                                        .remove_dropped_item_from_map(map_instance.state_mut().as_mut(), dropped_item_id);
+                                    map_instance_service.remove_dropped_item_from_map(map_instance.state_mut().as_mut(), dropped_item_id);
                                 }
                                 MapEvent::CharDropItems(character_drop_items) => {
-                                    map_instance_service_clone
+                                    map_instance_service
                                         .character_drop_items_and_send_packet(map_instance.state_mut().as_mut(), character_drop_items);
                                 }
                                 MapEvent::AdminKillAllMobs(char_id) => {
-                                    map_instance_service_clone.kill_all_mobs(
+                                    map_instance_service.kill_all_mobs(
                                         map_instance.state_mut().as_mut(),
                                         map_instance.task_queue(),
                                         char_id,
@@ -99,87 +104,26 @@ impl MapInstanceLoop {
                                 }
                                 MapEvent::MobAttackCharacter(attack) => {
                                     let map_instance_state = map_instance.state();
-                                    map_instance_service_clone.mob_attack_character(map_instance_state.as_ref(), attack, tick);
+                                    map_instance_service.mob_attack_character(map_instance_state.as_ref(), attack, tick);
                                 }
                             }
                         }
                     }
-                    let time_spent = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() - tick;
-                    let sleep_duration = (MAP_LOOP_TICK_RATE as i128 - time_spent as i128).max(0) as u64;
-                    if sleep_duration < 5 {
+                    let time_spent = now.elapsed();
+                    // Sub-millisecond precision: a short iteration would make the pop gate above
+                    // skip a turn.
+                    let sleep_duration = Duration::from_millis(MOVEMENT_TICK_RATE as u64).saturating_sub(time_spent);
+                    if sleep_duration.as_millis() < 5 {
                         warn!(
                             "Less than 5 milliseconds of sleep, map_instance_{}_loop is too slow - {}ms because game loop took {}ms",
                             map_instance.name(),
-                            sleep_duration,
-                            time_spent
+                            sleep_duration.as_millis(),
+                            time_spent.as_millis()
                         );
                     }
-                    sleep(Duration::from_millis(sleep_duration));
+                    sleep(sleep_duration);
                 }
                 info!("Shutdown map_instance_{}_loop_thread", map_instance.name());
-            })
-            .unwrap();
-        thread::Builder::new()
-            .name(format!("map_instance_{}_mob_movement_thread", map_instance.name()))
-            .spawn(move || {
-                loop {
-                    if !map_instance.is_alive() {
-                        break;
-                    }
-                    let tick = get_tick();
-                    let mut map_instance_state = map_instance.state_mut();
-
-                    map_instance_service.remove_dead_mobs(&mut map_instance_state);
-                    let mobs = map_instance_state.mobs_mut();
-                    for mob in mobs.values_mut() {
-                        // Update flinch state - transition to Idle when done
-                        mob.update_flinch(tick);
-
-                        // Skip movement if not moving
-                        if !mob.is_moving() {
-                            continue;
-                        }
-
-                        let speed = mob.status.speed();
-                        if let Some(movement) = mob.peek_movement() {
-                            if tick >= movement.move_at() {
-                                // Check state machine - skip if flinching
-                                if !mob.can_move(tick) || mob.is_flinching() {
-                                    #[cfg(feature = "debug_mob_movement")]
-                                    {
-                                        info!("Mob delayed movement because he is flinching");
-                                    }
-                                    continue;
-                                }
-                                let movement = mob.pop_movement().unwrap();
-                                #[cfg(feature = "debug_mob_movement")]
-                                {
-                                    info!("mob {} move {} at {}", mob.id, movement.position(), movement.move_at());
-                                }
-                                mob.set_last_moved_at(tick);
-                                mob.update_position(movement.position().x, movement.position().y);
-
-                                if let Some(next_movement) = mob.peek_mut_movement() {
-                                    next_movement.set_move_at(tick + Movement::delay(speed, next_movement.is_diagonal()))
-                                } else {
-                                    // Movement complete - transition to Idle
-                                    mob.update_movement_complete();
-                                }
-                            }
-                        }
-                    }
-                    let time_spent = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() - tick;
-                    let sleep_duration = (MOVEMENT_TICK_RATE as i128 - time_spent as i128).max(0) as u64;
-                    if sleep_duration < 5 {
-                        warn!(
-                            "Mob Movement loop: less than 5 milliseconds of sleep, movement loop is too slow - {}ms because movement loop \
-                             took {}ms",
-                            sleep_duration, time_spent
-                        );
-                    }
-                    sleep(Duration::from_millis(sleep_duration));
-                }
-                info!("Shutdown map_instance_{}_mob_movement_thread", map_instance.name());
             })
             .unwrap();
     }
