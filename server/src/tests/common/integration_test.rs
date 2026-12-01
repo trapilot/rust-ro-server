@@ -1,5 +1,6 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Once, OnceLock};
+use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
 use configuration::configuration::DatabaseConfig;
@@ -21,7 +22,6 @@ use crate::server::boot::mob_spawn_loader::MobSpawnLoader;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent::CharacterJoinGame;
 use crate::server::model::events::persistence_event::PersistenceEvent;
-use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::MapItems;
 use crate::server::model::status::StatusFromDb;
@@ -33,6 +33,7 @@ static INIT: Once = Once::new();
 pub static mut SERVER: Option<Arc<Server>> = None;
 static SERVER_RUNTIME: OnceLock<Arc<Runtime>> = OnceLock::new();
 static MOB_MOVE_NOTIFICATIONS: AtomicUsize = AtomicUsize::new(0);
+static SHARED_CHARACTER: OnceLock<(u32, Arc<MapInstance>)> = OnceLock::new();
 
 /// Number of mob move packets sent so far for prt_fild09, the map characters
 /// join.
@@ -136,6 +137,9 @@ pub async fn before_all() -> Arc<Server> {
             runtime,
         );
         SERVER = Some(Arc::new(server));
+        // ServerState belongs to the game loop once the server runs, so the world the
+        // tests share is set up before.
+        SHARED_CHARACTER.set(join_shared_character(SERVER.clone().unwrap())).ok();
         thread::spawn(move || {
             info!("Starting server");
             Server::start(
@@ -170,19 +174,24 @@ pub fn server() -> Arc<Server> {
     unsafe { SERVER.clone().unwrap() }
 }
 
-pub async fn character_join_game() -> (u32, Arc<MapInstance>) {
-    let server = server();
+fn join_shared_character(server: Arc<Server>) -> (u32, Arc<MapInstance>) {
+    let map_instance = server.server_service().create_map_instance(
+        server.state_mut().as_mut(),
+        crate::GlobalConfigService::instance().get_map("prt_fild09"),
+        0,
+    );
     let repository = server.repository.clone();
-    let (char_model, skills): (CharSelectModel, Vec<KnownSkill>) = SERVER_RUNTIME
-        .get()
-        .unwrap()
-        .spawn(async move {
+    let runtime = SERVER_RUNTIME.get().unwrap().clone();
+    // A thread of its own: the caller is already inside the test's tokio runtime.
+    let (char_model, skills): (CharSelectModel, Vec<KnownSkill>) = thread::spawn(move || {
+        runtime.block_on(async move {
             let char_model = repository.character_fetch(2000000, 0).await.unwrap();
             let skills = repository.character_skills(char_model.char_id as u32).await.unwrap();
             (char_model, skills)
         })
-        .await
-        .unwrap();
+    })
+    .join()
+    .unwrap();
     let char_id = char_model.char_id as u32;
     let status = StatusFromDb::from_char_model(&char_model, &server.configuration.game, skills);
     let mut character = Character::new(
@@ -198,16 +207,22 @@ pub async fn character_join_game() -> (u32, Arc<MapInstance>) {
         vec![],
     );
     character.loaded_from_client_side = true;
+    let (x, y) = (character.x(), character.y());
     server.state_mut().insert_character(character);
-    let character = server.state().get_character_unsafe(char_id);
-    server.add_to_next_tick(CharacterJoinGame(character.char_id));
-    server.server_service().schedule_warp_to_walkable_cell(
-        server.state_mut().as_mut(),
-        &Map::name_without_ext(character.current_map_name()),
-        character.x(),
-        character.y(),
-        char_id,
-    );
-    let map_instance = server.state().get_map_instance(&"prt_fild09".to_string(), 0).unwrap();
+    server.add_to_next_tick(CharacterJoinGame(char_id));
+    server
+        .server_service()
+        .schedule_warp_to_walkable_cell(server.state_mut().as_mut(), "prt_fild09", x, y, char_id);
+    (char_id, map_instance)
+}
+
+/// The character every test plays, once the game loop has put it on the map.
+pub async fn character_join_game() -> (u32, Arc<MapInstance>) {
+    let (char_id, map_instance) = SHARED_CHARACTER.get().expect("before_all must run first").clone();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while map_instance.view().get_map_item(char_id).is_none() {
+        assert!(Instant::now() < deadline, "timed out waiting for the character on the map");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
     (char_id, map_instance)
 }
