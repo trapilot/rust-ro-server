@@ -568,29 +568,14 @@ impl ServerService {
         target_id: Option<u32>,
         tick: u128,
     ) -> Option<StatusSnapshot> {
-        if let Some(target_id) = target_id {
-            let map_item = server_state.map_item(target_id, character.current_map_name(), character.current_map_instance());
-            if let Some(map_item) = map_item {
-                match map_item.object_type() {
-                    MapItemType::Character => {
-                        return Some(self.get_status_snapshot(&server_state.get_character_unsafe(target_id).status, tick));
-                    }
-                    MapItemType::Mob => {
-                        return Some(
-                            server_state
-                                .map_item_mob_status(&map_item, character.current_map_name(), character.current_map_instance())
-                                .unwrap(),
-                        );
-                    }
-                    _ => {
-                        return None;
-                    }
-                }
-            }
-            None
-        } else {
-            None
+        let target_id = target_id?;
+        if let Some(target) = server_state.characters().get(&target_id) {
+            return Some(self.get_status_snapshot(&target.status, tick));
         }
+        let map_instance = server_state.get_map_instance(character.current_map_name(), character.current_map_instance())?;
+        let view = map_instance.view();
+        let map_item = server_state.map_item_in_view(target_id, &map_instance, &view)?;
+        server_state.map_item_mob_status_in_view(&map_item, &view)
     }
 
     pub fn character_pickup_item(
