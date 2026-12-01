@@ -146,7 +146,7 @@ pub async fn before_all() -> Arc<Server> {
                 false,
             );
         });
-        let mut mob_move_packet = PacketZcNotifyMove::new(CONFIGS.as_ref().unwrap().packetver());
+        let mut mob_move_packet = PacketZcNotifyMove::new(crate::GlobalConfigService::instance().packetver());
         mob_move_packet.fill_raw();
         let mob_move_packet_id = mob_move_packet.raw[..2].to_vec();
         thread::Builder::new()
