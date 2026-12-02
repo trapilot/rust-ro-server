@@ -388,16 +388,12 @@ const DELETE_RESERVE_RESULT_DB_ERROR: i32 = 3;
 /// Must match the `INTERVAL '1 day'` used by `character_delete_reserved`.
 const CHAR_DELETE_DELAY_SECONDS: u64 = 24 * 60 * 60;
 
-pub fn handle_delete_reserved_char(server: &Server, context: Request) {
+/// Deletion is only scheduled through `PacketChDeleteChar` (0x0068), which
+/// carries the account password; 0x827 has no password field, so it is always
+/// refused and never touches the database.
+pub fn handle_delete_reserved_char(_server: &Server, context: Request) {
     let packet_delete_reserved_char = cast!(context.packet(), PacketChDeleteCharReserved);
-    let gid = packet_delete_reserved_char.gid;
-    let db_result = server
-        .runtime()
-        .block_on(async { server.repository.character_delete_reserved(context.session().account_id, gid).await });
-    if let Err(e) = &db_result {
-        error!("Failed to reserve deletion of character {}: {:?}", gid, e);
-    }
-    let ack = delete_reserve_ack(gid, db_result.is_ok(), SystemTime::now());
+    let ack = refuse_unconfirmed_reserve_ack(packet_delete_reserved_char.gid);
     send_delete_reserved(&context, &ack);
 }
 
@@ -405,8 +401,12 @@ pub fn handle_delete_reserved_char(server: &Server, context: Request) {
 /// 0x828 result 2).
 pub(crate) const DELETE_RESERVE_RESULT_DISABLED: i32 = 2;
 
-pub(crate) fn refuse_unconfirmed_reserve_ack(_gid: u32) -> DeleteReserveAck {
-    todo!()
+pub(crate) fn refuse_unconfirmed_reserve_ack(gid: u32) -> DeleteReserveAck {
+    DeleteReserveAck {
+        gid,
+        result: DELETE_RESERVE_RESULT_DISABLED,
+        delete_reserved_date: 0,
+    }
 }
 
 #[derive(Debug, PartialEq)]
