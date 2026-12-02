@@ -808,3 +808,59 @@ impl BonusTypeWrapperVisitor {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(json: &str) -> Result<BonusTypeWrapper, serde_json::Error> {
+        serde_json::from_str(json)
+    }
+
+    fn sc_value(json: &str) -> i32 {
+        parse(json).unwrap().0.serialize_to_sc_data().1
+    }
+
+    #[test]
+    fn wide_pct_atk_300_kept() {
+        assert_eq!(sc_value(r#"{"bonus":"AtkPercentage","value":300}"#), 300);
+    }
+
+    #[test]
+    fn wide_pct_all_widened_variants_kept() {
+        let cases = [
+            ("SpeedPercentage", 400),
+            ("VitDefPercentage", 150),
+            ("HpRegenFromItemPercentage", 200),
+            ("SpRegenFromItemPercentage", 200),
+        ];
+        for (bonus, value) in cases {
+            let json = format!(r#"{{"bonus":"{bonus}","value":{value}}}"#);
+            assert_eq!(sc_value(&json), value, "{bonus}");
+        }
+    }
+
+    #[test]
+    fn wide_pct_i8_overflow_rejected() {
+        let err = parse(r#"{"bonus":"Str","value":200}"#).unwrap_err().to_string();
+        assert!(err.contains("Str") && err.contains("200"), "{err}");
+    }
+
+    #[test]
+    fn wide_pct_i16_overflow_rejected() {
+        let err = parse(r#"{"bonus":"SpeedPercentage","value":40000}"#).unwrap_err().to_string();
+        assert!(err.contains("SpeedPercentage"), "{err}");
+    }
+
+    #[test]
+    fn wide_pct_value2_overflow_rejected() {
+        let result = parse(r#"{"bonus":"DamageUsingElementPercentage","value":"Water","value2":200}"#);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn wide_pct_i8_bounds_accepted() {
+        assert_eq!(sc_value(r#"{"bonus":"Str","value":127}"#), 127);
+        assert_eq!(sc_value(r#"{"bonus":"Str","value":-128}"#), -128);
+    }
+}

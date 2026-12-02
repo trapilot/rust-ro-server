@@ -855,4 +855,27 @@ mod tests {
             None
         );
     }
+
+    fn round_trip(id: i32, val1: i32) -> (i32, i32, i32) {
+        BonusType::deserialize_from_sc_data(id, val1, 0).unwrap().serialize_to_sc_data()
+    }
+
+    #[test]
+    fn wide_pct_sc_data_round_trip_speed() {
+        assert_eq!(round_trip(109, 200), (109, 200, 0));
+    }
+
+    #[test]
+    fn wide_pct_sc_data_round_trip_atk_vitdef_item_regen() {
+        assert_eq!(round_trip(29, 300), (29, 300, 0));
+        assert_eq!(round_trip(23, 150), (23, 150, 0));
+        assert_eq!(round_trip(41, 200), (41, 200, 0));
+        assert_eq!(round_trip(42, 200), (42, 200, 0));
+    }
+
+    #[test]
+    fn wide_pct_sc_data_round_trip_negative() {
+        assert_eq!(round_trip(109, -45), (109, -45, 0));
+        assert_eq!(round_trip(29, -128), (29, -128, 0));
+    }
 }
