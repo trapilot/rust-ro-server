@@ -151,6 +151,8 @@ impl StatusService {
         snapshot.set_atk_left_side(self.status_atk_left_side(&snapshot));
         self.set_status_atk_right_side(&mut snapshot);
         bonuses.iter().for_each(|bonus| bonus.add_percentage_bonus_to_status(&mut snapshot));
+        snapshot.set_max_hp(snapshot.max_hp().max(1));
+        snapshot.set_max_sp(snapshot.max_sp().max(1));
         snapshot.set_hp(snapshot.hp().min(snapshot.max_hp()));
         snapshot.set_sp(snapshot.sp().min(snapshot.max_sp()));
         snapshot.set_bonuses(bonuses.iter().map(|b| StatusBonus::new(*b)).collect::<Vec<StatusBonus>>());
