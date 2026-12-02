@@ -49,6 +49,8 @@ pub struct ServerConfig {
 pub struct GameConfig {
     pub default_char_speed: u16,
     pub max_inventory: u16,
+    #[serde(default = "default_max_character_slots")]
+    pub max_character_slots: u8,
     pub max_base_level: u32,
     pub mob_density: f32,
     pub mob_move_frequency_when_player_around: f32,
@@ -69,6 +71,10 @@ pub struct GameConfig {
     pub status_point_raising_cost: Vec<StatusPointRaisingCost>,
     #[serde(skip)]
     pub exp_requirements: ExpRequirement,
+}
+
+fn default_max_character_slots() -> u8 {
+    20
 }
 
 #[derive(Deserialize, Default, Debug, SettersAll, Clone)]

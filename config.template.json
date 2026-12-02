@@ -23,6 +23,7 @@
     "drop_rate_mvp": 1.0,
     "max_base_level": 99,
     "max_inventory": 100,
+    "max_character_slots": 20,
     "mob_density": 1.0,
     "mob_move_frequency_when_player_around": 0.8,
     "mob_move_frequency_when_no_player_around": 0.1,

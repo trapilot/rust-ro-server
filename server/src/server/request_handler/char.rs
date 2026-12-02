@@ -126,9 +126,10 @@ pub fn handle_char_enter(server: &Server, context: Request) {
                     let mut accept_enter_neo_union_header =
                         PacketHcAcceptEnterNeoUnionHeader::new(GlobalConfigService::instance().packetver());
                     accept_enter_neo_union_header.set_char_info(hc_accept_enter_neo_union);
-                    accept_enter_neo_union_header.set_char_slot(12);
-                    accept_enter_neo_union_header.set_premium_slot_end(12);
-                    accept_enter_neo_union_header.set_premium_slot_start(12);
+                    let slots = server.configuration.game.max_character_slots.min(i8::MAX as u8) as i8;
+                    accept_enter_neo_union_header.set_char_slot(slots);
+                    accept_enter_neo_union_header.set_premium_slot_end(slots);
+                    accept_enter_neo_union_header.set_premium_slot_start(slots);
                     accept_enter_neo_union_header.set_packet_len(29);
                     accept_enter_neo_union_header.fill_raw_with_packetver(Some(server.packetver()));
                     let x: Box<dyn Packet> = Box::new(accept_enter_neo_union_header);
@@ -169,10 +170,6 @@ pub fn handle_char_enter(server: &Server, context: Request) {
     res.fill_raw();
     socket_send!(context, res);
 }
-
-/// Number of character slots an account can have (matches the `total_slot_num`
-/// advertised in `PacketHcAcceptEnterNeoUnion`).
-const MAX_CHARACTER_SLOTS: i16 = 12;
 
 pub fn handle_make_char(server: &Server, context: Request) {
     let (start_map, start_x, start_y) = resolve_starting_map(server, context.session().start_map_index);
@@ -297,7 +294,7 @@ pub fn handle_make_char(server: &Server, context: Request) {
     let used_slots = server
         .runtime()
         .block_on(async { server.repository.used_char_nums(char_model.account_id as u32).await });
-    if let Some(free_slot) = (0..MAX_CHARACTER_SLOTS).find(|slot| !used_slots.contains(slot)) {
+    if let Some(free_slot) = free_char_slot(&used_slots, context.configuration().game.max_character_slots) {
         char_model.char_num = free_slot;
     }
 
@@ -347,24 +344,42 @@ pub fn handle_delete_char(server: &Server, context: Request) {
     let password_valid = server
         .runtime()
         .block_on(async { server.repository.verify_password(account_id, password).await.unwrap_or(false) });
-
-    if password_valid {
-        server.runtime().block_on(async {
+    let reserve_ok = password_valid.then(|| {
+        let result = server.runtime().block_on(async {
             server
                 .repository
                 .character_delete_reserved(account_id, packet_delete_char.gid)
                 .await
-                .unwrap();
         });
-        let mut packet_accept = PacketHcAcceptDeleteChar::new(GlobalConfigService::instance().packetver());
-        packet_accept.fill_raw();
-        socket_send!(context, packet_accept);
-    } else {
-        let mut packet_refuse = PacketHcRefuseDeleteChar::new(GlobalConfigService::instance().packetver());
-        packet_refuse.set_error_code(1);
-        packet_refuse.fill_raw();
-        socket_send!(context, packet_refuse);
+        if let Err(e) = &result {
+            error!("Failed to reserve deletion of character {}: {:?}", packet_delete_char.gid, e);
+        }
+        result.is_ok()
+    });
+
+    match delete_char_replies(packet_delete_char.gid, password_valid, reserve_ok, SystemTime::now()) {
+        DeleteCharReplies::Refuse { error_code } => {
+            let mut packet_refuse = PacketHcRefuseDeleteChar::new(GlobalConfigService::instance().packetver());
+            packet_refuse.set_error_code(error_code);
+            packet_refuse.fill_raw();
+            socket_send!(context, packet_refuse);
+        }
+        DeleteCharReplies::AcceptAndReserved(ack) => {
+            let mut packet_accept = PacketHcAcceptDeleteChar::new(GlobalConfigService::instance().packetver());
+            packet_accept.fill_raw();
+            socket_send!(context, packet_accept);
+            send_delete_reserved(&context, &ack);
+        }
     }
+}
+
+fn send_delete_reserved(context: &Request, ack: &DeleteReserveAck) {
+    let mut packet_hc_delete_char3reserved = PacketHcDeleteCharReserved::new(GlobalConfigService::instance().packetver());
+    packet_hc_delete_char3reserved.set_gid(ack.gid);
+    packet_hc_delete_char3reserved.set_result(ack.result);
+    packet_hc_delete_char3reserved.set_delete_reserved_date(ack.delete_reserved_date);
+    packet_hc_delete_char3reserved.fill_raw();
+    socket_send!(context, packet_hc_delete_char3reserved);
 }
 
 /// HC_DELETE_CHAR_RESERVED result codes (rAthena `chclif_char_delete2_ack`).
@@ -383,12 +398,7 @@ pub fn handle_delete_reserved_char(server: &Server, context: Request) {
         error!("Failed to reserve deletion of character {}: {:?}", gid, e);
     }
     let ack = delete_reserve_ack(gid, db_result.is_ok(), SystemTime::now());
-    let mut packet_hc_delete_char3reserved = PacketHcDeleteCharReserved::new(GlobalConfigService::instance().packetver());
-    packet_hc_delete_char3reserved.set_gid(ack.gid);
-    packet_hc_delete_char3reserved.set_result(ack.result);
-    packet_hc_delete_char3reserved.set_delete_reserved_date(ack.delete_reserved_date);
-    packet_hc_delete_char3reserved.fill_raw();
-    socket_send!(context, packet_hc_delete_char3reserved);
+    send_delete_reserved(&context, &ack);
 }
 
 #[derive(Debug, PartialEq)]
@@ -417,24 +427,84 @@ pub(crate) fn delete_reserve_ack(gid: u32, reserved: bool, now: SystemTime) -> D
     }
 }
 
+pub(crate) fn free_char_slot(used: &[i16], max: u8) -> Option<i16> {
+    (0..max as i16).find(|slot| !used.contains(slot))
+}
+
+pub(crate) fn listed_on_char_select(delete_date: i32, now_unix: u64) -> bool {
+    delete_date == 0 || delete_date as u64 > now_unix
+}
+
+pub(crate) fn can_select_character(delete_date: i32) -> bool {
+    delete_date == 0
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum DeleteCharReplies {
+    Refuse { error_code: u8 },
+    AcceptAndReserved(DeleteReserveAck),
+}
+
+/// `reserve_ok` is `None` when the password was wrong and nothing was reserved.
+pub(crate) fn delete_char_replies(gid: u32, password_valid: bool, reserve_ok: Option<bool>, now: SystemTime) -> DeleteCharReplies {
+    if !password_valid {
+        return DeleteCharReplies::Refuse { error_code: 1 };
+    }
+    match reserve_ok {
+        Some(true) => DeleteCharReplies::AcceptAndReserved(delete_reserve_ack(gid, true, now)),
+        _ => DeleteCharReplies::Refuse { error_code: 0 },
+    }
+}
+
+fn fetch_char_to_select(
+    server: &Server,
+    session_char_id: Option<u32>,
+    account_id: u32,
+    char_num: u8,
+) -> Result<CharSelectModel, sqlx::Error> {
+    server.runtime().block_on(async {
+        if let Some(char_id) = session_char_id {
+            server.repository.character_with_id_fetch(char_id).await
+        } else {
+            server.repository.character_fetch(account_id, char_num).await
+        }
+    })
+}
+
+fn refuse_enter(context: &Request) {
+    let mut refuse = PacketHcRefuseEnter::new(GlobalConfigService::instance().packetver());
+    refuse.set_error_code(0);
+    refuse.fill_raw();
+    socket_send!(context, refuse);
+}
+
 pub fn handle_select_char(server: &Server, context: Request) {
     let packet_select_char = cast!(context.packet(), PacketChSelectChar);
     let session_id = context.session().account_id;
+    let session_char_id = context.session().char_id;
+    // Only `delete_date` is checked here: the pending leave below can still change
+    // the saved position, so the character is loaded again once it has passed.
+    match fetch_char_to_select(server, session_char_id, session_id, packet_select_char.char_num) {
+        Ok(model) if can_select_character(model.delete_date) => {}
+        Ok(model) => {
+            warn!(
+                "Account {session_id} tried to select character {} which is waiting for deletion",
+                model.char_id
+            );
+            refuse_enter(&context);
+            return;
+        }
+        Err(e) => {
+            error!("Account {session_id} selected a character that cannot be loaded: {e:?}");
+            refuse_enter(&context);
+            return;
+        }
+    }
     let mut selected: Option<(u32, String)> = None;
     // The client enters the map right after our answer, the character must be in
     // state by then.
     let entered = enter_server_after_pending_leave(server, ENTER_SERVER_ACK_TIMEOUT, || {
-        let char_model: CharSelectModel = server.runtime().block_on(async {
-            if let Some(char_id) = context.session().char_id {
-                server.repository.character_with_id_fetch(char_id).await.unwrap()
-            } else {
-                server
-                    .repository
-                    .character_fetch(session_id, packet_select_char.char_num)
-                    .await
-                    .unwrap()
-            }
-        });
+        let char_model: CharSelectModel = fetch_char_to_select(server, session_char_id, session_id, packet_select_char.char_num).unwrap();
         let skills: Vec<KnownSkill> = server
             .runtime()
             .block_on(async { server.repository.character_skills(char_model.char_id as u32).await.unwrap() });
@@ -686,8 +756,9 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
             })
             .collect::<Vec<CharacterInfoNeoUnion>>(),
     );
-    accept_enter_neo_union.set_premium_start_slot(12);
-    accept_enter_neo_union.set_premium_end_slot(12);
-    accept_enter_neo_union.set_total_slot_num(12);
+    let slots = server.configuration.game.max_character_slots;
+    accept_enter_neo_union.set_premium_start_slot(slots);
+    accept_enter_neo_union.set_premium_end_slot(slots);
+    accept_enter_neo_union.set_total_slot_num(slots);
     accept_enter_neo_union
 }

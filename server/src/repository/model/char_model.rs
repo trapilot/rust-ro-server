@@ -151,4 +151,5 @@ pub struct CharSelectModel {
     pub job_level: i32,
     pub base_exp: i32,
     pub job_exp: i32,
+    pub delete_date: i32,
 }
