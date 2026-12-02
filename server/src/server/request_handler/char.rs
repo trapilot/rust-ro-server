@@ -8,13 +8,13 @@ use configuration::configuration::CityConfig;
 use models::status::KnownSkill;
 use movement::position::Position;
 use packets::packets::{
-    AccessibleMapnameInfo, CharacterInfoNeoUnion, Packet, PacketChDeleteChar, PacketChDeleteCharReserved, PacketChEnter, PacketChMakeChar,
-    PacketChMakeCharNoStats, PacketChMakeCharWithClass, PacketChSelectAccessibleMapName, PacketChSelectChar, PacketChSendMapInfo,
-    PacketCzEnter, PacketCzRestart, PacketHcAcceptDeleteChar, PacketHcAcceptEnterNeoUnion, PacketHcAcceptEnterNeoUnionHeader,
-    PacketHcAcceptMakeCharNeoUnion, PacketHcBlockCharacter, PacketHcDeleteCharReserved, PacketHcNotifyAccessibleMapName,
-    PacketHcNotifyZoneSvr, PacketHcPincodeLoginState, PacketHcRefuseDeleteChar, PacketHcRefuseEnter, PacketHcRefuseMakeChar,
-    PacketZcAcceptEnter, PacketZcAckReqDisconnect, PacketZcAid, PacketZcInventoryExpansionInfo, PacketZcLoadConfirm,
-    PacketZcOverweightPercent, PacketZcRestartAck, ZserverAddr,
+    AccessibleMapnameInfo, CharacterInfoNeoUnion, Packet, PacketChDeleteChar, PacketChDeleteCharCancel, PacketChDeleteCharReserved,
+    PacketChEnter, PacketChMakeChar, PacketChMakeCharNoStats, PacketChMakeCharWithClass, PacketChSelectAccessibleMapName,
+    PacketChSelectChar, PacketChSendMapInfo, PacketCzEnter, PacketCzRestart, PacketHcAcceptDeleteChar, PacketHcAcceptEnterNeoUnion,
+    PacketHcAcceptEnterNeoUnionHeader, PacketHcAcceptMakeCharNeoUnion, PacketHcBlockCharacter, PacketHcDeleteCharCancel,
+    PacketHcDeleteCharReserved, PacketHcNotifyAccessibleMapName, PacketHcNotifyZoneSvr, PacketHcPincodeLoginState,
+    PacketHcRefuseDeleteChar, PacketHcRefuseEnter, PacketHcRefuseMakeChar, PacketZcAcceptEnter, PacketZcAckReqDisconnect, PacketZcAid,
+    PacketZcInventoryExpansionInfo, PacketZcLoadConfirm, PacketZcOverweightPercent, PacketZcRestartAck, ZserverAddr,
 };
 
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
@@ -409,14 +409,46 @@ pub(crate) fn refuse_unconfirmed_reserve_ack(gid: u32) -> DeleteReserveAck {
     }
 }
 
+/// Restores a character pending deletion (`PacketChDeleteCharCancel`, 0x82b).
+/// No password: it only undoes a deletion of the session account's own
+/// character that has not expired yet.
+pub fn handle_delete_char_cancel(server: &Server, context: Request) {
+    let packet_cancel = cast!(context.packet(), PacketChDeleteCharCancel);
+    let gid = packet_cancel.gid;
+    let db_result = server
+        .runtime()
+        .block_on(async { server.repository.character_delete_cancel(context.session().account_id, gid).await });
+    if let Err(e) = &db_result {
+        error!("Failed to cancel deletion of character {}: {:?}", gid, e);
+    }
+    let ack = delete_cancel_ack(gid, matches!(db_result, Ok(true)));
+    let mut packet_ack = PacketHcDeleteCharCancel::new(GlobalConfigService::instance().packetver());
+    packet_ack.set_gid(ack.gid);
+    packet_ack.set_result(ack.result);
+    packet_ack.fill_raw();
+    socket_send!(context, packet_ack);
+}
+
 #[derive(Debug, PartialEq)]
 pub(crate) struct DeleteCancelAck {
     pub gid: u32,
     pub result: i32,
 }
 
-pub(crate) fn delete_cancel_ack(_gid: u32, _cancelled: bool) -> DeleteCancelAck {
-    todo!()
+/// HC_DELETE_CHAR_CANCEL result codes (rAthena
+/// `chclif_char_delete2_cancel_ack`).
+const DELETE_CANCEL_RESULT_SUCCESS: i32 = 1;
+const DELETE_CANCEL_RESULT_FAILURE: i32 = 2;
+
+pub(crate) fn delete_cancel_ack(gid: u32, cancelled: bool) -> DeleteCancelAck {
+    DeleteCancelAck {
+        gid,
+        result: if cancelled {
+            DELETE_CANCEL_RESULT_SUCCESS
+        } else {
+            DELETE_CANCEL_RESULT_FAILURE
+        },
+    }
 }
 
 #[derive(Debug, PartialEq)]
