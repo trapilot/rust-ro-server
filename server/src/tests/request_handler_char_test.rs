@@ -207,11 +207,9 @@ mod characters_info_integration {
     use crate::repository::model::char_model::CharInsertModel;
     use crate::tests::common::integration_test::{before_all, server};
 
-    const ACCOUNT_ID: i32 = 2_000_500;
-
-    fn new_char(char_num: i16, name: &str) -> CharInsertModel {
+    fn new_char(account_id: i32, char_num: i16, name: &str) -> CharInsertModel {
         CharInsertModel {
-            account_id: ACCOUNT_ID,
+            account_id,
             char_num,
             name: name.to_string(),
             class: 0,
@@ -244,15 +242,18 @@ mod characters_info_integration {
     async fn characters_info_lists_pending_hides_expired() {
         before_all().await;
         let repository = server().repository.clone();
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs() as u32;
-        for (num, name) in [(0, "PlNormal"), (1, "PlPending"), (2, "PlExpired")] {
-            repository.character_insert(&new_char(num, name)).await.unwrap();
+        let since_epoch = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
+        let now = since_epoch.as_secs() as u32;
+        // The database container is reused between runs: account and names must be
+        // fresh.
+        let run = since_epoch.subsec_nanos() % 1_000_000;
+        let account_id = 3_000_000 + run as i32;
+        let names = [format!("PlNormal{run}"), format!("PlPending{run}"), format!("PlExpired{run}")];
+        for (num, name) in names.iter().enumerate() {
+            repository.character_insert(&new_char(account_id, num as i16, name)).await.unwrap();
         }
-        let pending = repository.character_info(ACCOUNT_ID, "PlPending").await.unwrap().data.gid;
-        let expired = repository.character_info(ACCOUNT_ID, "PlExpired").await.unwrap().data.gid;
+        let pending = repository.character_info(account_id, &names[1]).await.unwrap().data.gid;
+        let expired = repository.character_info(account_id, &names[2]).await.unwrap().data.gid;
         repository
             .character_update_status(pending, "delete_date".to_string(), now + 3600)
             .await
@@ -262,14 +263,14 @@ mod characters_info_integration {
             .await
             .unwrap();
 
-        let listed = repository.characters_info(ACCOUNT_ID as u32).await;
+        let listed = repository.characters_info(account_id as u32).await;
 
-        let mut names: Vec<String> = listed
+        let mut listed_names: Vec<String> = listed
             .iter()
             .map(|c| c.data.name.iter().take_while(|ch| **ch != '\0').collect())
             .collect();
-        names.sort();
-        assert_eq!(names, vec!["PlNormal".to_string(), "PlPending".to_string()]);
+        listed_names.sort();
+        assert_eq!(listed_names, vec![names[0].clone(), names[1].clone()]);
         let pending_entry = listed.iter().find(|c| c.data.gid == pending).unwrap();
         assert_eq!(pending_entry.data.delete_date, now + 3600);
     }
