@@ -198,8 +198,7 @@ impl BonusType {
             BonusType::Flee(flee) => status_snapshot.set_flee(status_snapshot.flee() + { *flee }),
             BonusType::Crit(crit) => status_snapshot.set_crit(status_snapshot.crit() + { *crit }),
             BonusType::Aspd(aspd) => status_snapshot.set_aspd(status_snapshot.aspd() + *aspd as f32),
-            BonusType::Maxhp(hp) => status_snapshot.set_hp(status_snapshot.hp() + *hp as u32),
-            BonusType::Maxsp(sp) => status_snapshot.set_sp(status_snapshot.sp() + *sp as u32),
+            BonusType::Maxhp(_) | BonusType::Maxsp(_) => {}
             BonusType::MatkPercentage(matk_percentage) => {
                 status_snapshot.set_matk_item_modifier(status_snapshot.matk_item_modifier() + (*matk_percentage as f32 / 100.0))
             }
