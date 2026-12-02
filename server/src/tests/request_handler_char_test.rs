@@ -6,8 +6,9 @@ use configuration::configuration::{CityConfig, Config};
 
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::request_handler::char::{
-    DeleteCharReplies, DeleteReserveAck, can_select_character, delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot,
-    leave_game_events, listed_on_char_select, pick_starting_map,
+    DELETE_RESERVE_RESULT_DISABLED, DeleteCancelAck, DeleteCharReplies, DeleteReserveAck, can_select_character, delete_cancel_ack,
+    delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot, leave_game_events, listed_on_char_select,
+    pick_starting_map, refuse_unconfirmed_reserve_ack,
 };
 
 const CHAR_ID: u32 = 150000;
@@ -202,10 +203,57 @@ fn delete_char_db_error_refuses_without_panic() {
     assert_eq!(replies, DeleteCharReplies::Refuse { error_code: 0 });
 }
 
+#[test]
+fn delete_reserve_without_password_is_refused() {
+    let ack = refuse_unconfirmed_reserve_ack(CHAR_ID);
+
+    assert_eq!(
+        ack,
+        DeleteReserveAck {
+            gid: CHAR_ID,
+            result: 2,
+            delete_reserved_date: 0,
+        }
+    );
+    assert_eq!(DELETE_RESERVE_RESULT_DISABLED, 2);
+}
+
+#[test]
+fn delete_reserve_refusal_echoes_any_gid() {
+    for gid in [0, 1, CHAR_ID, u32::MAX] {
+        let ack = refuse_unconfirmed_reserve_ack(gid);
+
+        assert_eq!(ack.gid, gid);
+        assert_eq!(ack.result, 2);
+        assert_eq!(ack.delete_reserved_date, 0);
+    }
+}
+
+#[test]
+fn delete_cancel_success_ack() {
+    assert_eq!(delete_cancel_ack(CHAR_ID, true), DeleteCancelAck { gid: CHAR_ID, result: 1 });
+}
+
+#[test]
+fn delete_cancel_failure_ack() {
+    assert_eq!(delete_cancel_ack(CHAR_ID, false), DeleteCancelAck { gid: CHAR_ID, result: 2 });
+    assert_eq!(delete_cancel_ack(u32::MAX, false), DeleteCancelAck { gid: u32::MAX, result: 2 });
+}
+
 #[cfg(feature = "integration_tests")]
 mod characters_info_integration {
     use crate::repository::model::char_model::CharInsertModel;
     use crate::tests::common::integration_test::{before_all, server};
+
+    /// Pool connections stay bound to the runtime that opened them, and each
+    /// `#[tokio::test]` has its own: run the database calls on the shared
+    /// server runtime like the handlers do, or the first test to finish
+    /// kills the connections the others still use.
+    async fn on_server_runtime<F: std::future::Future<Output = ()> + Send + 'static>(future: F) {
+        if let Err(e) = server().runtime().spawn(future).await {
+            std::panic::resume_unwind(e.into_panic());
+        }
+    }
 
     fn new_char(account_id: i32, char_num: i16, name: &str) -> CharInsertModel {
         CharInsertModel {
@@ -241,38 +289,236 @@ mod characters_info_integration {
     #[tokio::test]
     async fn characters_info_lists_pending_hides_expired() {
         before_all().await;
-        let repository = server().repository.clone();
-        let since_epoch = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
-        let now = since_epoch.as_secs() as u32;
-        // The database container is reused between runs: account and names must be
-        // fresh.
-        let run = since_epoch.subsec_nanos() % 1_000_000;
-        let account_id = 3_000_000 + run as i32;
-        let names = [format!("PlNormal{run}"), format!("PlPending{run}"), format!("PlExpired{run}")];
-        for (num, name) in names.iter().enumerate() {
-            repository.character_insert(&new_char(account_id, num as i16, name)).await.unwrap();
+        on_server_runtime(async move {
+            let repository = server().repository.clone();
+            let since_epoch = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
+            let now = since_epoch.as_secs() as u32;
+            // The database container is reused between runs: account and names must be
+            // fresh.
+            let run = since_epoch.subsec_nanos() % 1_000_000;
+            let account_id = 3_000_000 + run as i32;
+            let names = [format!("PlNormal{run}"), format!("PlPending{run}"), format!("PlExpired{run}")];
+            for (num, name) in names.iter().enumerate() {
+                repository.character_insert(&new_char(account_id, num as i16, name)).await.unwrap();
+            }
+            let pending = repository.character_info(account_id, &names[1]).await.unwrap().data.gid;
+            let expired = repository.character_info(account_id, &names[2]).await.unwrap().data.gid;
+            repository
+                .character_update_status(pending, "delete_date".to_string(), now + 3600)
+                .await
+                .unwrap();
+            repository
+                .character_update_status(expired, "delete_date".to_string(), now - 3600)
+                .await
+                .unwrap();
+
+            let listed = repository.characters_info(account_id as u32).await;
+
+            let mut listed_names: Vec<String> = listed
+                .iter()
+                .map(|c| c.data.name.iter().take_while(|ch| **ch != '\0').collect())
+                .collect();
+            listed_names.sort();
+            assert_eq!(listed_names, vec![names[0].clone(), names[1].clone()]);
+            let pending_entry = listed.iter().find(|c| c.data.gid == pending).unwrap();
+            assert_eq!(pending_entry.data.delete_date, now + 3600);
+        })
+        .await;
+    }
+
+    fn now_unix() -> u32 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as u32
+    }
+
+    /// The database container is reused between runs: account and names must be
+    /// fresh.
+    fn fresh_account() -> (i32, u32) {
+        let run = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .subsec_nanos()
+            % 1_000_000;
+        (4_000_000 + run as i32 * 10, run)
+    }
+
+    async fn seed_char(
+        repository: &std::sync::Arc<dyn crate::repository::Repository>,
+        account_id: i32,
+        name: &str,
+        delete_date: u32,
+    ) -> u32 {
+        repository.character_insert(&new_char(account_id, 0, name)).await.unwrap();
+        let gid = repository.character_info(account_id, name).await.unwrap().data.gid;
+        if delete_date != 0 {
+            repository
+                .character_update_status(gid, "delete_date".to_string(), delete_date)
+                .await
+                .unwrap();
         }
-        let pending = repository.character_info(account_id, &names[1]).await.unwrap().data.gid;
-        let expired = repository.character_info(account_id, &names[2]).await.unwrap().data.gid;
-        repository
-            .character_update_status(pending, "delete_date".to_string(), now + 3600)
-            .await
-            .unwrap();
-        repository
-            .character_update_status(expired, "delete_date".to_string(), now - 3600)
-            .await
-            .unwrap();
+        gid
+    }
 
-        let listed = repository.characters_info(account_id as u32).await;
+    async fn delete_date_of(repository: &std::sync::Arc<dyn crate::repository::Repository>, account_id: i32, name: &str) -> u32 {
+        repository.character_info(account_id, name).await.unwrap().data.delete_date
+    }
 
-        let mut listed_names: Vec<String> = listed
-            .iter()
-            .map(|c| c.data.name.iter().take_while(|ch| **ch != '\0').collect())
-            .collect();
-        listed_names.sort();
-        assert_eq!(listed_names, vec![names[0].clone(), names[1].clone()]);
-        let pending_entry = listed.iter().find(|c| c.data.gid == pending).unwrap();
-        assert_eq!(pending_entry.data.delete_date, now + 3600);
+    #[tokio::test]
+    async fn delete_cancel_restores_pending_character() {
+        before_all().await;
+        on_server_runtime(async move {
+            let repository = server().repository.clone();
+            let (account_id, run) = fresh_account();
+            let name = format!("PlCancel{run}");
+            let gid = seed_char(&repository, account_id, &name, now_unix() + 3600).await;
+
+            let cancelled = repository.character_delete_cancel(account_id as u32, gid).await.unwrap();
+
+            assert!(cancelled);
+            assert_eq!(delete_date_of(&repository, account_id, &name).await, 0);
+            let listed = repository.characters_info(account_id as u32).await;
+            assert!(listed.iter().any(|c| c.data.gid == gid));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn delete_cancel_refuses_character_not_pending() {
+        before_all().await;
+        on_server_runtime(async move {
+            let repository = server().repository.clone();
+            let (account_id, run) = fresh_account();
+            let name = format!("PlNotPend{run}");
+            let gid = seed_char(&repository, account_id, &name, 0).await;
+
+            let cancelled = repository.character_delete_cancel(account_id as u32, gid).await.unwrap();
+
+            assert!(!cancelled);
+            assert_eq!(delete_date_of(&repository, account_id, &name).await, 0);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn delete_cancel_refuses_expired_character() {
+        before_all().await;
+        on_server_runtime(async move {
+            let repository = server().repository.clone();
+            let (account_id, run) = fresh_account();
+            let name = format!("PlExpCan{run}");
+            let expired = now_unix() - 3600;
+            let gid = seed_char(&repository, account_id, &name, expired).await;
+
+            let cancelled = repository.character_delete_cancel(account_id as u32, gid).await.unwrap();
+
+            assert!(!cancelled);
+            assert_eq!(delete_date_of(&repository, account_id, &name).await, expired);
+            assert!(
+                repository
+                    .characters_info(account_id as u32)
+                    .await
+                    .iter()
+                    .all(|c| c.data.gid != gid)
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn delete_cancel_refuses_other_account() {
+        before_all().await;
+        on_server_runtime(async move {
+            let repository = server().repository.clone();
+            let (owner, run) = fresh_account();
+            let name = format!("PlOtherCan{run}");
+            let pending = now_unix() + 3600;
+            let gid = seed_char(&repository, owner, &name, pending).await;
+
+            let cancelled = repository.character_delete_cancel(owner as u32 + 1, gid).await.unwrap();
+
+            assert!(!cancelled);
+            assert_eq!(delete_date_of(&repository, owner, &name).await, pending);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn delete_reserve_does_not_extend_pending_date() {
+        before_all().await;
+        on_server_runtime(async move {
+            let repository = server().repository.clone();
+            let (account_id, run) = fresh_account();
+            let name = format!("PlNoExtend{run}");
+            let pending = now_unix() + 3600;
+            let gid = seed_char(&repository, account_id, &name, pending).await;
+
+            let reserved = repository.character_delete_reserved(account_id as u32, gid).await.unwrap();
+
+            assert!(!reserved);
+            assert_eq!(delete_date_of(&repository, account_id, &name).await, pending);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn delete_reserve_refuses_other_account() {
+        before_all().await;
+        on_server_runtime(async move {
+            let repository = server().repository.clone();
+            let (owner, run) = fresh_account();
+            let name = format!("PlOtherRes{run}");
+            let gid = seed_char(&repository, owner, &name, 0).await;
+
+            let reserved = repository.character_delete_reserved(owner as u32 + 1, gid).await.unwrap();
+
+            assert!(!reserved);
+            assert_eq!(delete_date_of(&repository, owner, &name).await, 0);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn delete_reserve_sets_one_day_date() {
+        before_all().await;
+        on_server_runtime(async move {
+            let repository = server().repository.clone();
+            let (account_id, run) = fresh_account();
+            let name = format!("PlOneDay{run}");
+            let gid = seed_char(&repository, account_id, &name, 0).await;
+            let before = now_unix();
+
+            let reserved = repository.character_delete_reserved(account_id as u32, gid).await.unwrap();
+
+            assert!(reserved);
+            let date = delete_date_of(&repository, account_id, &name).await;
+            assert!(
+                date >= before + 86_400 - 5 && date <= before + 86_400 + 5,
+                "delete_date {date} not within now+86400 +-5 (now {before})"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn delete_reserve_cancel_reserve_cycle() {
+        before_all().await;
+        on_server_runtime(async move {
+            let repository = server().repository.clone();
+            let (account_id, run) = fresh_account();
+            let name = format!("PlCycle{run}");
+            let gid = seed_char(&repository, account_id, &name, 0).await;
+            let account = account_id as u32;
+
+            assert!(repository.character_delete_reserved(account, gid).await.unwrap());
+            assert!(repository.character_delete_cancel(account, gid).await.unwrap());
+            assert_eq!(delete_date_of(&repository, account_id, &name).await, 0);
+            assert!(repository.character_delete_reserved(account, gid).await.unwrap());
+
+            assert_ne!(delete_date_of(&repository, account_id, &name).await, 0);
+        })
+        .await;
     }
 }
 

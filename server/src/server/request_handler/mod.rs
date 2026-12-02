@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use packets::packets::{
-    PacketBiPing, PacketCaLogin, PacketChDeleteChar, PacketChDeleteCharReserved, PacketChEnter, PacketChMakeChar, PacketChMakeCharNoStats,
-    PacketChMakeCharWithClass, PacketChSelectAccessibleMapName, PacketChSelectChar, PacketCzAckSelectDealType, PacketCzBlockingPlayCancel,
-    PacketCzChooseMenu, PacketCzContactNpc, PacketCzEnter, PacketCzInputEditDlg, PacketCzInputEditDlgStr, PacketCzItemPickup,
-    PacketCzItemThrow, PacketCzNotifyActorInit, PacketCzPcPurchaseItemList, PacketCzPcSellItemList, PacketCzPlayerChat,
+    PacketBiPing, PacketCaLogin, PacketChDeleteChar, PacketChDeleteCharCancel, PacketChDeleteCharReserved, PacketChEnter, PacketChMakeChar,
+    PacketChMakeCharNoStats, PacketChMakeCharWithClass, PacketChSelectAccessibleMapName, PacketChSelectChar, PacketCzAckSelectDealType,
+    PacketCzBlockingPlayCancel, PacketCzChooseMenu, PacketCzContactNpc, PacketCzEnter, PacketCzInputEditDlg, PacketCzInputEditDlgStr,
+    PacketCzItemPickup, PacketCzItemThrow, PacketCzNotifyActorInit, PacketCzPcPurchaseItemList, PacketCzPcSellItemList, PacketCzPlayerChat,
     PacketCzReqDisconnect, PacketCzReqItemComposition, PacketCzReqItemCompositionList, PacketCzReqName, PacketCzReqNextScript,
     PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime, PacketCzRestart,
     PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkillLevel, PacketCzUseItem, PacketCzUseSkill, PacketUnknown,
@@ -27,8 +27,8 @@ use crate::server::request_handler::action::npc::{
 };
 use crate::server::request_handler::action::skill::handle_use_skill;
 use crate::server::request_handler::char::{
-    handle_blocking_play_cancel, handle_char_enter, handle_delete_char, handle_delete_reserved_char, handle_disconnect, handle_enter_game,
-    handle_make_char, handle_restart, handle_select_accessible_map, handle_select_char,
+    handle_blocking_play_cancel, handle_char_enter, handle_delete_char, handle_delete_char_cancel, handle_delete_reserved_char,
+    handle_disconnect, handle_enter_game, handle_make_char, handle_restart, handle_select_accessible_map, handle_select_char,
 };
 use crate::server::request_handler::chat::handle_chat;
 use crate::server::request_handler::login::handle_login;
@@ -124,6 +124,11 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     if context.packet().as_any().downcast_ref::<PacketChDeleteChar>().is_some() {
         debug!("PacketChDeleteChar");
         return handle_delete_char(server.as_ref(), context);
+    }
+    // Cancel a pending char deletion
+    if context.packet().as_any().downcast_ref::<PacketChDeleteCharCancel>().is_some() {
+        debug!("PacketChDeleteCharCancel");
+        return handle_delete_char_cancel(server.as_ref(), context);
     }
     // Select char
     if context.packet().as_any().downcast_ref::<PacketChSelectChar>().is_some() {

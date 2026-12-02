@@ -113,7 +113,10 @@ pub trait CharacterRepository {
     async fn used_char_nums(&self, _account_id: u32) -> Vec<i16> {
         todo!()
     }
-    async fn character_delete_reserved(&self, _account_id: u32, _char_id: u32) -> Result<(), Error> {
+    async fn character_delete_reserved(&self, _account_id: u32, _char_id: u32) -> Result<bool, Error> {
+        todo!()
+    }
+    async fn character_delete_cancel(&self, _account_id: u32, _char_id: u32) -> Result<bool, Error> {
         todo!()
     }
     async fn character_save_position(&self, _char_id: u32, _map_name: String, _x: u16, _y: u16) -> Result<(), Error> {

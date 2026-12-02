@@ -3,8 +3,9 @@
 // on, so Exit and char delete reservation silently fell through. Pin the struct
 // each supported packetver resolves to.
 use packets::packets::{
-    Packet, PacketBiPing, PacketChDeleteCharReserved, PacketCzReqDisconnect, PacketCzReqName, PacketCzRequestMove, PacketCzRequestTime,
-    PacketCzUseItem, PacketCzUseSkill, PacketHcDeleteCharReserved, PacketZcAckReqDisconnect, PacketZcAid,
+    Packet, PacketBiPing, PacketChDeleteCharCancel, PacketChDeleteCharReserved, PacketCzReqDisconnect, PacketCzReqName,
+    PacketCzRequestMove, PacketCzRequestTime, PacketCzUseItem, PacketCzUseSkill, PacketHcDeleteCharCancel, PacketHcDeleteCharReserved,
+    PacketZcAckReqDisconnect, PacketZcAid,
 };
 use packets::packets_parser::{packet_len, parse};
 
@@ -46,6 +47,8 @@ fn routed_packets_resolve_to_the_struct_the_handler_downcasts_to() {
         assert_parses_as::<PacketZcAckReqDisconnect>(&raw_bytes(PacketZcAckReqDisconnect::new(packetver)), packetver);
         assert_parses_as::<PacketChDeleteCharReserved>(&raw_bytes(PacketChDeleteCharReserved::new(packetver)), packetver);
         assert_parses_as::<PacketHcDeleteCharReserved>(&raw_bytes(PacketHcDeleteCharReserved::new(packetver)), packetver);
+        assert_parses_as::<PacketChDeleteCharCancel>(&raw_bytes(PacketChDeleteCharCancel::new(packetver)), packetver);
+        assert_parses_as::<PacketHcDeleteCharCancel>(&raw_bytes(PacketHcDeleteCharCancel::new(packetver)), packetver);
         assert_parses_as::<PacketZcAid>(&raw_bytes(PacketZcAid::new(packetver)), packetver);
         assert_parses_as::<PacketBiPing>(&raw_bytes(PacketBiPing::new(packetver)), packetver);
     }
