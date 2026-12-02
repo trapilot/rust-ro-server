@@ -2,10 +2,13 @@
 // decisions live in pure functions that are tested here.
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use configuration::configuration::CityConfig;
+use configuration::configuration::{CityConfig, Config};
 
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
-use crate::server::request_handler::char::{DeleteReserveAck, delete_reserve_ack, disconnect_events, leave_game_events, pick_starting_map};
+use crate::server::request_handler::char::{
+    DeleteCharReplies, DeleteReserveAck, can_select_character, delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot,
+    leave_game_events, listed_on_char_select, pick_starting_map,
+};
 
 const CHAR_ID: u32 = 150000;
 
@@ -113,6 +116,163 @@ fn starting_map_honours_a_valid_selected_index() {
     assert_eq!(pick_starting_map(&maps, Some(0)), ("tanthu".to_string(), 32, 32));
     assert_eq!(pick_starting_map(&maps, Some(1)), ("new_1-1".to_string(), 53, 111));
     assert_eq!(pick_starting_map(&maps, Some(2)), ("prontera".to_string(), 156, 191));
+}
+
+fn template_config_json() -> serde_json::Value {
+    serde_json::from_str(&std::fs::read_to_string("../config.template.json").unwrap()).unwrap()
+}
+
+#[test]
+fn config_template_max_character_slots_is_20() {
+    let config: Config = serde_json::from_value(template_config_json()).unwrap();
+
+    assert_eq!(config.game.max_character_slots, 20);
+}
+
+#[test]
+fn game_config_defaults_max_character_slots_to_20() {
+    let mut json = template_config_json();
+    assert!(json["game"].as_object_mut().unwrap().remove("max_character_slots").is_some());
+
+    let config: Config = serde_json::from_value(json).unwrap();
+
+    assert_eq!(config.game.max_character_slots, 20);
+}
+
+#[test]
+fn free_char_slot_respects_configured_max() {
+    assert_eq!(free_char_slot(&[0, 2], 20), Some(1));
+    let all_used: Vec<i16> = (0..20).collect();
+    assert_eq!(free_char_slot(&all_used, 20), None);
+}
+
+#[test]
+fn free_char_slot_allows_slots_past_old_limit_12() {
+    let used: Vec<i16> = (0..12).collect();
+
+    assert_eq!(free_char_slot(&used, 20), Some(12));
+}
+
+#[test]
+fn char_list_visibility_by_delete_date() {
+    let now = 1_700_000_000_u64;
+
+    assert!(listed_on_char_select(0, now));
+    assert!(listed_on_char_select((now + 10) as i32, now));
+    assert!(!listed_on_char_select(now as i32, now));
+    assert!(!listed_on_char_select((now - 1) as i32, now));
+}
+
+#[test]
+fn pending_deletion_character_cannot_be_selected() {
+    let now = 1_700_000_000_i32;
+
+    assert!(can_select_character(0));
+    assert!(!can_select_character(now + 3600));
+    assert!(!can_select_character(now - 3600));
+}
+
+#[test]
+fn delete_char_valid_password_accepts_and_reports_date() {
+    let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+
+    let replies = delete_char_replies(CHAR_ID, true, Some(true), now);
+
+    assert_eq!(
+        replies,
+        DeleteCharReplies::AcceptAndReserved(DeleteReserveAck {
+            gid: CHAR_ID,
+            result: 1,
+            delete_reserved_date: 1_700_086_400,
+        })
+    );
+}
+
+#[test]
+fn delete_char_wrong_password_refuses() {
+    let replies = delete_char_replies(CHAR_ID, false, None, SystemTime::now());
+
+    assert_eq!(replies, DeleteCharReplies::Refuse { error_code: 1 });
+}
+
+#[test]
+fn delete_char_db_error_refuses_without_panic() {
+    let replies = delete_char_replies(CHAR_ID, true, Some(false), SystemTime::now());
+
+    assert_eq!(replies, DeleteCharReplies::Refuse { error_code: 0 });
+}
+
+#[cfg(feature = "integration_tests")]
+mod characters_info_integration {
+    use crate::repository::model::char_model::CharInsertModel;
+    use crate::tests::common::integration_test::{before_all, server};
+
+    const ACCOUNT_ID: i32 = 2_000_500;
+
+    fn new_char(char_num: i16, name: &str) -> CharInsertModel {
+        CharInsertModel {
+            account_id: ACCOUNT_ID,
+            char_num,
+            name: name.to_string(),
+            class: 0,
+            zeny: 0,
+            status_point: 0,
+            str: 1,
+            agi: 1,
+            vit: 1,
+            int: 1,
+            dex: 1,
+            luk: 1,
+            max_hp: 40,
+            hp: 40,
+            max_sp: 11,
+            sp: 11,
+            hair: 1,
+            hair_color: 1,
+            last_map: "prontera".to_string(),
+            last_x: 150,
+            last_y: 150,
+            save_map: "prontera".to_string(),
+            save_x: 150,
+            save_y: 150,
+            sex: "M".to_string(),
+            inventory_slots: 100,
+        }
+    }
+
+    #[tokio::test]
+    async fn characters_info_lists_pending_hides_expired() {
+        before_all().await;
+        let repository = server().repository.clone();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as u32;
+        for (num, name) in [(0, "PlNormal"), (1, "PlPending"), (2, "PlExpired")] {
+            repository.character_insert(&new_char(num, name)).await.unwrap();
+        }
+        let pending = repository.character_info(ACCOUNT_ID, "PlPending").await.unwrap().data.gid;
+        let expired = repository.character_info(ACCOUNT_ID, "PlExpired").await.unwrap().data.gid;
+        repository
+            .character_update_status(pending, "delete_date".to_string(), now + 3600)
+            .await
+            .unwrap();
+        repository
+            .character_update_status(expired, "delete_date".to_string(), now - 3600)
+            .await
+            .unwrap();
+
+        let listed = repository.characters_info(ACCOUNT_ID as u32).await;
+
+        let mut names: Vec<String> = listed
+            .iter()
+            .map(|c| c.data.name.iter().take_while(|ch| **ch != '\0').collect())
+            .collect();
+        names.sort();
+        assert_eq!(names, vec!["PlNormal".to_string(), "PlPending".to_string()]);
+        let pending_entry = listed.iter().find(|c| c.data.gid == pending).unwrap();
+        assert_eq!(pending_entry.data.delete_date, now + 3600);
+    }
 }
 
 #[cfg(not(feature = "integration_tests"))]

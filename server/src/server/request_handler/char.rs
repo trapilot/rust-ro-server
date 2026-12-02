@@ -417,6 +417,28 @@ pub(crate) fn delete_reserve_ack(gid: u32, reserved: bool, now: SystemTime) -> D
     }
 }
 
+pub(crate) fn free_char_slot(_used: &[i16], _max: u8) -> Option<i16> {
+    todo!()
+}
+
+pub(crate) fn listed_on_char_select(_delete_date: i32, _now_unix: u64) -> bool {
+    todo!()
+}
+
+pub(crate) fn can_select_character(_delete_date: i32) -> bool {
+    todo!()
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum DeleteCharReplies {
+    Refuse { error_code: u8 },
+    AcceptAndReserved(DeleteReserveAck),
+}
+
+pub(crate) fn delete_char_replies(_gid: u32, _password_valid: bool, _reserve_ok: Option<bool>, _now: SystemTime) -> DeleteCharReplies {
+    todo!()
+}
+
 pub fn handle_select_char(server: &Server, context: Request) {
     let packet_select_char = cast!(context.packet(), PacketChSelectChar);
     let session_id = context.session().account_id;
