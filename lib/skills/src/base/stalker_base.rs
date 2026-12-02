@@ -125,31 +125,31 @@ impl SkillBase for Stealth {
     fn _bonuses_to_self(&self, tick: u128) -> TemporaryStatusBonuses {
         if self.level == 1 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-86), 0, tick, 10000, 389),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(170), 0, tick, 10000, 389),
                 TemporaryStatusBonus::with_duration(BonusType::Str(1), 0, tick, 10000, 389),
             ]);
         }
         if self.level == 2 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-81), 0, tick, 10000, 389),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(175), 0, tick, 10000, 389),
                 TemporaryStatusBonus::with_duration(BonusType::Str(2), 0, tick, 10000, 389),
             ]);
         }
         if self.level == 3 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-76), 0, tick, 10000, 389),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(180), 0, tick, 10000, 389),
                 TemporaryStatusBonus::with_duration(BonusType::Str(4), 0, tick, 10000, 389),
             ]);
         }
         if self.level == 4 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-71), 0, tick, 10000, 389),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(185), 0, tick, 10000, 389),
                 TemporaryStatusBonus::with_duration(BonusType::Str(8), 0, tick, 10000, 389),
             ]);
         }
         if self.level == 5 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-66), 0, tick, 10000, 389),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(190), 0, tick, 10000, 389),
                 TemporaryStatusBonus::with_duration(BonusType::Str(16), 0, tick, 10000, 389),
             ]);
         }

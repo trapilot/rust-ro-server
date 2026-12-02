@@ -214,61 +214,61 @@ impl SkillBase for Running {
         if self.level == 1 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 10), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         if self.level == 2 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 20), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         if self.level == 3 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 30), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         if self.level == 4 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 40), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         if self.level == 5 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 50), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         if self.level == 6 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 60), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         if self.level == 7 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 70), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         if self.level == 8 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 80), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         if self.level == 9 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 90), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         if self.level == 10 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_duration(BonusType::MasteryDamageUsingWeaponType(Fist, 100), 0, tick, 1000, 411),
-                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(-56), 0, tick, 1000, 411),
+                TemporaryStatusBonus::with_duration(BonusType::SpeedPercentage(200), 0, tick, 1000, 411),
             ]);
         }
         TemporaryStatusBonuses::default()

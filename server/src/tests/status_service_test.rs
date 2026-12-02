@@ -697,10 +697,7 @@ mod tests {
             .add(temporary_bonus(BonusType::Atk(100), SkillEnum::AlBlessing));
         let base_bonus_atk = status_snapshot!(context, character).bonus_atk();
         // When
-        let edp = skill_bonuses(SkillEnum::AscEdp, 5)
-            .into_iter()
-            .find(is_atk_percentage)
-            .unwrap();
+        let edp = skill_bonuses(SkillEnum::AscEdp, 5).into_iter().find(is_atk_percentage).unwrap();
         character.status.temporary_bonuses.add(temporary_bonus(edp, SkillEnum::AscEdp));
         let boosted_bonus_atk = status_snapshot!(context, character).bonus_atk();
         // Then
@@ -712,10 +709,7 @@ mod tests {
         // Given
         let context = before_each();
         let mut character = create_character();
-        let run = skill_bonuses(SkillEnum::TkRun, 1)
-            .into_iter()
-            .find(is_speed_percentage)
-            .unwrap();
+        let run = skill_bonuses(SkillEnum::TkRun, 1).into_iter().find(is_speed_percentage).unwrap();
         character.status.temporary_bonuses.add(temporary_bonus(run, SkillEnum::TkRun));
         // When
         let snapshot = status_snapshot!(context, character);
