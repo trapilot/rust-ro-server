@@ -30,9 +30,11 @@ impl CharacterRepository for PgRepository {
     }
 
     async fn characters_info(&self, account_id: u32) -> Vec<CharacterInfoNeoUnionWrapped> {
-        // Characters queued for deletion are hidden from the selection screen.
+        // Characters waiting for deletion stay listed (locked) until their date
+        // passes; expired ones are only hidden, their row is kept.
         sqlx::query_as::<Postgres, CharacterInfoNeoUnionWrapped>(
-            "SELECT * FROM char WHERE account_id = $1 AND delete_date = 0 ORDER BY char_num",
+            "SELECT * FROM char WHERE account_id = $1 AND (delete_date = 0 OR delete_date > EXTRACT(EPOCH FROM now())::int) ORDER BY \
+             char_num",
         )
         .bind(account_id as i32)
         .fetch_all(&self.pool)

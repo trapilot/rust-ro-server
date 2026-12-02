@@ -74,7 +74,7 @@ pub struct GameConfig {
 }
 
 fn default_max_character_slots() -> u8 {
-    0
+    20
 }
 
 #[derive(Deserialize, Default, Debug, SettersAll, Clone)]
