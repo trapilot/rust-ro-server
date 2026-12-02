@@ -401,6 +401,24 @@ pub fn handle_delete_reserved_char(server: &Server, context: Request) {
     send_delete_reserved(&context, &ack);
 }
 
+/// HC_DELETE_CHAR_RESERVED "deletion disabled by system settings" (rAthena
+/// 0x828 result 2).
+pub(crate) const DELETE_RESERVE_RESULT_DISABLED: i32 = 2;
+
+pub(crate) fn refuse_unconfirmed_reserve_ack(_gid: u32) -> DeleteReserveAck {
+    todo!()
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct DeleteCancelAck {
+    pub gid: u32,
+    pub result: i32,
+}
+
+pub(crate) fn delete_cancel_ack(_gid: u32, _cancelled: bool) -> DeleteCancelAck {
+    todo!()
+}
+
 #[derive(Debug, PartialEq)]
 pub(crate) struct DeleteReserveAck {
     pub gid: u32,

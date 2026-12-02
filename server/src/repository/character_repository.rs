@@ -51,7 +51,11 @@ impl CharacterRepository for PgRepository {
             .unwrap_or(vec![])
     }
 
-    async fn character_delete_reserved(&self, account_id: u32, char_id: u32) -> Result<(), Error> {
+    async fn character_delete_cancel(&self, _account_id: u32, _char_id: u32) -> Result<bool, Error> {
+        todo!()
+    }
+
+    async fn character_delete_reserved(&self, account_id: u32, char_id: u32) -> Result<bool, Error> {
         sqlx::query(
             "UPDATE char SET delete_date = EXTRACT(EPOCH FROM now() + INTERVAL '1 day')::int WHERE account_id = $1 AND char_id = $2",
         )
@@ -62,7 +66,7 @@ impl CharacterRepository for PgRepository {
         .inspect_err(|e| {
             error!("DB error: {:?}", e);
         })
-        .map(|_| ())
+        .map(|_| true)
     }
 
     async fn character_save_position(&self, char_id: u32, map_name: String, x: u16, y: u16) -> Result<(), Error> {
