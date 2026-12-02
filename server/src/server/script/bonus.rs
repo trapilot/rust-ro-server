@@ -133,7 +133,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::Agi(value as i8));
                 }
                 "badditemhealrate" => {
-                    bonus!(self, BonusType::HpRegenFromItemPercentage(value as i8));
+                    bonus!(self, BonusType::HpRegenFromItemPercentage(value as i16));
                 }
                 "ballstats" => {
                     bonus!(self, BonusType::AllStats(value as i8));
@@ -148,7 +148,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::ElementWeapon(Element::from_value(value as usize)));
                 }
                 "batkrate" => {
-                    bonus!(self, BonusType::AtkPercentage(value as i8));
+                    bonus!(self, BonusType::AtkPercentage(value as i16));
                 }
                 "bbaseatk" => {
                     bonus!(self, BonusType::Atk(value as i16));
@@ -178,7 +178,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::Def(value as i16));
                 }
                 "bdef2rate" => {
-                    bonus!(self, BonusType::VitDefPercentage(value as i8));
+                    bonus!(self, BonusType::VitDefPercentage(value as i16));
                 }
                 "bdefele" => {
                     bonus!(self, BonusType::ElementDefense(Element::from_value(value as usize)));
@@ -299,7 +299,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::PhysicalAttackReflectChancePercentage(value as i8));
                 }
                 "bspeedaddrate" | "bspeedrate" => {
-                    bonus!(self, BonusType::SpeedPercentage(value as i8));
+                    bonus!(self, BonusType::SpeedPercentage(value as i16));
                 }
                 "bsplashrange" => {
                     bonus!(self, BonusType::SplashRadius(value as i8));

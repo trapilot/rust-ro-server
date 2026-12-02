@@ -642,6 +642,81 @@ mod tests {
         );
     }
 
+    fn skill_bonuses(skill: SkillEnum, level: u8) -> Vec<BonusType> {
+        let skill = skills::skill_enums::to_object(skill, level).unwrap();
+        skill.bonuses_to_self(0).iter().map(|b| *b.bonus()).collect()
+    }
+
+    fn sc_value_of(skill: SkillEnum, level: u8, is_variant: fn(&BonusType) -> bool) -> i32 {
+        let bonuses = skill_bonuses(skill, level);
+        let matching: Vec<&BonusType> = bonuses.iter().filter(|b| is_variant(b)).collect();
+        assert_eq!(matching.len(), 1, "{skill:?} lv{level}: {bonuses:?}");
+        matching[0].serialize_to_sc_data().1
+    }
+
+    fn is_atk_percentage(b: &BonusType) -> bool {
+        matches!(b, BonusType::AtkPercentage(_))
+    }
+
+    fn is_speed_percentage(b: &BonusType) -> bool {
+        matches!(b, BonusType::SpeedPercentage(_))
+    }
+
+    #[test]
+    fn wide_pct_edp_atk_percentage() {
+        assert_eq!(sc_value_of(SkillEnum::AscEdp, 2, is_atk_percentage), 150);
+        assert_eq!(sc_value_of(SkillEnum::AscEdp, 5, is_atk_percentage), 300);
+    }
+
+    #[test]
+    fn wide_pct_run_chasewalk_speed() {
+        assert_eq!(sc_value_of(SkillEnum::TkRun, 1, is_speed_percentage), 200);
+        assert_eq!(sc_value_of(SkillEnum::StChasewalk, 1, is_speed_percentage), 170);
+        assert_eq!(sc_value_of(SkillEnum::StChasewalk, 5, is_speed_percentage), 190);
+    }
+
+    #[test]
+    fn wide_pct_lesson_speed() {
+        assert_eq!(sc_value_of(SkillEnum::DcDancinglesson, 10, is_speed_percentage), 400);
+        assert_eq!(sc_value_of(SkillEnum::BaMusicallesson, 4, is_speed_percentage), 160);
+    }
+
+    #[test]
+    fn wide_pct_pushcart_negative_speed() {
+        assert_eq!(sc_value_of(SkillEnum::McPushcart, 1, is_speed_percentage), -45);
+    }
+
+    #[test]
+    fn wide_pct_edp_lv5_multiplies_bonus_atk_by_4() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::Atk(100), SkillEnum::AlBlessing));
+        let base_bonus_atk = status_snapshot!(context, character).bonus_atk();
+        // When
+        let edp = skill_bonuses(SkillEnum::AscEdp, 5).into_iter().find(is_atk_percentage).unwrap();
+        character.status.temporary_bonuses.add(temporary_bonus(edp, SkillEnum::AscEdp));
+        let boosted_bonus_atk = status_snapshot!(context, character).bonus_atk();
+        // Then
+        assert_eq!(boosted_bonus_atk, (base_bonus_atk as f32 * 4.0).floor() as u16);
+    }
+
+    #[test]
+    fn wide_pct_speed_200_does_not_underflow() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let run = skill_bonuses(SkillEnum::TkRun, 1).into_iter().find(is_speed_percentage).unwrap();
+        character.status.temporary_bonuses.add(temporary_bonus(run, SkillEnum::TkRun));
+        // When
+        let snapshot = status_snapshot!(context, character);
+        // Then
+        assert!(snapshot.speed() >= 1, "speed {}", snapshot.speed());
+    }
+
     #[test]
     fn negative_maxhp_percentage_keeps_max_hp_at_least_one() {
         // Given

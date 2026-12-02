@@ -34,13 +34,13 @@ pub enum BonusType {
     Atk(i16),
     AtkBaneAgainstRace(MobRace, i16),
     Def(i16),
-    VitDefPercentage(i8),
+    VitDefPercentage(i16),
     DefPercentage(i8),
     Mdef(i16),
     Matk(i16),
     MatkBasedOnStaffPercentage(i8),
     MatkPercentage(i8),
-    AtkPercentage(i8),
+    AtkPercentage(i16),
     PerfectHitPercentage(i8),
     ElementWeapon(Element),
     ElementDefense(Element),
@@ -52,8 +52,8 @@ pub enum BonusType {
     NaturalSpRecoveryPercentage(i8),
     HpRecoveryMaxSpPercentage(f32),
     SpRecoveryMaxSpPercentage(f32),
-    HpRegenFromItemPercentage(i8),
-    SpRegenFromItemPercentage(i8),
+    HpRegenFromItemPercentage(i16),
+    SpRegenFromItemPercentage(i16),
     HpRegenFromItemIDPercentage(u32, i8),
     HpRegenFromHerbPercentage(i8),
     HpRegenFromFruitPercentage(i8),
@@ -96,7 +96,7 @@ pub enum BonusType {
     IgnoreMDefClassPercentage(MobClass, i8),
     PhysicalDamageAgainstMobIdPercentage(u32, i8),
     DamageUsingElementPercentage(Element, i8),
-    MasteryDamageUsingWeaponType(WeaponType, i8),
+    MasteryDamageUsingWeaponType(WeaponType, i16),
 
     // Only when attacking with ranged weapon
     IncreaseDamageAgainstClassBaseOnDef(MobClass),
@@ -127,7 +127,7 @@ pub enum BonusType {
     PhysicalAttackReflectChancePercentage(i8),
     PhysicalAttackBlockChancePercentage(i8),
     SplashRadius(i8),
-    SpeedPercentage(i8),
+    SpeedPercentage(i16),
     VisionDistance(i8),
     EnableFullHpSpRecoverOnResurrect,
     EnableSeeHidden,
@@ -589,13 +589,13 @@ impl BonusType {
             20 => Some(BonusType::Atk(val1 as i16)),
             21 => Some(BonusType::AtkBaneAgainstRace(MobRace::from_value(val1 as usize), val2 as i16)),
             22 => Some(BonusType::Def(val1 as i16)),
-            23 => Some(BonusType::VitDefPercentage(val1 as i8)),
+            23 => Some(BonusType::VitDefPercentage(val1 as i16)),
             24 => Some(BonusType::DefPercentage(val1 as i8)),
             25 => Some(BonusType::Mdef(val1 as i16)),
             26 => Some(BonusType::Matk(val1 as i16)),
             27 => Some(BonusType::MatkBasedOnStaffPercentage(val1 as i8)),
             28 => Some(BonusType::MatkPercentage(val1 as i8)),
-            29 => Some(BonusType::AtkPercentage(val1 as i8)),
+            29 => Some(BonusType::AtkPercentage(val1 as i16)),
             30 => Some(BonusType::PerfectHitPercentage(val1 as i8)),
             31 => Some(BonusType::ElementWeapon(Element::from_value(val1 as usize))),
             32 => Some(BonusType::ElementDefense(Element::from_value(val1 as usize))),
@@ -607,8 +607,8 @@ impl BonusType {
             38 => Some(BonusType::NaturalSpRecoveryPercentage(val1 as i8)),
             39 => Some(BonusType::HpRecoveryMaxSpPercentage(val1 as f32 / 100.0)),
             40 => Some(BonusType::SpRecoveryMaxSpPercentage(val1 as f32 / 100.0)),
-            41 => Some(BonusType::HpRegenFromItemPercentage(val1 as i8)),
-            42 => Some(BonusType::SpRegenFromItemPercentage(val1 as i8)),
+            41 => Some(BonusType::HpRegenFromItemPercentage(val1 as i16)),
+            42 => Some(BonusType::SpRegenFromItemPercentage(val1 as i16)),
             43 => Some(BonusType::HpRegenFromItemIDPercentage(val1 as u32, val2 as i8)),
             44 => Some(BonusType::HpRegenFromHerbPercentage(val1 as i8)),
             45 => Some(BonusType::HpRegenFromFruitPercentage(val1 as i8)),
@@ -706,7 +706,7 @@ impl BonusType {
             )),
             84 => Some(BonusType::MasteryDamageUsingWeaponType(
                 WeaponType::from_value(val1 as usize),
-                val2 as i8,
+                val2 as i16,
             )),
             85 => Some(BonusType::IncreaseDamageAgainstClassBaseOnDef(MobClass::from_value(
                 val1 as usize,
@@ -755,7 +755,7 @@ impl BonusType {
             106 => Some(BonusType::PhysicalAttackReflectChancePercentage(val1 as i8)),
             107 => Some(BonusType::PhysicalAttackBlockChancePercentage(val1 as i8)),
             108 => Some(BonusType::SplashRadius(val1 as i8)),
-            109 => Some(BonusType::SpeedPercentage(val1 as i8)),
+            109 => Some(BonusType::SpeedPercentage(val1 as i16)),
             110 => Some(BonusType::VisionDistance(val1 as i8)),
             111 => Some(BonusType::EnableFullHpSpRecoverOnResurrect),
             112 => Some(BonusType::EnableSeeHidden),
@@ -854,5 +854,28 @@ mod tests {
             ),
             None
         );
+    }
+
+    fn round_trip(id: i32, val1: i32) -> (i32, i32, i32) {
+        BonusType::deserialize_from_sc_data(id, val1, 0).unwrap().serialize_to_sc_data()
+    }
+
+    #[test]
+    fn wide_pct_sc_data_round_trip_speed() {
+        assert_eq!(round_trip(109, 200), (109, 200, 0));
+    }
+
+    #[test]
+    fn wide_pct_sc_data_round_trip_atk_vitdef_item_regen() {
+        assert_eq!(round_trip(29, 300), (29, 300, 0));
+        assert_eq!(round_trip(23, 150), (23, 150, 0));
+        assert_eq!(round_trip(41, 200), (41, 200, 0));
+        assert_eq!(round_trip(42, 200), (42, 200, 0));
+    }
+
+    #[test]
+    fn wide_pct_sc_data_round_trip_negative() {
+        assert_eq!(round_trip(109, -45), (109, -45, 0));
+        assert_eq!(round_trip(29, -128), (29, -128, 0));
     }
 }

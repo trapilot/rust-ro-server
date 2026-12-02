@@ -318,25 +318,25 @@ impl SkillBase for EnchantDeadlyPoison {
         }
         if self.level == 2 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_duration(BonusType::AtkPercentage(-106), 14, tick, 45000, 378),
+                TemporaryStatusBonus::with_duration(BonusType::AtkPercentage(150), 14, tick, 45000, 378),
                 TemporaryStatusBonus::with_duration(BonusType::SkillIdSuccessPercentage(378, 3.5), 14, tick, 45000, 378),
             ]);
         }
         if self.level == 3 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_duration(BonusType::AtkPercentage(-56), 14, tick, 50000, 378),
+                TemporaryStatusBonus::with_duration(BonusType::AtkPercentage(200), 14, tick, 50000, 378),
                 TemporaryStatusBonus::with_duration(BonusType::SkillIdSuccessPercentage(378, 4.0), 14, tick, 50000, 378),
             ]);
         }
         if self.level == 4 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_duration(BonusType::AtkPercentage(-6), 14, tick, 55000, 378),
+                TemporaryStatusBonus::with_duration(BonusType::AtkPercentage(250), 14, tick, 55000, 378),
                 TemporaryStatusBonus::with_duration(BonusType::SkillIdSuccessPercentage(378, 4.5), 14, tick, 55000, 378),
             ]);
         }
         if self.level == 5 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_duration(BonusType::AtkPercentage(44), 14, tick, 60000, 378),
+                TemporaryStatusBonus::with_duration(BonusType::AtkPercentage(300), 14, tick, 60000, 378),
                 TemporaryStatusBonus::with_duration(BonusType::SkillIdSuccessPercentage(378, 5.0), 14, tick, 60000, 378),
             ]);
         }

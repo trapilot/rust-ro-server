@@ -150,7 +150,7 @@ impl SkillBase for MusicLessons {
                     StatusBonusFlag::Default.as_flag(),
                     315,
                 ),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(-96), StatusBonusFlag::Default.as_flag(), 315),
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(160), StatusBonusFlag::Default.as_flag(), 315),
             ]);
         }
         if self.level == 5 {
@@ -160,7 +160,7 @@ impl SkillBase for MusicLessons {
                     StatusBonusFlag::Default.as_flag(),
                     315,
                 ),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(-56), StatusBonusFlag::Default.as_flag(), 315),
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(200), StatusBonusFlag::Default.as_flag(), 315),
             ]);
         }
         if self.level == 6 {
@@ -170,7 +170,7 @@ impl SkillBase for MusicLessons {
                     StatusBonusFlag::Default.as_flag(),
                     315,
                 ),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(-16), StatusBonusFlag::Default.as_flag(), 315),
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(240), StatusBonusFlag::Default.as_flag(), 315),
             ]);
         }
         if self.level == 7 {
@@ -180,7 +180,7 @@ impl SkillBase for MusicLessons {
                     StatusBonusFlag::Default.as_flag(),
                     315,
                 ),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(24), StatusBonusFlag::Default.as_flag(), 315),
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(280), StatusBonusFlag::Default.as_flag(), 315),
             ]);
         }
         if self.level == 8 {
@@ -190,7 +190,7 @@ impl SkillBase for MusicLessons {
                     StatusBonusFlag::Default.as_flag(),
                     315,
                 ),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(64), StatusBonusFlag::Default.as_flag(), 315),
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(320), StatusBonusFlag::Default.as_flag(), 315),
             ]);
         }
         if self.level == 9 {
@@ -200,7 +200,7 @@ impl SkillBase for MusicLessons {
                     StatusBonusFlag::Default.as_flag(),
                     315,
                 ),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(104), StatusBonusFlag::Default.as_flag(), 315),
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(360), StatusBonusFlag::Default.as_flag(), 315),
             ]);
         }
         if self.level == 10 {
@@ -210,7 +210,7 @@ impl SkillBase for MusicLessons {
                     StatusBonusFlag::Default.as_flag(),
                     315,
                 ),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(-112), StatusBonusFlag::Default.as_flag(), 315),
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(400), StatusBonusFlag::Default.as_flag(), 315),
             ]);
         }
         TemporaryStatusBonuses::default()
@@ -2665,7 +2665,7 @@ impl SkillBase for HarmonicLick {
         }
         if self.level == 4 {
             return TemporaryStatusBonuses::new(vec![TemporaryStatusBonus::with_duration(
-                BonusType::MasteryDamageUsingWeaponType(AllWeaponType, -106),
+                BonusType::MasteryDamageUsingWeaponType(AllWeaponType, 150),
                 0,
                 tick,
                 60000,
@@ -2674,7 +2674,7 @@ impl SkillBase for HarmonicLick {
         }
         if self.level == 5 {
             return TemporaryStatusBonuses::new(vec![TemporaryStatusBonus::with_duration(
-                BonusType::MasteryDamageUsingWeaponType(AllWeaponType, -81),
+                BonusType::MasteryDamageUsingWeaponType(AllWeaponType, 175),
                 0,
                 tick,
                 60000,

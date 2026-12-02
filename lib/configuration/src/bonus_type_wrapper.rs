@@ -86,219 +86,173 @@ impl<'de> Visitor<'de> for BonusTypeWrapperVisitor {
             }
         }
         if let Some(bonus) = bonus {
+            macro_rules! int {
+                ($v:expr) => {
+                    Self::int_value($v, &bonus).map_err(|e| serde::de::Error::custom(e.as_str()))?
+                };
+                ($v:expr, $t:ty) => {
+                    Self::int_value::<$t>($v, &bonus).map_err(|e| serde::de::Error::custom(e.as_str()))?
+                };
+            }
             // To add entry, copy from BonusType enum, then perform following replacements
             // ([A-z]*)\(([A-z0-9]+)\),
-            // "$1" => BonusType::$1(value.unwrap() as $2),
+            // "$1" => BonusType::$1(int!(value)),
             //
             // ([A-z]*)\(([A-z0-9]+), ([A-z0-9]+)\),
-            // "$1" => BonusType::$1(value.unwrap() as $2, value2.unwrap() as $3),
+            // "$1" => BonusType::$1(int!(value), int!(value2)),
             //
             // ([A-z]+),
             // "$1" => BonusType::$1,
             let bonus = match bonus.as_str() {
-                "Str" => BonusType::Str(value.unwrap() as i8),
-                "Agi" => BonusType::Agi(value.unwrap() as i8),
-                "Vit" => BonusType::Vit(value.unwrap() as i8),
-                "Int" => BonusType::Int(value.unwrap() as i8),
-                "Dex" => BonusType::Dex(value.unwrap() as i8),
-                "Luk" => BonusType::Luk(value.unwrap() as i8),
-                "AllStats" => BonusType::AllStats(value.unwrap() as i8),
-                "Hit" => BonusType::Hit(value.unwrap() as i16),
-                "HitPercentage" => BonusType::HitPercentage(value.unwrap() as i8),
-                "Flee" => BonusType::Flee(value.unwrap() as i16),
+                "Str" => BonusType::Str(int!(value)),
+                "Agi" => BonusType::Agi(int!(value)),
+                "Vit" => BonusType::Vit(int!(value)),
+                "Int" => BonusType::Int(int!(value)),
+                "Dex" => BonusType::Dex(int!(value)),
+                "Luk" => BonusType::Luk(int!(value)),
+                "AllStats" => BonusType::AllStats(int!(value)),
+                "Hit" => BonusType::Hit(int!(value)),
+                "HitPercentage" => BonusType::HitPercentage(int!(value)),
+                "Flee" => BonusType::Flee(int!(value)),
                 "Crit" => BonusType::Crit(Self::f32_value(value, value_f32, "Crit").map_err(|e| serde::de::Error::custom(e.as_str()))?),
-                "PerfectDodge" => BonusType::PerfectDodge(value.unwrap() as i8),
-                "Aspd" => BonusType::Aspd(value.unwrap() as i8),
+                "PerfectDodge" => BonusType::PerfectDodge(int!(value)),
+                "Aspd" => BonusType::Aspd(int!(value)),
                 "AspdPercentage" => BonusType::AspdPercentage(
                     Self::f32_value(value, value_f32, "AspdPercentage").map_err(|e| serde::de::Error::custom(e.as_str()))?,
                 ),
                 "Maxhp" => BonusType::Maxhp(value.unwrap()),
                 "Maxsp" => BonusType::Maxsp(value.unwrap()),
-                "MaxhpPercentage" => BonusType::MaxhpPercentage(value.unwrap() as i8),
-                "MaxspPercentage" => BonusType::MaxspPercentage(value.unwrap() as i8),
-                "Atk" => BonusType::Atk(value.ok_or_else(|| serde::de::Error::custom("Empty value for Atk"))? as i16),
-                "Def" => BonusType::Def(value.unwrap() as i16),
-                "VitDefPercentage" => BonusType::VitDefPercentage(value.unwrap() as i8),
-                "DefPercentage" => BonusType::DefPercentage(value.unwrap() as i8),
-                "Mdef" => BonusType::Mdef(value.unwrap() as i16),
-                "Matk" => BonusType::Matk(value.unwrap() as i16),
-                "MatkBasedOnStaffPercentage" => BonusType::MatkBasedOnStaffPercentage(value.unwrap() as i8),
-                "MatkPercentage" => BonusType::MatkPercentage(value.unwrap() as i8),
-                "AtkPercentage" => BonusType::AtkPercentage(value.unwrap() as i8),
+                "MaxhpPercentage" => BonusType::MaxhpPercentage(int!(value)),
+                "MaxspPercentage" => BonusType::MaxspPercentage(int!(value)),
+                "Atk" => BonusType::Atk(int!(value)),
+                "Def" => BonusType::Def(int!(value)),
+                "VitDefPercentage" => BonusType::VitDefPercentage(int!(value)),
+                "DefPercentage" => BonusType::DefPercentage(int!(value)),
+                "Mdef" => BonusType::Mdef(int!(value)),
+                "Matk" => BonusType::Matk(int!(value)),
+                "MatkBasedOnStaffPercentage" => BonusType::MatkBasedOnStaffPercentage(int!(value)),
+                "MatkPercentage" => BonusType::MatkPercentage(int!(value)),
+                "AtkPercentage" => BonusType::AtkPercentage(int!(value)),
                 "AtkBaneAgainstRace" => {
-                    BonusType::AtkBaneAgainstRace(MobRace::from_string(value_str.unwrap().as_str()), value2.unwrap() as i8 as i16)
+                    BonusType::AtkBaneAgainstRace(MobRace::from_string(value_str.unwrap().as_str()), int!(value2, i8) as i16)
                 }
-                "PerfectHitPercentage" => BonusType::PerfectHitPercentage(value.unwrap() as i8),
+                "PerfectHitPercentage" => BonusType::PerfectHitPercentage(int!(value)),
                 "ElementWeapon" => BonusType::ElementWeapon(Element::from_value(value.unwrap() as usize)),
                 "ElementDefense" => BonusType::ElementDefense(Element::from_value(value.unwrap() as usize)),
-                "CriticalDamagePercentage" => BonusType::CriticalDamagePercentage(value.unwrap() as i8),
-                "CastTimePercentage" => BonusType::CastTimePercentage(value.unwrap() as i8),
-                "CastTimeWhenUsingSkillIdPercentage" => {
-                    BonusType::CastTimeWhenUsingSkillIdPercentage(value.unwrap() as u32, value2.unwrap() as i8)
-                }
-                "AfterCastDelayPercentage" => BonusType::AfterCastDelayPercentage(value.unwrap() as i8),
-                "NaturalHpRecoveryPercentage" => BonusType::NaturalHpRecoveryPercentage(value.unwrap() as i8),
-                "NaturalSpRecoveryPercentage" => BonusType::NaturalSpRecoveryPercentage(value.unwrap() as i8),
-                "HpRegenFromItemPercentage" => BonusType::HpRegenFromItemPercentage(value.unwrap() as i8),
-                "SpRegenFromItemPercentage" => BonusType::SpRegenFromItemPercentage(value.unwrap() as i8),
-                "HpRegenFromItemIDPercentage" => BonusType::HpRegenFromItemIDPercentage(value.unwrap() as u32, value2.unwrap() as i8),
-                "HpRegenFromHerbPercentage" => BonusType::HpRegenFromHerbPercentage(value.unwrap() as i8),
-                "HpRegenFromFruitPercentage" => BonusType::HpRegenFromFruitPercentage(value.unwrap() as i8),
-                "HpRegenFromMeatPercentage" => BonusType::HpRegenFromMeatPercentage(value.unwrap() as i8),
-                "HpRegenFromCandyPercentage" => BonusType::HpRegenFromCandyPercentage(value.unwrap() as i8),
-                "HpRegenFromJuicePercentage" => BonusType::HpRegenFromJuicePercentage(value.unwrap() as i8),
-                "HpRegenFromFishPercentage" => BonusType::HpRegenFromFishPercentage(value.unwrap() as i8),
-                "HpRegenFromFoodPercentage" => BonusType::HpRegenFromFoodPercentage(value.unwrap() as i8),
-                "HpRegenFromPotionPercentage" => BonusType::HpRegenFromPotionPercentage(value.unwrap() as i8),
-                "GainHpWhenKillingEnemy" => BonusType::GainHpWhenKillingEnemy(value.unwrap() as i8),
-                "GainHpWhenKillingEnemyWithMagicAttack" => BonusType::GainHpWhenKillingEnemyWithMagicAttack(value.unwrap() as i8),
-                "GainSpWhenKillingEnemyWithMagicAttack" => BonusType::GainSpWhenKillingEnemyWithMagicAttack(value.unwrap() as i8),
-                "HpRegenFromSkillPercentage" => BonusType::HpRegenFromSkillPercentage(value.unwrap() as i8),
+                "CriticalDamagePercentage" => BonusType::CriticalDamagePercentage(int!(value)),
+                "CastTimePercentage" => BonusType::CastTimePercentage(int!(value)),
+                "CastTimeWhenUsingSkillIdPercentage" => BonusType::CastTimeWhenUsingSkillIdPercentage(value.unwrap() as u32, int!(value2)),
+                "AfterCastDelayPercentage" => BonusType::AfterCastDelayPercentage(int!(value)),
+                "NaturalHpRecoveryPercentage" => BonusType::NaturalHpRecoveryPercentage(int!(value)),
+                "NaturalSpRecoveryPercentage" => BonusType::NaturalSpRecoveryPercentage(int!(value)),
+                "HpRegenFromItemPercentage" => BonusType::HpRegenFromItemPercentage(int!(value)),
+                "SpRegenFromItemPercentage" => BonusType::SpRegenFromItemPercentage(int!(value)),
+                "HpRegenFromItemIDPercentage" => BonusType::HpRegenFromItemIDPercentage(value.unwrap() as u32, int!(value2)),
+                "HpRegenFromHerbPercentage" => BonusType::HpRegenFromHerbPercentage(int!(value)),
+                "HpRegenFromFruitPercentage" => BonusType::HpRegenFromFruitPercentage(int!(value)),
+                "HpRegenFromMeatPercentage" => BonusType::HpRegenFromMeatPercentage(int!(value)),
+                "HpRegenFromCandyPercentage" => BonusType::HpRegenFromCandyPercentage(int!(value)),
+                "HpRegenFromJuicePercentage" => BonusType::HpRegenFromJuicePercentage(int!(value)),
+                "HpRegenFromFishPercentage" => BonusType::HpRegenFromFishPercentage(int!(value)),
+                "HpRegenFromFoodPercentage" => BonusType::HpRegenFromFoodPercentage(int!(value)),
+                "HpRegenFromPotionPercentage" => BonusType::HpRegenFromPotionPercentage(int!(value)),
+                "GainHpWhenKillingEnemy" => BonusType::GainHpWhenKillingEnemy(int!(value)),
+                "GainHpWhenKillingEnemyWithMagicAttack" => BonusType::GainHpWhenKillingEnemyWithMagicAttack(int!(value)),
+                "GainSpWhenKillingEnemyWithMagicAttack" => BonusType::GainSpWhenKillingEnemyWithMagicAttack(int!(value)),
+                "HpRegenFromSkillPercentage" => BonusType::HpRegenFromSkillPercentage(int!(value)),
                 "DisableHpRegen" => BonusType::DisableHpRegen,
                 "DisableSpRegen" => BonusType::DisableSpRegen,
-                "GainSpWhenHittingEnemy" => BonusType::GainSpWhenHittingEnemy(value.unwrap() as i8),
-                "GainSpWhenKillingEnemy" => BonusType::GainSpWhenKillingEnemy(value.unwrap() as i8),
-                "SpConsumption" => BonusType::SpConsumption(value.unwrap() as i8),
-                "NormalAttackPercentage" => BonusType::NormalAttackPercentage(value.unwrap() as i8),
-                "PhysicalDamageAgainstSizeSmallPercentage" => {
-                    BonusType::PhysicalDamageAgainstSizePercentage(Size::Small, value.unwrap() as i8)
-                }
-                "PhysicalDamageAgainstSizeMediumPercentage" => {
-                    BonusType::PhysicalDamageAgainstSizePercentage(Size::Medium, value.unwrap() as i8)
-                }
-                "PhysicalDamageAgainstSizeLargePercentage" => {
-                    BonusType::PhysicalDamageAgainstSizePercentage(Size::Large, value.unwrap() as i8)
-                }
-                "MagicalDamageAgainstSizeSmallPercentage" => {
-                    BonusType::MagicalDamageAgainstSizePercentage(Size::Small, value.unwrap() as i8)
-                }
-                "MagicalDamageAgainstSizeMediumPercentage" => {
-                    BonusType::MagicalDamageAgainstSizePercentage(Size::Medium, value.unwrap() as i8)
-                }
-                "MagicalDamageAgainstSizeLargePercentage" => {
-                    BonusType::MagicalDamageAgainstSizePercentage(Size::Large, value.unwrap() as i8)
-                }
+                "GainSpWhenHittingEnemy" => BonusType::GainSpWhenHittingEnemy(int!(value)),
+                "GainSpWhenKillingEnemy" => BonusType::GainSpWhenKillingEnemy(int!(value)),
+                "SpConsumption" => BonusType::SpConsumption(int!(value)),
+                "NormalAttackPercentage" => BonusType::NormalAttackPercentage(int!(value)),
+                "PhysicalDamageAgainstSizeSmallPercentage" => BonusType::PhysicalDamageAgainstSizePercentage(Size::Small, int!(value)),
+                "PhysicalDamageAgainstSizeMediumPercentage" => BonusType::PhysicalDamageAgainstSizePercentage(Size::Medium, int!(value)),
+                "PhysicalDamageAgainstSizeLargePercentage" => BonusType::PhysicalDamageAgainstSizePercentage(Size::Large, int!(value)),
+                "MagicalDamageAgainstSizeSmallPercentage" => BonusType::MagicalDamageAgainstSizePercentage(Size::Small, int!(value)),
+                "MagicalDamageAgainstSizeMediumPercentage" => BonusType::MagicalDamageAgainstSizePercentage(Size::Medium, int!(value)),
+                "MagicalDamageAgainstSizeLargePercentage" => BonusType::MagicalDamageAgainstSizePercentage(Size::Large, int!(value)),
                 "PhysicalDamageAgainstRacePercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::from_string(value_str.unwrap().as_str()), value2.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::from_string(value_str.unwrap().as_str()), int!(value2))
                 }
                 "PhysicalDamageAgainstRaceFormlessPercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Formless, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Formless, int!(value))
                 }
                 "PhysicalDamageAgainstRaceUndeadPercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::RUndead, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::RUndead, int!(value))
                 }
-                "PhysicalDamageAgainstRaceBrutePercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Brute, value.unwrap() as i8)
-                }
-                "PhysicalDamageAgainstRacePlantPercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Plant, value.unwrap() as i8)
-                }
-                "PhysicalDamageAgainstRaceInsectPercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Insect, value.unwrap() as i8)
-                }
-                "PhysicalDamageAgainstRaceFishPercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Fish, value.unwrap() as i8)
-                }
-                "PhysicalDamageAgainstRaceDemonPercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Demon, value.unwrap() as i8)
-                }
+                "PhysicalDamageAgainstRaceBrutePercentage" => BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Brute, int!(value)),
+                "PhysicalDamageAgainstRacePlantPercentage" => BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Plant, int!(value)),
+                "PhysicalDamageAgainstRaceInsectPercentage" => BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Insect, int!(value)),
+                "PhysicalDamageAgainstRaceFishPercentage" => BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Fish, int!(value)),
+                "PhysicalDamageAgainstRaceDemonPercentage" => BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Demon, int!(value)),
                 "PhysicalDamageAgainstRaceDemiHumanPercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::DemiHuman, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::DemiHuman, int!(value))
                 }
-                "PhysicalDamageAgainstRaceAngelPercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Angel, value.unwrap() as i8)
-                }
-                "PhysicalDamageAgainstRaceDragonPercentage" => {
-                    BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Dragon, value.unwrap() as i8)
-                }
+                "PhysicalDamageAgainstRaceAngelPercentage" => BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Angel, int!(value)),
+                "PhysicalDamageAgainstRaceDragonPercentage" => BonusType::PhysicalDamageAgainstRacePercentage(MobRace::Dragon, int!(value)),
                 "MagicalDamageAgainstRacePercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::from_string(value_str.unwrap().as_str()), value2.unwrap() as i8)
+                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::from_string(value_str.unwrap().as_str()), int!(value2))
                 }
                 "MagicalDamageAgainstRaceFormlessPercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::Formless, value.unwrap() as i8)
+                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::Formless, int!(value))
                 }
-                "MagicalDamageAgainstRaceUndeadPercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::RUndead, value.unwrap() as i8)
-                }
-                "MagicalDamageAgainstRaceBrutePercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::Brute, value.unwrap() as i8)
-                }
-                "MagicalDamageAgainstRacePlantPercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::Plant, value.unwrap() as i8)
-                }
-                "MagicalDamageAgainstRaceInsectPercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::Insect, value.unwrap() as i8)
-                }
-                "MagicalDamageAgainstRaceFishPercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::Fish, value.unwrap() as i8)
-                }
-                "MagicalDamageAgainstRaceDemonPercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::Demon, value.unwrap() as i8)
-                }
+                "MagicalDamageAgainstRaceUndeadPercentage" => BonusType::MagicalDamageAgainstRacePercentage(MobRace::RUndead, int!(value)),
+                "MagicalDamageAgainstRaceBrutePercentage" => BonusType::MagicalDamageAgainstRacePercentage(MobRace::Brute, int!(value)),
+                "MagicalDamageAgainstRacePlantPercentage" => BonusType::MagicalDamageAgainstRacePercentage(MobRace::Plant, int!(value)),
+                "MagicalDamageAgainstRaceInsectPercentage" => BonusType::MagicalDamageAgainstRacePercentage(MobRace::Insect, int!(value)),
+                "MagicalDamageAgainstRaceFishPercentage" => BonusType::MagicalDamageAgainstRacePercentage(MobRace::Fish, int!(value)),
+                "MagicalDamageAgainstRaceDemonPercentage" => BonusType::MagicalDamageAgainstRacePercentage(MobRace::Demon, int!(value)),
                 "MagicalDamageAgainstRaceDemiHumanPercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::DemiHuman, value.unwrap() as i8)
+                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::DemiHuman, int!(value))
                 }
-                "MagicalDamageAgainstRaceAngelPercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::Angel, value.unwrap() as i8)
-                }
-                "MagicalDamageAgainstRaceDragonPercentage" => {
-                    BonusType::MagicalDamageAgainstRacePercentage(MobRace::Dragon, value.unwrap() as i8)
-                }
+                "MagicalDamageAgainstRaceAngelPercentage" => BonusType::MagicalDamageAgainstRacePercentage(MobRace::Angel, int!(value)),
+                "MagicalDamageAgainstRaceDragonPercentage" => BonusType::MagicalDamageAgainstRacePercentage(MobRace::Dragon, int!(value)),
                 "PhysicalDamageAgainstElementNeutralPercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Neutral, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Neutral, int!(value))
                 }
                 "PhysicalDamageAgainstElementWaterPercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Water, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Water, int!(value))
                 }
                 "PhysicalDamageAgainstElementEarthPercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Earth, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Earth, int!(value))
                 }
                 "PhysicalDamageAgainstElementFirePercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Fire, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Fire, int!(value))
                 }
                 "PhysicalDamageAgainstElementWindPercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Wind, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Wind, int!(value))
                 }
                 "PhysicalDamageAgainstElementPoisonPercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Poison, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Poison, int!(value))
                 }
                 "PhysicalDamageAgainstElementHolyPercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Holy, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Holy, int!(value))
                 }
                 "PhysicalDamageAgainstElementDarkPercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Dark, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Dark, int!(value))
                 }
                 "PhysicalDamageAgainstElementGhostPercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Ghost, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Ghost, int!(value))
                 }
                 "PhysicalDamageAgainstElementUndeadPercentage" => {
-                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Undead, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstElementPercentage(Element::Undead, int!(value))
                 }
-                "DamageAgainstMobGroupGoblinPercentage" => {
-                    BonusType::DamageAgainstMobGroupPercentage(MobGroup::Goblin, value.unwrap() as i8)
-                }
-                "DamageAgainstMobGroupKoboldPercentage" => {
-                    BonusType::DamageAgainstMobGroupPercentage(MobGroup::Kobold, value.unwrap() as i8)
-                }
-                "DamageAgainstMobGroupOrcPercentage" => BonusType::DamageAgainstMobGroupPercentage(MobGroup::Orc, value.unwrap() as i8),
-                "DamageAgainstMobGroupGolemPercentage" => BonusType::DamageAgainstMobGroupPercentage(MobGroup::Golem, value.unwrap() as i8),
-                "DamageAgainstMobGroupGuardianPercentage" => {
-                    BonusType::DamageAgainstMobGroupPercentage(MobGroup::Guardian, value.unwrap() as i8)
-                }
-                "CriticalAgainstRaceFormlessPercentage" => {
-                    BonusType::CriticalAgainstRacePercentage(MobRace::Formless, value.unwrap() as i8)
-                }
-                "CriticalAgainstRaceUndeadPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::RUndead, value.unwrap() as i8),
-                "CriticalAgainstRaceBrutePercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Brute, value.unwrap() as i8),
-                "CriticalAgainstRacePlantPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Plant, value.unwrap() as i8),
-                "CriticalAgainstRaceInsectPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Insect, value.unwrap() as i8),
-                "CriticalAgainstRaceFishPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Fish, value.unwrap() as i8),
-                "CriticalAgainstRaceDemonPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Demon, value.unwrap() as i8),
-                "CriticalAgainstRaceDemiHumanPercentage" => {
-                    BonusType::CriticalAgainstRacePercentage(MobRace::DemiHuman, value.unwrap() as i8)
-                }
-                "CriticalAgainstRaceAngelPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Angel, value.unwrap() as i8),
-                "CriticalAgainstRaceDragonPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Dragon, value.unwrap() as i8),
+                "DamageAgainstMobGroupGoblinPercentage" => BonusType::DamageAgainstMobGroupPercentage(MobGroup::Goblin, int!(value)),
+                "DamageAgainstMobGroupKoboldPercentage" => BonusType::DamageAgainstMobGroupPercentage(MobGroup::Kobold, int!(value)),
+                "DamageAgainstMobGroupOrcPercentage" => BonusType::DamageAgainstMobGroupPercentage(MobGroup::Orc, int!(value)),
+                "DamageAgainstMobGroupGolemPercentage" => BonusType::DamageAgainstMobGroupPercentage(MobGroup::Golem, int!(value)),
+                "DamageAgainstMobGroupGuardianPercentage" => BonusType::DamageAgainstMobGroupPercentage(MobGroup::Guardian, int!(value)),
+                "CriticalAgainstRaceFormlessPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Formless, int!(value)),
+                "CriticalAgainstRaceUndeadPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::RUndead, int!(value)),
+                "CriticalAgainstRaceBrutePercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Brute, int!(value)),
+                "CriticalAgainstRacePlantPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Plant, int!(value)),
+                "CriticalAgainstRaceInsectPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Insect, int!(value)),
+                "CriticalAgainstRaceFishPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Fish, int!(value)),
+                "CriticalAgainstRaceDemonPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Demon, int!(value)),
+                "CriticalAgainstRaceDemiHumanPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::DemiHuman, int!(value)),
+                "CriticalAgainstRaceAngelPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Angel, int!(value)),
+                "CriticalAgainstRaceDragonPercentage" => BonusType::CriticalAgainstRacePercentage(MobRace::Dragon, int!(value)),
                 "ChanceToInflictStatusOnAttackPercentage" => BonusType::ChanceToInflictStatusOnAttackPercentage(
                     StatusEffect::from_string(value_str.unwrap().as_str()),
                     value2.unwrap() as f32,
@@ -482,12 +436,11 @@ impl<'de> Visitor<'de> for BonusTypeWrapperVisitor {
                 "ChanceToInflictStatusComaWhenHitPercentage" => {
                     BonusType::ChanceToInflictStatusOnAttackPercentage(StatusEffect::Coma, value.unwrap() as f32)
                 }
-                "ResistanceToStatusPercentage" => BonusType::ResistanceToStatusPercentage(
-                    StatusEffect::from_string(value_str.unwrap().as_str()),
-                    value2.unwrap() as i8 as f32,
-                ),
+                "ResistanceToStatusPercentage" => {
+                    BonusType::ResistanceToStatusPercentage(StatusEffect::from_string(value_str.unwrap().as_str()), int!(value2, i8) as f32)
+                }
                 "ResistanceToStatusPoisonPercentage" => {
-                    BonusType::ResistanceToStatusPercentage(StatusEffect::Poisoned, value.unwrap() as i8 as f32)
+                    BonusType::ResistanceToStatusPercentage(StatusEffect::Poisoned, int!(value, i8) as f32)
                 }
                 "ResistanceToStatusStunPercentage" => BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, value.unwrap() as f32),
                 "ResistanceToStatusFreezePercentage" => {
@@ -516,118 +469,83 @@ impl<'de> Visitor<'de> for BonusTypeWrapperVisitor {
                 "BreakArmorPercentage" => BonusType::BreakArmorPercentage(
                     Self::f32_value(value, value_f32, "BreakArmorPercentage").map_err(|e| serde::de::Error::custom(e.as_str()))?,
                 ),
-                "BreakWeaponPercentage" => BonusType::BreakWeaponPercentage(value.unwrap() as i8),
-                "ClassChangePercentageOnHit" => BonusType::ClassChangePercentageOnHit(value.unwrap() as i8),
-                "LongRangeCriticalChance" => BonusType::LongRangeCriticalChance(value.unwrap() as i8),
+                "BreakWeaponPercentage" => BonusType::BreakWeaponPercentage(int!(value)),
+                "ClassChangePercentageOnHit" => BonusType::ClassChangePercentageOnHit(int!(value)),
+                "LongRangeCriticalChance" => BonusType::LongRangeCriticalChance(int!(value)),
                 // Only when attacking with ranged weapon
                 "IncreaseDamageAgainstClassBossBaseOnDef" => BonusType::IncreaseDamageAgainstClassBaseOnDef(MobClass::Boss),
                 "IncreaseDamageAgainstClassNormalBaseOnDef" => BonusType::IncreaseDamageAgainstClassBaseOnDef(MobClass::Normal),
                 "IncreaseDamageAgainstClassGuardianBaseOnDef" => BonusType::IncreaseDamageAgainstClassBaseOnDef(MobClass::Guardian),
-                "PhysicalDamageAgainstClassBossPercentage" => {
-                    BonusType::PhysicalDamageAgainstClassPercentage(MobClass::Boss, value.unwrap() as i8)
-                }
+                "PhysicalDamageAgainstClassBossPercentage" => BonusType::PhysicalDamageAgainstClassPercentage(MobClass::Boss, int!(value)),
                 "PhysicalDamageAgainstClassNormalPercentage" => {
-                    BonusType::PhysicalDamageAgainstClassPercentage(MobClass::Normal, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstClassPercentage(MobClass::Normal, int!(value))
                 }
                 "PhysicalDamageAgainstClassGuardianPercentage" => {
-                    BonusType::PhysicalDamageAgainstClassPercentage(MobClass::Guardian, value.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstClassPercentage(MobClass::Guardian, int!(value))
                 }
                 "PhysicalDamageAgainstMobIdPercentage" => {
-                    BonusType::PhysicalDamageAgainstMobIdPercentage(value.unwrap() as u32, value2.unwrap() as i8)
+                    BonusType::PhysicalDamageAgainstMobIdPercentage(value.unwrap() as u32, int!(value2))
                 }
-                "ResistanceDamageFromClassBossPercentage" => {
-                    BonusType::ResistanceDamageFromClassPercentage(MobClass::Boss, value.unwrap() as i8)
-                }
+                "ResistanceDamageFromClassBossPercentage" => BonusType::ResistanceDamageFromClassPercentage(MobClass::Boss, int!(value)),
                 "ResistanceDamageFromClassNormalPercentage" => {
-                    BonusType::ResistanceDamageFromClassPercentage(MobClass::Normal, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromClassPercentage(MobClass::Normal, int!(value))
                 }
                 "ResistanceDamageFromClassGuardianPercentage" => {
-                    BonusType::ResistanceDamageFromClassPercentage(MobClass::Guardian, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromClassPercentage(MobClass::Guardian, int!(value))
                 }
-                "ResistanceDamageFromElementPercentage" => BonusType::ResistanceDamageFromElementPercentage(
-                    Element::from_string(value_str.unwrap().as_str()),
-                    value2.unwrap() as i8,
-                ),
+                "ResistanceDamageFromElementPercentage" => {
+                    BonusType::ResistanceDamageFromElementPercentage(Element::from_string(value_str.unwrap().as_str()), int!(value2))
+                }
                 "ResistanceDamageFromElementNeutralPercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Neutral, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromElementPercentage(Element::Neutral, int!(value))
                 }
                 "ResistanceDamageFromElementWaterPercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Water, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromElementPercentage(Element::Water, int!(value))
                 }
                 "ResistanceDamageFromElementEarthPercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Earth, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromElementPercentage(Element::Earth, int!(value))
                 }
-                "ResistanceDamageFromElementFirePercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Fire, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromElementWindPercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Wind, value.unwrap() as i8)
-                }
+                "ResistanceDamageFromElementFirePercentage" => BonusType::ResistanceDamageFromElementPercentage(Element::Fire, int!(value)),
+                "ResistanceDamageFromElementWindPercentage" => BonusType::ResistanceDamageFromElementPercentage(Element::Wind, int!(value)),
                 "ResistanceDamageFromElementPoisonPercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Poison, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromElementPercentage(Element::Poison, int!(value))
                 }
-                "ResistanceDamageFromElementHolyPercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Holy, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromElementDarkPercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Dark, value.unwrap() as i8)
-                }
+                "ResistanceDamageFromElementHolyPercentage" => BonusType::ResistanceDamageFromElementPercentage(Element::Holy, int!(value)),
+                "ResistanceDamageFromElementDarkPercentage" => BonusType::ResistanceDamageFromElementPercentage(Element::Dark, int!(value)),
                 "ResistanceDamageFromElementGhostPercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Ghost, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromElementPercentage(Element::Ghost, int!(value))
                 }
                 "ResistanceDamageFromElementUndeadPercentage" => {
-                    BonusType::ResistanceDamageFromElementPercentage(Element::Undead, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromElementPercentage(Element::Undead, int!(value))
                 }
                 "ResistanceDamageFromRacePercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::from_string(value_str.unwrap().as_str()), value2.unwrap() as i8)
+                    BonusType::ResistanceDamageFromRacePercentage(MobRace::from_string(value_str.unwrap().as_str()), int!(value2))
                 }
                 "ResistanceDamageFromRaceFormlessPercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::Formless, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromRacePercentage(MobRace::Formless, int!(value))
                 }
-                "ResistanceDamageFromRaceUndeadPercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::RUndead, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromRaceBrutePercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::Brute, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromRacePlantPercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::Plant, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromRaceInsectPercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::Insect, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromRaceFishPercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::Fish, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromRaceDemonPercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::Demon, value.unwrap() as i8)
-                }
+                "ResistanceDamageFromRaceUndeadPercentage" => BonusType::ResistanceDamageFromRacePercentage(MobRace::RUndead, int!(value)),
+                "ResistanceDamageFromRaceBrutePercentage" => BonusType::ResistanceDamageFromRacePercentage(MobRace::Brute, int!(value)),
+                "ResistanceDamageFromRacePlantPercentage" => BonusType::ResistanceDamageFromRacePercentage(MobRace::Plant, int!(value)),
+                "ResistanceDamageFromRaceInsectPercentage" => BonusType::ResistanceDamageFromRacePercentage(MobRace::Insect, int!(value)),
+                "ResistanceDamageFromRaceFishPercentage" => BonusType::ResistanceDamageFromRacePercentage(MobRace::Fish, int!(value)),
+                "ResistanceDamageFromRaceDemonPercentage" => BonusType::ResistanceDamageFromRacePercentage(MobRace::Demon, int!(value)),
                 "ResistanceDamageFromRaceDemiHumanPercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::DemiHuman, value.unwrap() as i8)
+                    BonusType::ResistanceDamageFromRacePercentage(MobRace::DemiHuman, int!(value))
                 }
-                "ResistanceDamageFromRaceAngelPercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::Angel, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromRaceDragonPercentage" => {
-                    BonusType::ResistanceDamageFromRacePercentage(MobRace::Dragon, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromSizeSmallPercentage" => {
-                    BonusType::ResistanceDamageFromSizePercentage(Size::Small, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromSizeMediumPercentage" => {
-                    BonusType::ResistanceDamageFromSizePercentage(Size::Medium, value.unwrap() as i8)
-                }
-                "ResistanceDamageFromSizeLargePercentage" => {
-                    BonusType::ResistanceDamageFromSizePercentage(Size::Large, value.unwrap() as i8)
-                }
+                "ResistanceDamageFromRaceAngelPercentage" => BonusType::ResistanceDamageFromRacePercentage(MobRace::Angel, int!(value)),
+                "ResistanceDamageFromRaceDragonPercentage" => BonusType::ResistanceDamageFromRacePercentage(MobRace::Dragon, int!(value)),
+                "ResistanceDamageFromSizeSmallPercentage" => BonusType::ResistanceDamageFromSizePercentage(Size::Small, int!(value)),
+                "ResistanceDamageFromSizeMediumPercentage" => BonusType::ResistanceDamageFromSizePercentage(Size::Medium, int!(value)),
+                "ResistanceDamageFromSizeLargePercentage" => BonusType::ResistanceDamageFromSizePercentage(Size::Large, int!(value)),
 
-                "NullifyAttackChancePercentage" => BonusType::NullifyAttackChancePercentage(value.unwrap() as u8),
-                "PhysicalAttackBlockChancePercentage" => BonusType::PhysicalAttackBlockChancePercentage(value.unwrap() as i8),
+                "NullifyAttackChancePercentage" => BonusType::NullifyAttackChancePercentage(int!(value)),
+                "PhysicalAttackBlockChancePercentage" => BonusType::PhysicalAttackBlockChancePercentage(int!(value)),
 
-                "SkillDelayIncDecPercentage" => BonusType::SkillDelayIncDecPercentage(value.unwrap() as i8),
-                "DoubleAttackChancePercentage" => BonusType::DoubleAttackChancePercentage(value.unwrap() as i8),
-                "HealSkillPercentage" => BonusType::HealSkillPercentage(value.unwrap() as i8),
-                "HealSkillIdPercentage" => BonusType::HealSkillIdPercentage(value.unwrap() as u32, value2.unwrap() as i8),
+                "SkillDelayIncDecPercentage" => BonusType::SkillDelayIncDecPercentage(int!(value)),
+                "DoubleAttackChancePercentage" => BonusType::DoubleAttackChancePercentage(int!(value)),
+                "HealSkillPercentage" => BonusType::HealSkillPercentage(int!(value)),
+                "HealSkillIdPercentage" => BonusType::HealSkillIdPercentage(value.unwrap() as u32, int!(value2)),
                 "IgnoreDefClassNormal" => BonusType::IgnoreDefClass(MobClass::Normal),
                 "IgnoreDefClassBoss" => BonusType::IgnoreDefClass(MobClass::Boss),
                 "IgnoreDefClassGuardian" => BonusType::IgnoreDefClass(MobClass::Guardian),
@@ -643,37 +561,37 @@ impl<'de> Visitor<'de> for BonusTypeWrapperVisitor {
                 "IgnoreDefRacePlayerHuman" => BonusType::IgnoreDefRace(MobRace::DemiHuman),
                 "IgnoreDefRacePlayerDoram" => BonusType::IgnoreDefRace(MobRace::DemiHuman),
                 "IgnoreDefRaceUndead" => BonusType::IgnoreDefRace(MobRace::RUndead),
-                "IgnoreDefRaceFormlessPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Formless, value.unwrap() as i8),
-                "IgnoreDefRaceUndeadPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::RUndead, value.unwrap() as i8),
-                "IgnoreDefRaceBrutePercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Brute, value.unwrap() as i8),
-                "IgnoreDefRacePlantPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Plant, value.unwrap() as i8),
-                "IgnoreDefRaceInsectPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Insect, value.unwrap() as i8),
-                "IgnoreDefRaceFishPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Fish, value.unwrap() as i8),
-                "IgnoreDefRaceDemonPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Demon, value.unwrap() as i8),
-                "IgnoreDefRaceDemiHumanPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::DemiHuman, value.unwrap() as i8),
-                "IgnoreDefRaceAngelPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Angel, value.unwrap() as i8),
-                "IgnoreDefRaceDragonPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Dragon, value.unwrap() as i8),
-                "IgnoreMDefRaceFormlessPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Formless, value.unwrap() as i8),
-                "IgnoreMDefRaceUndeadPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::RUndead, value.unwrap() as i8),
-                "IgnoreMDefRaceBrutePercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Brute, value.unwrap() as i8),
-                "IgnoreMDefRacePlantPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Plant, value.unwrap() as i8),
-                "IgnoreMDefRaceInsectPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Insect, value.unwrap() as i8),
-                "IgnoreMDefRaceFishPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Fish, value.unwrap() as i8),
-                "IgnoreMDefRaceDemonPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Demon, value.unwrap() as i8),
-                "IgnoreMDefRaceDemiHumanPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::DemiHuman, value.unwrap() as i8),
-                "IgnoreMDefRaceAngelPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Angel, value.unwrap() as i8),
-                "IgnoreMDefRaceDragonPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Dragon, value.unwrap() as i8),
-                "IgnoreMDefClassNormalPercentage" => BonusType::IgnoreMDefClassPercentage(MobClass::Normal, value.unwrap() as i8),
-                "IgnoreMDefClassBossPercentage" => BonusType::IgnoreMDefClassPercentage(MobClass::Boss, value.unwrap() as i8),
-                "IgnoreMDefClassGuardianPercentage" => BonusType::IgnoreMDefClassPercentage(MobClass::Guardian, value.unwrap() as i8),
-                "ResistanceRangeAttackPercentage" => BonusType::ResistanceRangeAttackPercentage(value.unwrap() as i8),
-                "DamageRangedAtkPercentage" => BonusType::DamageRangedAtkPercentage(value.unwrap() as i8),
-                "ResistanceMagicAttackPercentage" => BonusType::ResistanceMagicAttackPercentage(value.unwrap() as i8),
-                "MagicAttackReflectChancePercentage" => BonusType::MagicAttackReflectChancePercentage(value.unwrap() as i8),
-                "MeleeAttackReflectChancePercentage" => BonusType::PhysicalAttackReflectChancePercentage(value.unwrap() as i8),
-                "PhysicalAttackReflectChancePercentage" => BonusType::PhysicalAttackReflectChancePercentage(value.unwrap() as i8),
-                "SplashRadius" => BonusType::SplashRadius(value.unwrap() as i8),
-                "SpeedPercentage" => BonusType::SpeedPercentage(value.unwrap() as i8),
+                "IgnoreDefRaceFormlessPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Formless, int!(value)),
+                "IgnoreDefRaceUndeadPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::RUndead, int!(value)),
+                "IgnoreDefRaceBrutePercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Brute, int!(value)),
+                "IgnoreDefRacePlantPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Plant, int!(value)),
+                "IgnoreDefRaceInsectPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Insect, int!(value)),
+                "IgnoreDefRaceFishPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Fish, int!(value)),
+                "IgnoreDefRaceDemonPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Demon, int!(value)),
+                "IgnoreDefRaceDemiHumanPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::DemiHuman, int!(value)),
+                "IgnoreDefRaceAngelPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Angel, int!(value)),
+                "IgnoreDefRaceDragonPercentage" => BonusType::IgnoreDefRacePercentage(MobRace::Dragon, int!(value)),
+                "IgnoreMDefRaceFormlessPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Formless, int!(value)),
+                "IgnoreMDefRaceUndeadPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::RUndead, int!(value)),
+                "IgnoreMDefRaceBrutePercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Brute, int!(value)),
+                "IgnoreMDefRacePlantPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Plant, int!(value)),
+                "IgnoreMDefRaceInsectPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Insect, int!(value)),
+                "IgnoreMDefRaceFishPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Fish, int!(value)),
+                "IgnoreMDefRaceDemonPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Demon, int!(value)),
+                "IgnoreMDefRaceDemiHumanPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::DemiHuman, int!(value)),
+                "IgnoreMDefRaceAngelPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Angel, int!(value)),
+                "IgnoreMDefRaceDragonPercentage" => BonusType::IgnoreMDefRacePercentage(MobRace::Dragon, int!(value)),
+                "IgnoreMDefClassNormalPercentage" => BonusType::IgnoreMDefClassPercentage(MobClass::Normal, int!(value)),
+                "IgnoreMDefClassBossPercentage" => BonusType::IgnoreMDefClassPercentage(MobClass::Boss, int!(value)),
+                "IgnoreMDefClassGuardianPercentage" => BonusType::IgnoreMDefClassPercentage(MobClass::Guardian, int!(value)),
+                "ResistanceRangeAttackPercentage" => BonusType::ResistanceRangeAttackPercentage(int!(value)),
+                "DamageRangedAtkPercentage" => BonusType::DamageRangedAtkPercentage(int!(value)),
+                "ResistanceMagicAttackPercentage" => BonusType::ResistanceMagicAttackPercentage(int!(value)),
+                "MagicAttackReflectChancePercentage" => BonusType::MagicAttackReflectChancePercentage(int!(value)),
+                "MeleeAttackReflectChancePercentage" => BonusType::PhysicalAttackReflectChancePercentage(int!(value)),
+                "PhysicalAttackReflectChancePercentage" => BonusType::PhysicalAttackReflectChancePercentage(int!(value)),
+                "SplashRadius" => BonusType::SplashRadius(int!(value)),
+                "SpeedPercentage" => BonusType::SpeedPercentage(int!(value)),
                 "EnableFullHpSpRecoverOnResurrect" => BonusType::EnableFullHpSpRecoverOnResurrect,
                 "EnableSeeHidden" => BonusType::EnableSeeHidden,
                 "EnableNoCancelCast" => BonusType::EnableNoCancelCast,
@@ -689,85 +607,65 @@ impl<'de> Visitor<'de> for BonusTypeWrapperVisitor {
                 "UnbreakableWeapon" => BonusType::UnbreakableWeapon,
                 "BreakSelfWeaponPercentage" => BonusType::BreakSelfWeaponPercentage(value_f32.unwrap()),
                 "ResistancePhysicalAttackFromMobIdPercentage" => {
-                    BonusType::ResistancePhysicalAttackFromMobIdPercentage(value.unwrap() as u32, value2.unwrap() as i8)
+                    BonusType::ResistancePhysicalAttackFromMobIdPercentage(value.unwrap() as u32, int!(value2))
                 }
-                "DropChanceItemIdPercentage" => BonusType::DropChanceItemIdPercentage(value.unwrap() as u32, value2.unwrap() as i8),
-                "DropChanceJewelPercentage" => BonusType::DropChanceJewelPercentage(value.unwrap() as i8),
-                "DropChanceOrePercentage" => BonusType::DropChanceOrePercentage(value.unwrap() as i8),
-                "DropChanceRecoveryPercentage" => BonusType::DropChanceRecoveryPercentage(value.unwrap() as i8),
-                "DropChanceFoodPercentage" => BonusType::DropChanceFoodPercentage(value.unwrap() as i8),
-                "KnockbackWhenUsingSkillId" => BonusType::KnockbackWhenUsingSkillId(value.unwrap() as u32, value2.unwrap() as i8),
-                "GainExpWhenKillingRaceFormlessPercentage" => {
-                    BonusType::GainExpWhenKillingRacePercentage(MobRace::Formless, value.unwrap() as i8)
-                }
-                "GainExpWhenKillingRaceUndeadPercentage" => {
-                    BonusType::GainExpWhenKillingRacePercentage(MobRace::RUndead, value.unwrap() as i8)
-                }
-                "GainExpWhenKillingRaceBrutePercentage" => {
-                    BonusType::GainExpWhenKillingRacePercentage(MobRace::Brute, value.unwrap() as i8)
-                }
-                "GainExpWhenKillingRacePlantPercentage" => {
-                    BonusType::GainExpWhenKillingRacePercentage(MobRace::Plant, value.unwrap() as i8)
-                }
-                "GainExpWhenKillingRaceInsectPercentage" => {
-                    BonusType::GainExpWhenKillingRacePercentage(MobRace::Insect, value.unwrap() as i8)
-                }
-                "GainExpWhenKillingRaceFishPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::Fish, value.unwrap() as i8),
-                "GainExpWhenKillingRaceDemonPercentage" => {
-                    BonusType::GainExpWhenKillingRacePercentage(MobRace::Demon, value.unwrap() as i8)
-                }
-                "GainExpWhenKillingRaceDemiHumanPercentage" => {
-                    BonusType::GainExpWhenKillingRacePercentage(MobRace::DemiHuman, value.unwrap() as i8)
-                }
-                "GainExpWhenKillingRaceAngelPercentage" => {
-                    BonusType::GainExpWhenKillingRacePercentage(MobRace::Angel, value.unwrap() as i8)
-                }
-                "GainExpWhenKillingRaceDragonPercentage" => {
-                    BonusType::GainExpWhenKillingRacePercentage(MobRace::Dragon, value.unwrap() as i8)
-                }
-                "GainZenyWhenKillingMonster" => BonusType::GainZenyWhenKillingMonster(value.unwrap() as u16, value2.unwrap() as i8),
+                "DropChanceItemIdPercentage" => BonusType::DropChanceItemIdPercentage(value.unwrap() as u32, int!(value2)),
+                "DropChanceJewelPercentage" => BonusType::DropChanceJewelPercentage(int!(value)),
+                "DropChanceOrePercentage" => BonusType::DropChanceOrePercentage(int!(value)),
+                "DropChanceRecoveryPercentage" => BonusType::DropChanceRecoveryPercentage(int!(value)),
+                "DropChanceFoodPercentage" => BonusType::DropChanceFoodPercentage(int!(value)),
+                "KnockbackWhenUsingSkillId" => BonusType::KnockbackWhenUsingSkillId(value.unwrap() as u32, int!(value2)),
+                "GainExpWhenKillingRaceFormlessPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::Formless, int!(value)),
+                "GainExpWhenKillingRaceUndeadPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::RUndead, int!(value)),
+                "GainExpWhenKillingRaceBrutePercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::Brute, int!(value)),
+                "GainExpWhenKillingRacePlantPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::Plant, int!(value)),
+                "GainExpWhenKillingRaceInsectPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::Insect, int!(value)),
+                "GainExpWhenKillingRaceFishPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::Fish, int!(value)),
+                "GainExpWhenKillingRaceDemonPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::Demon, int!(value)),
+                "GainExpWhenKillingRaceDemiHumanPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::DemiHuman, int!(value)),
+                "GainExpWhenKillingRaceAngelPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::Angel, int!(value)),
+                "GainExpWhenKillingRaceDragonPercentage" => BonusType::GainExpWhenKillingRacePercentage(MobRace::Dragon, int!(value)),
+                "GainZenyWhenKillingMonster" => BonusType::GainZenyWhenKillingMonster(int!(value), int!(value2)),
                 // "zeny" => BonusType::zeny, chance
-                "HpDrainWhenAttackingPercentage" => BonusType::HpDrainWhenAttackingPercentage(value.unwrap() as i8, value2.unwrap() as i8),
+                "HpDrainWhenAttackingPercentage" => BonusType::HpDrainWhenAttackingPercentage(int!(value), int!(value2)),
                 // hp "percentage" => BonusType::percentage, chance
-                "SpDrainWhenAttackingPercentage" => BonusType::SpDrainWhenAttackingPercentage(value.unwrap() as i8, value2.unwrap() as i8),
-                "SpDrainPerHit" => BonusType::SpDrainPerHit(value.unwrap() as i8),
+                "SpDrainWhenAttackingPercentage" => BonusType::SpDrainWhenAttackingPercentage(int!(value), int!(value2)),
+                "SpDrainPerHit" => BonusType::SpDrainPerHit(int!(value)),
                 // sp "percentage" => BonusType::percentage, chance
-                "SpDrainWhenAttackingRaceFormless" => BonusType::SpDrainWhenAttackingRace(MobRace::Formless, value.unwrap() as u16),
-                "SpDrainWhenAttackingRaceUndead" => BonusType::SpDrainWhenAttackingRace(MobRace::RUndead, value.unwrap() as u16),
-                "SpDrainWhenAttackingRaceBrute" => BonusType::SpDrainWhenAttackingRace(MobRace::Brute, value.unwrap() as u16),
-                "SpDrainWhenAttackingRacePlant" => BonusType::SpDrainWhenAttackingRace(MobRace::Plant, value.unwrap() as u16),
-                "SpDrainWhenAttackingRaceInsect" => BonusType::SpDrainWhenAttackingRace(MobRace::Insect, value.unwrap() as u16),
-                "SpDrainWhenAttackingRaceFish" => BonusType::SpDrainWhenAttackingRace(MobRace::Fish, value.unwrap() as u16),
-                "SpDrainWhenAttackingRaceDemon" => BonusType::SpDrainWhenAttackingRace(MobRace::Demon, value.unwrap() as u16),
-                "SpDrainWhenAttackingRaceDemiHuman" => BonusType::SpDrainWhenAttackingRace(MobRace::DemiHuman, value.unwrap() as u16),
-                "SpDrainWhenAttackingRaceAngel" => BonusType::SpDrainWhenAttackingRace(MobRace::Angel, value.unwrap() as u16),
-                "SpDrainWhenAttackingRaceDragon" => BonusType::SpDrainWhenAttackingRace(MobRace::Dragon, value.unwrap() as u16),
-                "SpDrainWhenKillingRaceFormless" => BonusType::SpDrainWhenKillingRace(MobRace::Formless, value.unwrap() as u16),
-                "SpDrainWhenKillingRaceUndead" => BonusType::SpDrainWhenKillingRace(MobRace::RUndead, value.unwrap() as u16),
-                "SpDrainWhenKillingRaceBrute" => BonusType::SpDrainWhenKillingRace(MobRace::Brute, value.unwrap() as u16),
-                "SpDrainWhenKillingRacePlant" => BonusType::SpDrainWhenKillingRace(MobRace::Plant, value.unwrap() as u16),
-                "SpDrainWhenKillingRaceInsect" => BonusType::SpDrainWhenKillingRace(MobRace::Insect, value.unwrap() as u16),
-                "SpDrainWhenKillingRaceFish" => BonusType::SpDrainWhenKillingRace(MobRace::Fish, value.unwrap() as u16),
-                "SpDrainWhenKillingRaceDemon" => BonusType::SpDrainWhenKillingRace(MobRace::Demon, value.unwrap() as u16),
-                "SpDrainWhenKillingRaceDemiHuman" => BonusType::SpDrainWhenKillingRace(MobRace::DemiHuman, value.unwrap() as u16),
-                "SpDrainWhenKillingRaceAngel" => BonusType::SpDrainWhenKillingRace(MobRace::Angel, value.unwrap() as u16),
-                "SpDrainWhenKillingRaceDragon" => BonusType::SpDrainWhenKillingRace(MobRace::Dragon, value.unwrap() as u16),
-                "VisionDistance" => BonusType::VisionDistance(value.unwrap() as i8),
-                "SpBurnOnTargetWhenAttackingPercentage" => {
-                    BonusType::SpBurnOnTargetWhenAttackingPercentage(value.unwrap() as i8, value2.unwrap() as u16)
-                }
+                "SpDrainWhenAttackingRaceFormless" => BonusType::SpDrainWhenAttackingRace(MobRace::Formless, int!(value)),
+                "SpDrainWhenAttackingRaceUndead" => BonusType::SpDrainWhenAttackingRace(MobRace::RUndead, int!(value)),
+                "SpDrainWhenAttackingRaceBrute" => BonusType::SpDrainWhenAttackingRace(MobRace::Brute, int!(value)),
+                "SpDrainWhenAttackingRacePlant" => BonusType::SpDrainWhenAttackingRace(MobRace::Plant, int!(value)),
+                "SpDrainWhenAttackingRaceInsect" => BonusType::SpDrainWhenAttackingRace(MobRace::Insect, int!(value)),
+                "SpDrainWhenAttackingRaceFish" => BonusType::SpDrainWhenAttackingRace(MobRace::Fish, int!(value)),
+                "SpDrainWhenAttackingRaceDemon" => BonusType::SpDrainWhenAttackingRace(MobRace::Demon, int!(value)),
+                "SpDrainWhenAttackingRaceDemiHuman" => BonusType::SpDrainWhenAttackingRace(MobRace::DemiHuman, int!(value)),
+                "SpDrainWhenAttackingRaceAngel" => BonusType::SpDrainWhenAttackingRace(MobRace::Angel, int!(value)),
+                "SpDrainWhenAttackingRaceDragon" => BonusType::SpDrainWhenAttackingRace(MobRace::Dragon, int!(value)),
+                "SpDrainWhenKillingRaceFormless" => BonusType::SpDrainWhenKillingRace(MobRace::Formless, int!(value)),
+                "SpDrainWhenKillingRaceUndead" => BonusType::SpDrainWhenKillingRace(MobRace::RUndead, int!(value)),
+                "SpDrainWhenKillingRaceBrute" => BonusType::SpDrainWhenKillingRace(MobRace::Brute, int!(value)),
+                "SpDrainWhenKillingRacePlant" => BonusType::SpDrainWhenKillingRace(MobRace::Plant, int!(value)),
+                "SpDrainWhenKillingRaceInsect" => BonusType::SpDrainWhenKillingRace(MobRace::Insect, int!(value)),
+                "SpDrainWhenKillingRaceFish" => BonusType::SpDrainWhenKillingRace(MobRace::Fish, int!(value)),
+                "SpDrainWhenKillingRaceDemon" => BonusType::SpDrainWhenKillingRace(MobRace::Demon, int!(value)),
+                "SpDrainWhenKillingRaceDemiHuman" => BonusType::SpDrainWhenKillingRace(MobRace::DemiHuman, int!(value)),
+                "SpDrainWhenKillingRaceAngel" => BonusType::SpDrainWhenKillingRace(MobRace::Angel, int!(value)),
+                "SpDrainWhenKillingRaceDragon" => BonusType::SpDrainWhenKillingRace(MobRace::Dragon, int!(value)),
+                "VisionDistance" => BonusType::VisionDistance(int!(value)),
+                "SpBurnOnTargetWhenAttackingPercentage" => BonusType::SpBurnOnTargetWhenAttackingPercentage(int!(value), int!(value2)),
                 // "percentage" => BonusType::percentage, chance
-                "HpLossEveryMs" => BonusType::HpLossEveryMs(value.unwrap() as u16, value2.unwrap() as u16),
+                "HpLossEveryMs" => BonusType::HpLossEveryMs(int!(value), int!(value2)),
                 //"amount" => BonusType::amount, every ms
-                "HpRegenEveryMs" => BonusType::HpRegenEveryMs(value.unwrap() as u16, value2.unwrap() as u16),
+                "HpRegenEveryMs" => BonusType::HpRegenEveryMs(int!(value), int!(value2)),
                 //"amount" => BonusType::amount, every ms
-                "SpLossEveryMs" => BonusType::SpLossEveryMs(value.unwrap() as u16, value2.unwrap() as u16),
+                "SpLossEveryMs" => BonusType::SpLossEveryMs(int!(value), int!(value2)),
                 //"amount" => BonusType::amount, every ms
-                "SpRegenEveryMs" => BonusType::SpRegenEveryMs(value.unwrap() as u16, value2.unwrap() as u16),
+                "SpRegenEveryMs" => BonusType::SpRegenEveryMs(int!(value), int!(value2)),
                 //"amount" => BonusType::amount, every ms
                 "SkillIdDamagePercentage" => BonusType::SkillIdDamagePercentage(
                     value.ok_or_else(|| serde::de::Error::custom("Empty value for SkillIdDamagePercentage"))? as u32,
-                    value2.unwrap() as i8,
+                    int!(value2),
                 ),
                 "SkillIdSuccessPercentage" => BonusType::SkillIdSuccessPercentage(
                     value.ok_or_else(|| serde::de::Error::custom("Empty value for SkillIdSuccessPercentage"))? as u32,
@@ -777,14 +675,14 @@ impl<'de> Visitor<'de> for BonusTypeWrapperVisitor {
                     value.ok_or_else(|| serde::de::Error::custom("Empty value for AutospellSkillIdChancePercentage"))? as u32,
                     Self::f32_value(value2, value2_f32, "SkillIdSuccessPercentage").map_err(|e| serde::de::Error::custom(e.as_str()))?,
                 ),
-                "EnableSkill" => BonusType::EnableSkillId(value.unwrap() as u32, value2.unwrap() as u8),
+                "EnableSkill" => BonusType::EnableSkillId(value.unwrap() as u32, int!(value2)),
                 "MasteryDamageUsingWeaponType" => {
-                    BonusType::MasteryDamageUsingWeaponType(WeaponType::from_string(&value_str.unwrap()), value2.unwrap() as i8)
+                    BonusType::MasteryDamageUsingWeaponType(WeaponType::from_string(&value_str.unwrap()), int!(value2))
                 }
                 "DamageUsingElementPercentage" => {
-                    BonusType::DamageUsingElementPercentage(Element::from_string(&value_str.unwrap()), value2.unwrap() as i8)
+                    BonusType::DamageUsingElementPercentage(Element::from_string(&value_str.unwrap()), int!(value2))
                 }
-                "AccuracyPercentage" => BonusType::AccuracyPercentage(value.unwrap() as i8),
+                "AccuracyPercentage" => BonusType::AccuracyPercentage(int!(value)),
                 "HpRecoveryMaxSpPercentage" => BonusType::HpRecoveryMaxSpPercentage(
                     Self::f32_value(value, value_f32, "HpRecoveryMaxSpPercentage").map_err(|e| serde::de::Error::custom(e.as_str()))?,
                 ),
@@ -800,11 +698,78 @@ impl<'de> Visitor<'de> for BonusTypeWrapperVisitor {
 }
 
 impl BonusTypeWrapperVisitor {
+    fn int_value<T: TryFrom<i32>>(value: Option<i32>, bonus: &str) -> Result<T, String> {
+        let value = value.ok_or_else(|| format!("{}: missing value", bonus))?;
+        T::try_from(value).map_err(|_| format!("{}: value {} out of range for {}", bonus, value, std::any::type_name::<T>()))
+    }
+
     fn f32_value(value: Option<i32>, value_f32: Option<f32>, bonus: &str) -> Result<f32, String> {
         if let Some(val) = value_f32 {
             Ok(val)
         } else {
             value.map(|v| v as f32).ok_or_else(|| format!("not value found for {}", bonus))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(json: &str) -> Result<BonusTypeWrapper, serde_json::Error> {
+        serde_json::from_str(json)
+    }
+
+    fn sc_value(json: &str) -> i32 {
+        parse(json).unwrap().0.serialize_to_sc_data().1
+    }
+
+    #[test]
+    fn wide_pct_atk_300_kept() {
+        assert_eq!(sc_value(r#"{"bonus":"AtkPercentage","value":300}"#), 300);
+    }
+
+    #[test]
+    fn wide_pct_all_widened_variants_kept() {
+        let cases = [
+            ("SpeedPercentage", 400),
+            ("VitDefPercentage", 150),
+            ("HpRegenFromItemPercentage", 200),
+            ("SpRegenFromItemPercentage", 200),
+        ];
+        for (bonus, value) in cases {
+            let json = format!(r#"{{"bonus":"{bonus}","value":{value}}}"#);
+            assert_eq!(sc_value(&json), value, "{bonus}");
+        }
+    }
+
+    #[test]
+    fn wide_pct_i8_overflow_rejected() {
+        let err = parse(r#"{"bonus":"Str","value":200}"#).unwrap_err().to_string();
+        assert!(err.contains("Str") && err.contains("200"), "{err}");
+    }
+
+    #[test]
+    fn wide_pct_i16_overflow_rejected() {
+        let err = parse(r#"{"bonus":"SpeedPercentage","value":40000}"#).unwrap_err().to_string();
+        assert!(err.contains("SpeedPercentage"), "{err}");
+    }
+
+    #[test]
+    fn wide_pct_value2_overflow_rejected() {
+        let result = parse(r#"{"bonus":"DamageUsingElementPercentage","value":"Water","value2":200}"#);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn wide_pct_i8_bounds_accepted() {
+        assert_eq!(sc_value(r#"{"bonus":"Str","value":127}"#), 127);
+        assert_eq!(sc_value(r#"{"bonus":"Str","value":-128}"#), -128);
+    }
+
+    #[test]
+    fn wide_pct_mastery_weapon_150_kept() {
+        let json = r#"{"bonus":"MasteryDamageUsingWeaponType","value":"AllWeaponType","value2":150}"#;
+        assert_eq!(parse(json).unwrap().0.serialize_to_sc_data().2, 150);
     }
 }
