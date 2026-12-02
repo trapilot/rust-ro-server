@@ -632,6 +632,34 @@ mod tests {
     }
 
     #[test]
+    fn faith_level_2_grants_flat_400_max_hp() {
+        let faith = skills::skill_enums::to_object(SkillEnum::CrTrust, 2).unwrap();
+        let bonuses: Vec<BonusType> = faith.bonuses_to_self(0).iter().map(|b| *b.bonus()).collect();
+        assert!(bonuses.contains(&BonusType::Maxhp(400)), "{bonuses:?}");
+        assert!(
+            !bonuses.iter().any(|b| matches!(b, BonusType::MaxhpPercentage(_))),
+            "{bonuses:?}"
+        );
+    }
+
+    #[test]
+    fn negative_maxhp_percentage_keeps_max_hp_at_least_one() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.status.hp = 100;
+        // When
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::MaxhpPercentage(-112), SkillEnum::AlBlessing));
+        let snapshot = status_snapshot!(context, character);
+        // Then
+        assert!(snapshot.max_hp() >= 1, "max_hp {}", snapshot.max_hp());
+        assert!(snapshot.hp() >= 1, "hp {}", snapshot.hp());
+    }
+
+    #[test]
     fn hp_does_not_grow_across_snapshot_roundtrip() {
         // Given
         let context = before_each();
