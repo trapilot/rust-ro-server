@@ -536,6 +536,15 @@ impl Server {
                             }
                         }
                     }
+                    // Restarting a walk to the same destination re-paths from a stale cell and
+                    // stalls the character.
+                    let heads_to_same_destination = character.movements().first().is_some_and(|final_movement| {
+                        final_movement.position().x == character_movement.destination.x
+                            && final_movement.position().y == character_movement.destination.y
+                    });
+                    if heads_to_same_destination {
+                        continue;
+                    }
                     character.set_movement(character_movement.path);
                     character.transition_to_moving();
                     let movement = character.peek_mut_movement().unwrap();

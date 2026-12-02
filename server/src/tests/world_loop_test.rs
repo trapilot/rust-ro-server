@@ -285,6 +285,144 @@ fn movement_iteration_skips_character_that_left() {
     assert!(context.server.state().get_character(CHAR_ID).unwrap().is_moving());
 }
 
+const WALK_START_X: u16 = 156;
+const WALK_STEP_MS: u128 = 150;
+
+fn walk_to(char_id: u32, destination_x: u16, cancel_attack: bool) -> GameEvent {
+    let path = (WALK_START_X + 1..=destination_x).rev().map(|x| Movement::new(x, 179, 0)).collect();
+    GameEvent::CharacterMove(CharacterMovement {
+        char_id,
+        start_at: 0,
+        destination: Position {
+            x: destination_x,
+            y: 179,
+            dir: 0,
+        },
+        current_position: Position {
+            x: WALK_START_X,
+            y: 179,
+            dir: 0,
+        },
+        path,
+        cancel_attack,
+    })
+}
+
+fn count_player_moves(context: &SavingServer, notifications: &Receiver<Notification>) -> usize {
+    let packetver = context.server.packetver();
+    notifications
+        .try_iter()
+        .filter(|notification| match notification {
+            Notification::Char(notification) => parse(notification.serialized_packet(), packetver)
+                .as_any()
+                .downcast_ref::<PacketZcNotifyPlayerMove>()
+                .is_some(),
+            Notification::Area(_) => false,
+        })
+        .count()
+}
+
+fn moving_character_toward(
+    destination_x: u16,
+) -> (
+    SavingServer,
+    SyncSender<Notification>,
+    Receiver<Notification>,
+    SyncSender<PersistenceEvent>,
+) {
+    let context = saving_server();
+    insert_idle_character(&context.server, WALK_START_X);
+    let (notification_sender, notifications, persistence_sender, _persistence_events) = movement_senders();
+    context.server.add_to_next_movement_tick(walk_to(CHAR_ID, destination_x, false));
+    Server::character_movement_iteration(&context.server, 0, &notification_sender, &persistence_sender);
+    assert_eq!(count_player_moves(&context, &notifications), 1);
+    (context, notification_sender, notifications, persistence_sender)
+}
+
+#[test]
+fn movement_iteration_drops_duplicate_destination_move() {
+    // Given
+    let (context, notification_sender, notifications, persistence_sender) = moving_character_toward(160);
+    // When
+    context.server.add_to_next_movement_tick(walk_to(CHAR_ID, 160, false));
+    Server::character_movement_iteration(&context.server, WALK_STEP_MS, &notification_sender, &persistence_sender);
+    // Then
+    assert_eq!(count_player_moves(&context, &notifications), 0);
+    let state = context.server.state();
+    let character = state.get_character(CHAR_ID).unwrap();
+    assert_eq!(character.x, 157);
+    let remaining: Vec<(u16, u128)> = character
+        .movements()
+        .iter()
+        .rev()
+        .map(|movement| (movement.position().x, movement.move_at()))
+        .collect();
+    assert_eq!(remaining, vec![(158, 2 * WALK_STEP_MS), (159, 0), (160, 0)]);
+}
+
+#[test]
+fn duplicate_moves_do_not_stall_walk() {
+    // Given
+    let context = saving_server();
+    insert_idle_character(&context.server, WALK_START_X);
+    let (notification_sender, _notifications, persistence_sender, _persistence_events) = movement_senders();
+    let destination_x = WALK_START_X + 6;
+    context.server.add_to_next_movement_tick(walk_to(CHAR_ID, destination_x, false));
+    // When
+    let single_walk_and_one_step = 7 * WALK_STEP_MS;
+    let mut tick = 0;
+    while tick <= single_walk_and_one_step {
+        if (40..=200).contains(&tick) {
+            context.server.add_to_next_movement_tick(walk_to(CHAR_ID, destination_x, false));
+        }
+        Server::character_movement_iteration(&context.server, tick, &notification_sender, &persistence_sender);
+        tick += 40;
+    }
+    // Then
+    let state = context.server.state();
+    let character = state.get_character(CHAR_ID).unwrap();
+    assert_eq!(character.x, destination_x);
+    assert!(!character.is_moving());
+}
+
+#[test]
+fn movement_iteration_applies_new_destination_move() {
+    // Given
+    let (context, notification_sender, notifications, persistence_sender) = moving_character_toward(160);
+    // When
+    context.server.add_to_next_movement_tick(walk_to(CHAR_ID, 158, false));
+    Server::character_movement_iteration(&context.server, WALK_STEP_MS, &notification_sender, &persistence_sender);
+    // Then
+    assert_eq!(count_player_moves(&context, &notifications), 1);
+    let state = context.server.state();
+    let character = state.get_character(CHAR_ID).unwrap();
+    let remaining: Vec<u16> = character.movements().iter().rev().map(|movement| movement.position().x).collect();
+    assert_eq!(remaining, vec![157, 158]);
+}
+
+#[test]
+fn duplicate_destination_move_still_cancels_attack() {
+    // Given
+    let (context, notification_sender, notifications, persistence_sender) = moving_character_toward(160);
+    context
+        .server
+        .state_mut()
+        .characters_mut()
+        .get_mut(&CHAR_ID)
+        .unwrap()
+        .set_attack(1, true, 0);
+    // When
+    context.server.add_to_next_movement_tick(walk_to(CHAR_ID, 160, true));
+    Server::character_movement_iteration(&context.server, WALK_STEP_MS, &notification_sender, &persistence_sender);
+    // Then
+    assert_eq!(count_player_moves(&context, &notifications), 0);
+    let state = context.server.state();
+    let character = state.get_character(CHAR_ID).unwrap();
+    assert!(character.attack.is_none());
+    assert_eq!(character.x, 157);
+    assert_eq!(character.movements().len(), 3);
+}
+
 #[test]
 fn state_mut_allowed_for_owner_or_unclaimed() {
     let context = saving_server();
