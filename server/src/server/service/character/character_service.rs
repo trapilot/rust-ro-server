@@ -360,7 +360,7 @@ impl CharacterService {
             && character_status.hp() < character_status.max_hp()
         {
             let hp_regen = self.status_service.character_regen_hp(&character_status);
-            let hp = character_status.hp() + hp_regen;
+            let hp = (character_status.hp() + hp_regen).min(character_status.max_hp());
             character.status.set_hp(hp);
             character.last_regen_hp_at = tick;
             let mut packet_status_hp_change = PacketZcParChange::new(self.configuration_service.packetver());
@@ -386,7 +386,7 @@ impl CharacterService {
             && character_status.sp() < character_status.max_sp()
         {
             let sp_regen = self.status_service.character_regen_sp(&character_status);
-            let sp = character_status.sp() + sp_regen;
+            let sp = (character_status.sp() + sp_regen).min(character_status.max_sp());
             character.status.set_sp(sp);
             character.last_regen_sp_at = tick;
             let mut packet_status_sp_change = PacketZcParChange::new(self.configuration_service.packetver());
