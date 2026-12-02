@@ -664,7 +664,8 @@ mod tests {
             context.test_context.clear_sent_packet();
             let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
             character.status.hp = 1000;
-            character.status.sp = 1000;
+            character.status.base_level = 99;
+            character.status.sp = 200;
             context.server.server_service().character_start_use_skill(
                 context.server.state(),
                 character,

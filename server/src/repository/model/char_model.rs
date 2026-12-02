@@ -23,12 +23,15 @@ impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
         character_info_neo_union.set_virtue(row.get::<i32, _>("karma"));
         character_info_neo_union.set_honor(row.get::<i32, _>("manner"));
         character_info_neo_union.set_status_point(row.get::<i16, _>("status_point") as u16);
-        character_info_neo_union.set_hp(row.get::<i32, _>("hp") as u32);
-        character_info_neo_union.set_hp_16(row.get::<i32, _>("hp") as u16);
-        character_info_neo_union.set_maxhp(row.get::<i32, _>("max_hp") as u32);
-        character_info_neo_union.set_maxhp_16(row.get::<i32, _>("max_hp") as u16);
-        character_info_neo_union.set_sp(row.get::<i32, _>("sp") as u16);
-        character_info_neo_union.set_maxsp(row.get::<i32, _>("max_sp") as u16);
+        let max_hp = row.get::<i32, _>("max_hp");
+        let hp = row.get::<i32, _>("hp").min(max_hp);
+        character_info_neo_union.set_hp(hp as u32);
+        character_info_neo_union.set_hp_16(hp as u16);
+        character_info_neo_union.set_maxhp(max_hp as u32);
+        character_info_neo_union.set_maxhp_16(max_hp as u16);
+        let max_sp = row.get::<i32, _>("max_sp");
+        character_info_neo_union.set_sp(row.get::<i32, _>("sp").min(max_sp) as u16);
+        character_info_neo_union.set_maxsp(max_sp as u16);
         character_info_neo_union.set_speed(100_u16); // TODO make this configurable SPEED
         character_info_neo_union.set_class(row.get::<i16, _>("class") as u16);
         character_info_neo_union.set_head(row.get::<i16, _>("hair") as u16);

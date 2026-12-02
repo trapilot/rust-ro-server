@@ -22227,70 +22227,70 @@
         {
           "level": 1,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 200
           }
         },
         {
           "level": 2,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 400
           }
         },
         {
           "level": 3,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 600
           }
         },
         {
           "level": 4,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 800
           }
         },
         {
           "level": 5,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 1000
           }
         },
         {
           "level": 6,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 1200
           }
         },
         {
           "level": 7,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 1400
           }
         },
         {
           "level": 8,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 1600
           }
         },
         {
           "level": 9,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 1800
           }
         },
         {
           "level": 10,
           "value": {
-            "bonus": "MaxhpPercentage",
+            "bonus": "Maxhp",
             "value": 2000
           }
         },

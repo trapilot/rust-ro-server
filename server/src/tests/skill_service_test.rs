@@ -126,6 +126,7 @@ mod tests {
             level: 10,
         };
         character.status.known_skills.push(known_skill);
+        character.status.base_level = 99;
         character.status.sp = 50;
         let character_status = status_snapshot!(context, character);
         // When
@@ -204,6 +205,7 @@ mod tests {
             level: 1,
         };
         character.status.known_skills.push(known_skill);
+        character.status.base_level = 99;
         character.status.hp = 50;
         character.status.sp = 50;
         let target = character.to_map_item_snapshot();
@@ -284,6 +286,7 @@ mod tests {
             level: 1,
         };
         character.status.known_skills.push(known_skill);
+        character.status.base_level = 99;
         character.status.sp = 50;
         let item_inventory = equip_item_from_name(&mut character, "Arrow");
         equip_item_from_name(&mut character, "Bow");
@@ -465,7 +468,8 @@ mod tests {
             level: 1,
         };
         character.status.known_skills.push(known_skill);
-        character.status.sp = 500;
+        character.status.base_level = 99;
+        character.status.sp = 200;
         let item_in_inventory_index = add_item_in_inventory(&mut character, "Red_Gemstone");
         let mob_item_id = 82322;
         let mob = create_mob(mob_item_id, "PORING");
@@ -557,6 +561,7 @@ mod tests {
             level: 1,
         };
         character.status.known_skills.push(known_skill);
+        character.status.base_level = 99;
         character.status.sp = 50;
         let _arrow_inventory_item_index = equip_item_from_name(&mut character, "Arrow");
         let bow_inventory_item_index = equip_item_from_name(&mut character, "Bow");

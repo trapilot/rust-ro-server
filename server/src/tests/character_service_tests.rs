@@ -99,6 +99,7 @@ mod tests {
     use crate::server::model::movement::Movement;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::status_service::StatusService;
     use crate::tests::character_service_tests::{GameEvent, before_each};
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, has_sent_notification, has_sent_persistence_event, task_queue_contains_event,
@@ -3194,5 +3195,72 @@ mod tests {
         character_state.last_regen_sp_at = 8000;
         context.character_service.regen_sp(&mut character_state, 12200);
         assert_eq!(character_state.status.sp, 100);
+    }
+    fn regen_packet_value(context: &crate::tests::character_service_tests::CharacterServiceTestContext) -> i32 {
+        let notifications = context.test_context.received_notification();
+        let notifications = notifications.lock().unwrap();
+        let Some(Notification::Char(notification)) = notifications.last() else {
+            panic!("no char notification was sent");
+        };
+        let raw = notification.serialized_packet();
+        i32::from_le_bytes(raw[raw.len() - 4..].try_into().unwrap())
+    }
+
+    #[test]
+    fn regen_hp_caps_at_max_hp() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character_state = create_character();
+        character_state.status.vit = 20;
+        let max_hp = StatusService::instance().to_snapshot(&character_state.status).max_hp();
+        character_state.status.hp = max_hp - 1;
+        character_state.last_moved_at = 8000;
+        character_state.last_regen_hp_at = 8000;
+        // When
+        context.character_service.regen_hp(&mut character_state, 14200);
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
+        assert_eq!(character_state.status.hp, max_hp);
+        assert_eq!(regen_packet_value(&context), max_hp as i32);
+    }
+
+    #[test]
+    fn regen_sp_caps_at_max_sp() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character_state = create_character();
+        character_state.status.int = 30;
+        let max_sp = StatusService::instance().to_snapshot(&character_state.status).max_sp();
+        character_state.status.sp = max_sp - 1;
+        character_state.last_moved_at = 8000;
+        character_state.last_regen_sp_at = 8000;
+        // When
+        context.character_service.regen_sp(&mut character_state, 16200);
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
+        assert_eq!(character_state.status.sp, max_sp);
+        assert_eq!(regen_packet_value(&context), max_sp as i32);
+    }
+
+    #[test]
+    fn regen_hp_never_raises_hp_above_max() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character_state = create_character();
+        let max_hp = StatusService::instance().to_snapshot(&character_state.status).max_hp();
+        character_state.status.hp = max_hp + 50;
+        character_state.last_moved_at = 8000;
+        character_state.last_regen_hp_at = 8000;
+        // When
+        context.character_service.regen_hp(&mut character_state, 14200);
+        // Then
+        assert!(character_state.status.hp <= max_hp + 50);
+        assert!(context.test_context.received_notification().lock().unwrap().is_empty());
     }
 }

@@ -124,6 +124,16 @@ impl StatusService {
             (job_config.base_sp()[index_for_base_level] as f32 * (1.0 + snapshot.int() as f32 / 100.0) * hp_rebirth_modifier).floor()
                 as u32,
         );
+        let flat_max_hp: i64 = bonuses
+            .iter()
+            .map(|b| if let BonusType::Maxhp(v) = b { *v as i64 } else { 0 })
+            .sum();
+        let flat_max_sp: i64 = bonuses
+            .iter()
+            .map(|b| if let BonusType::Maxsp(v) = b { *v as i64 } else { 0 })
+            .sum();
+        snapshot.set_max_hp((snapshot.max_hp() as i64 + flat_max_hp).clamp(1, u32::MAX as i64) as u32);
+        snapshot.set_max_sp((snapshot.max_sp() as i64 + flat_max_sp).clamp(1, u32::MAX as i64) as u32);
         // TODO 1 + YourLUK*0.3 + Critical Increasing Cards)*CritModifier - TargetLUK/5
         snapshot.set_crit(Self::truncate(snapshot.crit() + (1.0 + snapshot.luk() as f32 * 0.3), 1));
         snapshot.set_hit((snapshot.hit() + status.base_level as i16 + snapshot.dex() as i16).max(0));
@@ -141,6 +151,10 @@ impl StatusService {
         snapshot.set_atk_left_side(self.status_atk_left_side(&snapshot));
         self.set_status_atk_right_side(&mut snapshot);
         bonuses.iter().for_each(|bonus| bonus.add_percentage_bonus_to_status(&mut snapshot));
+        snapshot.set_max_hp(snapshot.max_hp().max(1));
+        snapshot.set_max_sp(snapshot.max_sp().max(1));
+        snapshot.set_hp(snapshot.hp().min(snapshot.max_hp()));
+        snapshot.set_sp(snapshot.sp().min(snapshot.max_sp()));
         snapshot.set_bonuses(bonuses.iter().map(|b| StatusBonus::new(*b)).collect::<Vec<StatusBonus>>());
         snapshot
     }

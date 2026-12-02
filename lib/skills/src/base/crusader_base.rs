@@ -115,7 +115,7 @@ impl SkillBase for Faith {
     fn _bonuses_to_self(&self, tick: u128) -> TemporaryStatusBonuses {
         if self.level == 1 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(-56), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(200), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 5),
                     StatusBonusFlag::Default.as_flag(),
@@ -125,7 +125,7 @@ impl SkillBase for Faith {
         }
         if self.level == 2 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(-112), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(400), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 10),
                     StatusBonusFlag::Default.as_flag(),
@@ -135,7 +135,7 @@ impl SkillBase for Faith {
         }
         if self.level == 3 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(88), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(600), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 15),
                     StatusBonusFlag::Default.as_flag(),
@@ -145,7 +145,7 @@ impl SkillBase for Faith {
         }
         if self.level == 4 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(32), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(800), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 20),
                     StatusBonusFlag::Default.as_flag(),
@@ -155,7 +155,7 @@ impl SkillBase for Faith {
         }
         if self.level == 5 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(-24), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(1000), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 25),
                     StatusBonusFlag::Default.as_flag(),
@@ -165,7 +165,7 @@ impl SkillBase for Faith {
         }
         if self.level == 6 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(-80), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(1200), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 30),
                     StatusBonusFlag::Default.as_flag(),
@@ -175,7 +175,7 @@ impl SkillBase for Faith {
         }
         if self.level == 7 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(120), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(1400), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 35),
                     StatusBonusFlag::Default.as_flag(),
@@ -185,7 +185,7 @@ impl SkillBase for Faith {
         }
         if self.level == 8 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(64), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(1600), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 40),
                     StatusBonusFlag::Default.as_flag(),
@@ -195,7 +195,7 @@ impl SkillBase for Faith {
         }
         if self.level == 9 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(8), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(1800), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 45),
                     StatusBonusFlag::Default.as_flag(),
@@ -205,7 +205,7 @@ impl SkillBase for Faith {
         }
         if self.level == 10 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::MaxhpPercentage(-48), StatusBonusFlag::Default.as_flag(), 248),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Maxhp(2000), StatusBonusFlag::Default.as_flag(), 248),
                 TemporaryStatusBonus::with_passive_skill(
                     BonusType::ResistanceDamageFromElementPercentage(Holy, 50),
                     StatusBonusFlag::Default.as_flag(),

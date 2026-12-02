@@ -527,6 +527,157 @@ mod tests {
         assert_eq!(status_snapshot.speed(), 112);
     }
 
+    fn temporary_bonus(bonus: BonusType, source: SkillEnum) -> TemporaryStatusBonus {
+        TemporaryStatusBonus::with_duration(bonus, StatusBonusFlag::Default.as_flag(), 0, 10000, source.id() as u16)
+    }
+
+    #[test]
+    fn maxhp_flat_bonus_raises_max_hp_not_current_hp() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.status.hp = 100;
+        let base_max_hp = status_snapshot!(context, character).max_hp();
+        // When
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::Maxhp(500), SkillEnum::AlBlessing));
+        let snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(snapshot.max_hp(), base_max_hp + 500);
+        assert_eq!(snapshot.hp(), 100);
+    }
+
+    #[test]
+    fn maxsp_flat_bonus_raises_max_sp_not_current_sp() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.status.sp = 10;
+        let base_max_sp = status_snapshot!(context, character).max_sp();
+        // When
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::Maxsp(200), SkillEnum::AlBlessing));
+        let snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(snapshot.max_sp(), base_max_sp + 200);
+        assert_eq!(snapshot.sp(), 10);
+    }
+
+    #[test]
+    fn maxhp_flat_bonus_applies_before_percentage() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let base_max_hp = status_snapshot!(context, character).max_hp();
+        // When
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::Maxhp(500), SkillEnum::AlBlessing));
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::MaxhpPercentage(10), SkillEnum::AlIncagi));
+        let snapshot = status_snapshot!(context, character);
+        // Then
+        let expected = ((base_max_hp + 500) as f32 * (1.0 + 10_f32 / 100.0)).floor() as u32;
+        assert_eq!(snapshot.max_hp(), expected);
+    }
+
+    #[test]
+    fn snapshot_clamps_stored_hp_to_max_hp() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.status.hp = 10190;
+        // When
+        let snapshot = status_snapshot!(context, character);
+        // Then
+        assert!(snapshot.max_hp() < 10190);
+        assert_eq!(snapshot.hp(), snapshot.max_hp());
+    }
+
+    #[test]
+    fn snapshot_clamps_stored_sp_to_max_sp() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.status.sp = 2940;
+        // When
+        let snapshot = status_snapshot!(context, character);
+        // Then
+        assert!(snapshot.max_sp() < 2940);
+        assert_eq!(snapshot.sp(), snapshot.max_sp());
+    }
+
+    #[test]
+    fn negative_maxhp_bonus_keeps_max_hp_at_least_one() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.status.hp = 100;
+        // When
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::Maxhp(-1_000_000), SkillEnum::AlBlessing));
+        let snapshot = status_snapshot!(context, character);
+        // Then
+        assert!(snapshot.max_hp() >= 1);
+        assert!(snapshot.hp() <= snapshot.max_hp());
+    }
+
+    #[test]
+    fn faith_level_2_grants_flat_400_max_hp() {
+        let faith = skills::skill_enums::to_object(SkillEnum::CrTrust, 2).unwrap();
+        let bonuses: Vec<BonusType> = faith.bonuses_to_self(0).iter().map(|b| *b.bonus()).collect();
+        assert!(bonuses.contains(&BonusType::Maxhp(400)), "{bonuses:?}");
+        assert!(
+            !bonuses.iter().any(|b| matches!(b, BonusType::MaxhpPercentage(_))),
+            "{bonuses:?}"
+        );
+    }
+
+    #[test]
+    fn negative_maxhp_percentage_keeps_max_hp_at_least_one() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.status.hp = 100;
+        // When
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::MaxhpPercentage(-112), SkillEnum::AlBlessing));
+        let snapshot = status_snapshot!(context, character);
+        // Then
+        assert!(snapshot.max_hp() >= 1, "max_hp {}", snapshot.max_hp());
+        assert!(snapshot.hp() >= 1, "hp {}", snapshot.hp());
+    }
+
+    #[test]
+    fn hp_does_not_grow_across_snapshot_roundtrip() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.status.hp = 100;
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::Maxhp(500), SkillEnum::AlBlessing));
+        // When
+        for _ in 0..3 {
+            let snapshot = context.status_service.to_snapshot(&character.status);
+            character.status.hp = snapshot.hp();
+        }
+        // Then
+        assert_eq!(character.status.hp, 100);
+    }
+
     #[test]
     fn test_cast_time_reduction() {
         // Given
