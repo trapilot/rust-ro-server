@@ -354,7 +354,7 @@ pub fn handle_delete_char(server: &Server, context: Request) {
         if let Err(e) = &result {
             error!("Failed to reserve deletion of character {}: {:?}", packet_delete_char.gid, e);
         }
-        result.is_ok()
+        matches!(result, Ok(true))
     });
 
     match delete_char_replies(packet_delete_char.gid, password_valid, reserve_ok, SystemTime::now()) {
