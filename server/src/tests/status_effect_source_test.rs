@@ -1,13 +1,16 @@
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, RwLock};
+use std::thread;
+use std::time::Duration;
 
 use configuration::configuration::SkillStatusOnHit;
 use models::enums::bonus::BonusType;
+use models::enums::cell::CellType;
 use models::enums::element::Element;
 use models::enums::mob::MobMode;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusEffect;
-use models::enums::{EnumWithMaskValueU32, EnumWithNumberValue};
+use models::enums::{EnumWithMaskValueU16, EnumWithMaskValueU32, EnumWithNumberValue};
 use models::status_bonus::TemporaryStatusBonus;
 use movement::{Movable, Movement};
 use packets::packets::{PacketZcNotifyAct, PacketZcNotifyActShortDamage, PacketZcNotifyActSpDamage, PacketZcParChange};
@@ -19,7 +22,10 @@ use crate::server::map_instance_loop::MapInstanceLoop;
 use crate::server::model::action::Damage;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{CharacterApplyStatusEffect, GameEvent};
-use crate::server::model::events::map_event::{MapEvent, MobAttackCharacter};
+use crate::server::model::events::map_event::{MapEvent, MapInspection, MobAttackCharacter};
+use crate::server::model::map::Map;
+use crate::server::model::map_instance::MapInstance;
+use crate::server::model::map_item::MapItems;
 use crate::server::model::status_effect::{ActiveStatusEffects, InflictSource, StatusEffectApplication, StatusInflictRequest};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::bonus::BonusScriptHandler;
@@ -36,9 +42,10 @@ use crate::server::state::mob::Mob;
 use crate::tests::common;
 use crate::tests::common::assert_helper::parse_packet;
 use crate::tests::common::character_helper::create_character;
-use crate::tests::common::test_script_vm;
+use crate::tests::common::{create_mpsc, test_script_vm};
 use crate::tests::status_effect_test::{
-    CHAR_ID, MOB_ID, MobWorld, T, World, aggressive_mob, application, cfg, idle_character, start_casting, with_magnitude,
+    CHAR_ID, MOB_ID, MobWorld, RunningMapInstance, T, World, aggressive_mob, application, cfg, idle_character, start_casting,
+    with_magnitude,
 };
 
 fn source(effect: StatusEffect, rate: f32) -> InflictSource {
@@ -1055,4 +1062,101 @@ fn status_effect_source_invariant_mob_dot_and_hit_die_once() {
     world.hit(8, Element::Neutral);
     world.iterate(T + 1000);
     assert_eq!(killers(&world.server_events()), vec![CHAR_ID]);
+}
+
+#[test]
+fn status_effect_source_invariant_inflict_events_stress() {
+    const MOBS: u32 = 100;
+    const SENDERS: u32 = 4;
+    const FIRST_MOB_ID: u32 = 400000;
+    const EFFECTS: [StatusEffect; 2] = [StatusEffect::Stun, StatusEffect::Slow];
+    common::before_all();
+    let map: &'static Map = Box::leak(Box::new(Map::new(
+        100,
+        100,
+        100 * 100,
+        "z6_src".to_string(),
+        "z6_src.gat".to_string(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+    )));
+    let (sender, receiver) = create_mpsc::<Notification>();
+    thread::spawn(move || receiver.iter().for_each(drop));
+    let map_instance = Arc::new(MapInstance::from_map(
+        test_script_vm(),
+        map,
+        0,
+        vec![CellType::Walkable.as_flag(); 100 * 100 + 1],
+        sender.clone(),
+        MapItems::new(0),
+        Arc::new(TasksQueue::new()),
+    ));
+    for index in 0..MOBS {
+        let mut mob = aggressive_mob(10 + (index % 10) as u16 * 5, 10 + (index / 10) as u16 * 5);
+        mob.id = FIRST_MOB_ID + index;
+        map_instance.state_mut().insert_mob(mob);
+    }
+    let service = MapInstanceService::new(
+        sender.clone(),
+        GlobalConfigService::instance(),
+        MobService::new(sender, GlobalConfigService::instance()),
+        Arc::new(TasksQueue::new()),
+    );
+    MapInstanceLoop::start_map_instance_thread(map_instance.clone(), service);
+    let running = RunningMapInstance(map_instance);
+
+    // Two pairs of damage and inflict per mob, plus a Poison every other one.
+    let producers: Vec<_> = (0..SENDERS)
+        .map(|producer| {
+            let map_instance = running.0.clone();
+            thread::spawn(move || {
+                for n in (producer..MOBS * 2).step_by(SENDERS as usize) {
+                    let mob_id = FIRST_MOB_ID + n / 2;
+                    let mut sources = vec![InflictSource {
+                        duration: Some(600_000),
+                        ..certain(EFFECTS[n as usize % 2])
+                    }];
+                    if n % 2 == 1 {
+                        sources.push(InflictSource {
+                            duration: Some(600_000),
+                            ..certain(StatusEffect::Poisoned)
+                        });
+                    }
+                    map_instance.add_to_next_tick(MapEvent::MobDamage(damage(mob_id, n, 0, Element::Neutral)));
+                    map_instance.add_to_next_tick(MapEvent::MobInflictStatus(request(mob_id, n, sources)));
+                    thread::sleep(Duration::from_millis(2));
+                }
+            })
+        })
+        .collect();
+    producers.into_iter().for_each(|producer| producer.join().unwrap());
+
+    let (report, reported) = sync_channel(1);
+    running.0.add_to_next_tick(MapEvent::Inspect(MapInspection(Arc::new(move |state| {
+        let effects: Vec<(u32, Vec<(StatusEffect, u32)>)> = (0..MOBS)
+            .map(|index| {
+                let mob = state.get_mob(FIRST_MOB_ID + index).unwrap();
+                let active = [StatusEffect::Stun, StatusEffect::Slow, StatusEffect::Poisoned]
+                    .into_iter()
+                    .filter_map(|effect| mob.status_effects.get(effect).map(|active| (effect, active.source_id)))
+                    .collect();
+                (index, active)
+            })
+            .collect();
+        report.send(effects).unwrap();
+    }))));
+    let effects = reported.recv_timeout(Duration::from_secs(5)).expect("map loop did not answer");
+    assert_eq!(effects.len(), MOBS as usize);
+    for (index, active) in effects {
+        assert_eq!(
+            active,
+            vec![
+                (StatusEffect::Stun, index * 2),
+                (StatusEffect::Slow, index * 2 + 1),
+                (StatusEffect::Poisoned, index * 2 + 1)
+            ],
+            "mob {index}"
+        );
+    }
 }
