@@ -23,7 +23,9 @@ use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication,
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::mob_service::{MobAIAction, MobService};
-use crate::server::service::status_effect_service::{InflictTarget, basic_attack_sources, resolve_inflict, slowed_walk_delay};
+use crate::server::service::status_effect_service::{
+    InflictTarget, basic_attack_sources, dot_damage_dealt, resolve_inflict, slowed_walk_delay,
+};
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobAction, MobMovement};
 use crate::util::packet::{NotifyAct, build_notify_act};
@@ -390,7 +392,11 @@ impl MapInstanceService {
             .filter(|(_, ticks)| !ticks.is_empty())
             .collect();
         for (mob_id, ticks) in due {
-            for (_, damage, source_id) in ticks {
+            for (effect, damage, source_id) in ticks {
+                let Some(hp) = map_instance_state.mobs().get(&mob_id).map(|mob| mob.hp()) else {
+                    break;
+                };
+                let damage = dot_damage_dealt(cfg, effect, hp, damage);
                 self.mob_take_dot_damage(map_instance_state, mob_id, damage, source_id, queue);
             }
         }

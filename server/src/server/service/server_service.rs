@@ -49,7 +49,8 @@ use crate::server::service::mob_service::MobService;
 use crate::server::service::script_service::ScriptService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_effect_service::{
-    InflictTarget, basic_attack_sources, resolve_inflict, slowed_aspd, slowed_walk_delay, snapshot_bonuses, when_hit_sources,
+    InflictTarget, basic_attack_sources, dot_damage_dealt, resolve_inflict, slowed_aspd, slowed_walk_delay, snapshot_bonuses,
+    when_hit_sources,
 };
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
@@ -452,8 +453,14 @@ impl ServerService {
 
     /// Game loop thread only, before the effects expire.
     pub fn character_take_dot_ticks(&self, character: &mut Character, tick: u128) {
-        for (_, damage, _) in character.status_effects.due_dot_ticks(self.status_effect_config(), tick) {
-            if character.status.hp() == 0 || self.character_service.take_dot_damage(character, damage) {
+        let cfg = self.status_effect_config();
+        for (effect, damage, _) in character.status_effects.due_dot_ticks(cfg, tick) {
+            let hp = character.status.hp();
+            if hp == 0 {
+                break;
+            }
+            let damage = dot_damage_dealt(cfg, effect, hp, damage);
+            if damage > 0 && self.character_service.take_dot_damage(character, damage) {
                 break;
             }
         }

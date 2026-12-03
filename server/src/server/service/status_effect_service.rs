@@ -373,6 +373,11 @@ pub fn weakened_damage(damage: u32, effects: &ActiveStatusEffects) -> u32 {
     }
 }
 
-pub fn dot_damage_dealt(_cfg: &StatusEffectJx1Config, _effect: StatusEffect, _hp: u32, _damage: u32) -> u32 {
-    0
+/// An effect that cannot kill leaves 1 HP.
+pub fn dot_damage_dealt(cfg: &StatusEffectJx1Config, effect: StatusEffect, hp: u32, damage: u32) -> u32 {
+    if cfg.entry(effect.as_str()).is_some_and(|entry| entry.can_kill) {
+        damage
+    } else {
+        damage.min(hp.saturating_sub(1))
+    }
 }
