@@ -20,7 +20,7 @@ Kết luận chung: **server chưa có cơ chế hiệu ứng trạng thái nào
 | Bùa trừ kháng | bonus `ResistanceDamageFromElementPercentage`, `ResistanceToStatusPercentage` chỉ từ đồ/buff tự thân | icon theo EFST | Thiếu đường gán debuff lên mục tiêu | `lib/models/src/enums/bonus.rs` |
 | Bùa giảm thuộc tính (tốc chạy, tốc đánh, chính xác, né, phòng thủ) | bonus `SpeedPercentage`, `AspdPercentage`, `Hit`, `Flee`, `Def` có, chỉ áp dụng cho bản thân | icon theo EFST | Thiếu đường gán debuff lên mục tiêu | như trên |
 | Suy yếu (Weaken, giảm sát thương gây ra) | không có | không có icon | Thiếu | — |
-| Xác suất gây hiệu ứng | `bAddEff`/`bAddEff2`/`bAddEffWhenHit` parse thành `ChanceToInflictStatus*`, không ai đọc; skill `_inflict_status_effect_to_target` mặc định trả `vec![]`, 28 chỗ override sinh sẵn có trả hiệu ứng nhưng không nơi nào gọi; `SkillUsed.effects` luôn rỗng | — | Thiếu | `server/src/server/script/bonus.rs` ~373–398; `lib/skills/src/lib.rs` ~433; `server/src/server/service/skill_service.rs` (`effects: vec![]`) |
+| Xác suất gây hiệu ứng | `bAddEff`/`bAddEff2`/`bAddEffWhenHit` parse thành `ChanceToInflictStatus*`, không ai đọc; skill `_inflict_status_effect_to_target` mặc định trả `vec![]`, 28 override sinh sẵn trong `lib/skills` có trả hiệu ứng nhưng không nơi nào gọi (giữ nguyên, không gọi); `SkillUsed.effects` luôn rỗng | — | Thiếu | `server/src/server/script/bonus.rs` ~373–398; `lib/skills/src/lib.rs` ~433; `server/src/server/service/skill_service.rs` (`effects: vec![]`) |
 | Ngủ, Hoá đá, Nguyền, Mù, Chảy máu, Coma, phá/lột đồ | enum + config rAthena | có hình | Giữ nguyên, **không dùng** trong thiết kế JX | `config/status_effect.json` (DB rAthena, chưa được nạp) |
 
 Lỗi phát hiện kèm (sửa ở issue code): `baddeffwhenhit` đang map sang `ChanceToInflictStatusOnAttackPercentage` (phải là "khi bị đánh"). Mob chưa có `temporary_bonuses` nên chưa nhận được debuff.
@@ -68,11 +68,11 @@ hệ_số_cấp      = clamp(1 + (cấp_đánh − cấp_bị_đánh) × 0.02, 0
 hệ_số_ngũ_hành = 1.25 nếu ngũ hành đòn đánh khắc ngũ hành mục tiêu,
                  0.75 nếu bị khắc, còn lại 1.0
 kháng_mục_tiêu = kháng ngũ hành tương ứng của hiệu ứng (điểm, ≥0)
-                 + kháng hiệu ứng riêng (`ResistanceToStatusPercentage`, ×100 về điểm)
+                 + kháng hiệu ứng riêng (`ResistanceToStatusPercentage`, đã là điểm %, cộng trực tiếp)
                  − giảm kháng từ bùa trừ kháng; sàn 0
 ```
 
-> **Cần chốt trước việc 1 (mục F):** code hiện lưu `ResistanceToStatusPercentage` theo điểm % sẵn (`bResEff,Eff_Poison,5000` → 50, xem `server/src/server/script/bonus.rs` `breseff`), nên bước "×100 về điểm" trong công thức trên có thể thừa. Công thức giữ nguyên theo spec cho đến khi RO Architect quyết định.
+`bResEff,Eff_Poison,5000` lưu thành 50 nên cộng thẳng 50 điểm.
 
 Khống chế (Choáng, Đóng băng, Trói, Câm, Hỗn loạn, Đẩy lùi) lên boss: P = 0. Đang trong thời gian `immune` của chính hiệu ứng đó: P = 0.
 
@@ -136,7 +136,7 @@ D = clamp(D, min, max) theo bảng C
 |---|---|---|---|---|
 | 1 | Nạp `config/status_effect_jx1.json` (lib/configuration) + hàm thuần tính P và D (mục D), RNG tiêm vào | server | T1 | — |
 | 2 | Kho hiệu ứng đang có trên Character và Mob (effect, bắt đầu, kết thúc, magnitude, nguồn, tick kế), áp/làm mới/hết hạn/miễn nhiễm trong game loop và map instance loop; chặn NM/NA/NC ở movement, attack, skill; ngắt cast khi Choáng/Đóng băng/Câm | server | T1-C | 1 |
-| 3 | Gán hiệu ứng từ nguồn: `statusOnHit` của skill (thay `effects: vec![]`), `bAddEff*` (sửa map `bAddEffWhenHit`), ngũ hành đòn thường, skill quái; đường gán debuff (`TemporaryStatusBonuses`) lên mục tiêu, thêm temporary bonus cho Mob; bonus mới `StatusDurationReductionPercentage`, `StatusRateBonusPercentage` | server | T1 | 2 |
+| 3 | Gán hiệu ứng từ nguồn: `statusOnHit` của skill (thay `effects: vec![]`), `bAddEff*` (sửa map `bAddEffWhenHit`), ngũ hành đòn thường, skill quái; đường gán debuff (`TemporaryStatusBonuses`) lên mục tiêu, thêm temporary bonus cho Mob; bonus mới `StatusDurationReductionPercentage`, `StatusRateBonusPercentage`. 28 override `_inflict_status_effect_to_target` trong `lib/skills` giữ nguyên, không gọi; nguồn hiệu ứng từ skill chỉ là `statusOnHit` trong config | server | T1 | 2 |
 | 4 | DoT Trúng độc/Bỏng qua pipeline Damage, cờ `canKill` | server | T1 | 2 |
 | 5 | Packet: gửi `ZC_STATE_CHANGE` (opt1/opt2) và `ZC_MSG_STATE_CHANGE` (EFST) khi dính/hết; thêm `ZC_STOPMOVE` (0x0088, id gốc RO, không đánh số lại) vào packets_db cho Đẩy lùi | server + client | T1 | 2 |
 | 6 | Đẩy lùi: tính ô đích theo hướng, kiểm ô đi được, cập nhật vị trí, broadcast `ZC_STOPMOVE`; `bNoKnockback` và boss miễn | server + client | T1 | 5 |
