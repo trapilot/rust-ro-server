@@ -22325,6 +22325,100 @@ impl Display for PacketZcNotifyActSpDamage {
     }
 }
 
+impl Debug for PacketCzJxPkMode {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketCzJxPkMode")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("on[2, 3]", &format!("{:02X?}", &self.on_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketCzJxPkMode {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("on(unsigned char as u8)[2, 3]: {}", &self.on));
+        write!(f, "PacketCzJxPkMode\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketCzJxMount {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketCzJxMount")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("mount[2, 3]", &format!("{:02X?}", &self.mount_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketCzJxMount {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("mount(unsigned char as u8)[2, 3]: {}", &self.mount));
+        write!(f, "PacketCzJxMount\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketZcJxStamina {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketZcJxStamina")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("stamina[2, 4]", &format!("{:02X?}", &self.stamina_raw))
+            .field("max_stamina[4, 6]", &format!("{:02X?}", &self.max_stamina_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketZcJxStamina {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("stamina(unsigned short as u16)[2, 4]: {}", &self.stamina));
+        fields.push(format!("max_stamina(unsigned short as u16)[4, 6]: {}", &self.max_stamina));
+        write!(f, "PacketZcJxStamina\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketZcJxMoveMode {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketZcJxMoveMode")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("aid[2, 6]", &format!("{:02X?}", &self.aid_raw))
+            .field("pk_mode[6, 7]", &format!("{:02X?}", &self.pk_mode_raw))
+            .field("mounted[7, 8]", &format!("{:02X?}", &self.mounted_raw))
+            .field("walking[8, 9]", &format!("{:02X?}", &self.walking_raw))
+            .field("speed_percent[9, 11]", &format!("{:02X?}", &self.speed_percent_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketZcJxMoveMode {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
+        fields.push(format!("pk_mode(unsigned char as u8)[6, 7]: {}", &self.pk_mode));
+        fields.push(format!("mounted(unsigned char as u8)[7, 8]: {}", &self.mounted));
+        fields.push(format!("walking(unsigned char as u8)[8, 9]: {}", &self.walking));
+        fields.push(format!("speed_percent(short as i16)[9, 11]: {}", &self.speed_percent));
+        write!(f, "PacketZcJxMoveMode\n {}", fields.join(",\n "))
+    }
+}
+
 impl Debug for ServerAddr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ServerAddr")

@@ -6954,3 +6954,29 @@ struct PACKET_ZC_NOTIFY_ACT_SP_DAMAGE {
   unsigned char action
   int leftDamage
  }
+
+0x7a00
+struct PACKET_CZ_JX_PK_MODE {
+  short PacketId
+  unsigned char on
+ }
+0x7a01
+struct PACKET_CZ_JX_MOUNT {
+  short PacketId
+  unsigned char mount
+ }
+0x7a02
+struct PACKET_ZC_JX_STAMINA {
+  short PacketId
+  unsigned short stamina
+  unsigned short maxStamina
+ }
+0x7a03
+struct PACKET_ZC_JX_MOVE_MODE {
+  short PacketId
+  unsigned long AID
+  unsigned char pkMode
+  unsigned char mounted
+  unsigned char walking
+  short speedPercent
+ }

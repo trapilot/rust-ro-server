@@ -2803,6 +2803,18 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0xC8 && buffer[1] == 0x08 {
         return Box::new(PacketZcNotifyActSpDamage::from(buffer, packetver));
     }
+    if buffer[0] == 0x00 && buffer[1] == 0x7A {
+        return Box::new(PacketCzJxPkMode::from(buffer, packetver));
+    }
+    if buffer[0] == 0x01 && buffer[1] == 0x7A {
+        return Box::new(PacketCzJxMount::from(buffer, packetver));
+    }
+    if buffer[0] == 0x02 && buffer[1] == 0x7A {
+        return Box::new(PacketZcJxStamina::from(buffer, packetver));
+    }
+    if buffer[0] == 0x03 && buffer[1] == 0x7A {
+        return Box::new(PacketZcJxMoveMode::from(buffer, packetver));
+    }
     Box::new(PacketUnknown::from(buffer))
 }
 
@@ -5610,6 +5622,18 @@ pub fn packet_len(packet_id: [u8; 2], packetver: u32) -> Option<usize> {
     if packet_id == [0xC8, 0x08] {
         return Some(PacketZcNotifyActSpDamage::base_len(packetver));
     }
+    if packet_id == [0x00, 0x7A] {
+        return Some(PacketCzJxPkMode::base_len(packetver));
+    }
+    if packet_id == [0x01, 0x7A] {
+        return Some(PacketCzJxMount::base_len(packetver));
+    }
+    if packet_id == [0x02, 0x7A] {
+        return Some(PacketZcJxStamina::base_len(packetver));
+    }
+    if packet_id == [0x03, 0x7A] {
+        return Some(PacketZcJxMoveMode::base_len(packetver));
+    }
     None
 }
 
@@ -8415,6 +8439,18 @@ pub fn parse_json(json: &str, packetver: u32) -> Result<Box<dyn Packet>, String>
         }
         if packet_id.value.unwrap().eq("0xc808") {
             return PacketZcNotifyActSpDamage::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x007a") {
+            return PacketCzJxPkMode::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x017a") {
+            return PacketCzJxMount::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x027a") {
+            return PacketZcJxStamina::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x037a") {
+            return PacketZcJxMoveMode::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
         }
     }
     PacketUnknown::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>)
