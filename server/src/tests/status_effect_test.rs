@@ -805,6 +805,23 @@ fn status_effect_invariant_stun_interrupts_cast() {
 }
 
 #[test]
+fn status_effect_invariant_expire_before_events_same_tick() {
+    // Given a Stun expiring on tick T and a new one handled on that same tick
+    let mut character = idle_character();
+    character.loaded_from_client_side = true;
+    character
+        .status_effects
+        .apply(application(StatusEffect::Stun, 1500), &cfg(), T - 1500);
+    let world = World::with_character(character);
+    world.apply_event(application(StatusEffect::Stun, 1500));
+    // When
+    world.game_tick(T);
+    // Then expiry ran first, so the immunity it granted rejects the new one
+    assert!(!world.character(|_, character| character.status_effects.is_active(StatusEffect::Stun)));
+    assert!(world.character(|_, character| character.status_effects.can_move()));
+}
+
+#[test]
 fn status_effect_silence_interrupts_root_does_not() {
     for effect in [StatusEffect::Silence, StatusEffect::Freeze] {
         let world = casting_world();
