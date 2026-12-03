@@ -405,7 +405,8 @@ impl MapInstanceService {
         source_id: u32,
         queue: &TasksQueue<MapEvent>,
     ) {
-        let Some(mob) = map_instance_state.mobs_mut().get_mut(&mob_id) else {
+        // A dead mob stays in the map until the next movement pass.
+        let Some(mob) = map_instance_state.mobs_mut().get_mut(&mob_id).filter(|mob| mob.is_present()) else {
             return;
         };
         mob.add_attack(source_id, damage);
