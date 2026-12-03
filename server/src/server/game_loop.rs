@@ -4,18 +4,23 @@ use std::thread::sleep;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use models::enums::skill_enums::SkillEnum;
+use models::enums::status::StatusEffect;
+use movement::position::Position;
 use packets::packets::{Packet, PacketZcNotifyMove, PacketZcNotifyPlayerMove};
 
 use crate::PersistenceEvent;
 use crate::PersistenceEvent::SaveCharacterPosition;
 use crate::server::Server;
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
-use crate::server::model::events::game_event::{CharacterRemoveItems, GameEvent};
+use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, GameEvent};
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::events::persistence_event::SavePositionUpdate;
+use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
+use crate::server::model::path::path_search_client_side_algorithm;
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::status_effect_notification::{confused_destination, walkable_in};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 
@@ -87,11 +92,10 @@ impl Server {
     pub(crate) fn game_loop_iteration(server_ref: &Server, tick: u128) {
         let mut server_state_mut = server_ref.state_mut();
 
-        let status_effect_config = &GlobalConfigService::instance().config().game.status_effect_jx1;
         for (_, character) in server_state_mut.characters_mut().iter_mut() {
             server_ref.server_service.character_take_dot_ticks(character, tick);
             // Must precede this tick's events: an immunity earned now already rejects them.
-            character.status_effects.expire(status_effect_config, tick);
+            server_ref.server_service.character_expire_status_effects(character, tick);
             if character.loaded_from_client_side {
                 server_ref.server_service.character_remove_expired_bonuses(character, tick);
             }
@@ -124,7 +128,9 @@ impl Server {
                                 )
                             });
                         let character = server_state_mut.characters_mut().get_mut(&event.char_id).unwrap();
-                        character.status_effects.clear_all();
+                        server_ref
+                            .server_service
+                            .character_clear_status_effects_for_map_change(character, tick);
                         server_ref
                             .character_service()
                             .change_map(map_instance.key(), event.new_position.unwrap(), character);
@@ -459,7 +465,7 @@ impl Server {
             if let Some(map_instance) = map_instance {
                 server_ref
                     .character_service()
-                    .load_units_in_fov(server_ref.state(), character, map_instance.view().as_ref());
+                    .load_units_in_fov(server_ref.state(), character, map_instance.view().as_ref(), tick);
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
             server_ref
@@ -487,6 +493,20 @@ impl Server {
         }
     }
 
+    /// `false` when the walk has nowhere to go.
+    fn redirect_confused_walk(map_instance: &MapInstance, walk: &mut CharacterMovement, rng: &mut fastrand::Rng, tick: u128) -> bool {
+        let (from, requested) = (walk.current_position, walk.destination);
+        let (x_size, y_size, cells) = (map_instance.x_size(), map_instance.y_size(), map_instance.cells());
+        let walkable = walkable_in(cells, x_size);
+        let Some((x, y)) = confused_destination((from.x, from.y), (requested.x, requested.y), rng, x_size, y_size, walkable) else {
+            return false;
+        };
+        let path = path_search_client_side_algorithm(x_size, y_size, cells, from.x, from.y, x, y);
+        walk.destination = Position { x, y, dir: 0 };
+        walk.path = Movement::from_path(path, tick);
+        !walk.path.is_empty()
+    }
+
     pub(crate) fn character_movement_iteration(
         server_ref: &Server,
         tick: u128,
@@ -496,9 +516,9 @@ impl Server {
         let mut server_state_mut = server_ref.state_mut();
         if let Some(tasks) = server_ref.pop_movement_task() {
             for task in tasks {
-                if let GameEvent::CharacterMove(character_movement) = task {
+                if let GameEvent::CharacterMove(mut character_movement) = task {
                     // The character may have left since it asked to move.
-                    let Some(character) = server_state_mut.characters_mut().get_mut(&character_movement.char_id) else {
+                    let Some((character, status_rng)) = server_state_mut.character_and_status_rng_mut(character_movement.char_id) else {
                         continue;
                     };
                     if !character.status_effects.can_move() {
@@ -516,7 +536,7 @@ impl Server {
                     let new_movement = character_movement.path.last().unwrap();
                     let mut packet_zc_notify_playermove = PacketZcNotifyPlayerMove::new(GlobalConfigService::instance().packetver());
 
-                    let move_at = tick + Movement::delay(speed, new_movement.is_diagonal());
+                    let mut move_at = tick + Movement::delay(speed, new_movement.is_diagonal());
                     if let Some(previous_movement) = character.peek_movement() {
                         #[cfg(feature = "debug_movement")]
                         {
@@ -549,6 +569,17 @@ impl Server {
                                 continue;
                             }
                         }
+                    }
+                    // Rolled only once the walk is taken up, not each time it is queued again.
+                    if character.status_effects.is_active(StatusEffect::Confuse) {
+                        let Some(map_instance) = server_ref.state().get_map_instance_from_character(character) else {
+                            continue;
+                        };
+                        if !Self::redirect_confused_walk(&map_instance, &mut character_movement, status_rng, tick) {
+                            continue;
+                        }
+                        let first_step_is_diagonal = character_movement.path.last().is_some_and(Movement::is_diagonal);
+                        move_at = tick + Movement::delay(speed, first_step_is_diagonal);
                     }
                     // Restarting a walk to the same destination re-paths from a stale cell and
                     // stalls the character.

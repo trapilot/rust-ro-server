@@ -7,5 +7,6 @@ pub mod mob_service;
 pub mod script_service;
 pub mod server_service;
 pub mod skill_service;
+pub mod status_effect_notification;
 pub mod status_effect_service;
 pub mod status_service;

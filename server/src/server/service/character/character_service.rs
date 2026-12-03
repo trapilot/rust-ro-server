@@ -41,6 +41,9 @@ use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::status_effect_notification::{
+    StoreChange, active_efsts, efst_on_packet, opt1_of, opt2_of, opts_of, status_change_packets,
+};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
@@ -273,6 +276,22 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_status_change(status update) to client"));
     }
 
+    pub fn notify_status_area(&self, character: &Character, packets: Vec<Vec<u8>>) {
+        for packet in packets {
+            self.client_notification_sender
+                .send(Notification::Area(AreaNotification::from_character(character, packet)))
+                .unwrap_or_else(|_| error!("Failed to send status effect notification to area"));
+        }
+    }
+
+    pub fn notify_status_self(&self, character: &Character, packets: Vec<Vec<u8>>) {
+        for packet in packets {
+            self.client_notification_sender
+                .send(Notification::Char(CharNotification::new(character.char_id, packet)))
+                .unwrap_or_else(|_| error!("Failed to send status effect notification to character"));
+        }
+    }
+
     /// Apply damage to character and send HP update. Returns true if character
     /// died. TODO damage should be an enum we should now attack kind
     /// (physical, magic, range, etc) and element
@@ -296,7 +315,17 @@ impl CharacterService {
 
         let died = new_hp == 0;
         if died {
-            character.status_effects.clear_all();
+            let opts_before = opts_of(&character.status_effects);
+            let removed = character.status_effects.clear_all();
+            let packets = status_change_packets(
+                self.configuration_service.packetver(),
+                character.char_id,
+                opts_before,
+                &character.status_effects,
+                StoreChange::Removed(&removed),
+                0,
+            );
+            self.notify_status_area(character, packets);
         }
         died
     }
@@ -1276,7 +1305,7 @@ impl CharacterService {
 
     /// Mobs and dropped items are only read from `view`: the loop may publish a
     /// newer one, without them, while this runs.
-    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, view: &MapInstanceView) {
+    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, view: &MapInstanceView, tick: u128) {
         let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
         for (_, item) in view.map_items().iter() {
             if let Some(position) = Self::position_in_view(server_state, character, view, item) {
@@ -1327,6 +1356,8 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_speed(mob.status.speed() as i16);
                         packet_zc_notify_standentry.set_hp(mob.status.hp());
                         packet_zc_notify_standentry.set_max_hp(mob.status.max_hp());
+                        packet_zc_notify_standentry.set_body_state(mob.body_state);
+                        packet_zc_notify_standentry.set_health_state(mob.health_state);
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
                         if let Some(next_step) = mob.next_step {
@@ -1348,6 +1379,7 @@ impl CharacterService {
                             }
                             packets.extend(packet_zc_notify_move.raw);
                         }
+                        self.push_active_efsts(&mut packets, mob.id, &mob.efsts, tick);
                     }
                 } else if matches!(map_item.object_type(), MapItemType::Character) {
                     if let Some(other_character) = server_state.get_character(map_item.id()) {
@@ -1383,8 +1415,12 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_x_size(5);
                         packet_zc_notify_standentry.set_y_size(5);
                         packet_zc_notify_standentry.set_sex(other_character.sex);
+                        packet_zc_notify_standentry.set_body_state(opt1_of(&other_character.status_effects));
+                        packet_zc_notify_standentry.set_health_state(opt2_of(&other_character.status_effects));
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
+                        let efsts = active_efsts(&other_character.status_effects);
+                        self.push_active_efsts(&mut packets, map_item.id(), &efsts, tick);
                         // if other_character.is_moving() {
                         //     let mut packet_zc_notify_move =
                         // PacketZcNotifyMove::new(self.configuration_service.
@@ -1579,6 +1615,15 @@ impl CharacterService {
                 packet_zc_notify_newentry3.raw,
             )))
             .unwrap_or_else(|_| error!("Failed to send area notification for character notify new entry to client"));
+    }
+
+    fn push_active_efsts(&self, packets: &mut Vec<u8>, unit_id: u32, efsts: &[(i16, u128, [i32; 3])], tick: u128) {
+        for (index, expires_at, val) in efsts {
+            let packetver = self.configuration_service.packetver();
+            if let Some(packet) = efst_on_packet(packetver, unit_id, *index, *expires_at, *val, tick) {
+                packets.extend(packet);
+            }
+        }
     }
 
     pub fn cancel_movement(&self, character: &mut Character, tick: u128) {

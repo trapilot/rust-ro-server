@@ -96,12 +96,16 @@ impl MapInstanceLoop {
             MapEvent::Inspect(inspection) => (inspection.0)(map_instance.state().as_ref()),
             MapEvent::MobApplyStatusEffect(event) => {
                 let mut map_instance_state = map_instance.state_mut();
+                let map_key = map_instance_state.key().clone();
                 if let Some(mob) = map_instance_state.mobs_mut().get_mut(&event.mob_id).filter(|mob| mob.is_present()) {
-                    map_instance_service.mob_apply_status_effect(mob, event.application, tick);
+                    map_instance_service.mob_apply_status_effect(&map_key, mob, event.application, tick);
                 }
             }
             MapEvent::MobInflictStatus(request) => {
                 map_instance_service.mob_inflict_status(map_instance.state_mut().as_mut(), &request, tick);
+            }
+            MapEvent::MobKnockback(knockback) => {
+                map_instance_service.mob_knockback(map_instance.state_mut().as_mut(), knockback);
             }
             MapEvent::UpdateMobsFov(characters) => {
                 let map_instance_state = map_instance.state_mut().as_mut();

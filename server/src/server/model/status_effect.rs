@@ -215,9 +215,13 @@ impl ActiveStatusEffects {
         due
     }
 
-    pub fn clear_all(&mut self) {
-        self.active.clear();
+    pub fn clear_all(&mut self) -> Vec<StatusEffect> {
         self.immune_until.clear();
+        self.active.drain(..).map(|active| active.effect).collect()
+    }
+
+    pub fn active(&self) -> &[ActiveStatusEffect] {
+        &self.active
     }
 
     pub fn is_active(&self, effect: StatusEffect) -> bool {

@@ -4,6 +4,7 @@ use models::status::StatusSnapshot;
 use movement::position::Position;
 
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
+use crate::server::service::status_effect_notification::{active_efsts, opt1_of, opt2_of};
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobAction};
 use crate::util::hasher::NoopHasherU32;
@@ -31,6 +32,9 @@ pub struct MobView {
     /// `movements.first()`, the position move packets are built with. `None`
     /// when the mob has no path, so it also answers `Mob::is_moving`.
     pub next_step: Option<Position>,
+    pub body_state: i16,
+    pub health_state: i16,
+    pub efsts: Vec<(i16, u128, [i32; 3])>,
 }
 
 impl From<&Mob> for MobView {
@@ -44,6 +48,9 @@ impl From<&Mob> for MobView {
             status: mob.status.clone(),
             action: mob.action.clone(),
             next_step: mob.movements.first().map(|movement| *movement.position()),
+            body_state: opt1_of(&mob.status_effects),
+            health_state: opt2_of(&mob.status_effects),
+            efsts: active_efsts(&mob.status_effects),
         }
     }
 }
