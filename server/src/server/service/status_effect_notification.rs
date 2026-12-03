@@ -108,12 +108,11 @@ pub fn status_change_packets(
             icon_of(cfg, effects, effect)
                 .and_then(|(index, expires_at, val)| efst_on_packet(packetver, unit_id, index, expires_at, val, tick)),
         ),
-        StoreChange::Removed(removed) => packets.extend(
-            removed
-                .iter()
-                .filter(|effect| !effects.has_debuff(**effect))
-                .filter_map(|effect| efst_off_packet(packetver, unit_id, *effect)),
-        ),
+        // A debuff with entries left keeps its icon, with the new totals.
+        StoreChange::Removed(removed) => packets.extend(removed.iter().filter_map(|effect| match icon_of(cfg, effects, *effect) {
+            Some((index, expires_at, val)) => efst_on_packet(packetver, unit_id, index, expires_at, val, tick),
+            None => efst_off_packet(packetver, unit_id, *effect),
+        })),
     }
     packets
 }
