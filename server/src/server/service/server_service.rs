@@ -31,6 +31,7 @@ use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{CHARACTER_MAX_MAP_ITEM_ID, MAP_INSTANCE_MAX_MAP_ITEM_ID, MapItemSnapshot, MapItemType, MapItems};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{manhattan_distance, path_search_client_side_algorithm};
+use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::skill::ScriptSkillService;
 use crate::server::service::battle_service::BattleService;
@@ -366,6 +367,17 @@ impl ServerService {
             self.server_task_queue
                 .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id))
         }
+    }
+
+    #[allow(dead_code)]
+    pub fn character_apply_status_effect(
+        &self,
+        _server_state: &ServerState,
+        _character: &mut Character,
+        _application: StatusEffectApplication,
+        _tick: u128,
+    ) -> ApplyOutcome {
+        todo!("character_apply_status_effect")
     }
 
     fn apply_damage(&self, map_item_type: MapItemType, map_instance: &Arc<MapInstance>, damage: Damage) {

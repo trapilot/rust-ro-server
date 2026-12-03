@@ -12,6 +12,7 @@ use crate::server::model::action::Damage;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::movement::Movement;
+use crate::server::model::status_effect::StatusEffectApplication;
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum GameEvent {
@@ -36,6 +37,7 @@ pub enum GameEvent {
     CharacterStand(u32),
     CharacterUseSkill(CharacterUseSkill),
     CharacterDamage(Damage),
+    CharacterApplyStatusEffect(CharacterApplyStatusEffect),
     CharacterUpdateClientSideStats(u32),
     CharacterChangeLevel(CharacterChangeLevel),
     CharacterChangeJobLevel(CharacterChangeJobLevel),
@@ -57,6 +59,12 @@ pub enum GameEvent {
     CharacterWarp(CharacterWarp),
     CharacterEnterServer(CharacterEnterServer),
     LoopBarrier(LoopBarrier),
+}
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub struct CharacterApplyStatusEffect {
+    pub char_id: u32,
+    pub application: StatusEffectApplication,
 }
 
 /// The arguments of `Character::new`. `Character` itself is not `Send`, so the

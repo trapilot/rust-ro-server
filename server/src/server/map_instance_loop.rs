@@ -32,7 +32,7 @@ impl MapInstanceLoop {
                     }
                     let tick = get_tick();
                     let now = Instant::now();
-                    map_instance_service.mobs_movement(map_instance.state_mut().as_mut(), tick);
+                    Self::mobs_iteration(&map_instance, &map_instance_service, tick);
                     if !map_instance.state().mob_movement_paused()
                         && last_mobs_action.elapsed().as_millis()
                             >= (GlobalConfigService::instance().config().game.mob_action_refresh_frequency * 1000.0) as u128
@@ -81,8 +81,13 @@ impl MapInstanceLoop {
             .unwrap();
     }
 
+    pub(crate) fn mobs_iteration(map_instance: &MapInstance, map_instance_service: &MapInstanceService, tick: u128) {
+        map_instance_service.mobs_movement(map_instance.state_mut().as_mut(), tick);
+    }
+
     pub(crate) fn handle_event(map_instance: &MapInstance, map_instance_service: &MapInstanceService, event: MapEvent, tick: u128) {
         match event {
+            MapEvent::MobApplyStatusEffect(_) => {}
             MapEvent::UpdateMobsFov(characters) => {
                 let map_instance_state = map_instance.state_mut().as_mut();
                 map_instance_service.update_mobs_fov(map_instance_state, characters);

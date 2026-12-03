@@ -2,6 +2,7 @@ use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
 use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot};
+use crate::server::model::status_effect::StatusEffectApplication;
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum MapEvent {
@@ -10,12 +11,19 @@ pub enum MapEvent {
     InsertCharToMap(MapItem),
     RemoveDroppedItemFromMap(u32),
     MobDamage(Damage),
+    MobApplyStatusEffect(MobApplyStatusEffect),
     MobDeathClientNotification(MobLocation),
     MobDropItems(MobDropItems),
     MobAttackCharacter(MobAttackCharacter),
     AdminKillAllMobs(u32),
     AdminTogglePauseMobMovement,
     CharDropItems(CharacterDropItems),
+}
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub struct MobApplyStatusEffect {
+    pub mob_id: u32,
+    pub application: StatusEffectApplication,
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]

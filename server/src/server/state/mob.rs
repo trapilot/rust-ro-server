@@ -6,6 +6,7 @@ use movement::position::Position;
 
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
+use crate::server::model::status_effect::ActiveStatusEffects;
 
 /// Mob action state machine
 #[derive(Clone, Debug, Default)]
@@ -114,6 +115,7 @@ pub struct Mob {
     pub atk2: u16,
     /// Current target for passive mobs (set when attacked)
     pub target_id: Option<u32>,
+    pub status_effects: ActiveStatusEffects,
 }
 
 pub struct MobMovement {
@@ -183,6 +185,7 @@ impl Mob {
             atk1,
             atk2,
             target_id: None,
+            status_effects: Default::default(),
         }
     }
 

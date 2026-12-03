@@ -18,6 +18,7 @@ use crate::server::model::map::Map;
 use crate::server::model::map_item::MapItemSnapshot;
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::status::StatusFromDb;
+use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::mob_service::{MobAIAction, MobService};
@@ -347,6 +348,11 @@ impl MapInstanceService {
                 }
             }
         }
+    }
+
+    #[allow(dead_code)]
+    pub fn mob_apply_status_effect(&self, _mob: &mut Mob, _application: StatusEffectApplication, _tick: u128) -> ApplyOutcome {
+        todo!("mob_apply_status_effect")
     }
 
     pub fn mob_die_client_notification(&self, map_instance_state: &MapInstanceState, mob_location: MobLocation) {

@@ -348,6 +348,7 @@ impl Server {
                             .server_service
                             .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
                     }
+                    GameEvent::CharacterApplyStatusEffect(_) => {}
                     GameEvent::CharacterDamage(damage) => {
                         if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
                             if character.is_moving() {

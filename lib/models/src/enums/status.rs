@@ -288,6 +288,9 @@ pub enum StatusEffect {
     StripAll,
     #[mask_all]
     AllStatusEffect,
+    Slow,
+    Root,
+    Weaken,
 }
 
 impl StatusTypes {
