@@ -409,7 +409,9 @@ impl MapInstanceService {
         let map_key = map_instance_state.key().clone();
         let (x_size, y_size) = (map_instance_state.x_size(), map_instance_state.y_size());
         let cells = map_instance_state.cells_arc();
-        let Some(mob) = map_instance_state.mobs_mut().get_mut(&knockback.mob_id) else {
+        // The hit queued ahead of this can have killed it.
+        let alive = |mob: &&mut Mob| mob.is_present() && mob.hp() > 0;
+        let Some(mob) = map_instance_state.mobs_mut().get_mut(&knockback.mob_id).filter(alive) else {
             return;
         };
         if knockback_immune(MobMode::is_boss(mob.mode), &[]) {
