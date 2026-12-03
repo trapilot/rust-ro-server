@@ -530,6 +530,20 @@ fn regen_sends_stamina_and_run_mode() {
     assert_eq!(sent(&world), vec![(TO_SELF, stamina(10)), (AT_CHAR, mode(0, 0, 0, 0))]);
 }
 
+#[test]
+fn no_stamina_regen_with_pk_during_a_slow_walk() {
+    let world = world_with(|c| {
+        c.move_mode.pk_mode = true;
+        c.move_mode.stamina = 50;
+        c.movements = vec![Movement::new(51, 50, T + 5000)];
+    });
+    regen_stamina(&world, T);
+    assert_eq!(sent(&world), vec![]);
+    world.character(|_, character| character.movements = vec![]);
+    regen_stamina(&world, T);
+    assert_eq!(sent(&world), vec![(TO_SELF, stamina(55))]);
+}
+
 fn insert_rider(world: &World, mounted: bool, pk_mode: bool) {
     let mut other = idle_character();
     other.char_id = OTHER_CHAR_ID;
@@ -606,7 +620,15 @@ fn entering_view_new_entry_carries_riding_bit() {
         pk: true,
         speed: 150,
     };
-    assert_eq!(sent(&world), vec![(AT_CHAR, entry), (AT_CHAR, mode(1, 1, 0, 30))]);
+    let notifications = world.sent();
+    assert_eq!(collect(&notifications), vec![(AT_CHAR, entry), (AT_CHAR, mode(1, 1, 0, 30))]);
+    // The client frames on PacketLength, so it must end where the next packet starts.
+    let Notification::Area(area) = &notifications[0] else {
+        panic!("expected an area notification");
+    };
+    let bytes = area.serialized_packet();
+    let entry_len = u16::from_le_bytes([bytes[2], bytes[3]]) as usize;
+    assert_eq!(bytes[entry_len..entry_len + 2], [0x03, 0x7a]);
 }
 
 #[test]
