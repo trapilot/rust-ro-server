@@ -24,6 +24,21 @@ pub fn locks_of(effect: StatusEffect) -> u8 {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DebuffStat {
+    Speed,
+    Aspd,
+    Hit,
+    Flee,
+    Def,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DebuffTarget {
+    Element(Element),
+    Stat(DebuffStat),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StatusEffectApplication {
     pub effect: StatusEffect,
@@ -31,6 +46,7 @@ pub struct StatusEffectApplication {
     pub magnitude: i32,
     pub magnitude2: i32,
     pub source_id: u32,
+    pub debuff_target: Option<DebuffTarget>,
 }
 
 /// The attacker's side only: the target's thread supplies the rest of the roll.
@@ -43,6 +59,7 @@ pub struct InflictSource {
     pub magnitude2: i32,
     pub guaranteed: bool,
     pub rate_bonus_percent: f32,
+    pub debuff_target: Option<DebuffTarget>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -65,12 +82,24 @@ pub struct ActiveStatusEffect {
     pub next_tick_at: Option<u128>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ActiveDebuff {
+    pub effect: StatusEffect,
+    pub target: DebuffTarget,
+    pub source_id: u32,
+    pub magnitude: i32,
+    pub magnitude2: i32,
+    pub started_at: u128,
+    pub expires_at: u128,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApplyOutcome {
     Applied,
     Refreshed,
     RejectedImmune,
     RejectedZeroDuration,
+    RejectedInvalid,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,6 +164,9 @@ impl ActiveStatusEffects {
             return ApplyOutcome::RejectedZeroDuration;
         }
         let effect = application.effect;
+        if matches!(effect, StatusEffect::ResistDown | StatusEffect::StatDown) {
+            todo!("debuff store");
+        }
         if self.immune_until.iter().any(|(immune, until)| *immune == effect && tick < *until) {
             return ApplyOutcome::RejectedImmune;
         }
@@ -230,6 +262,30 @@ impl ActiveStatusEffects {
 
     pub fn get(&self, effect: StatusEffect) -> Option<&ActiveStatusEffect> {
         self.active.iter().find(|active| active.effect == effect)
+    }
+
+    pub fn debuffs(&self) -> &[ActiveDebuff] {
+        todo!("debuffs")
+    }
+
+    pub fn has_debuff(&self, _effect: StatusEffect) -> bool {
+        todo!("has_debuff")
+    }
+
+    pub fn debuff_expires_at(&self, _effect: StatusEffect) -> Option<u128> {
+        todo!("debuff_expires_at")
+    }
+
+    pub fn resist_down_element(&self, _cfg: &StatusEffectJx1Config, _element: Element) -> f32 {
+        todo!("resist_down_element")
+    }
+
+    pub fn resist_down_status(&self, _cfg: &StatusEffectJx1Config) -> f32 {
+        todo!("resist_down_status")
+    }
+
+    pub fn stat_down_percent(&self, _cfg: &StatusEffectJx1Config, _stat: DebuffStat) -> i32 {
+        todo!("stat_down_percent")
     }
 
     pub fn locks(&self) -> u8 {

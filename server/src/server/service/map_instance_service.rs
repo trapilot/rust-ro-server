@@ -510,6 +510,7 @@ impl MapInstanceService {
             element: *mob.status.element(),
             is_boss: MobMode::is_boss(mob.mode),
             bonuses: &[],
+            resistance_reduction: Default::default(),
         };
         let cfg = &self.configuration_service.config().game.status_effect_jx1;
         for application in resolve_inflict(cfg, request, &target, rng) {

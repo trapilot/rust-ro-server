@@ -101,11 +101,21 @@ pub fn effect_duration(
     (duration.round() as u32).max(entry.min).min(entry.max)
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct ResistanceReduction {}
+
+impl ResistanceReduction {
+    pub fn of(_cfg: &StatusEffectJx1Config, _effects: &ActiveStatusEffects) -> Self {
+        todo!("resistance reduction")
+    }
+}
+
 pub struct InflictTarget<'a> {
     pub level: u32,
     pub element: Element,
     pub is_boss: bool,
     pub bonuses: &'a [BonusType],
+    pub resistance_reduction: ResistanceReduction,
 }
 
 type EffectBonus = fn(&BonusType) -> Option<(StatusEffect, f32)>;
@@ -201,6 +211,7 @@ fn on_hit_source(cfg: &StatusEffectJx1Config, effect: StatusEffect, rate: f32, h
         magnitude2: 0,
         guaranteed: false,
         rate_bonus_percent: 0.0,
+        debuff_target: None,
     }
 }
 
@@ -242,6 +253,7 @@ pub fn skill_sources(_cfg: &StatusEffectJx1Config, entries: &[&SkillStatusOnHit]
             magnitude2: entry.magnitude2,
             guaranteed: entry.guaranteed,
             rate_bonus_percent: effect_bonus_sum(attacker_bonuses, entry.effect, status_rate_bonus),
+            debuff_target: None,
         })
         .collect()
 }
@@ -320,6 +332,7 @@ fn resolve_source(
         magnitude,
         magnitude2,
         source_id: request.attacker_id,
+        debuff_target: source.debuff_target,
     })
 }
 
@@ -376,4 +389,20 @@ pub fn dot_damage_dealt(cfg: &StatusEffectJx1Config, effect: StatusEffect, hp: u
     } else {
         damage.min(hp.saturating_sub(1))
     }
+}
+
+pub fn effective_walk_delay(_cfg: &StatusEffectJx1Config, _speed: u16, _effects: &ActiveStatusEffects) -> u16 {
+    todo!("effective_walk_delay")
+}
+
+pub fn effective_aspd(_cfg: &StatusEffectJx1Config, _aspd: f32, _effects: &ActiveStatusEffects) -> f32 {
+    todo!("effective_aspd")
+}
+
+pub fn effective_delay_ms(_cfg: &StatusEffectJx1Config, _ms: u32, _effects: &ActiveStatusEffects) -> u32 {
+    todo!("effective_delay_ms")
+}
+
+pub fn apply_stat_down(_cfg: &StatusEffectJx1Config, _snapshot: &mut StatusSnapshot, _effects: &ActiveStatusEffects) {
+    todo!("apply_stat_down")
 }

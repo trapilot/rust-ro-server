@@ -483,6 +483,7 @@ impl ServerService {
             element: *snapshot.element(),
             is_boss: false,
             bonuses: &bonuses,
+            resistance_reduction: Default::default(),
         };
         for application in resolve_inflict(self.status_effect_config(), request, &target, rng) {
             self.character_apply_status_effect(server_state, character, application, tick);

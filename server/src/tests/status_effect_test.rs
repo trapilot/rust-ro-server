@@ -71,6 +71,7 @@ pub(crate) fn application(effect: StatusEffect, duration_ms: u32) -> StatusEffec
         magnitude: 0,
         magnitude2: 0,
         source_id: 0,
+        debuff_target: None,
     }
 }
 
