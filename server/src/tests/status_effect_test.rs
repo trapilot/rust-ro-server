@@ -1140,6 +1140,40 @@ impl MobWorld {
 }
 
 #[test]
+fn status_effect_invariant_mob_stun_via_map_event() {
+    // Given an aggressive mob next to a character, which attacks when left alone
+    let control = MobWorld::new(aggressive_mob(50, 50), Some((51, 50)));
+    assert_eq!(control.attacks_after_acting(T), 1);
+    let world = MobWorld::new(aggressive_mob(50, 50), Some((51, 50)));
+    // When Stun is queued
+    world
+        .map_instance
+        .add_to_next_tick(MapEvent::MobApplyStatusEffect(MobApplyStatusEffect {
+            mob_id: MOB_ID,
+            application: application(StatusEffect::Stun, 60_000),
+        }));
+    // Then queueing alone changes nothing
+    assert!(!world.mob(|mob| mob.status_effects.is_active(StatusEffect::Stun)));
+    // When the owning loop handles it
+    for event in world.map_instance.task_queue().pop().unwrap() {
+        world.handle(event, T);
+    }
+    // Then
+    assert!(world.mob(|mob| mob.status_effects.is_active(StatusEffect::Stun)));
+    world.start_walking(T);
+    world.service.mobs_movement(world.map_instance.state_mut().as_mut(), T + 1);
+    assert_eq!(world.position(), (50, 50));
+    world.mob(|mob| {
+        mob.movements.clear();
+        mob.action = MobAction::Idle;
+    });
+    for step in 0..20 {
+        assert_eq!(world.attacks_after_acting(T + 10_000 + step * 5_000), 0);
+    }
+    assert!(world.mob(|mob| mob.movements.is_empty()));
+}
+
+#[test]
 fn status_effect_mob_stun_stops_walk_and_attack() {
     let world = MobWorld::new(aggressive_mob(50, 50), Some((51, 50)));
     assert_eq!(world.attacks_after_acting(T), 1);
