@@ -350,9 +350,9 @@ impl MapInstanceService {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn mob_apply_status_effect(&self, _mob: &mut Mob, _application: StatusEffectApplication, _tick: u128) -> ApplyOutcome {
-        todo!("mob_apply_status_effect")
+    pub fn mob_apply_status_effect(&self, mob: &mut Mob, application: StatusEffectApplication, tick: u128) -> ApplyOutcome {
+        mob.status_effects
+            .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick)
     }
 
     pub fn mob_die_client_notification(&self, map_instance_state: &MapInstanceState, mob_location: MobLocation) {
