@@ -1,7 +1,3 @@
-// The JX1 sources and numeric effects that call the rest of this API are not
-// wired yet.
-#![allow(dead_code)]
-
 use configuration::configuration::StatusEffectJx1Config;
 use models::enums::element::Element;
 use models::enums::status::StatusEffect;
@@ -203,8 +199,21 @@ impl ActiveStatusEffects {
         removed
     }
 
-    pub fn due_dot_ticks(&mut self, _cfg: &StatusEffectJx1Config, _tick: u128) -> Vec<(StatusEffect, u32, u32)> {
-        vec![]
+    /// `(effect, damage, source_id)` per tick, several when the caller is late.
+    /// Call it before `expire`, or the tick falling on the expiry is lost.
+    pub fn due_dot_ticks(&mut self, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<(StatusEffect, u32, u32)> {
+        let interval = cfg.dot_tick_ms.max(1) as u128;
+        let mut due = vec![];
+        for active in &mut self.active {
+            let Some(next_tick_at) = active.next_tick_at.as_mut() else {
+                continue;
+            };
+            while *next_tick_at <= tick.min(active.expires_at) {
+                due.push((active.effect, active.magnitude.max(1) as u32, active.source_id));
+                *next_tick_at += interval;
+            }
+        }
+        due
     }
 
     pub fn clear_all(&mut self) {

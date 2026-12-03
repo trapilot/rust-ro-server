@@ -1,11 +1,8 @@
-// Nothing inflicts a status effect yet, so only tests call these.
-#![allow(dead_code)]
-
-use configuration::configuration::{SkillStatusOnHit, StatusEffectJx1Config};
-use models::enums::EnumWithStringValue;
+use configuration::configuration::{SkillStatusOnHit, StatusEffectJx1Config, StatusEffectJx1Entry};
 use models::enums::bonus::BonusType;
 use models::enums::element::Element;
 use models::enums::status::StatusEffect;
+use models::enums::{EnumWithNumberValue, EnumWithStringValue};
 
 use crate::server::model::status_effect::{ActiveStatusEffects, InflictSource, StatusEffectApplication, StatusInflictRequest};
 
@@ -110,51 +107,265 @@ pub struct InflictTarget<'a> {
     pub bonuses: &'a [BonusType],
 }
 
+type EffectBonus = fn(&BonusType) -> Option<(StatusEffect, f32)>;
+
+fn status_resistance(bonus: &BonusType) -> Option<(StatusEffect, f32)> {
+    match bonus {
+        BonusType::ResistanceToStatusPercentage(effect, value) => Some((*effect, *value)),
+        _ => None,
+    }
+}
+
+fn status_rate_bonus(bonus: &BonusType) -> Option<(StatusEffect, f32)> {
+    match bonus {
+        BonusType::StatusRateBonusPercentage(effect, value) => Some((*effect, *value)),
+        _ => None,
+    }
+}
+
+fn status_duration_reduction(bonus: &BonusType) -> Option<(StatusEffect, f32)> {
+    match bonus {
+        BonusType::StatusDurationReductionPercentage(effect, value) => Some((*effect, *value)),
+        _ => None,
+    }
+}
+
+fn chance_on_attack(bonus: &BonusType) -> Option<(StatusEffect, f32)> {
+    match bonus {
+        BonusType::ChanceToInflictStatusOnAttackPercentage(effect, value) => Some((*effect, *value)),
+        _ => None,
+    }
+}
+
+fn chance_when_hit(bonus: &BonusType) -> Option<(StatusEffect, f32)> {
+    match bonus {
+        BonusType::ChanceToInflictStatusWhenHitPercentage(effect, value) => Some((*effect, *value)),
+        _ => None,
+    }
+}
+
+/// Not `EnumStackable::get_enum_value`, which reads every f32 bonus as 0.
+fn effect_bonus_sum(bonuses: &[BonusType], effect: StatusEffect, pick: EffectBonus) -> f32 {
+    bonuses
+        .iter()
+        .filter_map(pick)
+        .filter(|(status, _)| *status == effect || *status == StatusEffect::AllStatusEffect)
+        .map(|(_, value)| value)
+        .sum()
+}
+
+/// The effects an item bonus can inflict, with their summed rate.
+fn item_chances(cfg: &StatusEffectJx1Config, bonuses: &[BonusType], pick: EffectBonus) -> Vec<(StatusEffect, f32)> {
+    let mut effects: Vec<StatusEffect> = vec![];
+    for (effect, _) in bonuses.iter().filter_map(pick) {
+        if !effects.contains(&effect) {
+            effects.push(effect);
+        }
+    }
+    if effects.contains(&StatusEffect::AllStatusEffect) {
+        effects = configured_effects(cfg, |_| true).into_iter().map(|(effect, _)| effect).collect();
+    }
+    effects
+        .into_iter()
+        .map(|effect| (effect, effect_bonus_sum(bonuses, effect, pick)))
+        .collect()
+}
+
+/// Sorted, as the config map has no stable order.
+fn configured_effects(cfg: &StatusEffectJx1Config, keep: impl Fn(&StatusEffectJx1Entry) -> bool) -> Vec<(StatusEffect, f32)> {
+    let mut effects: Vec<(StatusEffect, f32)> = cfg
+        .effects
+        .iter()
+        .filter(|(_, entry)| keep(entry))
+        .filter_map(|(name, entry)| Some((StatusEffect::try_from_string(name).ok()?, entry.rate)))
+        .collect();
+    effects.sort_by_key(|(effect, _)| effect.value());
+    effects
+}
+
+/// An attack's own effects deal a share of its damage over time.
+fn on_hit_source(cfg: &StatusEffectJx1Config, effect: StatusEffect, rate: f32, hit_damage: u32) -> InflictSource {
+    let magnitude = if matches!(effect, StatusEffect::Poisoned | StatusEffect::Burning) {
+        ((hit_damage as f32 * cfg.dot_on_hit_damage_percent / 100.0).floor() as i32).max(1)
+    } else {
+        0
+    };
+    InflictSource {
+        effect,
+        rate,
+        duration: None,
+        magnitude,
+        magnitude2: 0,
+        guaranteed: false,
+        rate_bonus_percent: 0.0,
+    }
+}
+
 pub fn basic_attack_sources(
-    _cfg: &StatusEffectJx1Config,
-    _attack_element: Element,
-    _attacker_bonuses: &[BonusType],
-    _hit_damage: u32,
+    cfg: &StatusEffectJx1Config,
+    attack_element: Element,
+    attacker_bonuses: &[BonusType],
+    hit_damage: u32,
 ) -> Vec<InflictSource> {
-    vec![]
+    let elemental = configured_effects(cfg, |entry| {
+        entry.rate > 0.0 && entry.element.as_deref() == Some(attack_element.as_str())
+    });
+    elemental
+        .into_iter()
+        .chain(item_chances(cfg, attacker_bonuses, chance_on_attack))
+        .map(|(effect, rate)| InflictSource {
+            rate_bonus_percent: effect_bonus_sum(attacker_bonuses, effect, status_rate_bonus),
+            ..on_hit_source(cfg, effect, rate, hit_damage)
+        })
+        .collect()
 }
 
-pub fn skill_sources(_cfg: &StatusEffectJx1Config, _entries: &[&SkillStatusOnHit], _attacker_bonuses: &[BonusType]) -> Vec<InflictSource> {
-    vec![]
+/// `bAddEffWhenHit`, aimed back at whoever dealt `damage_taken`.
+pub fn when_hit_sources(cfg: &StatusEffectJx1Config, bonuses: &[BonusType], damage_taken: u32) -> Vec<InflictSource> {
+    item_chances(cfg, bonuses, chance_when_hit)
+        .into_iter()
+        .map(|(effect, rate)| on_hit_source(cfg, effect, rate, damage_taken))
+        .collect()
 }
 
-pub fn request_chance(
-    _cfg: &StatusEffectJx1Config,
-    _request: &StatusInflictRequest,
-    _source: &InflictSource,
-    _target: &InflictTarget,
-) -> f32 {
-    0.0
+pub fn skill_sources(_cfg: &StatusEffectJx1Config, entries: &[&SkillStatusOnHit], attacker_bonuses: &[BonusType]) -> Vec<InflictSource> {
+    entries
+        .iter()
+        .map(|entry| InflictSource {
+            effect: entry.effect,
+            rate: entry.rate,
+            duration: entry.duration,
+            magnitude: entry.magnitude,
+            magnitude2: entry.magnitude2,
+            guaranteed: entry.guaranteed,
+            rate_bonus_percent: effect_bonus_sum(attacker_bonuses, entry.effect, status_rate_bonus),
+        })
+        .collect()
 }
 
+fn element_resistance(cfg: &StatusEffectJx1Config, effect: StatusEffect, bonuses: &[BonusType]) -> f32 {
+    let Some(element) = cfg
+        .entry(effect.as_str())
+        .and_then(|entry| entry.element.as_deref())
+        .and_then(|element| Element::try_from_string(element).ok())
+    else {
+        return 0.0;
+    };
+    bonuses
+        .iter()
+        .filter_map(|bonus| match bonus {
+            BonusType::ResistanceDamageFromElementPercentage(resisted, value) if *resisted == element => Some(*value as f32),
+            _ => None,
+        })
+        .sum()
+}
+
+/// In percent.
+pub fn request_chance(cfg: &StatusEffectJx1Config, request: &StatusInflictRequest, source: &InflictSource, target: &InflictTarget) -> f32 {
+    inflict_chance(
+        cfg,
+        &InflictChanceInput {
+            effect: source.effect,
+            source_rate: source.rate,
+            attacker_rate_bonus_percent: source.rate_bonus_percent,
+            attacker_level: request.attacker_level,
+            target_level: target.level,
+            attack_element: request.attack_element,
+            target_element: target.element,
+            element_resistance: element_resistance(cfg, source.effect, target.bonuses),
+            status_resistance: effect_bonus_sum(target.bonuses, source.effect, status_resistance),
+            resistance_reduction: 0.0,
+            guaranteed: source.guaranteed,
+            target_is_boss: target.is_boss,
+            // The target's store rejects immune effects itself.
+            target_is_immune: false,
+        },
+    )
+}
+
+fn resolve_source(
+    cfg: &StatusEffectJx1Config,
+    request: &StatusInflictRequest,
+    source: &InflictSource,
+    target: &InflictTarget,
+    rng: &mut fastrand::Rng,
+) -> Option<StatusEffectApplication> {
+    if !roll_inflict(request_chance(cfg, request, source, target), rng) {
+        return None;
+    }
+    let duration_ms = effect_duration(
+        cfg,
+        source.effect,
+        source.duration,
+        0.0,
+        effect_bonus_sum(target.bonuses, source.effect, status_duration_reduction),
+        false,
+        target.is_boss,
+    );
+    if duration_ms == 0 {
+        return None;
+    }
+    let entry = cfg.entry(source.effect.as_str())?;
+    let (magnitude, magnitude2) = match source.effect {
+        StatusEffect::Slow if source.magnitude == 0 => (entry.speed_percent.unwrap_or_default(), entry.aspd_percent.unwrap_or_default()),
+        StatusEffect::Weaken if source.magnitude == 0 => (entry.damage_percent.unwrap_or_default(), source.magnitude2),
+        _ => (source.magnitude, source.magnitude2),
+    };
+    Some(StatusEffectApplication {
+        effect: source.effect,
+        duration_ms,
+        magnitude,
+        magnitude2,
+        source_id: request.attacker_id,
+    })
+}
+
+/// Runs on the thread owning the target, which alone knows its side of the
+/// roll.
 pub fn resolve_inflict(
-    _cfg: &StatusEffectJx1Config,
-    _request: &StatusInflictRequest,
-    _target: &InflictTarget,
-    _rng: &mut fastrand::Rng,
+    cfg: &StatusEffectJx1Config,
+    request: &StatusInflictRequest,
+    target: &InflictTarget,
+    rng: &mut fastrand::Rng,
 ) -> Vec<StatusEffectApplication> {
-    vec![]
+    request
+        .sources
+        .iter()
+        .filter_map(|source| resolve_source(cfg, request, source, target, rng))
+        .collect()
 }
 
-pub fn slowed_walk_delay(speed: u16, _effects: &ActiveStatusEffects) -> u16 {
-    speed
+/// `value` is a duration, so a negative `speed_percent` stretches it. Floored
+/// at a tenth of the speed so that no slow stops a unit for good.
+fn stretched(value: u32, speed_percent: i32) -> u32 {
+    let speed = 100i32.saturating_add(speed_percent).max(10);
+    (value as f64 * 100.0 / speed as f64).round() as u32
 }
 
-pub fn slowed_aspd(aspd: f32, _effects: &ActiveStatusEffects) -> f32 {
-    aspd
+pub fn slowed_walk_delay(speed: u16, effects: &ActiveStatusEffects) -> u16 {
+    effects.get(StatusEffect::Slow).map_or(speed, |slow| {
+        stretched(speed as u32, slow.magnitude).min(u16::MAX as u32) as u16
+    })
 }
 
-pub fn slowed_delay_ms(ms: u32, _effects: &ActiveStatusEffects) -> u32 {
-    ms
+pub fn slowed_aspd(aspd: f32, effects: &ActiveStatusEffects) -> f32 {
+    effects
+        .get(StatusEffect::Slow)
+        .map_or(aspd, |slow| aspd + (200.0 - aspd) * slow.magnitude2 as f32 / 100.0)
 }
 
-pub fn weakened_damage(damage: u32, _effects: &ActiveStatusEffects) -> u32 {
-    damage
+pub fn slowed_delay_ms(ms: u32, effects: &ActiveStatusEffects) -> u32 {
+    effects.get(StatusEffect::Slow).map_or(ms, |slow| stretched(ms, slow.magnitude2))
+}
+
+pub fn weakened_damage(damage: u32, effects: &ActiveStatusEffects) -> u32 {
+    match effects.get(StatusEffect::Weaken) {
+        Some(weaken) if damage > 0 => {
+            let percent = 100i32.saturating_add(weaken.magnitude).max(0);
+            ((damage as u64 * percent as u64 / 100).min(u32::MAX as u64) as u32).max(1)
+        }
+        _ => damage,
+    }
 }
 
 pub fn dot_damage_dealt(_cfg: &StatusEffectJx1Config, _effect: StatusEffect, _hp: u32, _damage: u32) -> u32 {
