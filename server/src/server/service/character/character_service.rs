@@ -41,6 +41,7 @@ use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::status_effect_notification::{StoreChange, opts_of, status_change_packets};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
@@ -312,7 +313,17 @@ impl CharacterService {
 
         let died = new_hp == 0;
         if died {
-            character.status_effects.clear_all();
+            let opts_before = opts_of(&character.status_effects);
+            let removed = character.status_effects.clear_all();
+            let packets = status_change_packets(
+                self.configuration_service.packetver(),
+                character.char_id,
+                opts_before,
+                &character.status_effects,
+                StoreChange::Removed(&removed),
+                0,
+            );
+            self.notify_status_area(character, packets);
         }
         died
     }

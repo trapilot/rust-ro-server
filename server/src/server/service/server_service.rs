@@ -516,9 +516,13 @@ impl ServerService {
         }
         character.clear_pending_skill();
         character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
-        character
+        let opts_before = opts_of(&character.status_effects);
+        let broken = character
             .status_effects
             .on_hit_by_element(damage.element, self.status_effect_config(), tick);
+        if !broken.is_empty() {
+            self.notify_character_status_change(character, opts_before, StoreChange::Removed(&broken), tick);
+        }
         let died = self.character_service.take_damage(character, damage.damage);
         if died {
             // TODO: Handle character death - respawn logic,
