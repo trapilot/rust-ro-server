@@ -243,16 +243,7 @@ impl MapInstanceService {
             if mob.should_die() {
                 let delay = damage.attacked_at - tick;
                 let id = mob.id;
-                Self::add_to_delayed_tick(
-                    map_instance_tasks_queue.as_ref(),
-                    MapEvent::MobDeathClientNotification(MobLocation {
-                        mob_id: mob.id,
-                        x: mob.x,
-                        y: mob.y,
-                    }),
-                    delay,
-                );
-                self.mob_die(map_instance_state, id, delay / 2);
+                self.kill_mob(map_instance_state, id, &map_instance_tasks_queue, delay);
             }
         }
     }
@@ -389,15 +380,51 @@ impl MapInstanceService {
         outcome
     }
 
+    /// Map instance loop thread only, before the effects expire.
+    pub fn mobs_take_dot_ticks(&self, map_instance_state: &mut MapInstanceState, queue: &TasksQueue<MapEvent>, tick: u128) {
+        let cfg = &self.configuration_service.config().game.status_effect_jx1;
+        let due: Vec<_> = map_instance_state
+            .mobs_mut()
+            .iter_mut()
+            .map(|(id, mob)| (*id, mob.status_effects.due_dot_ticks(cfg, tick)))
+            .filter(|(_, ticks)| !ticks.is_empty())
+            .collect();
+        for (mob_id, ticks) in due {
+            for (_, damage, source_id) in ticks {
+                self.mob_take_dot_damage(map_instance_state, mob_id, damage, source_id, queue);
+            }
+        }
+    }
+
+    /// Counts towards the kill credit like a hit, without the flinch.
     pub fn mob_take_dot_damage(
         &self,
-        _map_instance_state: &mut MapInstanceState,
-        _mob_id: u32,
-        _damage: u32,
-        _source_id: u32,
-        _map_instance_tasks_queue: Arc<TasksQueue<MapEvent>>,
-        _tick: u128,
+        map_instance_state: &mut MapInstanceState,
+        mob_id: u32,
+        damage: u32,
+        source_id: u32,
+        queue: &TasksQueue<MapEvent>,
     ) {
+        let Some(mob) = map_instance_state.mobs_mut().get_mut(&mob_id) else {
+            return;
+        };
+        mob.add_attack(source_id, damage);
+        if mob.should_die() {
+            self.kill_mob(map_instance_state, mob_id, queue, 0);
+        }
+    }
+
+    fn kill_mob(&self, map_instance_state: &mut MapInstanceState, mob_id: u32, queue: &TasksQueue<MapEvent>, delay: u128) {
+        let Some(mob) = map_instance_state.mobs().get(&mob_id) else {
+            return;
+        };
+        let location = MobLocation {
+            mob_id,
+            x: mob.x,
+            y: mob.y,
+        };
+        Self::add_to_delayed_tick(queue, MapEvent::MobDeathClientNotification(location), delay);
+        self.mob_die(map_instance_state, mob_id, delay / 2);
     }
 
     /// Map instance loop thread only.

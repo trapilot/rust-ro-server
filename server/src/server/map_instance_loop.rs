@@ -83,6 +83,7 @@ impl MapInstanceLoop {
 
     pub(crate) fn mobs_iteration(map_instance: &MapInstance, map_instance_service: &MapInstanceService, tick: u128) {
         let mut map_instance_state = map_instance.state_mut();
+        map_instance_service.mobs_take_dot_ticks(map_instance_state.as_mut(), &map_instance.task_queue(), tick);
         // Must precede this iteration's events: an immunity earned now already rejects
         // them.
         map_instance_service.mobs_expire_status_effects(map_instance_state.as_mut(), tick);
