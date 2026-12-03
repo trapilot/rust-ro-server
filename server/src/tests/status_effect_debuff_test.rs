@@ -673,3 +673,27 @@ fn fov_skips_efst_under_one_tick() {
     assert_eq!(icons_with(one_tick - 1), vec![]);
     assert_eq!(icons_with(one_tick), vec![icon_on(MOB_ID, SLOW, one_tick, -30)]);
 }
+
+#[test]
+fn debuff_apply_expire_same_tick_order() {
+    let world = character_world();
+    world.apply_event(stat_down(DebuffStat::Speed, SOURCE_A, 20, 1));
+    world.apply_event(StatusEffectApplication {
+        duration_ms: 1,
+        ..resist_down(Element::Water, SOURCE_A, 10, 5)
+    });
+    world.game_tick(T);
+    world.game_tick(T + 40);
+    let off = |index| Seen::IconOff { aid: CHAR_ID, index };
+    let packets: Vec<Seen> = sent(&world).into_iter().map(|(_, packet)| packet).collect();
+    assert_eq!(
+        packets,
+        vec![
+            icon_on(CHAR_ID, STAT_DOWN_ICON, 1, -20),
+            icon_on(CHAR_ID, RESIST_DOWN_ICON, 1, 5),
+            off(STAT_DOWN_ICON),
+            off(RESIST_DOWN_ICON),
+        ]
+    );
+    assert!(world.character(|_, character| character.status_effects.debuffs().is_empty()));
+}
