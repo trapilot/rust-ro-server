@@ -762,6 +762,31 @@ fn finish_cast(world: &World) -> (bool, bool) {
 }
 
 #[test]
+fn status_effect_invariant_root_stops_and_blocks_movement() {
+    // Given a character walking along a path
+    let world = World::with_character(idle_character());
+    world.walk(T);
+    assert!(world.character(|_, character| character.is_moving()));
+    // When Root is handled by the game loop
+    world.apply_event(application(StatusEffect::Root, 60_000));
+    world.game_tick(T + 1);
+    // Then the path is gone
+    assert!(world.character(|_, character| character.movements.is_empty()));
+    let stopped_at = world.character(|_, character| (character.x, character.y));
+    // And a later move request is dropped
+    world.walk(T + 2);
+    for step in 1..=10 {
+        world.movement_tick(T + 2 + step * 200);
+    }
+    assert!(world.character(|_, character| character.movements.is_empty()));
+    assert_eq!(world.character(|_, character| (character.x, character.y)), stopped_at);
+    assert!(
+        world.server.pop_movement_task().unwrap_or_default().is_empty(),
+        "move was requeued"
+    );
+}
+
+#[test]
 fn status_effect_silence_interrupts_root_does_not() {
     for effect in [StatusEffect::Silence, StatusEffect::Freeze] {
         let world = casting_world();
