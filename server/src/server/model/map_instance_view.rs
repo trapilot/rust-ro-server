@@ -34,7 +34,6 @@ pub struct MobView {
     pub next_step: Option<Position>,
     pub body_state: i16,
     pub health_state: i16,
-    /// See `active_efsts`.
     pub efsts: Vec<(i16, u128, [i32; 3])>,
 }
 

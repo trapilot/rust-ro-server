@@ -56,7 +56,6 @@ fn state_change_packet(packetver: u32, unit_id: u32, (opt1, opt2): (i16, i16)) -
     packet.raw
 }
 
-/// `None` when there is no time left.
 pub fn efst_on_packet(packetver: u32, unit_id: u32, index: i16, expires_at: u128, val: [i32; 3], tick: u128) -> Option<Vec<u8>> {
     let remain_ms = u32::try_from(expires_at.saturating_sub(tick)).unwrap_or(u32::MAX);
     if remain_ms == 0 {
@@ -89,7 +88,6 @@ pub enum StoreChange<'a> {
     Removed(&'a [StatusEffect]),
 }
 
-/// The packets that bring a client up to date after one change of a store.
 pub fn status_change_packets(
     packetver: u32,
     unit_id: u32,
@@ -171,8 +169,7 @@ fn offset_cell(from: (u16, u16), offset: (i32, i32), x_size: u16, y_size: u16) -
     (x < x_size && y < y_size).then_some((x, y))
 }
 
-/// The last walkable cell of the straight line, `from` when the first one is
-/// not.
+/// `from` when the first cell of the line is already blocked.
 pub fn knockback_destination(
     from: (u16, u16),
     dir: (i8, i8),
@@ -201,8 +198,7 @@ pub fn knockback_immune(is_boss: bool, bonuses: &[BonusType]) -> bool {
     is_boss || bonuses.contains(&BonusType::EnableNoKnockback)
 }
 
-/// As far as the requested walk (1 to 5 cells), in the first open direction
-/// from a random one.
+/// As far as the requested walk, in the first open direction from a random one.
 pub fn confused_destination(
     current: (u16, u16),
     requested: (u16, u16),

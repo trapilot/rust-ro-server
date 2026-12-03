@@ -442,8 +442,7 @@ impl ServerService {
         self.character_service.notify_status_area(character, packets);
     }
 
-    /// Call before the map change: only the character is told, the area it
-    /// leaves drops the whole unit.
+    /// Tells only the character, so call it before the map change.
     pub fn character_clear_status_effects_for_map_change(&self, character: &mut Character, tick: u128) {
         let opts_before = opts_of(&character.status_effects);
         let removed = character.status_effects.clear_all();
