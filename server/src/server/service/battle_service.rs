@@ -364,6 +364,7 @@ impl BattleService {
             character.update_last_attack_tick(tick);
             character.update_last_attack_motion(attack_motion);
         }
+        let element = self.attack_element(source_status, None);
         let (damage, target_damage_motion) = if matches!(target.map_item.object_type(), MapItemType::Mob) {
             let mob = self.configuration_service.get_mob(target.map_item.client_item_class() as i32);
             (
@@ -406,7 +407,7 @@ impl BattleService {
                 damage: damage as u16 as u32,
                 attacked_at: tick + attack_motion as u128,
                 damage_motion: target_damage_motion,
-                element: Element::Neutral,
+                element,
             })
         } else {
             // TODO handle heal if damage < 0

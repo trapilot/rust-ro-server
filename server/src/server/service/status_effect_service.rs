@@ -3,6 +3,7 @@ use models::enums::bonus::BonusType;
 use models::enums::element::Element;
 use models::enums::status::StatusEffect;
 use models::enums::{EnumWithNumberValue, EnumWithStringValue};
+use models::status::StatusSnapshot;
 
 use crate::server::model::status_effect::{ActiveStatusEffects, InflictSource, StatusEffectApplication, StatusInflictRequest};
 
@@ -145,6 +146,10 @@ fn chance_when_hit(bonus: &BonusType) -> Option<(StatusEffect, f32)> {
 }
 
 /// Not `EnumStackable::get_enum_value`, which reads every f32 bonus as 0.
+pub fn snapshot_bonuses(snapshot: &StatusSnapshot) -> Vec<BonusType> {
+    snapshot.bonuses_raw().into_iter().copied().collect()
+}
+
 fn effect_bonus_sum(bonuses: &[BonusType], effect: StatusEffect, pick: EffectBonus) -> f32 {
     bonuses
         .iter()

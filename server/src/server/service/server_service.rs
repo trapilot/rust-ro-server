@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::SyncSender;
 
+use configuration::configuration::StatusEffectJx1Config;
 use models::enums::action::ActionType;
+use models::enums::element::Element;
 use models::enums::skill::SkillType;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::{EnumWithMaskValueU8, EnumWithNumberValue};
@@ -31,7 +33,9 @@ use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{CHARACTER_MAX_MAP_ITEM_ID, MAP_INSTANCE_MAX_MAP_ITEM_ID, MapItemSnapshot, MapItemType, MapItems};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{manhattan_distance, path_search_client_side_algorithm};
-use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication, StatusLock, locks_of};
+use crate::server::model::status_effect::{
+    ApplyOutcome, InflictSource, StatusEffectApplication, StatusInflictRequest, StatusLock, locks_of,
+};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::skill::ScriptSkillService;
 use crate::server::service::battle_service::BattleService;
@@ -44,6 +48,7 @@ use crate::server::service::map_instance_service::MapInstanceService;
 use crate::server::service::mob_service::MobService;
 use crate::server::service::script_service::ScriptService;
 use crate::server::service::skill_service::SkillService;
+use crate::server::service::status_effect_service::{basic_attack_sources, snapshot_bonuses};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
@@ -309,21 +314,28 @@ impl ServerService {
                 return;
             };
             let mut maybe_damage = None;
+            let mut on_hit_sources = vec![];
             if matches!(*map_item.object_type(), MapItemType::Mob) {
                 let Some(mob_status) = server_state.map_item_mob_status_in_view(&map_item, &view) else {
                     character.clear_attack();
                     return;
                 };
-                maybe_damage = self.battle_service.basic_attack(
-                    character,
-                    snapshot,
-                    &self.get_status_snapshot(&character.status, tick),
-                    &mob_status,
-                    tick,
-                );
+                let source_status = self.get_status_snapshot(&character.status, tick);
+                maybe_damage = self
+                    .battle_service
+                    .basic_attack(character, snapshot, &source_status, &mob_status, tick);
+                if let Some(damage) = maybe_damage {
+                    on_hit_sources = basic_attack_sources(
+                        self.status_effect_config(),
+                        damage.element,
+                        &snapshot_bonuses(&source_status),
+                        damage.damage,
+                    );
+                }
             }
             if let Some(damage) = maybe_damage {
                 self.apply_damage(*map_item.object_type(), &map_instance, damage);
+                self.queue_mob_inflict(&map_instance, character, damage.target_id, damage.element, on_hit_sources);
             }
         }
     }
@@ -418,6 +430,32 @@ impl ServerService {
                 mem::take(packet_zc_dispel.raw_mut()),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_dispel to client"));
+    }
+
+    fn status_effect_config(&self) -> &'static StatusEffectJx1Config {
+        &self.configuration_service.config().game.status_effect_jx1
+    }
+
+    /// Call right after queuing the hit's damage: the map loop keeps that
+    /// order.
+    fn queue_mob_inflict(
+        &self,
+        map_instance: &MapInstance,
+        character: &Character,
+        target_id: u32,
+        attack_element: Element,
+        sources: Vec<InflictSource>,
+    ) {
+        if sources.is_empty() {
+            return;
+        }
+        map_instance.add_to_next_tick(MapEvent::MobInflictStatus(StatusInflictRequest {
+            target_id,
+            attacker_id: character.char_id,
+            attacker_level: character.status.base_level,
+            attack_element,
+            sources,
+        }));
     }
 
     fn apply_damage(&self, map_item_type: MapItemType, map_instance: &Arc<MapInstance>, damage: Damage) {
