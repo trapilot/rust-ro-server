@@ -23,7 +23,7 @@ use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication,
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::mob_service::{MobAIAction, MobService};
-use crate::server::service::status_effect_service::{InflictTarget, resolve_inflict};
+use crate::server::service::status_effect_service::{InflictTarget, basic_attack_sources, resolve_inflict};
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobAction, MobMovement};
 use crate::util::packet::{NotifyAct, build_notify_act};
@@ -192,6 +192,7 @@ impl MapInstanceService {
             .unwrap_or_else(|_| error!("Failed to send mob attack notification"));
 
         let damage_delay = attack.attack_motion as u128 / 2;
+        let damage_tick = delayed_tick(damage_delay, GAME_TICK_RATE);
         const PLAYER_DAMAGE_MOTION: u32 = 480;
         self.server_task_queue.add_to_index(
             GameEvent::CharacterDamage(Damage {
@@ -200,10 +201,25 @@ impl MapInstanceService {
                 damage: attack.damage,
                 attacked_at: tick + damage_delay,
                 damage_motion: PLAYER_DAMAGE_MOTION,
-                element: models::enums::element::Element::Neutral,
+                element: attack.element,
             }),
-            delayed_tick(damage_delay, GAME_TICK_RATE),
+            damage_tick,
         );
+        let cfg = &self.configuration_service.config().game.status_effect_jx1;
+        let sources = basic_attack_sources(cfg, attack.element, &[], attack.damage);
+        if !sources.is_empty() {
+            // Same index, right behind the damage: the game loop keeps that order.
+            self.server_task_queue.add_to_index(
+                GameEvent::CharacterInflictStatus(StatusInflictRequest {
+                    target_id: attack.target_char_id,
+                    attacker_id: attack.mob_id,
+                    attacker_level: attack.level,
+                    attack_element: attack.element,
+                    sources,
+                }),
+                damage_tick,
+            );
+        }
     }
 
     pub fn mob_being_attacked(

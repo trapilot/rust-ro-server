@@ -275,8 +275,8 @@ impl MobService {
             attack_motion: mob.atk_motion,
             mob_x: mob.x,
             mob_y: mob.y,
-            element: models::enums::element::Element::Neutral,
-            level: 0,
+            element: *mob.status.element(),
+            level: self.configuration_service.get_mob(mob.mob_id as i32).level.max(0) as u32,
         }))
     }
 
