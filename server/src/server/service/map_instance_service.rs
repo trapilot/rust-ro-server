@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
 use models::enums::action::ActionType;
+use models::enums::mob::MobMode;
 use models::enums::vanish::VanishType;
 use models::enums::{EnumWithMaskValueU8, EnumWithNumberValue};
 use models::item::DroppedItem;
@@ -18,10 +19,11 @@ use crate::server::model::map::Map;
 use crate::server::model::map_item::MapItemSnapshot;
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::status::StatusFromDb;
-use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication, StatusLock, locks_of};
+use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication, StatusInflictRequest, StatusLock, locks_of};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::mob_service::{MobAIAction, MobService};
+use crate::server::service::status_effect_service::{InflictTarget, resolve_inflict};
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobAction, MobMovement};
 use crate::util::packet::{NotifyAct, build_notify_act};
@@ -378,6 +380,27 @@ impl MapInstanceService {
         _map_instance_tasks_queue: Arc<TasksQueue<MapEvent>>,
         _tick: u128,
     ) {
+    }
+
+    /// Map instance loop thread only.
+    pub fn mob_inflict_status(&self, map_instance_state: &mut MapInstanceState, request: &StatusInflictRequest, tick: u128) {
+        let Some((mob, rng)) = map_instance_state.mob_and_status_rng_mut(request.target_id) else {
+            return;
+        };
+        let target = InflictTarget {
+            level: self.mob_level(mob),
+            element: *mob.status.element(),
+            is_boss: MobMode::is_boss(mob.mode),
+            bonuses: &[],
+        };
+        let cfg = &self.configuration_service.config().game.status_effect_jx1;
+        for application in resolve_inflict(cfg, request, &target, rng) {
+            self.mob_apply_status_effect(mob, application, tick);
+        }
+    }
+
+    fn mob_level(&self, mob: &Mob) -> u32 {
+        self.configuration_service.get_mob(mob.mob_id as i32).level.max(0) as u32
     }
 
     pub fn mobs_expire_status_effects(&self, map_instance_state: &mut MapInstanceState, tick: u128) {

@@ -82,6 +82,11 @@ impl MapInstanceState {
         coordinate::get_cell_index_of(x, y, self.x_size())
     }
 
+    pub fn mob_and_status_rng_mut(&mut self, mob_id: u32) -> Option<(&mut Mob, &mut fastrand::Rng)> {
+        let mob = self.mobs.get_mut(&mob_id)?;
+        Some((mob, &mut self.status_rng))
+    }
+
     pub fn insert_item(&mut self, map_item: MapItem) {
         self.map_items.insert(map_item.id(), map_item);
     }

@@ -99,7 +99,9 @@ impl MapInstanceLoop {
                     map_instance_service.mob_apply_status_effect(mob, event.application, tick);
                 }
             }
-            MapEvent::MobInflictStatus(_) => {}
+            MapEvent::MobInflictStatus(request) => {
+                map_instance_service.mob_inflict_status(map_instance.state_mut().as_mut(), &request, tick);
+            }
             MapEvent::UpdateMobsFov(characters) => {
                 let map_instance_state = map_instance.state_mut().as_mut();
                 map_instance_service.update_mobs_fov(map_instance_state, characters);
