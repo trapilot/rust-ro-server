@@ -18,7 +18,7 @@ use crate::server::service::status_effect_service::{
 };
 use crate::tests::common;
 use crate::tests::status_effect_client_test::{
-    AT_CHAR, OTHER_CHAR_ID, SLOW, Seen, To, character_world, load_fov, map_service, mob_at, publish, sent,
+    AT_CHAR, AT_MOB, MobScene, OTHER_CHAR_ID, SLOW, Seen, To, character_world, load_fov, map_service, mob_at, publish, sent,
 };
 use crate::tests::status_effect_test::{
     CHAR_ID, MOB_ID, MobWorld, T, World, aggressive_mob, application, cfg, idle_character, with_magnitude,
@@ -620,4 +620,36 @@ fn fov_entry_sends_debuff_efst() {
             (To::Char(CHAR_ID), icon_on(MOB_ID, STAT_DOWN_ICON, 4000, -35)),
         ]
     );
+}
+
+#[test]
+fn debuff_efst_off_only_when_last_entry_gone() {
+    let off = |unit| Seen::IconOff {
+        aid: unit,
+        index: STAT_DOWN_ICON,
+    };
+    let applications = [
+        stat_down(DebuffStat::Speed, SOURCE_A, 20, 1000),
+        stat_down(DebuffStat::Speed, SOURCE_B, 15, 3000),
+    ];
+
+    let world = character_world();
+    for application in applications {
+        world.apply(application, T);
+    }
+    sent(&world);
+    world.game_tick(T + 1000);
+    assert_eq!(sent(&world), vec![(AT_CHAR, icon_on(CHAR_ID, STAT_DOWN_ICON, 2000, -15))]);
+    world.game_tick(T + 3000);
+    assert_eq!(sent(&world), vec![(AT_CHAR, off(CHAR_ID))]);
+
+    let mob = MobScene::new();
+    for application in applications {
+        mob.apply(application, T);
+    }
+    mob.sent();
+    mob.iterate(T + 1000);
+    assert_eq!(mob.sent(), vec![(AT_MOB, icon_on(MOB_ID, STAT_DOWN_ICON, 2000, -15))]);
+    mob.iterate(T + 3000);
+    assert_eq!(mob.sent(), vec![(AT_MOB, off(MOB_ID))]);
 }
