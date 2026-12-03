@@ -24,7 +24,7 @@ pub fn locks_of(effect: StatusEffect) -> u8 {
     }
 }
 
-/// Debuffs keep one entry per target and source, apart from the other effects.
+/// Stored per target and source, apart from the other effects.
 pub fn is_debuff(effect: StatusEffect) -> bool {
     matches!(effect, StatusEffect::ResistDown | StatusEffect::StatDown)
 }
@@ -179,7 +179,9 @@ pub struct ActiveStatusEffects {
 
 fn capped(cfg: &StatusEffectJx1Config, magnitudes: impl Iterator<Item = i32>) -> f32 {
     // Not f32::clamp: it panics on a negative configured cap.
-    (magnitudes.map(|magnitude| magnitude as f32).sum::<f32>())
+    magnitudes
+        .map(|magnitude| magnitude as f32)
+        .sum::<f32>()
         .min(cfg.debuff_stack_cap_percent)
         .max(0.0)
 }

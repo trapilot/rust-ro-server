@@ -150,8 +150,7 @@ fn debuff_vals(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects, effec
     [lowered(DebuffStat::Speed), lowered(DebuffStat::Aspd), 0]
 }
 
-/// `(index, expires_at, val)` of the icon shown for `effect`: one per debuff
-/// effect, whatever the number of entries behind it.
+/// `(index, expires_at, val)`; a debuff has one icon for all its entries.
 fn icon_of(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects, effect: StatusEffect) -> Option<(i16, u128, [i32; 3])> {
     let index = efst_of(effect)?.value() as i16;
     if is_debuff(effect) {
