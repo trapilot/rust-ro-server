@@ -787,6 +787,24 @@ fn status_effect_invariant_root_stops_and_blocks_movement() {
 }
 
 #[test]
+fn status_effect_invariant_stun_interrupts_cast() {
+    // Given a cast that does fire when left alone
+    let control = casting_world();
+    assert_eq!(finish_cast(&control), (true, true));
+    let world = casting_world();
+    // When Stun is handled during the cast
+    world.apply_event(application(StatusEffect::Stun, 60_000));
+    world.game_tick(T + 40);
+    // Then the cast and the pending skill are gone and the area is told
+    assert!(world.character(|_, character| character.skill_in_use.is_none()));
+    assert!(world.character(|_, character| character.pending_skill.is_none()));
+    assert!(!world.character(|_, character| character.is_using_skill()));
+    assert_eq!(dispelled_units(&world.sent()), vec![CHAR_ID]);
+    // And the skill never fires
+    assert_eq!(finish_cast(&world), (false, false));
+}
+
+#[test]
 fn status_effect_silence_interrupts_root_does_not() {
     for effect in [StatusEffect::Silence, StatusEffect::Freeze] {
         let world = casting_world();
