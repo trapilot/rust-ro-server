@@ -393,6 +393,19 @@ fn char_freeze_break_sends_state_change() {
     assert_eq!(status_packets(&sent(&world)), vec![state(CHAR_ID, 0, 0)]);
 }
 
+#[test]
+fn opt2_recomputed_from_store() {
+    let world = character_world();
+    world.apply(with_magnitude(StatusEffect::Poisoned, 500, 1), T);
+    assert_eq!(status_packets(&sent(&world)), vec![state(CHAR_ID, 0, 0x1)]);
+    world.apply(application(StatusEffect::Silence, 2000), T + 10);
+    assert_eq!(status_packets(&sent(&world)), vec![state(CHAR_ID, 0, 0x5)]);
+    world.game_tick(T + 500);
+    assert_eq!(status_packets(&sent(&world)), vec![state(CHAR_ID, 0, 0x4)]);
+    world.game_tick(T + 2010);
+    assert_eq!(status_packets(&sent(&world)), vec![state(CHAR_ID, 0, 0)]);
+}
+
 // ---- mob harness ----
 
 fn map_service(
