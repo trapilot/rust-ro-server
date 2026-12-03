@@ -27,7 +27,7 @@ use crate::server::model::events::client_notification::{AreaNotification, AreaNo
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, CharacterWarp, GameEvent,
 };
-use crate::server::model::events::map_event::MapEvent;
+use crate::server::model::events::map_event::{MapEvent, MobKnockback};
 use crate::server::model::map::{Map, RANDOM_CELL};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{CHARACTER_MAX_MAP_ITEM_ID, MAP_INSTANCE_MAX_MAP_ITEM_ID, MapItemSnapshot, MapItemType, MapItems};
@@ -48,7 +48,7 @@ use crate::server::service::map_instance_service::MapInstanceService;
 use crate::server::service::mob_service::MobService;
 use crate::server::service::script_service::ScriptService;
 use crate::server::service::skill_service::SkillService;
-use crate::server::service::status_effect_notification::{StoreChange, opts_of, status_change_packets};
+use crate::server::service::status_effect_notification::{StoreChange, dot_damage_packet, knockback_dir, opts_of, status_change_packets};
 use crate::server::service::status_effect_service::{
     InflictTarget, basic_attack_sources, dot_damage_dealt, resolve_inflict, slowed_aspd, slowed_walk_delay, snapshot_bonuses,
     when_hit_sources,
@@ -498,8 +498,13 @@ impl ServerService {
             if hp == 0 {
                 break;
             }
-            let damage = dot_damage_dealt(cfg, effect, hp, damage);
-            if damage > 0 && self.character_service.take_dot_damage(character, damage) {
+            let damage = dot_damage_dealt(cfg, effect, hp, damage).min(hp);
+            if damage == 0 {
+                continue;
+            }
+            let number = dot_damage_packet(self.configuration_service.packetver(), character.char_id, damage);
+            self.character_service.notify_status_area(character, vec![number]);
+            if self.character_service.take_dot_damage(character, damage) {
                 break;
             }
         }
@@ -584,13 +589,37 @@ impl ServerService {
     }
 
     /// Call after the hit's damage and status roll are queued.
-    pub fn queue_mob_knockback(
-        &self,
-        _map_instance: &MapInstance,
-        _character: &Character,
-        _target: MapItemSnapshot,
-        _damage_to_target: i32,
-    ) {
+    pub fn queue_mob_knockback(&self, map_instance: &MapInstance, character: &Character, target: MapItemSnapshot, damage_to_target: i32) {
+        if damage_to_target <= 0 {
+            return;
+        }
+        let cells = self.skill_knockback_cells(character);
+        let Some(dir) = knockback_dir((character.x, character.y), (target.position.x, target.position.y)) else {
+            return;
+        };
+        if cells == 0 {
+            return;
+        }
+        map_instance.add_to_next_tick(MapEvent::MobKnockback(MobKnockback {
+            mob_id: target.map_item.id(),
+            attacker_id: character.char_id,
+            dir,
+            cells,
+        }));
+    }
+
+    fn skill_knockback_cells(&self, character: &Character) -> u8 {
+        let skill = &character.skill_in_use().skill;
+        let config = self.configuration_service.get_skill_config(skill.id());
+        let configured = config
+            .knockback_per_level()
+            .as_ref()
+            .and_then(|per_level| per_level.get((skill.level() as usize).checked_sub(1)?))
+            .or(config.knockback().as_ref())
+            .copied()
+            .unwrap_or(0);
+        let max_cells = self.status_effect_config().entry("Knockback").and_then(|entry| entry.max_cells);
+        configured.min(max_cells.unwrap_or(0) as u32) as u8
     }
 
     fn apply_damage(&self, map_item_type: MapItemType, map_instance: &Arc<MapInstance>, damage: Damage) {
@@ -779,6 +808,7 @@ impl ServerService {
                             damage.element,
                             skill_use_response.status_on_hit,
                         );
+                        self.queue_mob_knockback(map_instance, character, target.unwrap(), skill_use_response.damage_to_target);
                     }
                 }
                 if !skill_use_response.bonuses.is_empty() {

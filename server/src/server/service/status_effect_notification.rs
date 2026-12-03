@@ -1,10 +1,14 @@
-use models::enums::EnumWithNumberValue;
+use models::enums::action::ActionType;
 use models::enums::bonus::BonusType;
+use models::enums::cell::CellType;
 use models::enums::client_effect_icon::ClientEffectIcon;
 use models::enums::status::StatusEffect;
+use models::enums::{EnumWithMaskValueU16, EnumWithNumberValue};
 use packets::packets::{Packet, PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer, PacketZcStateChange};
 
 use crate::server::model::status_effect::{ActiveStatusEffect, ActiveStatusEffects};
+use crate::util::coordinate;
+use crate::util::packet::{NotifyAct, build_notify_act};
 
 const OPT1_FREEZE: i16 = 2;
 const OPT1_STUN: i16 = 3;
@@ -136,6 +140,29 @@ pub fn active_efsts(effects: &ActiveStatusEffects) -> Vec<(i16, u128, [i32; 3])>
         .iter()
         .filter_map(|active| Some((efst_of(active.effect)?.value() as i16, active.expires_at, efst_vals(active))))
         .collect()
+}
+
+/// A number over the unit, without the flinch of a hit.
+pub fn dot_damage_packet(packetver: u32, unit_id: u32, damage: u32) -> Vec<u8> {
+    build_notify_act(
+        packetver,
+        NotifyAct {
+            gid: unit_id,
+            target_gid: unit_id,
+            damage: i32::try_from(damage).unwrap_or(i32::MAX),
+            count: 1,
+            action: ActionType::AttackNomotion.value() as u8,
+            ..Default::default()
+        },
+    )
+}
+
+pub fn walkable_in(cells: &[u16], x_size: u16) -> impl Fn(u16, u16) -> bool + '_ {
+    move |x, y| {
+        cells
+            .get(coordinate::get_cell_index_of(x, y, x_size))
+            .is_some_and(|cell| cell & CellType::Walkable.as_flag() != 0)
+    }
 }
 
 fn offset_cell(from: (u16, u16), offset: (i32, i32), x_size: u16, y_size: u16) -> Option<(u16, u16)> {

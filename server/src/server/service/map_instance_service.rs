@@ -7,7 +7,7 @@ use models::enums::vanish::VanishType;
 use models::enums::{EnumWithMaskValueU8, EnumWithNumberValue};
 use models::item::DroppedItem;
 use movement::position::Position;
-use packets::packets::{Packet, PacketZcItemDisappear, PacketZcItemFallEntry, PacketZcNotifyMove, PacketZcNotifyVanish};
+use packets::packets::{Packet, PacketZcItemDisappear, PacketZcItemFallEntry, PacketZcNotifyMove, PacketZcNotifyVanish, PacketZcStopMove};
 
 use crate::server::game_loop::GAME_TICK_RATE;
 use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
@@ -24,7 +24,9 @@ use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication,
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::mob_service::{MobAIAction, MobService};
-use crate::server::service::status_effect_notification::{StoreChange, opts_of, status_change_packets};
+use crate::server::service::status_effect_notification::{
+    StoreChange, dot_damage_packet, knockback_destination, knockback_immune, opts_of, status_change_packets, walkable_in,
+};
 use crate::server::service::status_effect_service::{
     InflictTarget, basic_attack_sources, dot_damage_dealt, resolve_inflict, slowed_walk_delay,
 };
@@ -387,8 +389,12 @@ impl MapInstanceService {
             self.notify_mob_status_change(map_key, mob, opts_before, StoreChange::Applied(application.effect), tick);
             let locks = locks_of(application.effect);
             if locks & StatusLock::NoMove.as_flag() != 0 {
+                let stopped_mid_walk = mob.is_moving();
                 mob.clear_movement();
                 mob.update_movement_complete();
+                if stopped_mid_walk {
+                    self.notify_mob_stop(map_key, mob);
+                }
             }
             // target_id survives, so the mob resumes on its target once free.
             if locks & StatusLock::NoAttack.as_flag() != 0 && (mob.is_attacking() || mob.is_chasing()) {
@@ -399,7 +405,36 @@ impl MapInstanceService {
     }
 
     /// Map instance loop thread only.
-    pub fn mob_knockback(&self, _map_instance_state: &mut MapInstanceState, _knockback: MobKnockback) {}
+    pub fn mob_knockback(&self, map_instance_state: &mut MapInstanceState, knockback: MobKnockback) {
+        let map_key = map_instance_state.key().clone();
+        let (x_size, y_size) = (map_instance_state.x_size(), map_instance_state.y_size());
+        let cells = map_instance_state.cells_arc();
+        let Some(mob) = map_instance_state.mobs_mut().get_mut(&knockback.mob_id) else {
+            return;
+        };
+        if knockback_immune(MobMode::is_boss(mob.mode), &[]) {
+            return;
+        }
+        let from = (mob.x, mob.y);
+        let walkable = walkable_in(&cells, x_size);
+        let (x, y) = knockback_destination(from, knockback.dir, knockback.cells, x_size, y_size, walkable);
+        if (x, y) == from {
+            return;
+        }
+        mob.clear_movement();
+        mob.update_movement_complete();
+        mob.update_position(x, y);
+        self.notify_mob_stop(&map_key, mob);
+    }
+
+    fn notify_mob_stop(&self, map_key: &MapInstanceKey, mob: &Mob) {
+        let mut packet_zc_stop_move = PacketZcStopMove::new(self.configuration_service.packetver());
+        packet_zc_stop_move.set_aid(mob.id);
+        packet_zc_stop_move.set_x_pos(mob.x as i16);
+        packet_zc_stop_move.set_y_pos(mob.y as i16);
+        packet_zc_stop_move.fill_raw();
+        self.notify_mob_area(map_key, mob.x, mob.y, packet_zc_stop_move.raw);
+    }
 
     /// Map instance loop thread only, before the effects expire.
     pub fn mobs_take_dot_ticks(&self, map_instance_state: &mut MapInstanceState, queue: &TasksQueue<MapEvent>, tick: u128) {
@@ -429,10 +464,16 @@ impl MapInstanceService {
         source_id: u32,
         queue: &TasksQueue<MapEvent>,
     ) {
+        let map_key = map_instance_state.key().clone();
         // A dead mob stays in the map until the next movement pass.
         let Some(mob) = map_instance_state.mobs_mut().get_mut(&mob_id).filter(|mob| mob.is_present()) else {
             return;
         };
+        let dealt = damage.min(mob.hp());
+        if dealt > 0 {
+            let number = dot_damage_packet(self.configuration_service.packetver(), mob_id, dealt);
+            self.notify_mob_area(&map_key, mob.x, mob.y, number);
+        }
         mob.add_attack(source_id, damage);
         if mob.should_die() {
             self.kill_mob(map_instance_state, mob_id, queue, 0);
