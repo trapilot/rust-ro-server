@@ -7,7 +7,8 @@ use models::enums::status::StatusEffect;
 use models::status_bonus::TemporaryStatusBonus;
 use movement::{Movable, Movement};
 
-use crate::server::map_instance_loop::MapInstanceLoop;
+use crate::server::game_loop::GAME_TICK_RATE;
+use crate::server::map_instance_loop::{MAP_LOOP_TICK_RATE, MapInstanceLoop};
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::status_effect::{
     ActiveStatusEffects, ApplyOutcome, DebuffStat, DebuffTarget, DispelKind, InflictSource, StatusEffectApplication, StatusInflictRequest,
@@ -652,4 +653,23 @@ fn debuff_efst_off_only_when_last_entry_gone() {
     assert_eq!(mob.sent(), vec![(AT_MOB, icon_on(MOB_ID, STAT_DOWN_ICON, 2000, -15))]);
     mob.iterate(T + 3000);
     assert_eq!(mob.sent(), vec![(AT_MOB, off(MOB_ID))]);
+}
+
+#[test]
+fn fov_skips_efst_under_one_tick() {
+    let one_tick = GAME_TICK_RATE.max(MAP_LOOP_TICK_RATE) as u32;
+    let icons_with = |remain: u32| {
+        let world = character_world();
+        let mut mob = mob_at(52, 50, 0, 50);
+        mob.status_effects
+            .apply(with_magnitude(StatusEffect::Slow, 1000 + remain, -30), &cfg(), T - 1000);
+        publish(&world, mob);
+        load_fov(&world)
+            .into_iter()
+            .map(|(_, packet)| packet)
+            .filter(|packet| matches!(packet, Seen::IconOn { .. }))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(icons_with(one_tick - 1), vec![]);
+    assert_eq!(icons_with(one_tick), vec![icon_on(MOB_ID, SLOW, one_tick, -30)]);
 }
