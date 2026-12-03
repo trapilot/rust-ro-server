@@ -123,7 +123,9 @@ impl Server {
                                 )
                             });
                         let character = server_state_mut.characters_mut().get_mut(&event.char_id).unwrap();
-                        character.status_effects.clear_all();
+                        server_ref
+                            .server_service
+                            .character_clear_status_effects_for_map_change(character, tick);
                         server_ref
                             .character_service()
                             .change_map(map_instance.key(), event.new_position.unwrap(), character);

@@ -281,6 +281,14 @@ impl CharacterService {
         }
     }
 
+    pub fn notify_status_self(&self, character: &Character, packets: Vec<Vec<u8>>) {
+        for packet in packets {
+            self.client_notification_sender
+                .send(Notification::Char(CharNotification::new(character.char_id, packet)))
+                .unwrap_or_else(|_| error!("Failed to send status effect notification to character"));
+        }
+    }
+
     /// Apply damage to character and send HP update. Returns true if character
     /// died. TODO damage should be an enum we should now attack kind
     /// (physical, magic, range, etc) and element
