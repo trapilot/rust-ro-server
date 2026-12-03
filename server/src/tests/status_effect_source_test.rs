@@ -992,3 +992,49 @@ fn status_effect_source_invariant_dot_before_expiry() {
     world.game_tick(T + 3000);
     assert_eq!(world.hp(), 86);
 }
+
+fn burning(duration_ms: u32, magnitude: i32, source_id: u32) -> StatusEffectApplication {
+    StatusEffectApplication {
+        source_id,
+        ..with_magnitude(StatusEffect::Burning, duration_ms, magnitude)
+    }
+}
+
+fn killers(events: &[GameEvent]) -> Vec<u32> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            GameEvent::CharacterKillMonster(kill) => Some(kill.char_id),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn status_effect_source_invariant_mob_dot_kill_credit_once() {
+    let world = MobWorld::sturdy(20);
+    // The last of the three ticks falls on the expiry tick.
+    world.apply(burning(3000, 8, CHAR_ID), T);
+
+    for (step, hp, credited) in [(1, 12, 8), (2, 4, 16)] {
+        world.iterate(T + step * 1000);
+        world.mob(|mob| {
+            assert_eq!((mob.hp(), mob.damages[&CHAR_ID]), (hp, credited));
+            assert!(!mob.is_flinching());
+            assert_eq!(mob.target_id, None);
+        });
+    }
+    assert!(world.server_events().is_empty());
+
+    world.iterate(T + 3000);
+    world.iterate(T + 4000);
+
+    assert!(world.map_instance.state().get_mob(MOB_ID).is_none());
+    assert_eq!(killers(&world.server_events()), vec![CHAR_ID]);
+    let vanished = world
+        .map_events()
+        .iter()
+        .filter(|event| matches!(event, MapEvent::MobDeathClientNotification(location) if location.mob_id == MOB_ID))
+        .count();
+    assert_eq!(vanished, 1);
+}
