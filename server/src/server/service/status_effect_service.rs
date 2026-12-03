@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 use configuration::configuration::StatusEffectJx1Config;
+use models::enums::EnumWithStringValue;
 use models::enums::element::Element;
 use models::enums::status::StatusEffect;
 
@@ -22,20 +23,57 @@ pub struct InflictChanceInput {
     pub target_is_immune: bool,
 }
 
-pub fn element_factor(_cfg: &StatusEffectJx1Config, _attack: Element, _target: Element) -> f32 {
-    todo!("element_factor")
+/// The element each of the five JX elements overcomes.
+fn countered_by(element: Element) -> Option<Element> {
+    match element {
+        Element::Neutral => Some(Element::Wind),
+        Element::Wind => Some(Element::Earth),
+        Element::Earth => Some(Element::Water),
+        Element::Water => Some(Element::Fire),
+        Element::Fire => Some(Element::Neutral),
+        _ => None,
+    }
 }
 
-pub fn level_factor(_cfg: &StatusEffectJx1Config, _attacker_level: u32, _target_level: u32) -> f32 {
-    todo!("level_factor")
+pub fn element_factor(cfg: &StatusEffectJx1Config, attack: Element, target: Element) -> f32 {
+    if countered_by(attack) == Some(target) {
+        cfg.element_counter_bonus
+    } else if countered_by(target) == Some(attack) {
+        cfg.element_countered_malus
+    } else {
+        1.0
+    }
 }
 
-pub fn inflict_chance(_cfg: &StatusEffectJx1Config, _input: &InflictChanceInput) -> f32 {
-    todo!("inflict_chance")
+pub fn level_factor(cfg: &StatusEffectJx1Config, attacker_level: u32, target_level: u32) -> f32 {
+    let level_gap = attacker_level as i64 - target_level as i64;
+    // Not f32::clamp: it panics when the configured bounds are inverted.
+    (1.0 + level_gap as f32 * cfg.level_factor_per_level)
+        .max(cfg.level_factor_min)
+        .min(cfg.level_factor_max)
 }
 
-pub fn roll_inflict(_chance: f32, _rng: &mut fastrand::Rng) -> bool {
-    todo!("roll_inflict")
+/// In percent.
+pub fn inflict_chance(cfg: &StatusEffectJx1Config, input: &InflictChanceInput) -> f32 {
+    let Some(entry) = cfg.entry(input.effect.as_str()) else {
+        return 0.0;
+    };
+    if input.target_is_immune || (input.target_is_boss && entry.boss_immune) {
+        return 0.0;
+    }
+    let resistance = (input.element_resistance + input.status_resistance - input.resistance_reduction).max(0.0);
+    let chance = input.source_rate
+        * (1.0 + input.attacker_rate_bonus_percent / 100.0)
+        * level_factor(cfg, input.attacker_level, input.target_level)
+        * element_factor(cfg, input.attack_element, input.target_element)
+        * 100.0
+        / (100.0 + resistance);
+    let cap = if input.guaranteed { cfg.p_guaranteed } else { cfg.p_max };
+    chance.max(0.0).min(cap)
+}
+
+pub fn roll_inflict(chance: f32, rng: &mut fastrand::Rng) -> bool {
+    rng.f32() * 100.0 < chance
 }
 
 #[allow(clippy::too_many_arguments)]
