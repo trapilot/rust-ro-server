@@ -535,6 +535,8 @@ fn status_effect_locks_table() {
 struct World {
     server: Server,
     map_instance: Arc<MapInstance>,
+    /// Walks the services ask for, apart from the server's own movement queue.
+    walk_requests: Arc<TasksQueue<GameEvent>>,
     notifications: Receiver<Notification>,
     persistence_events: Receiver<PersistenceEvent>,
 }
@@ -558,11 +560,12 @@ fn world() -> World {
         )
     };
     let skill_tree_service = || SkillTreeService::new(notification_sender.clone(), configuration);
+    let walk_requests = Arc::new(TasksQueue::new());
     let server_service = ServerService::new(
         notification_sender.clone(),
         configuration,
         tasks_queue.clone(),
-        Arc::new(TasksQueue::new()),
+        walk_requests.clone(),
         test_script_vm(),
         InventoryService::new(
             notification_sender.clone(),
@@ -622,6 +625,7 @@ fn world() -> World {
     World {
         server,
         map_instance,
+        walk_requests,
         notifications,
         persistence_events,
     }
@@ -635,6 +639,8 @@ fn idle_character() -> Character {
     character.loaded_from_client_side = false;
     character.x = 50;
     character.y = 50;
+    // Max SP comes from the level: at level 1 no skill under test is affordable.
+    character.status.base_level = 50;
     character.status.sp = 1000;
     character.status.max_sp = 1000;
     character.status.hp = 100;
@@ -818,9 +824,12 @@ fn status_effect_invariant_expire_before_events_same_tick() {
         .apply(application(StatusEffect::Stun, 1500), &cfg(), T - 1500);
     let world = World::with_character(character);
     world.apply_event(application(StatusEffect::Stun, 1500));
+    world.apply_event(application(StatusEffect::Silence, 1500));
     // When
     world.game_tick(T);
-    // Then expiry ran first, so the immunity it granted rejects the new one
+    // Then the events of the tick were handled
+    assert!(world.character(|_, character| character.status_effects.is_active(StatusEffect::Silence)));
+    // And expiry ran first, so the immunity it granted rejects the new one
     assert!(!world.character(|_, character| character.status_effects.is_active(StatusEffect::Stun)));
     assert!(world.character(|_, character| character.status_effects.can_move()));
 }
@@ -915,7 +924,7 @@ fn status_effect_locked_attack_is_cleared_before_chasing() {
         assert!(character.attack.is_none());
         assert!(!character.is_attacking());
     });
-    assert!(world.server.pop_movement_task().is_none());
+    assert!(world.walk_requests.pop().is_none());
     assert!(world.sent().is_empty());
 }
 
@@ -935,6 +944,11 @@ fn use_firebolt(world: &World, tick: u128) {
 
 #[test]
 fn status_effect_silence_blocks_skill_root_allows_action() {
+    let control = World::with_character(idle_character());
+    control.publish_mob(52, 50);
+    use_firebolt(&control, T + 1);
+    assert!(control.character(|_, character| character.skill_in_use.is_some()), "control");
+
     // Given a silenced character in range of its target
     let world = World::with_character(idle_character());
     world.publish_mob(52, 50);
