@@ -50,7 +50,7 @@ use crate::server::service::script_service::ScriptService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_effect_notification::{StoreChange, dot_damage_packet, knockback_dir, opts_of, status_change_packets};
 use crate::server::service::status_effect_service::{
-    InflictTarget, ResistanceReduction, apply_stat_down, basic_attack_sources, dot_damage_dealt, effective_aspd, effective_walk_delay,
+    InflictTarget, ResistanceReduction, apply_stat_down, basic_attack_sources, dot_damage_dealt, effective_aspd, effective_walk_delay, move_mode_walk_delay,
     resolve_inflict, snapshot_bonuses, when_hit_sources,
 };
 use crate::server::service::status_service::StatusService;
@@ -462,7 +462,9 @@ impl ServerService {
     pub fn character_snapshot(&self, character: &Character, tick: u128) -> StatusSnapshot {
         let mut snapshot = self.get_status_snapshot(&character.status, tick);
         let cfg = self.status_effect_config();
-        snapshot.set_speed(effective_walk_delay(cfg, snapshot.speed(), &character.status_effects));
+        let move_mode_percent = character.move_mode.speed_percent(&self.configuration_service.config().game.move_mode_jx1);
+        let speed = move_mode_walk_delay(snapshot.speed(), move_mode_percent);
+        snapshot.set_speed(effective_walk_delay(cfg, speed, &character.status_effects));
         snapshot.set_aspd(effective_aspd(cfg, snapshot.aspd(), &character.status_effects));
         apply_stat_down(cfg, &mut snapshot, &character.status_effects);
         snapshot
