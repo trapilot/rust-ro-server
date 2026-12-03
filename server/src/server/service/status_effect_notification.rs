@@ -1,7 +1,8 @@
+use models::enums::EnumWithNumberValue;
 use models::enums::bonus::BonusType;
 use models::enums::client_effect_icon::ClientEffectIcon;
 use models::enums::status::StatusEffect;
-use packets::packets::{Packet, PacketZcStateChange};
+use packets::packets::{Packet, PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer, PacketZcStateChange};
 
 use crate::server::model::status_effect::{ActiveStatusEffect, ActiveStatusEffects};
 
@@ -51,12 +52,61 @@ fn state_change_packet(packetver: u32, unit_id: u32, (opt1, opt2): (i16, i16)) -
     packet.raw
 }
 
+/// `None` when the effect has no icon or has no time left.
+pub fn efst_on_packet(packetver: u32, unit_id: u32, effect: StatusEffect, expires_at: u128, val: [i32; 3], tick: u128) -> Option<Vec<u8>> {
+    let icon = efst_of(effect)?;
+    let remain_ms = u32::try_from(expires_at.saturating_sub(tick)).unwrap_or(u32::MAX);
+    if remain_ms == 0 {
+        return None;
+    }
+    let mut packet = PacketZcMsgStateChange::new(packetver);
+    packet.set_index(icon.value() as i16);
+    packet.set_aid(unit_id);
+    packet.set_state(true);
+    packet.set_remain_ms(remain_ms);
+    packet.set_val(val);
+    packet.fill_raw();
+    Some(packet.raw)
+}
+
+fn efst_off_packet(packetver: u32, unit_id: u32, effect: StatusEffect) -> Option<Vec<u8>> {
+    let icon = efst_of(effect)?;
+    let mut packet = PacketZcMsgStateChangeNoTimer::new(packetver);
+    packet.set_index(icon.value() as i16);
+    packet.set_aid(unit_id);
+    packet.set_state(false);
+    packet.fill_raw();
+    Some(packet.raw)
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum StoreChange<'a> {
+    /// Applied or refreshed.
+    Applied(StatusEffect),
+    Removed(&'a [StatusEffect]),
+}
+
 /// The packets that bring a client up to date after one change of a store.
-pub fn status_change_packets(packetver: u32, unit_id: u32, opts_before: (i16, i16), effects: &ActiveStatusEffects) -> Vec<Vec<u8>> {
+pub fn status_change_packets(
+    packetver: u32,
+    unit_id: u32,
+    opts_before: (i16, i16),
+    effects: &ActiveStatusEffects,
+    change: StoreChange,
+    tick: u128,
+) -> Vec<Vec<u8>> {
     let mut packets = vec![];
     let opts = opts_of(effects);
     if opts != opts_before {
         packets.push(state_change_packet(packetver, unit_id, opts));
+    }
+    match change {
+        StoreChange::Applied(effect) => packets.extend(
+            effects
+                .get(effect)
+                .and_then(|active| efst_on_packet(packetver, unit_id, effect, active.expires_at, efst_vals(active), tick)),
+        ),
+        StoreChange::Removed(removed) => packets.extend(removed.iter().filter_map(|effect| efst_off_packet(packetver, unit_id, *effect))),
     }
     packets
 }

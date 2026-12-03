@@ -48,11 +48,11 @@ use crate::server::service::map_instance_service::MapInstanceService;
 use crate::server::service::mob_service::MobService;
 use crate::server::service::script_service::ScriptService;
 use crate::server::service::skill_service::SkillService;
+use crate::server::service::status_effect_notification::{StoreChange, opts_of, status_change_packets};
 use crate::server::service::status_effect_service::{
     InflictTarget, basic_attack_sources, dot_damage_dealt, resolve_inflict, slowed_aspd, slowed_walk_delay, snapshot_bonuses,
     when_hit_sources,
 };
-use crate::server::service::status_effect_notification::{opts_of, status_change_packets};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
@@ -402,7 +402,7 @@ impl ServerService {
             .status_effects
             .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick);
         if matches!(outcome, ApplyOutcome::Applied | ApplyOutcome::Refreshed) {
-            self.notify_character_status_change(character, opts_before);
+            self.notify_character_status_change(character, opts_before, StoreChange::Applied(application.effect), tick);
             let locks = locks_of(application.effect);
             if locks & StatusLock::NoMove.as_flag() != 0 && character.is_moving() {
                 self.character_service.cancel_movement(character, tick);
@@ -426,16 +426,18 @@ impl ServerService {
         let opts_before = opts_of(&character.status_effects);
         let removed = character.status_effects.expire(self.status_effect_config(), tick);
         if !removed.is_empty() {
-            self.notify_character_status_change(character, opts_before);
+            self.notify_character_status_change(character, opts_before, StoreChange::Removed(&removed), tick);
         }
     }
 
-    fn notify_character_status_change(&self, character: &Character, opts_before: (i16, i16)) {
+    fn notify_character_status_change(&self, character: &Character, opts_before: (i16, i16), change: StoreChange, tick: u128) {
         let packets = status_change_packets(
             self.configuration_service.packetver(),
             character.char_id,
             opts_before,
             &character.status_effects,
+            change,
+            tick,
         );
         self.character_service.notify_status_area(character, packets);
     }
