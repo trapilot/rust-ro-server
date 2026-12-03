@@ -367,16 +367,9 @@ impl Server {
                     }
                     GameEvent::CharacterDamage(damage) => {
                         if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
-                            if character.is_moving() {
-                                server_ref.character_service().cancel_movement(character, tick);
-                            }
-                            character.clear_pending_skill();
-                            character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
-                            let died = server_ref.character_service().take_damage(character, damage.damage);
-                            if died {
-                                // TODO: Handle character death - respawn logic,
-                                // etc.
-                            }
+                            server_ref
+                                .server_service
+                                .character_take_hit(server_ref.state(), character, damage, tick);
                         }
                     }
                     GameEvent::CharacterUpdateSpeed(char_id, speed) => {

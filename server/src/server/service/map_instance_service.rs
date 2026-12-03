@@ -23,7 +23,7 @@ use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication,
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::mob_service::{MobAIAction, MobService};
-use crate::server::service::status_effect_service::{InflictTarget, basic_attack_sources, resolve_inflict};
+use crate::server::service::status_effect_service::{InflictTarget, basic_attack_sources, resolve_inflict, slowed_walk_delay};
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobAction, MobMovement};
 use crate::util::packet::{NotifyAct, build_notify_act};
@@ -234,6 +234,8 @@ impl MapInstanceService {
             if !mob.is_present() {
                 return;
             }
+            let cfg = &self.configuration_service.config().game.status_effect_jx1;
+            mob.status_effects.on_hit_by_element(damage.element, cfg, tick);
             mob.add_attack(damage.attacker_id, damage.damage);
             mob.last_attacked_at = tick;
             // Transition to flinching state and set attacker as target for retaliation
@@ -339,7 +341,7 @@ impl MapInstanceService {
                 continue;
             }
 
-            let speed = mob.status.speed();
+            let speed = slowed_walk_delay(mob.status.speed(), &mob.status_effects);
             if let Some(movement) = mob.peek_movement() {
                 if tick >= movement.move_at() {
                     // Check state machine - skip if flinching

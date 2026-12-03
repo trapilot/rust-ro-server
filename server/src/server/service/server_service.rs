@@ -49,7 +49,7 @@ use crate::server::service::mob_service::MobService;
 use crate::server::service::script_service::ScriptService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_effect_service::{
-    InflictTarget, basic_attack_sources, resolve_inflict, slowed_aspd, slowed_walk_delay, snapshot_bonuses,
+    InflictTarget, basic_attack_sources, resolve_inflict, slowed_aspd, slowed_walk_delay, snapshot_bonuses, when_hit_sources,
 };
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
@@ -447,6 +447,41 @@ impl ServerService {
         };
         for application in resolve_inflict(self.status_effect_config(), request, &target, rng) {
             self.character_apply_status_effect(server_state, character, application, tick);
+        }
+    }
+
+    /// Game loop thread only.
+    pub fn character_take_hit(&self, server_state: &ServerState, character: &mut Character, damage: Damage, tick: u128) {
+        // Death already cleared the effects, nothing more can happen to the corpse.
+        if character.status.hp() == 0 {
+            return;
+        }
+        if character.is_moving() {
+            self.character_service.cancel_movement(character, tick);
+        }
+        character.clear_pending_skill();
+        character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
+        character
+            .status_effects
+            .on_hit_by_element(damage.element, self.status_effect_config(), tick);
+        let died = self.character_service.take_damage(character, damage.damage);
+        if died {
+            // TODO: Handle character death - respawn logic,
+            // etc.
+            return;
+        }
+        self.reflect_when_hit(server_state, character, damage, tick);
+    }
+
+    /// `bAddEffWhenHit`: the attacking mob's map loop does the roll.
+    fn reflect_when_hit(&self, server_state: &ServerState, character: &Character, damage: Damage, tick: u128) {
+        let bonuses = snapshot_bonuses(&self.character_snapshot(character, tick));
+        let sources = when_hit_sources(self.status_effect_config(), &bonuses, damage.damage);
+        if sources.is_empty() {
+            return;
+        }
+        if let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) {
+            self.queue_mob_inflict(&map_instance, character, damage.attacker_id, Element::Neutral, sources);
         }
     }
 
