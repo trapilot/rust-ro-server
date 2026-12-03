@@ -15,6 +15,7 @@ use crate::server::model::action::Damage;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
 use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::status_effect_service::weakened_damage;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::util::packet::{NotifyAct, build_notify_act};
@@ -375,6 +376,11 @@ impl BattleService {
             // Player default damage motion
             const PLAYER_DAMAGE_MOTION: u32 = 480;
             (0, PLAYER_DAMAGE_MOTION)
+        };
+        let damage = if damage > 0 {
+            weakened_damage(damage as u32, &character.status_effects) as i32
+        } else {
+            damage
         };
         let packet_zc_notify_act = build_notify_act(
             self.configuration_service.packetver(),

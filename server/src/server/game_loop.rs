@@ -514,7 +514,7 @@ impl Server {
                         character.clear_attack();
                         character.clear_pending_skill();
                     }
-                    let status_snapshot = server_ref.server_service.get_status_snapshot(&character.status, tick);
+                    let status_snapshot = server_ref.server_service.character_snapshot(character, tick);
                     let speed = status_snapshot.speed();
                     if character_movement.path.last().is_none() {
                         continue;
@@ -604,7 +604,7 @@ impl Server {
             .iter_mut()
             .filter(|(_, character)| character.is_moving() && character.status_effects.can_move())
         {
-            let status_snapshot = server_ref.server_service.get_status_snapshot(&character.status, tick);
+            let status_snapshot = server_ref.server_service.character_snapshot(character, tick);
             let speed = status_snapshot.speed();
             if let Some(movement) = character.peek_movement() {
                 if tick >= movement.move_at() {

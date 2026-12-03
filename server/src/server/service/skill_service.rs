@@ -3,6 +3,7 @@ use std::sync::mpsc::SyncSender;
 
 use models::enums::EnumWithNumberValue;
 use models::enums::client_effect_icon::ClientEffectIcon;
+use models::enums::element::Element;
 use models::enums::skill::{SkillType, UseSkillFailure, UseSkillFailureClientSideType};
 use models::enums::skill_enums::SkillEnum;
 use models::item::NormalInventoryItem;
@@ -19,6 +20,7 @@ use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
 use crate::server::service::battle_service::BattleService;
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::status_effect_service::{skill_sources, snapshot_bonuses, weakened_damage};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 
@@ -185,10 +187,24 @@ impl SkillService {
         let mut target_id = character.char_id;
         let mut target_damage_motion: u32 = 0;
         let mut bonuses = Default::default();
+        let mut element = Element::Neutral;
+        let mut status_on_hit = vec![];
         match skill.skill_type() {
             SkillType::Offensive => {
                 let skill = skill.as_offensive_skill().unwrap();
                 damage = self.calculate_damage(source_status, target_status.as_ref().unwrap(), skill);
+                if damage > 0 {
+                    damage = weakened_damage(damage as u32, &character.status_effects) as i32;
+                }
+                element = self.battle_service.attack_element(source_status, Some(skill));
+                status_on_hit = skill_sources(
+                    &self.configuration_service.config().game.status_effect_jx1,
+                    &self
+                        .configuration_service
+                        .get_skill_config(skill.id())
+                        .status_on_hit_for_level(skill.level() as u32),
+                    &snapshot_bonuses(source_status),
+                );
                 let mut packet_zc_notify_skill2 = PacketZcNotifySkill::new(self.configuration_service.packetver());
                 packet_zc_notify_skill2.set_skid(skill.id() as u16);
                 let target = target.as_ref().unwrap();
@@ -270,8 +286,8 @@ impl SkillService {
             target_id,
             damage_to_target: damage,
             damage_to_self: 0,
-            element: models::enums::element::Element::Neutral,
-            status_on_hit: vec![],
+            element,
+            status_on_hit,
             bonuses,
             attacked_at: tick + attack_motion as u128,
             damage_motion: target_damage_motion,
