@@ -406,6 +406,29 @@ fn opt2_recomputed_from_store() {
     assert_eq!(status_packets(&sent(&world)), vec![state(CHAR_ID, 0, 0)]);
 }
 
+#[test]
+fn apply_and_expire_same_tick_order() {
+    let world = character_world();
+    world.apply_event(with_magnitude(StatusEffect::Slow, 1, -30));
+    world.apply_event(application(StatusEffect::Stun, 1));
+    world.game_tick(T);
+    world.game_tick(T + 40);
+    let packets = status_packets(&sent(&world));
+    let icons: Vec<Seen> = packets
+        .iter()
+        .filter(|packet| !matches!(packet, Seen::State { .. }))
+        .copied()
+        .collect();
+    assert_eq!(icons, vec![icon_on(CHAR_ID, SLOW, 1, -30), icon_off(CHAR_ID, SLOW)]);
+    let states: Vec<Seen> = packets
+        .iter()
+        .filter(|packet| matches!(packet, Seen::State { .. }))
+        .copied()
+        .collect();
+    assert_eq!(states, vec![state(CHAR_ID, 3, 0), state(CHAR_ID, 0, 0)]);
+    assert!(world.character(|_, character| character.status_effects.active().is_empty()));
+}
+
 // ---- mob harness ----
 
 fn map_service(
