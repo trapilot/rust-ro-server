@@ -10,7 +10,7 @@ use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{manhattan_distance, path_search_client_side_algorithm};
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::service::status_effect_service::{slowed_delay_ms, weakened_damage};
+use crate::server::service::status_effect_service::{effective_delay_ms, weakened_damage};
 use crate::server::state::mob::{Mob, MobAction, MobMovement};
 
 pub enum MobAIAction {
@@ -265,7 +265,8 @@ impl MobService {
 
     fn execute_attack(&self, mob: &mut Mob, target_id: u32, _target_x: u16, _target_y: u16, tick: u128) -> Option<MobAIAction> {
         mob.update_last_attack(tick);
-        let atk_delay = slowed_delay_ms(mob.atk_delay, &mob.status_effects);
+        let cfg = &self.configuration_service.config().game.status_effect_jx1;
+        let atk_delay = effective_delay_ms(cfg, mob.atk_delay, &mob.status_effects);
         mob.timing.set_canattack_tick(tick + atk_delay as u128);
 
         let damage = weakened_damage(self.calculate_mob_attack_damage(mob), &mob.status_effects);
@@ -274,7 +275,7 @@ impl MobService {
             mob_id: mob.id,
             target_char_id: target_id,
             damage,
-            attack_motion: slowed_delay_ms(mob.atk_motion, &mob.status_effects),
+            attack_motion: effective_delay_ms(cfg, mob.atk_motion, &mob.status_effects),
             mob_x: mob.x,
             mob_y: mob.y,
             element: *mob.status.element(),

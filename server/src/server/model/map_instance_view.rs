@@ -4,7 +4,9 @@ use models::status::StatusSnapshot;
 use movement::position::Position;
 
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
+use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_effect_notification::{active_efsts, opt1_of, opt2_of};
+use crate::server::service::status_effect_service::apply_stat_down;
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobAction};
 use crate::util::hasher::NoopHasherU32;
@@ -39,13 +41,16 @@ pub struct MobView {
 
 impl From<&Mob> for MobView {
     fn from(mob: &Mob) -> Self {
+        let cfg = &GlobalConfigService::instance().config().game.status_effect_jx1;
+        let mut status = mob.status.clone();
+        apply_stat_down(cfg, &mut status, &mob.status_effects);
         Self {
             id: mob.id,
             mob_id: mob.mob_id,
             name_english: mob.name_english.clone(),
             x: mob.x,
             y: mob.y,
-            status: mob.status.clone(),
+            status,
             action: mob.action.clone(),
             next_step: mob.movements.first().map(|movement| *movement.position()),
             body_state: opt1_of(&mob.status_effects),

@@ -28,7 +28,7 @@ use crate::server::service::status_effect_notification::{
     StoreChange, dot_damage_packet, knockback_destination, knockback_immune, opts_of, status_change_packets, walkable_in,
 };
 use crate::server::service::status_effect_service::{
-    InflictTarget, basic_attack_sources, dot_damage_dealt, resolve_inflict, slowed_walk_delay,
+    InflictTarget, ResistanceReduction, basic_attack_sources, dot_damage_dealt, effective_walk_delay, resolve_inflict,
 };
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobAction, MobMovement};
@@ -344,7 +344,8 @@ impl MapInstanceService {
                 continue;
             }
 
-            let speed = slowed_walk_delay(mob.status.speed(), &mob.status_effects);
+            let cfg = &self.configuration_service.config().game.status_effect_jx1;
+            let speed = effective_walk_delay(cfg, mob.status.speed(), &mob.status_effects);
             if let Some(movement) = mob.peek_movement() {
                 if tick >= movement.move_at() {
                     // Check state machine - skip if flinching
@@ -505,14 +506,14 @@ impl MapInstanceService {
         if !mob.is_present() {
             return;
         }
+        let cfg = &self.configuration_service.config().game.status_effect_jx1;
         let target = InflictTarget {
             level: self.mob_level(mob),
             element: *mob.status.element(),
             is_boss: MobMode::is_boss(mob.mode),
             bonuses: &[],
-            resistance_reduction: Default::default(),
+            resistance_reduction: ResistanceReduction::of(cfg, &mob.status_effects),
         };
-        let cfg = &self.configuration_service.config().game.status_effect_jx1;
         for application in resolve_inflict(cfg, request, &target, rng) {
             self.mob_apply_status_effect(&map_key, mob, application, tick);
         }

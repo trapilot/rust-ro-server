@@ -103,12 +103,32 @@ pub fn effect_duration(
     (duration.round() as u32).max(entry.min).min(entry.max)
 }
 
+/// The target's ResistDown totals, copied out so the roll does not borrow it.
 #[derive(Debug, Clone, Default)]
-pub struct ResistanceReduction {}
+pub struct ResistanceReduction {
+    status: f32,
+    elements: Vec<(Element, f32)>,
+}
 
 impl ResistanceReduction {
-    pub fn of(_cfg: &StatusEffectJx1Config, _effects: &ActiveStatusEffects) -> Self {
-        todo!("resistance reduction")
+    pub fn of(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects) -> Self {
+        let elements = effects
+            .debuffs()
+            .iter()
+            .filter_map(|debuff| match debuff.target {
+                DebuffTarget::Element(element) => Some((element, effects.resist_down_element(cfg, element))),
+                DebuffTarget::Stat(_) => None,
+            })
+            .collect();
+        Self {
+            status: effects.resist_down_status(cfg),
+            elements,
+        }
+    }
+
+    fn against(&self, element: Option<Element>) -> f32 {
+        let reduced = self.elements.iter().find(|(reduced, _)| Some(*reduced) == element);
+        self.status + reduced.map_or(0.0, |(_, percent)| *percent)
     }
 }
 
@@ -284,12 +304,14 @@ pub fn skill_sources(_cfg: &StatusEffectJx1Config, entries: &[&SkillStatusOnHit]
         .collect()
 }
 
-fn element_resistance(cfg: &StatusEffectJx1Config, effect: StatusEffect, bonuses: &[BonusType]) -> f32 {
-    let Some(element) = cfg
-        .entry(effect.as_str())
+fn effect_element(cfg: &StatusEffectJx1Config, effect: StatusEffect) -> Option<Element> {
+    cfg.entry(effect.as_str())
         .and_then(|entry| entry.element.as_deref())
         .and_then(|element| Element::try_from_string(element).ok())
-    else {
+}
+
+fn element_resistance(element: Option<Element>, bonuses: &[BonusType]) -> f32 {
+    let Some(element) = element else {
         return 0.0;
     };
     bonuses
@@ -303,6 +325,7 @@ fn element_resistance(cfg: &StatusEffectJx1Config, effect: StatusEffect, bonuses
 
 /// In percent.
 pub fn request_chance(cfg: &StatusEffectJx1Config, request: &StatusInflictRequest, source: &InflictSource, target: &InflictTarget) -> f32 {
+    let element = effect_element(cfg, source.effect);
     inflict_chance(
         cfg,
         &InflictChanceInput {
@@ -313,9 +336,9 @@ pub fn request_chance(cfg: &StatusEffectJx1Config, request: &StatusInflictReques
             target_level: target.level,
             attack_element: request.attack_element,
             target_element: target.element,
-            element_resistance: element_resistance(cfg, source.effect, target.bonuses),
+            element_resistance: element_resistance(element, target.bonuses),
             status_resistance: effect_bonus_sum(target.bonuses, source.effect, status_resistance),
-            resistance_reduction: 0.0,
+            resistance_reduction: target.resistance_reduction.against(element),
             guaranteed: source.guaranteed,
             target_is_boss: target.is_boss,
             // The target's store rejects immune effects itself.
@@ -417,18 +440,23 @@ pub fn dot_damage_dealt(cfg: &StatusEffectJx1Config, effect: StatusEffect, hp: u
     }
 }
 
-pub fn effective_walk_delay(_cfg: &StatusEffectJx1Config, _speed: u16, _effects: &ActiveStatusEffects) -> u16 {
-    todo!("effective_walk_delay")
+pub fn effective_walk_delay(cfg: &StatusEffectJx1Config, speed: u16, effects: &ActiveStatusEffects) -> u16 {
+    let slowed = slowed_walk_delay(speed, effects) as u32;
+    stretched(slowed, -effects.stat_down_percent(cfg, DebuffStat::Speed)).min(u16::MAX as u32) as u16
 }
 
-pub fn effective_aspd(_cfg: &StatusEffectJx1Config, _aspd: f32, _effects: &ActiveStatusEffects) -> f32 {
-    todo!("effective_aspd")
+pub fn effective_aspd(cfg: &StatusEffectJx1Config, aspd: f32, effects: &ActiveStatusEffects) -> f32 {
+    let slowed = slowed_aspd(aspd, effects);
+    slowed - (200.0 - slowed) * effects.stat_down_percent(cfg, DebuffStat::Aspd) as f32 / 100.0
 }
 
-pub fn effective_delay_ms(_cfg: &StatusEffectJx1Config, _ms: u32, _effects: &ActiveStatusEffects) -> u32 {
-    todo!("effective_delay_ms")
+pub fn effective_delay_ms(cfg: &StatusEffectJx1Config, ms: u32, effects: &ActiveStatusEffects) -> u32 {
+    stretched(slowed_delay_ms(ms, effects), -effects.stat_down_percent(cfg, DebuffStat::Aspd))
 }
 
-pub fn apply_stat_down(_cfg: &StatusEffectJx1Config, _snapshot: &mut StatusSnapshot, _effects: &ActiveStatusEffects) {
-    todo!("apply_stat_down")
+pub fn apply_stat_down(cfg: &StatusEffectJx1Config, snapshot: &mut StatusSnapshot, effects: &ActiveStatusEffects) {
+    let lowered = |value: i16, stat: DebuffStat| (value as i32 * (100 - effects.stat_down_percent(cfg, stat))).div_euclid(100) as i16;
+    snapshot.set_hit(lowered(snapshot.hit(), DebuffStat::Hit));
+    snapshot.set_flee(lowered(snapshot.flee(), DebuffStat::Flee));
+    snapshot.set_def(lowered(snapshot.def(), DebuffStat::Def));
 }
