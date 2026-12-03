@@ -953,3 +953,28 @@ fn status_effect_source_invariant_inflict_after_lethal_damage_ignored_mob() {
     assert!(!world.mob(|mob| mob.is_present()));
     assert!(!world.is_affected(StatusEffect::Stun));
 }
+
+#[test]
+fn status_effect_source_invariant_inflict_after_lethal_damage_ignored_char() {
+    let hit_then_inflict = |amount| {
+        let world = World::with_character(idle_character());
+        world
+            .server
+            .add_to_next_tick(GameEvent::CharacterDamage(damage(CHAR_ID, MOB_ID, amount, Element::Neutral)));
+        world.inflict(vec![certain(StatusEffect::Stun)], T);
+        world
+    };
+    assert!(hit_then_inflict(10).is_affected(StatusEffect::Stun));
+
+    let world = hit_then_inflict(100);
+    assert_eq!(world.hp(), 0);
+    assert!(!world.is_affected(StatusEffect::Stun));
+    world
+        .server
+        .add_to_next_tick(GameEvent::CharacterApplyStatusEffect(CharacterApplyStatusEffect {
+            char_id: CHAR_ID,
+            application: application(StatusEffect::Root, 60_000),
+        }));
+    world.game_tick(T + 40);
+    assert!(!world.is_affected(StatusEffect::Root));
+}
