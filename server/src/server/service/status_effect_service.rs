@@ -76,15 +76,27 @@ pub fn roll_inflict(chance: f32, rng: &mut fastrand::Rng) -> bool {
     rng.f32() * 100.0 < chance
 }
 
+/// In milliseconds.
 #[allow(clippy::too_many_arguments)]
 pub fn effect_duration(
-    _cfg: &StatusEffectJx1Config,
-    _effect: StatusEffect,
-    _source_duration: Option<u32>,
-    _attacker_duration_bonus_percent: f32,
-    _target_duration_reduction_percent: f32,
-    _is_pvp: bool,
-    _target_is_boss: bool,
+    cfg: &StatusEffectJx1Config,
+    effect: StatusEffect,
+    source_duration: Option<u32>,
+    attacker_duration_bonus_percent: f32,
+    target_duration_reduction_percent: f32,
+    is_pvp: bool,
+    target_is_boss: bool,
 ) -> u32 {
-    todo!("effect_duration")
+    let Some(entry) = cfg.entry(effect.as_str()) else {
+        return 0;
+    };
+    let mut duration = source_duration.unwrap_or(entry.duration) as f32 * (1.0 + attacker_duration_bonus_percent / 100.0) * 100.0
+        / (100.0 + target_duration_reduction_percent.max(0.0));
+    if is_pvp {
+        duration *= cfg.pvp_duration_factor;
+    }
+    if target_is_boss && !entry.boss_immune {
+        duration *= cfg.boss_duration_factor;
+    }
+    (duration.round() as u32).max(entry.min).min(entry.max)
 }
