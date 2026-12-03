@@ -1038,3 +1038,21 @@ fn status_effect_source_invariant_mob_dot_kill_credit_once() {
         .count();
     assert_eq!(vanished, 1);
 }
+
+#[test]
+fn status_effect_source_invariant_mob_dot_and_hit_die_once() {
+    const POISONER: u32 = CHAR_ID + 1;
+    // The tick kills first, the hit of the same iteration finds the mob dead.
+    let world = MobWorld::sturdy(8);
+    world.apply(burning(3000, 8, POISONER), T);
+    world.iterate(T + 1000);
+    world.hit(8, Element::Neutral);
+    assert_eq!(killers(&world.server_events()), vec![POISONER]);
+
+    // The hit kills first, a tick falls due before the mob is removed.
+    let world = MobWorld::sturdy(8);
+    world.apply(burning(3000, 8, POISONER), T);
+    world.hit(8, Element::Neutral);
+    world.iterate(T + 1000);
+    assert_eq!(killers(&world.server_events()), vec![CHAR_ID]);
+}
