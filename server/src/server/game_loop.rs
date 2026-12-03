@@ -89,6 +89,7 @@ impl Server {
 
         let status_effect_config = &GlobalConfigService::instance().config().game.status_effect_jx1;
         for (_, character) in server_state_mut.characters_mut().iter_mut() {
+            server_ref.server_service.character_take_dot_ticks(character, tick);
             // Must precede this tick's events: an immunity earned now already rejects them.
             character.status_effects.expire(status_effect_config, tick);
             if character.loaded_from_client_side {
@@ -351,24 +352,25 @@ impl Server {
                             .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
                     }
                     GameEvent::CharacterApplyStatusEffect(event) => {
-                        if let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) {
+                        let character = server_state_mut.characters_mut().get_mut(&event.char_id);
+                        if let Some(character) = character.filter(|character| character.status.hp() > 0) {
                             server_ref
                                 .server_service
                                 .character_apply_status_effect(server_ref.state(), character, event.application, tick);
                         }
                     }
+                    GameEvent::CharacterInflictStatus(request) => {
+                        if let Some((character, rng)) = server_state_mut.character_and_status_rng_mut(request.target_id) {
+                            server_ref
+                                .server_service
+                                .character_inflict_status(server_ref.state(), character, &request, rng, tick);
+                        }
+                    }
                     GameEvent::CharacterDamage(damage) => {
                         if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
-                            if character.is_moving() {
-                                server_ref.character_service().cancel_movement(character, tick);
-                            }
-                            character.clear_pending_skill();
-                            character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
-                            let died = server_ref.character_service().take_damage(character, damage.damage);
-                            if died {
-                                // TODO: Handle character death - respawn logic,
-                                // etc.
-                            }
+                            server_ref
+                                .server_service
+                                .character_take_hit(server_ref.state(), character, damage, tick);
                         }
                     }
                     GameEvent::CharacterUpdateSpeed(char_id, speed) => {
@@ -506,7 +508,7 @@ impl Server {
                         character.clear_attack();
                         character.clear_pending_skill();
                     }
-                    let status_snapshot = server_ref.server_service.get_status_snapshot(&character.status, tick);
+                    let status_snapshot = server_ref.server_service.character_snapshot(character, tick);
                     let speed = status_snapshot.speed();
                     if character_movement.path.last().is_none() {
                         continue;
@@ -596,7 +598,7 @@ impl Server {
             .iter_mut()
             .filter(|(_, character)| character.is_moving() && character.status_effects.can_move())
         {
-            let status_snapshot = server_ref.server_service.get_status_snapshot(&character.status, tick);
+            let status_snapshot = server_ref.server_service.character_snapshot(character, tick);
             let speed = status_snapshot.speed();
             if let Some(movement) = character.peek_movement() {
                 if tick >= movement.move_at() {

@@ -55,16 +55,16 @@ use crate::tests::common::mob_helper::create_mob_with_mode;
 use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::{ServerBuilder, create_mpsc, test_script_vm};
 
-const T: u128 = 1_000_000;
-const CHAR_ID: u32 = 150000;
-const MOB_ID: u32 = 300123;
+pub(crate) const T: u128 = 1_000_000;
+pub(crate) const CHAR_ID: u32 = 150000;
+pub(crate) const MOB_ID: u32 = 300123;
 const SKILL_LEVEL: u8 = 1;
 
-fn cfg() -> StatusEffectJx1Config {
+pub(crate) fn cfg() -> StatusEffectJx1Config {
     serde_json::from_str(&fs::read_to_string("../config/status_effect_jx1.json").unwrap()).unwrap()
 }
 
-fn application(effect: StatusEffect, duration_ms: u32) -> StatusEffectApplication {
+pub(crate) fn application(effect: StatusEffect, duration_ms: u32) -> StatusEffectApplication {
     StatusEffectApplication {
         effect,
         duration_ms,
@@ -74,7 +74,7 @@ fn application(effect: StatusEffect, duration_ms: u32) -> StatusEffectApplicatio
     }
 }
 
-fn with_magnitude(effect: StatusEffect, duration_ms: u32, magnitude: i32) -> StatusEffectApplication {
+pub(crate) fn with_magnitude(effect: StatusEffect, duration_ms: u32, magnitude: i32) -> StatusEffectApplication {
     StatusEffectApplication {
         magnitude,
         ..application(effect, duration_ms)
@@ -524,9 +524,9 @@ fn status_effect_locks_table() {
     }
 }
 
-struct World {
-    server: Server,
-    map_instance: Arc<MapInstance>,
+pub(crate) struct World {
+    pub(crate) server: Server,
+    pub(crate) map_instance: Arc<MapInstance>,
     /// Walks the services ask for, apart from the server's own movement queue.
     walk_requests: Arc<TasksQueue<GameEvent>>,
     notifications: Receiver<Notification>,
@@ -625,7 +625,7 @@ fn world() -> World {
 
 /// Not loaded from client side, so a game tick only runs expiry and queued
 /// events.
-fn idle_character() -> Character {
+pub(crate) fn idle_character() -> Character {
     let mut character = create_character();
     character.map_instance_key = MapInstanceKey::new("empty".to_string(), 0);
     character.loaded_from_client_side = false;
@@ -641,19 +641,19 @@ fn idle_character() -> Character {
 }
 
 impl World {
-    fn with_character(character: Character) -> World {
+    pub(crate) fn with_character(character: Character) -> World {
         let world = world();
         world.server.state_mut().insert_character(character);
         world
     }
 
-    fn character<R>(&self, action: impl FnOnce(&Server, &mut Character) -> R) -> R {
+    pub(crate) fn character<R>(&self, action: impl FnOnce(&Server, &mut Character) -> R) -> R {
         let mut state = self.server.state_mut();
         let character = state.characters_mut().get_mut(&CHAR_ID).unwrap();
         action(&self.server, character)
     }
 
-    fn apply(&self, app: StatusEffectApplication, tick: u128) -> ApplyOutcome {
+    pub(crate) fn apply(&self, app: StatusEffectApplication, tick: u128) -> ApplyOutcome {
         self.character(|server, character| {
             server
                 .server_service()
@@ -661,7 +661,7 @@ impl World {
         })
     }
 
-    fn apply_event(&self, app: StatusEffectApplication) {
+    pub(crate) fn apply_event(&self, app: StatusEffectApplication) {
         self.server
             .add_to_next_tick(GameEvent::CharacterApplyStatusEffect(CharacterApplyStatusEffect {
                 char_id: CHAR_ID,
@@ -669,17 +669,17 @@ impl World {
             }));
     }
 
-    fn game_tick(&self, tick: u128) {
+    pub(crate) fn game_tick(&self, tick: u128) {
         Server::game_loop_iteration(&self.server, tick);
     }
 
-    fn movement_tick(&self, tick: u128) {
+    pub(crate) fn movement_tick(&self, tick: u128) {
         let (notification_sender, _notifications) = sync_channel::<Notification>(64);
         let (persistence_sender, _persistence_events) = sync_channel::<PersistenceEvent>(64);
         Server::character_movement_iteration(&self.server, tick, &notification_sender, &persistence_sender);
     }
 
-    fn walk(&self, tick: u128) {
+    pub(crate) fn walk(&self, tick: u128) {
         let (x, y) = self.character(|_, character| (character.x, character.y));
         self.server.add_to_next_movement_tick(GameEvent::CharacterMove(CharacterMovement {
             char_id: CHAR_ID,
@@ -692,7 +692,7 @@ impl World {
         self.movement_tick(tick);
     }
 
-    fn publish_mob(&self, x: u16, y: u16) {
+    pub(crate) fn publish_mob(&self, x: u16, y: u16) {
         let mut mob = create_mob_with_mode(MOB_ID, "PORING", 0);
         mob.x = x;
         mob.y = y;
@@ -700,19 +700,19 @@ impl World {
         self.map_instance.publish_view();
     }
 
-    fn sent(&self) -> Vec<Notification> {
+    pub(crate) fn sent(&self) -> Vec<Notification> {
         // The persistence channel is only drained so it can't fill up.
         self.persistence_events.try_iter().for_each(drop);
         self.notifications.try_iter().collect()
     }
 
-    fn queued_map_events(&self) -> Vec<MapEvent> {
+    pub(crate) fn queued_map_events(&self) -> Vec<MapEvent> {
         let queue = self.map_instance.task_queue();
         std::iter::from_fn(|| queue.pop()).flatten().collect()
     }
 }
 
-fn dispelled_units(notifications: &[Notification]) -> Vec<u32> {
+pub(crate) fn dispelled_units(notifications: &[Notification]) -> Vec<u32> {
     let packetver = GlobalConfigService::instance().packetver();
     notifications
         .iter()
@@ -737,7 +737,7 @@ fn sent_skill_damage(notifications: &[Notification]) -> bool {
     })
 }
 
-fn start_casting(character: &mut Character) {
+pub(crate) fn start_casting(character: &mut Character) {
     let skill = skills::skill_enums::to_object(SkillEnum::MgFirebolt, SKILL_LEVEL).unwrap();
     character.set_skill_in_use(Some(MOB_ID), T, skill);
 }
@@ -1068,7 +1068,7 @@ fn status_effect_apply_unknown_character_ignored() {
     assert!(world.character(|_, character| character.status_effects.is_active(StatusEffect::Root)));
 }
 
-fn aggressive_mob(x: u16, y: u16) -> Mob {
+pub(crate) fn aggressive_mob(x: u16, y: u16) -> Mob {
     common::before_all();
     let mode = MobMode::CanMove.as_flag() | MobMode::Aggressive.as_flag() | MobMode::CanAttack.as_flag();
     let mut mob = create_mob_with_mode(MOB_ID, "PORING", mode);
@@ -1077,22 +1077,24 @@ fn aggressive_mob(x: u16, y: u16) -> Mob {
     mob
 }
 
-struct MobWorld {
-    map_instance: MapInstance,
-    service: MapInstanceService,
+pub(crate) struct MobWorld {
+    pub(crate) map_instance: MapInstance,
+    pub(crate) service: MapInstanceService,
+    pub(crate) server_task_queue: Arc<TasksQueue<GameEvent>>,
 }
 
 impl MobWorld {
-    fn new(mob: Mob, character_at: Option<(u16, u16)>) -> Self {
+    pub(crate) fn new(mob: Mob, character_at: Option<(u16, u16)>) -> Self {
         common::before_all();
         let (sender, receiver) = create_mpsc::<Notification>();
         thread::spawn(move || receiver.iter().for_each(drop));
         let map_instance = create_empty_map_instance(sender.clone(), Arc::new(TasksQueue::new()));
+        let server_task_queue = Arc::new(TasksQueue::new());
         let service = MapInstanceService::new(
             sender.clone(),
             GlobalConfigService::instance(),
             MobService::new(sender, GlobalConfigService::instance()),
-            Arc::new(TasksQueue::new()),
+            server_task_queue.clone(),
         );
         map_instance.state_mut().insert_mob(mob);
         let characters = character_at
@@ -1100,18 +1102,22 @@ impl MobWorld {
             .into_iter()
             .collect();
         service.update_mobs_fov(map_instance.state_mut().as_mut(), characters);
-        Self { map_instance, service }
+        Self {
+            map_instance,
+            service,
+            server_task_queue,
+        }
     }
 
-    fn mob<R>(&self, action: impl FnOnce(&mut Mob) -> R) -> R {
+    pub(crate) fn mob<R>(&self, action: impl FnOnce(&mut Mob) -> R) -> R {
         action(self.map_instance.state_mut().mobs_mut().get_mut(&MOB_ID).unwrap())
     }
 
-    fn handle(&self, event: MapEvent, tick: u128) {
+    pub(crate) fn handle(&self, event: MapEvent, tick: u128) {
         MapInstanceLoop::handle_event(&self.map_instance, &self.service, event, tick);
     }
 
-    fn apply(&self, app: StatusEffectApplication, tick: u128) {
+    pub(crate) fn apply(&self, app: StatusEffectApplication, tick: u128) {
         self.handle(
             MapEvent::MobApplyStatusEffect(MobApplyStatusEffect {
                 mob_id: MOB_ID,
@@ -1121,12 +1127,12 @@ impl MobWorld {
         );
     }
 
-    fn act(&self, tick: u128) {
+    pub(crate) fn act(&self, tick: u128) {
         let queue = self.map_instance.task_queue();
         self.service.mobs_action(self.map_instance.state_mut().as_mut(), queue, tick);
     }
 
-    fn attacks_after_acting(&self, tick: u128) -> usize {
+    pub(crate) fn attacks_after_acting(&self, tick: u128) -> usize {
         self.act(tick);
         let queue = self.map_instance.task_queue();
         std::iter::from_fn(|| queue.pop())
@@ -1135,14 +1141,14 @@ impl MobWorld {
             .count()
     }
 
-    fn start_walking(&self, move_at: u128) {
+    pub(crate) fn start_walking(&self, move_at: u128) {
         self.mob(|mob| {
             mob.movements = vec![Movement::new(48, 50, move_at), Movement::new(49, 50, move_at)];
             mob.action = MobAction::Moving;
         });
     }
 
-    fn position(&self) -> (u16, u16) {
+    pub(crate) fn position(&self) -> (u16, u16) {
         self.mob(|mob| (mob.x, mob.y))
     }
 }
@@ -1273,7 +1279,7 @@ fn status_effect_apply_unknown_mob_ignored() {
 }
 
 /// Shuts the map thread down on drop, so a failed assertion does not leak it.
-struct RunningMapInstance(Arc<MapInstance>);
+pub(crate) struct RunningMapInstance(pub(crate) Arc<MapInstance>);
 
 impl Drop for RunningMapInstance {
     fn drop(&mut self) {

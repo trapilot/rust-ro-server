@@ -31,6 +31,8 @@ mod skill_service_test;
 #[cfg(test)]
 mod skill_tree_service_test;
 #[cfg(test)]
+mod status_effect_source_test;
+#[cfg(test)]
 mod status_effect_test;
 #[cfg(test)]
 mod status_service_test;

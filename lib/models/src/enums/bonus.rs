@@ -174,6 +174,9 @@ pub enum BonusType {
     SkillIdSuccessPercentage(u32, f32),
     AutospellSkillIdChancePercentage(u32, f32),
     DoubleCastSkillIdChancePercentage(u32, i8),
+    StatusRateBonusPercentage(StatusEffect, f32),
+    StatusDurationReductionPercentage(StatusEffect, f32),
+    ChanceToInflictStatusWhenHitPercentage(StatusEffect, f32),
 }
 
 impl Eq for BonusType {}
@@ -403,6 +406,9 @@ impl BonusType {
             BonusType::SkillIdSuccessPercentage(..) => 142usize,
             BonusType::AutospellSkillIdChancePercentage(..) => 143usize,
             BonusType::DoubleCastSkillIdChancePercentage(..) => 144usize,
+            BonusType::StatusRateBonusPercentage(..) => 145usize,
+            BonusType::StatusDurationReductionPercentage(..) => 146usize,
+            BonusType::ChanceToInflictStatusWhenHitPercentage(..) => 147usize,
         }
     }
 
@@ -562,6 +568,11 @@ impl BonusType {
             BonusType::SkillIdSuccessPercentage(skill_id, val) => (self.id() as i32, *skill_id as i32, (*val * 100.0) as i32),
             BonusType::AutospellSkillIdChancePercentage(skill_id, val) => (self.id() as i32, *skill_id as i32, (*val * 100.0) as i32),
             BonusType::DoubleCastSkillIdChancePercentage(skill_id, val) => (self.id() as i32, *skill_id as i32, *val as i32),
+            BonusType::StatusRateBonusPercentage(status, val) => (self.id() as i32, status.value() as i32, (*val * 100.0) as i32),
+            BonusType::StatusDurationReductionPercentage(status, val) => (self.id() as i32, status.value() as i32, (*val * 100.0) as i32),
+            BonusType::ChanceToInflictStatusWhenHitPercentage(status, val) => {
+                (self.id() as i32, status.value() as i32, (*val * 100.0) as i32)
+            }
         }
     }
 
@@ -791,6 +802,18 @@ impl BonusType {
             142 => Some(BonusType::SkillIdSuccessPercentage(val1 as u32, val2 as f32 / 100.0)),
             143 => Some(BonusType::AutospellSkillIdChancePercentage(val1 as u32, val2 as f32 / 100.0)),
             144 => Some(BonusType::DoubleCastSkillIdChancePercentage(val1 as u32, val2 as i8)),
+            145 => Some(BonusType::StatusRateBonusPercentage(
+                StatusEffect::from_value(val1 as usize),
+                val2 as f32 / 100.0,
+            )),
+            146 => Some(BonusType::StatusDurationReductionPercentage(
+                StatusEffect::from_value(val1 as usize),
+                val2 as f32 / 100.0,
+            )),
+            147 => Some(BonusType::ChanceToInflictStatusWhenHitPercentage(
+                StatusEffect::from_value(val1 as usize),
+                val2 as f32 / 100.0,
+            )),
             _ => None,
         }
     }

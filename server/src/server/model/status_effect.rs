@@ -1,7 +1,3 @@
-// The JX1 sources and numeric effects that call the rest of this API are not
-// wired yet.
-#![allow(dead_code)]
-
 use configuration::configuration::StatusEffectJx1Config;
 use models::enums::element::Element;
 use models::enums::status::StatusEffect;
@@ -35,6 +31,27 @@ pub struct StatusEffectApplication {
     pub magnitude: i32,
     pub magnitude2: i32,
     pub source_id: u32,
+}
+
+/// The attacker's side only: the target's thread supplies the rest of the roll.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct InflictSource {
+    pub effect: StatusEffect,
+    pub rate: f32,
+    pub duration: Option<u32>,
+    pub magnitude: i32,
+    pub magnitude2: i32,
+    pub guaranteed: bool,
+    pub rate_bonus_percent: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatusInflictRequest {
+    pub target_id: u32,
+    pub attacker_id: u32,
+    pub attacker_level: u32,
+    pub attack_element: Element,
+    pub sources: Vec<InflictSource>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -180,6 +197,22 @@ impl ActiveStatusEffects {
             false
         });
         removed
+    }
+
+    /// Call before `expire`, or the tick falling on the expiry is lost.
+    pub fn due_dot_ticks(&mut self, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<(StatusEffect, u32, u32)> {
+        let interval = cfg.dot_tick_ms.max(1) as u128;
+        let mut due = vec![];
+        for active in &mut self.active {
+            let Some(next_tick_at) = active.next_tick_at.as_mut() else {
+                continue;
+            };
+            while *next_tick_at <= tick.min(active.expires_at) {
+                due.push((active.effect, active.magnitude.max(1) as u32, active.source_id));
+                *next_tick_at += interval;
+            }
+        }
+        due
     }
 
     pub fn clear_all(&mut self) {

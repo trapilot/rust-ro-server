@@ -301,6 +301,11 @@ impl CharacterService {
         died
     }
 
+    /// Unlike a hit, must not stop the character or break a cast.
+    pub fn take_dot_damage(&self, character: &mut Character, damage: u32) -> bool {
+        self.take_damage(character, damage)
+    }
+
     pub fn sit(&self, character: &mut Character) {
         if !character.transition_to_sitting() {
             return;

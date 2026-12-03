@@ -25,6 +25,8 @@ pub struct MapInstanceState {
 
     #[set]
     mob_movement_paused: bool,
+    /// Map instance loop thread only.
+    pub status_rng: fastrand::Rng,
 }
 
 pub struct MobSpawnTrack {
@@ -71,12 +73,18 @@ impl MapInstanceState {
             mob_spawns_tracks,
             characters: Vec::new(),
             mob_movement_paused: false,
+            status_rng: fastrand::Rng::new(),
         }
     }
 
     #[inline]
     pub fn get_cell_index_of(&self, x: u16, y: u16) -> usize {
         coordinate::get_cell_index_of(x, y, self.x_size())
+    }
+
+    pub fn mob_and_status_rng_mut(&mut self, mob_id: u32) -> Option<(&mut Mob, &mut fastrand::Rng)> {
+        let mob = self.mobs.get_mut(&mob_id)?;
+        Some((mob, &mut self.status_rng))
     }
 
     pub fn insert_item(&mut self, map_item: MapItem) {

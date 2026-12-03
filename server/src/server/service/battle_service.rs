@@ -15,6 +15,7 @@ use crate::server::model::action::Damage;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
 use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::status_effect_service::weakened_damage;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::util::packet::{NotifyAct, build_notify_act};
@@ -364,6 +365,7 @@ impl BattleService {
             character.update_last_attack_tick(tick);
             character.update_last_attack_motion(attack_motion);
         }
+        let element = self.attack_element(source_status, None);
         let (damage, target_damage_motion) = if matches!(target.map_item.object_type(), MapItemType::Mob) {
             let mob = self.configuration_service.get_mob(target.map_item.client_item_class() as i32);
             (
@@ -374,6 +376,11 @@ impl BattleService {
             // Player default damage motion
             const PLAYER_DAMAGE_MOTION: u32 = 480;
             (0, PLAYER_DAMAGE_MOTION)
+        };
+        let damage = if damage > 0 {
+            weakened_damage(damage as u32, &character.status_effects) as i32
+        } else {
+            damage
         };
         let packet_zc_notify_act = build_notify_act(
             self.configuration_service.packetver(),
@@ -406,6 +413,7 @@ impl BattleService {
                 damage: damage as u16 as u32,
                 attacked_at: tick + attack_motion as u128,
                 damage_motion: target_damage_motion,
+                element,
             })
         } else {
             // TODO handle heal if damage < 0

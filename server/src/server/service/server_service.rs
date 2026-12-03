@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::SyncSender;
 
+use configuration::configuration::StatusEffectJx1Config;
 use models::enums::action::ActionType;
+use models::enums::element::Element;
 use models::enums::skill::SkillType;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::{EnumWithMaskValueU8, EnumWithNumberValue};
@@ -31,7 +33,9 @@ use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{CHARACTER_MAX_MAP_ITEM_ID, MAP_INSTANCE_MAX_MAP_ITEM_ID, MapItemSnapshot, MapItemType, MapItems};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{manhattan_distance, path_search_client_side_algorithm};
-use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication, StatusLock, locks_of};
+use crate::server::model::status_effect::{
+    ApplyOutcome, InflictSource, StatusEffectApplication, StatusInflictRequest, StatusLock, locks_of,
+};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::skill::ScriptSkillService;
 use crate::server::service::battle_service::BattleService;
@@ -44,6 +48,10 @@ use crate::server::service::map_instance_service::MapInstanceService;
 use crate::server::service::mob_service::MobService;
 use crate::server::service::script_service::ScriptService;
 use crate::server::service::skill_service::SkillService;
+use crate::server::service::status_effect_service::{
+    InflictTarget, basic_attack_sources, dot_damage_dealt, resolve_inflict, slowed_aspd, slowed_walk_delay, snapshot_bonuses,
+    when_hit_sources,
+};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
@@ -309,21 +317,28 @@ impl ServerService {
                 return;
             };
             let mut maybe_damage = None;
+            let mut on_hit_sources = vec![];
             if matches!(*map_item.object_type(), MapItemType::Mob) {
                 let Some(mob_status) = server_state.map_item_mob_status_in_view(&map_item, &view) else {
                     character.clear_attack();
                     return;
                 };
-                maybe_damage = self.battle_service.basic_attack(
-                    character,
-                    snapshot,
-                    &self.get_status_snapshot(&character.status, tick),
-                    &mob_status,
-                    tick,
-                );
+                let source_status = self.character_snapshot(character, tick);
+                maybe_damage = self
+                    .battle_service
+                    .basic_attack(character, snapshot, &source_status, &mob_status, tick);
+                if let Some(damage) = maybe_damage {
+                    on_hit_sources = basic_attack_sources(
+                        self.status_effect_config(),
+                        damage.element,
+                        &snapshot_bonuses(&source_status),
+                        damage.damage,
+                    );
+                }
             }
             if let Some(damage) = maybe_damage {
                 self.apply_damage(*map_item.object_type(), &map_instance, damage);
+                self.queue_mob_inflict(&map_instance, character, damage.target_id, damage.element, on_hit_sources);
             }
         }
     }
@@ -403,6 +418,88 @@ impl ServerService {
         outcome
     }
 
+    pub fn character_snapshot(&self, character: &Character, tick: u128) -> StatusSnapshot {
+        let mut snapshot = self.get_status_snapshot(&character.status, tick);
+        snapshot.set_speed(slowed_walk_delay(snapshot.speed(), &character.status_effects));
+        snapshot.set_aspd(slowed_aspd(snapshot.aspd(), &character.status_effects));
+        snapshot
+    }
+
+    /// Game loop thread only.
+    pub fn character_inflict_status(
+        &self,
+        server_state: &ServerState,
+        character: &mut Character,
+        request: &StatusInflictRequest,
+        rng: &mut fastrand::Rng,
+        tick: u128,
+    ) {
+        if character.status.hp() == 0 {
+            return;
+        }
+        let snapshot = self.character_snapshot(character, tick);
+        let bonuses = snapshot_bonuses(&snapshot);
+        let target = InflictTarget {
+            level: character.status.base_level,
+            element: *snapshot.element(),
+            is_boss: false,
+            bonuses: &bonuses,
+        };
+        for application in resolve_inflict(self.status_effect_config(), request, &target, rng) {
+            self.character_apply_status_effect(server_state, character, application, tick);
+        }
+    }
+
+    /// Game loop thread only, before the effects expire.
+    pub fn character_take_dot_ticks(&self, character: &mut Character, tick: u128) {
+        let cfg = self.status_effect_config();
+        for (effect, damage, _) in character.status_effects.due_dot_ticks(cfg, tick) {
+            let hp = character.status.hp();
+            if hp == 0 {
+                break;
+            }
+            let damage = dot_damage_dealt(cfg, effect, hp, damage);
+            if damage > 0 && self.character_service.take_dot_damage(character, damage) {
+                break;
+            }
+        }
+    }
+
+    /// Game loop thread only.
+    pub fn character_take_hit(&self, server_state: &ServerState, character: &mut Character, damage: Damage, tick: u128) {
+        // Death already cleared the effects, nothing more can happen to the corpse.
+        if character.status.hp() == 0 {
+            return;
+        }
+        if character.is_moving() {
+            self.character_service.cancel_movement(character, tick);
+        }
+        character.clear_pending_skill();
+        character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
+        character
+            .status_effects
+            .on_hit_by_element(damage.element, self.status_effect_config(), tick);
+        let died = self.character_service.take_damage(character, damage.damage);
+        if died {
+            // TODO: Handle character death - respawn logic,
+            // etc.
+            return;
+        }
+        self.reflect_when_hit(server_state, character, damage, tick);
+    }
+
+    /// `bAddEffWhenHit`: the attacking mob's map loop does the roll.
+    fn reflect_when_hit(&self, server_state: &ServerState, character: &Character, damage: Damage, tick: u128) {
+        let bonuses = snapshot_bonuses(&self.character_snapshot(character, tick));
+        let sources = when_hit_sources(self.status_effect_config(), &bonuses, damage.damage);
+        if sources.is_empty() {
+            return;
+        }
+        if let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) {
+            self.queue_mob_inflict(&map_instance, character, damage.attacker_id, Element::Neutral, sources);
+        }
+    }
+
     fn interrupt_cast(&self, character: &mut Character) {
         character.clear_skill_in_use();
         let mut packet_zc_dispel = PacketZcDispel::new(self.configuration_service.packetver());
@@ -414,6 +511,32 @@ impl ServerService {
                 mem::take(packet_zc_dispel.raw_mut()),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_dispel to client"));
+    }
+
+    fn status_effect_config(&self) -> &'static StatusEffectJx1Config {
+        &self.configuration_service.config().game.status_effect_jx1
+    }
+
+    /// Call right after queuing the hit's damage: the map loop keeps that
+    /// order.
+    fn queue_mob_inflict(
+        &self,
+        map_instance: &MapInstance,
+        character: &Character,
+        target_id: u32,
+        attack_element: Element,
+        sources: Vec<InflictSource>,
+    ) {
+        if sources.is_empty() {
+            return;
+        }
+        map_instance.add_to_next_tick(MapEvent::MobInflictStatus(StatusInflictRequest {
+            target_id,
+            attacker_id: character.char_id,
+            attacker_level: character.status.base_level,
+            attack_element,
+            sources,
+        }));
     }
 
     fn apply_damage(&self, map_item_type: MapItemType, map_instance: &Arc<MapInstance>, damage: Damage) {
@@ -499,10 +622,11 @@ impl ServerService {
         if character.is_moving() {
             self.character_service.cancel_movement(character, tick);
         }
+        let source_status = self.character_snapshot(character, tick);
         let skill_use_response = self.skill_service.start_use_skill(
             character,
             target,
-            &self.get_status_snapshot(&character.status, tick),
+            &source_status,
             self.get_target_status(server_state, character, Some(character_use_skill.target_id), tick)
                 .as_ref(),
             character_use_skill.skill_id,
@@ -552,10 +676,11 @@ impl ServerService {
             if character.is_moving() {
                 self.character_service.cancel_movement(character, tick);
             }
+            let source_status = self.character_snapshot(character, tick);
             let skill_use_response = self.skill_service.start_use_skill(
                 character,
                 target,
-                &self.get_status_snapshot(&character.status, tick),
+                &source_status,
                 self.get_target_status(server_state, character, Some(pending.target_id), tick)
                     .as_ref(),
                 pending.skill_id,
@@ -576,10 +701,11 @@ impl ServerService {
             self.skill_service.after_skill_used(character, tick);
         } else {
             let target = Self::get_target(server_state, character, character.skill_in_use().target);
+            let source_status = self.character_snapshot(character, tick);
             let skill_use_response = self.skill_service.do_use_skill(
                 character,
                 target,
-                &self.get_status_snapshot(&character.status, tick),
+                &source_status,
                 self.get_target_status(server_state, character, character.skill_in_use().target, tick)
                     .as_ref(),
                 tick,
@@ -588,11 +714,18 @@ impl ServerService {
                 if skill_use_response.skill_type == SkillType::Offensive {
                     let maybe_map_instance = server_state.get_map_instance(character.current_map_name(), character.current_map_instance());
                     let map_instance = maybe_map_instance.as_ref().unwrap();
-                    self.apply_damage(
-                        *target.unwrap().map_item.object_type(),
-                        map_instance,
-                        skill_use_response.to_damage(),
-                    );
+                    let target_type = *target.unwrap().map_item.object_type();
+                    let damage = skill_use_response.to_damage();
+                    self.apply_damage(target_type, map_instance, damage);
+                    if matches!(target_type, MapItemType::Mob) {
+                        self.queue_mob_inflict(
+                            map_instance,
+                            character,
+                            damage.target_id,
+                            damage.element,
+                            skill_use_response.status_on_hit,
+                        );
+                    }
                 }
                 if !skill_use_response.bonuses.is_empty() {
                     character.status.temporary_bonuses.merge(skill_use_response.bonuses);
