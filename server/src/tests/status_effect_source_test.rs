@@ -978,3 +978,17 @@ fn status_effect_source_invariant_inflict_after_lethal_damage_ignored_char() {
     world.game_tick(T + 40);
     assert!(!world.is_affected(StatusEffect::Root));
 }
+
+#[test]
+fn status_effect_source_invariant_dot_before_expiry() {
+    common::before_all();
+    let world = World::with_character(idle_character());
+    world.apply(poisoned(2000, 7), T);
+    world.game_tick(T + 1000);
+    assert_eq!(world.hp(), 93);
+    world.game_tick(T + 2000);
+    assert_eq!(world.hp(), 86);
+    assert!(!world.is_affected(StatusEffect::Poisoned));
+    world.game_tick(T + 3000);
+    assert_eq!(world.hp(), 86);
+}
