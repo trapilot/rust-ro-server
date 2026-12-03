@@ -52,6 +52,7 @@ use crate::server::service::status_effect_service::{
     InflictTarget, basic_attack_sources, dot_damage_dealt, resolve_inflict, slowed_aspd, slowed_walk_delay, snapshot_bonuses,
     when_hit_sources,
 };
+use crate::server::service::status_effect_notification::{opts_of, status_change_packets};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
@@ -396,10 +397,12 @@ impl ServerService {
         application: StatusEffectApplication,
         tick: u128,
     ) -> ApplyOutcome {
+        let opts_before = opts_of(&character.status_effects);
         let outcome = character
             .status_effects
             .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick);
         if matches!(outcome, ApplyOutcome::Applied | ApplyOutcome::Refreshed) {
+            self.notify_character_status_change(character, opts_before);
             let locks = locks_of(application.effect);
             if locks & StatusLock::NoMove.as_flag() != 0 && character.is_moving() {
                 self.character_service.cancel_movement(character, tick);
@@ -416,6 +419,25 @@ impl ServerService {
             }
         }
         outcome
+    }
+
+    /// Game loop thread only.
+    pub fn character_expire_status_effects(&self, character: &mut Character, tick: u128) {
+        let opts_before = opts_of(&character.status_effects);
+        let removed = character.status_effects.expire(self.status_effect_config(), tick);
+        if !removed.is_empty() {
+            self.notify_character_status_change(character, opts_before);
+        }
+    }
+
+    fn notify_character_status_change(&self, character: &Character, opts_before: (i16, i16)) {
+        let packets = status_change_packets(
+            self.configuration_service.packetver(),
+            character.char_id,
+            opts_before,
+            &character.status_effects,
+        );
+        self.character_service.notify_status_area(character, packets);
     }
 
     pub fn character_snapshot(&self, character: &Character, tick: u128) -> StatusSnapshot {

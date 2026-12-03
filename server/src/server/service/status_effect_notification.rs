@@ -1,6 +1,7 @@
 use models::enums::bonus::BonusType;
 use models::enums::client_effect_icon::ClientEffectIcon;
 use models::enums::status::StatusEffect;
+use packets::packets::{Packet, PacketZcStateChange};
 
 use crate::server::model::status_effect::{ActiveStatusEffect, ActiveStatusEffects};
 
@@ -33,6 +34,31 @@ pub fn opt2_of(effects: &ActiveStatusEffects) -> i16 {
     .into_iter()
     .filter(|(effect, _)| effects.is_active(*effect))
     .fold(0, |bits, (_, bit)| bits | bit)
+}
+
+pub fn opts_of(effects: &ActiveStatusEffects) -> (i16, i16) {
+    (opt1_of(effects), opt2_of(effects))
+}
+
+fn state_change_packet(packetver: u32, unit_id: u32, (opt1, opt2): (i16, i16)) -> Vec<u8> {
+    let mut packet = PacketZcStateChange::new(packetver);
+    packet.set_aid(unit_id);
+    packet.set_body_state(opt1);
+    packet.set_health_state(opt2);
+    packet.set_effect_state(0);
+    packet.set_is_pkmode_on(false);
+    packet.fill_raw();
+    packet.raw
+}
+
+/// The packets that bring a client up to date after one change of a store.
+pub fn status_change_packets(packetver: u32, unit_id: u32, opts_before: (i16, i16), effects: &ActiveStatusEffects) -> Vec<Vec<u8>> {
+    let mut packets = vec![];
+    let opts = opts_of(effects);
+    if opts != opts_before {
+        packets.push(state_change_packet(packetver, unit_id, opts));
+    }
+    packets
 }
 
 pub fn efst_of(effect: StatusEffect) -> Option<ClientEffectIcon> {
