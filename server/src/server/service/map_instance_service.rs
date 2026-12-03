@@ -387,6 +387,10 @@ impl MapInstanceService {
         let Some((mob, rng)) = map_instance_state.mob_and_status_rng_mut(request.target_id) else {
             return;
         };
+        // A hit queued before this request can have killed it.
+        if !mob.is_present() {
+            return;
+        }
         let target = InflictTarget {
             level: self.mob_level(mob),
             element: *mob.status.element(),
