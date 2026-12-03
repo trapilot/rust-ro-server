@@ -21,8 +21,11 @@ use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{CharacterApplyStatusEffect, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobAttackCharacter};
 use crate::server::model::status_effect::{ActiveStatusEffects, InflictSource, StatusEffectApplication, StatusInflictRequest};
+use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::bonus::BonusScriptHandler;
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::map_instance_service::MapInstanceService;
+use crate::server::service::mob_service::MobService;
 use crate::server::service::status_effect_service::{
     InflictTarget, basic_attack_sources, dot_damage_dealt, effect_duration, request_chance, resolve_inflict, skill_sources, slowed_aspd,
     slowed_delay_ms, slowed_walk_delay, weakened_damage,
@@ -867,4 +870,43 @@ fn status_effect_source_invariant_basic_attack_queues_inflict_after_damage() {
     world.publish_mob(51, 50);
     let events = world.attack_mob();
     assert!(matches!(&events[..], [MapEvent::MobDamage(_)]), "{events:?}");
+}
+
+#[test]
+fn status_effect_source_invariant_attacker_never_touches_mob_store() {
+    let on_attack = BonusType::ChanceToInflictStatusOnAttackPercentage(StatusEffect::Stun, 50.0);
+    let world = World::with_character(character_with(on_attack));
+    world.publish_mob(51, 50);
+    let mob_locks = || world.map_instance.state().get_mob(MOB_ID).unwrap().status_effects.locks();
+    let events = world.attack_mob();
+    world.game_tick(T + 40);
+    assert_eq!(mob_locks(), 0);
+
+    let (sender, notifications) = sync_channel::<Notification>(64);
+    let service = MapInstanceService::new(
+        sender.clone(),
+        GlobalConfigService::instance(),
+        MobService::new(sender, GlobalConfigService::instance()),
+        Arc::new(TasksQueue::new()),
+    );
+    for event in events {
+        let event = match event {
+            MapEvent::MobInflictStatus(request) => MapEvent::MobInflictStatus(StatusInflictRequest {
+                sources: vec![certain(StatusEffect::Stun)],
+                ..request
+            }),
+            other => other,
+        };
+        MapInstanceLoop::handle_event(&world.map_instance, &service, event, T + 40);
+    }
+    drop(notifications);
+    assert!(
+        world
+            .map_instance
+            .state()
+            .get_mob(MOB_ID)
+            .unwrap()
+            .status_effects
+            .is_active(StatusEffect::Stun)
+    );
 }
