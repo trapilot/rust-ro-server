@@ -407,6 +407,7 @@ impl Server {
                         let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
                         server_ref.character_service().stand(character);
                     }
+                    GameEvent::CharacterSetPkMode(_) | GameEvent::CharacterSetMount(_) => {}
                     GameEvent::CharacterRequestCardCompositionList(character_request_card_composition_list) => {
                         let character = server_state_mut
                             .characters_mut()

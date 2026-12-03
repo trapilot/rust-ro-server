@@ -17,6 +17,8 @@ mod map_loader_test;
 #[cfg(test)]
 mod mob_service_test;
 #[cfg(test)]
+mod move_mode_test;
+#[cfg(test)]
 mod packet_parser_test;
 #[cfg(test)]
 mod request_handler_atcommand_test;

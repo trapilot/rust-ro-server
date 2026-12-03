@@ -35,6 +35,8 @@ pub enum GameEvent {
     CharacterAttack(CharacterAttack),
     CharacterSit(u32),
     CharacterStand(u32),
+    CharacterSetPkMode(CharacterSetPkMode),
+    CharacterSetMount(CharacterSetMount),
     CharacterUseSkill(CharacterUseSkill),
     CharacterDamage(Damage),
     CharacterApplyStatusEffect(CharacterApplyStatusEffect),
@@ -215,6 +217,18 @@ pub struct CharacterLook {
     pub char_id: u32,
     pub look_type: LookType,
     pub look_value: u16,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterSetPkMode {
+    pub char_id: u32,
+    pub on: bool,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterSetMount {
+    pub char_id: u32,
+    pub mount: bool,
 }
 
 #[derive(Debug, PartialEq, Clone)]

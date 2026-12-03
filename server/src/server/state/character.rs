@@ -15,9 +15,11 @@ use crate::server::model::action::{Attack, PendingSkill, SkillInUse};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
+use crate::server::model::move_mode::MoveMode;
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::status_effect::ActiveStatusEffects;
 use crate::server::script::ScriptGlobalVariableStore;
+use crate::server::service::global_config_service::GlobalConfigService;
 
 pub struct CharacterTiming {
     /// Tick when character can move again
@@ -141,6 +143,7 @@ pub struct Character {
     pub timing: CharacterTiming,
     pub action: CharacterAction,
     pub status_effects: ActiveStatusEffects,
+    pub move_mode: MoveMode,
 }
 
 type InventoryIter<'a> = Box<dyn Iterator<Item = (usize, &'a InventoryItemModel)> + 'a>;
@@ -198,6 +201,7 @@ impl Character {
             timing: CharacterTiming::new(),
             action: CharacterAction::Idle,
             status_effects: Default::default(),
+            move_mode: MoveMode::new(&GlobalConfigService::instance().config().game.move_mode_jx1),
         }
     }
 

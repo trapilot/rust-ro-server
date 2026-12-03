@@ -1,10 +1,11 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use movement::position::Position;
-use packets::packets::PacketCzRequestMove;
+use packets::packets::{PacketCzJxMount, PacketCzJxPkMode, PacketCzRequestMove};
 
 use crate::server::Server;
 use crate::server::model::events::game_event::CharacterMovement;
+use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::events::game_event::GameEvent::CharacterMove;
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{get_cell_index_of, path_search_client_side_algorithm};
@@ -91,4 +92,12 @@ pub fn handle_char_move(server: &Server, context: Request) {
     // (node.x, node.y)).collect::<Vec<(u16, u16)>>()));
     // debug_in_game_chat(&session, format!("current_position: {:?}, destination
     // {:?}", current_position, destination));
+}
+
+pub fn jx_pk_mode_event(_char_id: u32, _packet: &PacketCzJxPkMode) -> GameEvent {
+    todo!()
+}
+
+pub fn jx_mount_event(_char_id: u32, _packet: &PacketCzJxMount) -> GameEvent {
+    todo!()
 }

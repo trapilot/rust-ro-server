@@ -4,6 +4,8 @@ use std::io::Write;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
+use configuration::configuration::MoveModeJx1Config;
+
 use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::class::{JOB_BASE_MASK, JobName};
@@ -36,6 +38,7 @@ use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
 use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemType};
+use crate::server::model::move_mode::StepOutcome;
 use crate::server::model::movement::Movable;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -334,6 +337,26 @@ impl CharacterService {
     /// Unlike a hit, must not stop the character or break a cast.
     pub fn take_dot_damage(&self, character: &mut Character, damage: u32) -> bool {
         self.take_damage(character, damage)
+    }
+
+    pub fn set_pk_mode(&self, _character: &mut Character, _on: bool) {
+        todo!()
+    }
+
+    pub fn set_mounted(&self, _character: &mut Character, _mount: bool) {
+        todo!()
+    }
+
+    pub fn set_mounted_with(&self, _cfg: &MoveModeJx1Config, _character: &mut Character, _mount: bool) {
+        todo!()
+    }
+
+    pub fn on_character_step(&self, _character: &mut Character) -> StepOutcome {
+        todo!()
+    }
+
+    pub fn regen_stamina(&self, _character: &mut Character, _tick: u128) {
+        todo!()
     }
 
     pub fn sit(&self, character: &mut Character) {
