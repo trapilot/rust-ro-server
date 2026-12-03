@@ -779,6 +779,18 @@ fn boss_ignores_knockback() {
 }
 
 #[test]
+fn knockback_after_lethal_hit_skipped() {
+    let hit = hit_with(SkillEnum::McCartrevolution, mob_at(51, 50, 0, 1));
+    assert!(
+        matches!(&hit.events[..], [MapEvent::MobDamage(_), MapEvent::MobKnockback(_)]),
+        "{:?}",
+        hit.events
+    );
+    assert_eq!(hit.position(), (51, 50));
+    assert_eq!(stops(&hit.packets), vec![]);
+}
+
+#[test]
 fn no_knockback_without_config_or_damage() {
     assert_eq!(hit_with(SkillEnum::SmBash, normal_mob()).knockbacks(), 0);
 
