@@ -418,7 +418,6 @@ impl ServerService {
         outcome
     }
 
-    /// The character's own stats with its status effects applied.
     pub fn character_snapshot(&self, character: &Character, tick: u128) -> StatusSnapshot {
         let mut snapshot = self.get_status_snapshot(&character.status, tick);
         snapshot.set_speed(slowed_walk_delay(snapshot.speed(), &character.status_effects));

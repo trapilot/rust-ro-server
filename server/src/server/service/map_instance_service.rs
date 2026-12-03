@@ -402,7 +402,6 @@ impl MapInstanceService {
         }
     }
 
-    /// Counts towards the kill credit like a hit, without the flinch.
     pub fn mob_take_dot_damage(
         &self,
         map_instance_state: &mut MapInstanceState,

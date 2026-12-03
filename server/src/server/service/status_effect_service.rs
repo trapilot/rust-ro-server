@@ -159,7 +159,6 @@ fn effect_bonus_sum(bonuses: &[BonusType], effect: StatusEffect, pick: EffectBon
         .sum()
 }
 
-/// The effects an item bonus can inflict, with their summed rate.
 fn item_chances(cfg: &StatusEffectJx1Config, bonuses: &[BonusType], pick: EffectBonus) -> Vec<(StatusEffect, f32)> {
     let mut effects: Vec<StatusEffect> = vec![];
     for (effect, _) in bonuses.iter().filter_map(pick) {
@@ -188,7 +187,6 @@ fn configured_effects(cfg: &StatusEffectJx1Config, keep: impl Fn(&StatusEffectJx
     effects
 }
 
-/// An attack's own effects deal a share of its damage over time.
 fn on_hit_source(cfg: &StatusEffectJx1Config, effect: StatusEffect, rate: f32, hit_damage: u32) -> InflictSource {
     let magnitude = if matches!(effect, StatusEffect::Poisoned | StatusEffect::Burning) {
         ((hit_damage as f32 * cfg.dot_on_hit_damage_percent / 100.0).floor() as i32).max(1)
@@ -325,8 +323,7 @@ fn resolve_source(
     })
 }
 
-/// Runs on the thread owning the target, which alone knows its side of the
-/// roll.
+/// Only on the thread owning the target.
 pub fn resolve_inflict(
     cfg: &StatusEffectJx1Config,
     request: &StatusInflictRequest,
@@ -340,8 +337,7 @@ pub fn resolve_inflict(
         .collect()
 }
 
-/// `value` is a duration, so a negative `speed_percent` stretches it. Floored
-/// at a tenth of the speed so that no slow stops a unit for good.
+/// The speed is floored at a tenth so that no slow stops a unit for good.
 fn stretched(value: u32, speed_percent: i32) -> u32 {
     let speed = 100i32.saturating_add(speed_percent).max(10);
     (value as f64 * 100.0 / speed as f64).round() as u32

@@ -33,7 +33,7 @@ pub struct StatusEffectApplication {
     pub source_id: u32,
 }
 
-/// What the attacker brings; the rest of the roll belongs to the target.
+/// The attacker's side only: the target's thread supplies the rest of the roll.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InflictSource {
     pub effect: StatusEffect,
@@ -199,8 +199,7 @@ impl ActiveStatusEffects {
         removed
     }
 
-    /// `(effect, damage, source_id)` per tick, several when the caller is late.
-    /// Call it before `expire`, or the tick falling on the expiry is lost.
+    /// Call before `expire`, or the tick falling on the expiry is lost.
     pub fn due_dot_ticks(&mut self, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<(StatusEffect, u32, u32)> {
         let interval = cfg.dot_tick_ms.max(1) as u128;
         let mut due = vec![];

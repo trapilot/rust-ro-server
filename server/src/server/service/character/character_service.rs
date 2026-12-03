@@ -301,8 +301,7 @@ impl CharacterService {
         died
     }
 
-    /// Damage over time: unlike a hit, it neither stops the character nor
-    /// breaks a cast. Returns true if the character died.
+    /// Unlike a hit, must not stop the character or break a cast.
     pub fn take_dot_damage(&self, character: &mut Character, damage: u32) -> bool {
         self.take_damage(character, damage)
     }
