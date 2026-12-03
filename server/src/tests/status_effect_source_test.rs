@@ -7,7 +7,6 @@ use configuration::configuration::SkillStatusOnHit;
 use models::enums::bonus::BonusType;
 use models::enums::cell::CellType;
 use models::enums::element::Element;
-use models::enums::mob::MobMode;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusEffect;
 use models::enums::{EnumWithMaskValueU16, EnumWithMaskValueU32, EnumWithNumberValue};

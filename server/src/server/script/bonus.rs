@@ -391,10 +391,7 @@ impl BonusScriptHandler {
                 "baddeffwhenhit" => {
                     bonus!(
                         self,
-                        BonusType::ChanceToInflictStatusOnAttackPercentage(
-                            StatusEffect::from_value(value1 as usize),
-                            value2 as f32 / 100.0
-                        )
+                        BonusType::ChanceToInflictStatusWhenHitPercentage(StatusEffect::from_value(value1 as usize), value2 as f32 / 100.0)
                     )
                 }
                 "baddele" => {

@@ -566,8 +566,11 @@ pub struct SkillConfig {
 }
 
 impl SkillConfig {
-    pub fn status_on_hit_for_level(&self, _level: u32) -> Vec<&SkillStatusOnHit> {
-        vec![]
+    pub fn status_on_hit_for_level(&self, level: u32) -> Vec<&SkillStatusOnHit> {
+        self.status_on_hit
+            .iter()
+            .filter(|entry| entry.level == 0 || entry.level == level)
+            .collect()
     }
 }
 
@@ -1123,7 +1126,8 @@ impl Config {
                 env::current_dir().unwrap().join(path).to_str().unwrap()
             ));
         }
-        let internal_configs: SkillsConfig = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        let json = fs::read_to_string(&path).map_err(|error| format!("Can't read {}: {error}", path.display()))?;
+        let internal_configs: SkillsConfig = serde_json::from_str(&json).map_err(|error| format!("Invalid {}: {error}", path.display()))?;
         Ok(internal_configs.skills)
     }
 
