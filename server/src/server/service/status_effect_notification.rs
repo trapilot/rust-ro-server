@@ -111,7 +111,7 @@ pub fn status_change_packets(
         StoreChange::Removed(removed) => packets.extend(
             removed
                 .iter()
-                .filter(|effect| !is_debuff(**effect))
+                .filter(|effect| !effects.has_debuff(**effect))
                 .filter_map(|effect| efst_off_packet(packetver, unit_id, *effect)),
         ),
     }
