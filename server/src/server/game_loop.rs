@@ -87,12 +87,13 @@ impl Server {
     pub(crate) fn game_loop_iteration(server_ref: &Server, tick: u128) {
         let mut server_state_mut = server_ref.state_mut();
 
-        for (_, character) in server_state_mut
-            .characters_mut()
-            .iter_mut()
-            .filter(|(_, character)| character.loaded_from_client_side)
-        {
-            server_ref.server_service.character_remove_expired_bonuses(character, tick);
+        let status_effect_config = &GlobalConfigService::instance().config().game.status_effect_jx1;
+        for (_, character) in server_state_mut.characters_mut().iter_mut() {
+            // Must precede this tick's events: an immunity earned now already rejects them.
+            character.status_effects.expire(status_effect_config, tick);
+            if character.loaded_from_client_side {
+                server_ref.server_service.character_remove_expired_bonuses(character, tick);
+            }
         }
         if let Some(tasks) = server_ref.pop_task() {
             for task in tasks {
@@ -348,7 +349,13 @@ impl Server {
                             .server_service
                             .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
                     }
-                    GameEvent::CharacterApplyStatusEffect(_) => {}
+                    GameEvent::CharacterApplyStatusEffect(event) => {
+                        if let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) {
+                            server_ref
+                                .server_service
+                                .character_apply_status_effect(server_ref.state(), character, event.application, tick);
+                        }
+                    }
                     GameEvent::CharacterDamage(damage) => {
                         if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
                             if character.is_moving() {

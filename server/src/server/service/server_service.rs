@@ -369,15 +369,17 @@ impl ServerService {
         }
     }
 
-    #[allow(dead_code)]
+    /// Game loop thread only.
     pub fn character_apply_status_effect(
         &self,
         _server_state: &ServerState,
-        _character: &mut Character,
-        _application: StatusEffectApplication,
-        _tick: u128,
+        character: &mut Character,
+        application: StatusEffectApplication,
+        tick: u128,
     ) -> ApplyOutcome {
-        todo!("character_apply_status_effect")
+        character
+            .status_effects
+            .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick)
     }
 
     fn apply_damage(&self, map_item_type: MapItemType, map_instance: &Arc<MapInstance>, damage: Damage) {
