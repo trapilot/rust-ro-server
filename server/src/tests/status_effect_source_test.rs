@@ -840,3 +840,31 @@ fn status_effect_source_character_dot_can_kill() {
 }
 
 // ---- invariants ----
+
+#[test]
+fn status_effect_source_invariant_basic_attack_queues_inflict_after_damage() {
+    let on_attack = BonusType::ChanceToInflictStatusOnAttackPercentage(StatusEffect::Stun, 50.0);
+    let world = World::with_character(character_with(on_attack));
+    world.publish_mob(51, 50);
+    match &world.attack_mob()[..] {
+        [MapEvent::MobDamage(hit), MapEvent::MobInflictStatus(inflict)] => {
+            assert_eq!(hit.element, Element::Neutral);
+            assert_eq!(
+                *inflict,
+                StatusInflictRequest {
+                    target_id: MOB_ID,
+                    attacker_id: CHAR_ID,
+                    attacker_level: 50,
+                    attack_element: Element::Neutral,
+                    sources: vec![source(StatusEffect::Stun, 50.0)],
+                }
+            );
+        }
+        other => panic!("expected damage then inflict, got {other:?}"),
+    }
+
+    let world = World::with_character(idle_character());
+    world.publish_mob(51, 50);
+    let events = world.attack_mob();
+    assert!(matches!(&events[..], [MapEvent::MobDamage(_)]), "{events:?}");
+}
