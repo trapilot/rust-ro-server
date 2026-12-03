@@ -249,6 +249,10 @@ impl ServerService {
         if !character.is_attacking() {
             return;
         }
+        if !character.status_effects.can_attack() {
+            character.clear_attack();
+            return;
+        }
 
         let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) else {
             character.clear_attack();
@@ -384,10 +388,17 @@ impl ServerService {
             let locks = locks_of(application.effect);
             if locks & StatusLock::NoMove.as_flag() != 0 && character.is_moving() {
                 self.character_service.cancel_movement(character, tick);
+                character.update_movement_complete();
+            }
+            if locks & StatusLock::NoAttack.as_flag() != 0 {
+                character.clear_attack();
             }
             let is_casting = character.skill_in_use.as_ref().is_some_and(|skill| skill.used_at_tick.is_none());
             if locks & StatusLock::NoSkill.as_flag() != 0 && is_casting {
                 self.interrupt_cast(character);
+            }
+            if locks & StatusLock::NoSkill.as_flag() != 0 {
+                character.clear_pending_skill();
             }
         }
         outcome
@@ -424,7 +435,7 @@ impl ServerService {
         character_use_skill: CharacterUseSkill,
         tick: u128,
     ) {
-        if character.is_using_skill() {
+        if character.is_using_skill() || !character.status_effects.can_use_skill() {
             return;
         }
         let target = Self::get_target(server_state, character, Some(character_use_skill.target_id));
@@ -507,6 +518,10 @@ impl ServerService {
 
     pub fn character_pending_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character) {
         if !character.has_pending_skill() {
+            return;
+        }
+        if !character.status_effects.can_use_skill() {
+            character.clear_pending_skill();
             return;
         }
         let pending = *character.pending_skill();

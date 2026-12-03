@@ -123,6 +123,7 @@ impl Server {
                                 )
                             });
                         let character = server_state_mut.characters_mut().get_mut(&event.char_id).unwrap();
+                        character.status_effects.clear_all();
                         server_ref
                             .character_service()
                             .change_map(map_instance.key(), event.new_position.unwrap(), character);
@@ -195,7 +196,7 @@ impl Server {
                     }
                     GameEvent::CharacterAttack(character_attack) => {
                         let character = server_state_mut.characters_mut().get_mut(&character_attack.char_id).unwrap();
-                        if !character.is_attacking() {
+                        if !character.is_attacking() && character.status_effects.can_attack() {
                             // last_attack_tick = 0 allows first attack to happen immediately
                             // canmove_tick is set in basic_attack() when attack animation starts
                             character.set_attack(character_attack.target_id, character_attack.repeat, 0);
