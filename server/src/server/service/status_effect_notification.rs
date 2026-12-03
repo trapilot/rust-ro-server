@@ -4,48 +4,102 @@ use models::enums::status::StatusEffect;
 
 use crate::server::model::status_effect::{ActiveStatusEffect, ActiveStatusEffects};
 
-pub fn opt1_of(_effects: &ActiveStatusEffects) -> i16 {
-    todo!("opt1_of")
+const OPT1_FREEZE: i16 = 2;
+const OPT1_STUN: i16 = 3;
+const OPT2_POISON: i16 = 0x1;
+const OPT2_SILENCE: i16 = 0x4;
+const OPT2_CONFUSE: i16 = 0x8;
+
+/// RO direction order, starting north and turning counterclockwise.
+const DIRS: [(i32, i32); 8] = [(0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1), (1, 0), (1, 1)];
+const CONFUSED_MAX_CELLS: u16 = 5;
+
+pub fn opt1_of(effects: &ActiveStatusEffects) -> i16 {
+    if effects.is_active(StatusEffect::Freeze) {
+        OPT1_FREEZE
+    } else if effects.is_active(StatusEffect::Stun) {
+        OPT1_STUN
+    } else {
+        0
+    }
 }
 
-pub fn opt2_of(_effects: &ActiveStatusEffects) -> i16 {
-    todo!("opt2_of")
+pub fn opt2_of(effects: &ActiveStatusEffects) -> i16 {
+    [
+        (StatusEffect::Poisoned, OPT2_POISON),
+        (StatusEffect::Silence, OPT2_SILENCE),
+        (StatusEffect::Confuse, OPT2_CONFUSE),
+    ]
+    .into_iter()
+    .filter(|(effect, _)| effects.is_active(*effect))
+    .fold(0, |bits, (_, bit)| bits | bit)
 }
 
-pub fn efst_of(_effect: StatusEffect) -> Option<ClientEffectIcon> {
-    todo!("efst_of")
+pub fn efst_of(effect: StatusEffect) -> Option<ClientEffectIcon> {
+    match effect {
+        StatusEffect::Slow => Some(ClientEffectIcon::DecAgi),
+        StatusEffect::Root => Some(ClientEffectIcon::Anklesnare),
+        StatusEffect::Weaken => Some(ClientEffectIcon::Weakness),
+        StatusEffect::Burning => Some(ClientEffectIcon::Burnt),
+        _ => None,
+    }
 }
 
-pub fn efst_vals(_active: &ActiveStatusEffect) -> [i32; 3] {
-    todo!("efst_vals")
+pub fn efst_vals(active: &ActiveStatusEffect) -> [i32; 3] {
+    [active.magnitude, active.magnitude2, 0]
 }
 
+fn offset_cell(from: (u16, u16), offset: (i32, i32), x_size: u16, y_size: u16) -> Option<(u16, u16)> {
+    let x = u16::try_from(from.0 as i32 + offset.0).ok()?;
+    let y = u16::try_from(from.1 as i32 + offset.1).ok()?;
+    (x < x_size && y < y_size).then_some((x, y))
+}
+
+/// The last walkable cell of the straight line, `from` when the first one is
+/// not.
 pub fn knockback_destination(
-    _from: (u16, u16),
-    _dir: (i8, i8),
-    _cells: u8,
-    _x_size: u16,
-    _y_size: u16,
-    _is_walkable: impl Fn(u16, u16) -> bool,
+    from: (u16, u16),
+    dir: (i8, i8),
+    cells: u8,
+    x_size: u16,
+    y_size: u16,
+    is_walkable: impl Fn(u16, u16) -> bool,
 ) -> (u16, u16) {
-    todo!("knockback_destination")
+    let mut current = from;
+    for _ in 0..cells {
+        match offset_cell(current, (dir.0 as i32, dir.1 as i32), x_size, y_size) {
+            Some(next) if is_walkable(next.0, next.1) => current = next,
+            _ => break,
+        }
+    }
+    current
 }
 
-pub fn knockback_dir(_attacker: (u16, u16), _target: (u16, u16)) -> Option<(i8, i8)> {
-    todo!("knockback_dir")
+pub fn knockback_dir(attacker: (u16, u16), target: (u16, u16)) -> Option<(i8, i8)> {
+    let signum = |from: u16, to: u16| (to as i32 - from as i32).signum() as i8;
+    let dir = (signum(attacker.0, target.0), signum(attacker.1, target.1));
+    (dir != (0, 0)).then_some(dir)
 }
 
-pub fn knockback_immune(_is_boss: bool, _bonuses: &[BonusType]) -> bool {
-    todo!("knockback_immune")
+pub fn knockback_immune(is_boss: bool, bonuses: &[BonusType]) -> bool {
+    is_boss || bonuses.contains(&BonusType::EnableNoKnockback)
 }
 
+/// As far as the requested walk (1 to 5 cells), in the first open direction
+/// from a random one.
 pub fn confused_destination(
-    _current: (u16, u16),
-    _requested: (u16, u16),
-    _rng: &mut fastrand::Rng,
-    _x_size: u16,
-    _y_size: u16,
-    _is_walkable: impl Fn(u16, u16) -> bool,
+    current: (u16, u16),
+    requested: (u16, u16),
+    rng: &mut fastrand::Rng,
+    x_size: u16,
+    y_size: u16,
+    is_walkable: impl Fn(u16, u16) -> bool,
 ) -> Option<(u16, u16)> {
-    todo!("confused_destination")
+    let distance = current.0.abs_diff(requested.0).max(current.1.abs_diff(requested.1));
+    let distance = distance.clamp(1, CONFUSED_MAX_CELLS) as i32;
+    let start = rng.u8(0..8) as usize;
+    (0..DIRS.len())
+        .map(|turn| DIRS[(start + turn) % DIRS.len()])
+        .filter_map(|(x, y)| offset_cell(current, (x * distance, y * distance), x_size, y_size))
+        .find(|(x, y)| is_walkable(*x, *y))
 }

@@ -216,9 +216,8 @@ impl ActiveStatusEffects {
     }
 
     pub fn clear_all(&mut self) -> Vec<StatusEffect> {
-        self.active.clear();
         self.immune_until.clear();
-        vec![]
+        self.active.drain(..).map(|active| active.effect).collect()
     }
 
     pub fn active(&self) -> &[ActiveStatusEffect] {
