@@ -44,6 +44,11 @@ impl ServerState {
         }
     }
 
+    pub fn character_and_status_rng_mut(&mut self, char_id: u32) -> Option<(&mut Character, &mut fastrand::Rng)> {
+        let character = self.characters.get_mut(&char_id)?;
+        Some((character, &mut self.status_rng))
+    }
+
     pub fn remove_session(&self, session_id: u32) {
         let mut sessions = self.sessions.write().unwrap();
         sessions.remove(&session_id);

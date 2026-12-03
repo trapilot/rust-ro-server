@@ -351,13 +351,20 @@ impl Server {
                             .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
                     }
                     GameEvent::CharacterApplyStatusEffect(event) => {
-                        if let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) {
+                        let character = server_state_mut.characters_mut().get_mut(&event.char_id);
+                        if let Some(character) = character.filter(|character| character.status.hp() > 0) {
                             server_ref
                                 .server_service
                                 .character_apply_status_effect(server_ref.state(), character, event.application, tick);
                         }
                     }
-                    GameEvent::CharacterInflictStatus(_) => {}
+                    GameEvent::CharacterInflictStatus(request) => {
+                        if let Some((character, rng)) = server_state_mut.character_and_status_rng_mut(request.target_id) {
+                            server_ref
+                                .server_service
+                                .character_inflict_status(server_ref.state(), character, &request, rng, tick);
+                        }
+                    }
                     GameEvent::CharacterDamage(damage) => {
                         if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
                             if character.is_moving() {

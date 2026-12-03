@@ -48,7 +48,7 @@ use crate::server::service::map_instance_service::MapInstanceService;
 use crate::server::service::mob_service::MobService;
 use crate::server::service::script_service::ScriptService;
 use crate::server::service::skill_service::SkillService;
-use crate::server::service::status_effect_service::{basic_attack_sources, snapshot_bonuses};
+use crate::server::service::status_effect_service::{InflictTarget, basic_attack_sources, resolve_inflict, snapshot_bonuses};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
@@ -417,6 +417,31 @@ impl ServerService {
 
     pub fn character_snapshot(&self, character: &Character, tick: u128) -> StatusSnapshot {
         self.get_status_snapshot(&character.status, tick)
+    }
+
+    /// Game loop thread only.
+    pub fn character_inflict_status(
+        &self,
+        server_state: &ServerState,
+        character: &mut Character,
+        request: &StatusInflictRequest,
+        rng: &mut fastrand::Rng,
+        tick: u128,
+    ) {
+        if character.status.hp() == 0 {
+            return;
+        }
+        let snapshot = self.character_snapshot(character, tick);
+        let bonuses = snapshot_bonuses(&snapshot);
+        let target = InflictTarget {
+            level: character.status.base_level,
+            element: *snapshot.element(),
+            is_boss: false,
+            bonuses: &bonuses,
+        };
+        for application in resolve_inflict(self.status_effect_config(), request, &target, rng) {
+            self.character_apply_status_effect(server_state, character, application, tick);
+        }
     }
 
     fn interrupt_cast(&self, character: &mut Character) {
