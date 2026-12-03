@@ -286,11 +286,11 @@ pub enum StatusEffect {
     StripShoes,
     StripWeapon,
     StripAll,
-    #[mask_all]
-    AllStatusEffect,
     Slow,
     Root,
     Weaken,
+    #[mask_all]
+    AllStatusEffect,
 }
 
 impl StatusTypes {
