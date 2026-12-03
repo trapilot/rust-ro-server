@@ -393,11 +393,10 @@ impl ServerService {
             if locks & StatusLock::NoAttack.as_flag() != 0 {
                 character.clear_attack();
             }
-            let is_casting = character.skill_in_use.as_ref().is_some_and(|skill| skill.used_at_tick.is_none());
-            if locks & StatusLock::NoSkill.as_flag() != 0 && is_casting {
-                self.interrupt_cast(character);
-            }
             if locks & StatusLock::NoSkill.as_flag() != 0 {
+                if character.skill_in_use.as_ref().is_some_and(|skill| skill.used_at_tick.is_none()) {
+                    self.interrupt_cast(character);
+                }
                 character.clear_pending_skill();
             }
         }
@@ -406,7 +405,6 @@ impl ServerService {
 
     fn interrupt_cast(&self, character: &mut Character) {
         character.clear_skill_in_use();
-        character.clear_pending_skill();
         let mut packet_zc_dispel = PacketZcDispel::new(self.configuration_service.packetver());
         packet_zc_dispel.set_aid(character.char_id);
         packet_zc_dispel.fill_raw();
