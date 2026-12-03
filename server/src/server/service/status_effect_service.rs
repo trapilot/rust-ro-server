@@ -6,7 +6,7 @@ use models::enums::{EnumWithNumberValue, EnumWithStringValue};
 use models::status::StatusSnapshot;
 
 use crate::server::model::status_effect::{
-    ActiveStatusEffects, DebuffStat, DebuffTarget, InflictSource, StatusEffectApplication, StatusInflictRequest,
+    ActiveStatusEffects, DebuffStat, DebuffTarget, InflictSource, StatusEffectApplication, StatusInflictRequest, is_debuff,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -264,10 +264,6 @@ pub fn when_hit_sources(cfg: &StatusEffectJx1Config, bonuses: &[BonusType], dama
         .into_iter()
         .map(|(effect, rate)| on_hit_source(cfg, effect, rate, damage_taken))
         .collect()
-}
-
-fn is_debuff(effect: StatusEffect) -> bool {
-    matches!(effect, StatusEffect::ResistDown | StatusEffect::StatDown)
 }
 
 fn debuff_target(entry: &SkillStatusOnHit) -> Option<DebuffTarget> {

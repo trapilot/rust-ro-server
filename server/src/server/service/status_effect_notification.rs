@@ -1,3 +1,4 @@
+use configuration::configuration::StatusEffectJx1Config;
 use models::enums::action::ActionType;
 use models::enums::bonus::BonusType;
 use models::enums::cell::CellType;
@@ -6,7 +7,7 @@ use models::enums::status::StatusEffect;
 use models::enums::{EnumWithMaskValueU16, EnumWithNumberValue};
 use packets::packets::{Packet, PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer, PacketZcStateChange};
 
-use crate::server::model::status_effect::{ActiveStatusEffect, ActiveStatusEffects};
+use crate::server::model::status_effect::{ActiveStatusEffect, ActiveStatusEffects, DebuffStat, is_debuff};
 use crate::util::coordinate;
 use crate::util::packet::{NotifyAct, build_notify_act};
 
@@ -89,6 +90,7 @@ pub enum StoreChange<'a> {
 }
 
 pub fn status_change_packets(
+    cfg: &StatusEffectJx1Config,
     packetver: u32,
     unit_id: u32,
     opts_before: (i16, i16),
@@ -102,17 +104,16 @@ pub fn status_change_packets(
         packets.push(state_change_packet(packetver, unit_id, opts));
     }
     match change {
-        StoreChange::Applied(effect) => packets.extend(efst_of(effect).zip(effects.get(effect)).and_then(|(icon, active)| {
-            efst_on_packet(
-                packetver,
-                unit_id,
-                icon.value() as i16,
-                active.expires_at,
-                efst_vals(active),
-                tick,
-            )
-        })),
-        StoreChange::Removed(removed) => packets.extend(removed.iter().filter_map(|effect| efst_off_packet(packetver, unit_id, *effect))),
+        StoreChange::Applied(effect) => packets.extend(
+            icon_of(cfg, effects, effect)
+                .and_then(|(index, expires_at, val)| efst_on_packet(packetver, unit_id, index, expires_at, val, tick)),
+        ),
+        StoreChange::Removed(removed) => packets.extend(
+            removed
+                .iter()
+                .filter(|effect| !is_debuff(**effect))
+                .filter_map(|effect| efst_off_packet(packetver, unit_id, *effect)),
+        ),
     }
     packets
 }
@@ -123,6 +124,8 @@ pub fn efst_of(effect: StatusEffect) -> Option<ClientEffectIcon> {
         StatusEffect::Root => Some(ClientEffectIcon::Anklesnare),
         StatusEffect::Weaken => Some(ClientEffectIcon::Weakness),
         StatusEffect::Burning => Some(ClientEffectIcon::Burnt),
+        StatusEffect::ResistDown => Some(ClientEffectIcon::Brokenarmor),
+        StatusEffect::StatDown => Some(ClientEffectIcon::Marshofabyss),
         _ => None,
     }
 }
@@ -131,12 +134,34 @@ pub fn efst_vals(active: &ActiveStatusEffect) -> [i32; 3] {
     [active.magnitude, active.magnitude2, 0]
 }
 
-/// `(index, expires_at, val)` of each effect with a client icon.
-pub fn active_efsts(effects: &ActiveStatusEffects) -> Vec<(i16, u128, [i32; 3])> {
+fn debuff_vals(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects, effect: StatusEffect) -> [i32; 3] {
+    if effect == StatusEffect::ResistDown {
+        return [effects.resist_down_status(cfg) as i32, 0, 0];
+    }
+    let lowered = |stat| -effects.stat_down_percent(cfg, stat);
+    [lowered(DebuffStat::Speed), lowered(DebuffStat::Aspd), 0]
+}
+
+/// `(index, expires_at, val)` of the icon shown for `effect`: one per debuff
+/// effect, whatever the number of entries behind it.
+fn icon_of(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects, effect: StatusEffect) -> Option<(i16, u128, [i32; 3])> {
+    let index = efst_of(effect)?.value() as i16;
+    if is_debuff(effect) {
+        let expires_at = effects.debuff_expires_at(effect)?;
+        return Some((index, expires_at, debuff_vals(cfg, effects, effect)));
+    }
+    let active = effects.get(effect)?;
+    Some((index, active.expires_at, efst_vals(active)))
+}
+
+/// `(index, expires_at, val)` of each client icon the unit shows.
+pub fn active_efsts(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects) -> Vec<(i16, u128, [i32; 3])> {
     effects
         .active()
         .iter()
-        .filter_map(|active| Some((efst_of(active.effect)?.value() as i16, active.expires_at, efst_vals(active))))
+        .map(|active| active.effect)
+        .chain([StatusEffect::ResistDown, StatusEffect::StatDown])
+        .filter_map(|effect| icon_of(cfg, effects, effect))
         .collect()
 }
 

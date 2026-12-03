@@ -55,7 +55,7 @@ impl From<&Mob> for MobView {
             next_step: mob.movements.first().map(|movement| *movement.position()),
             body_state: opt1_of(&mob.status_effects),
             health_state: opt2_of(&mob.status_effects),
-            efsts: active_efsts(&mob.status_effects),
+            efsts: active_efsts(cfg, &mob.status_effects),
         }
     }
 }

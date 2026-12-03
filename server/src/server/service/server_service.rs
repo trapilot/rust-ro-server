@@ -432,6 +432,7 @@ impl ServerService {
 
     fn notify_character_status_change(&self, character: &Character, opts_before: (i16, i16), change: StoreChange, tick: u128) {
         let packets = status_change_packets(
+            self.status_effect_config(),
             self.configuration_service.packetver(),
             character.char_id,
             opts_before,
@@ -447,6 +448,7 @@ impl ServerService {
         let opts_before = opts_of(&character.status_effects);
         let removed = character.status_effects.clear_all();
         let packets = status_change_packets(
+            self.status_effect_config(),
             self.configuration_service.packetver(),
             character.char_id,
             opts_before,

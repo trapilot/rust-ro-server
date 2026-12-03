@@ -24,6 +24,11 @@ pub fn locks_of(effect: StatusEffect) -> u8 {
     }
 }
 
+/// Debuffs keep one entry per target and source, apart from the other effects.
+pub fn is_debuff(effect: StatusEffect) -> bool {
+    matches!(effect, StatusEffect::ResistDown | StatusEffect::StatDown)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DebuffStat {
     Speed,
@@ -185,7 +190,7 @@ impl ActiveStatusEffects {
             return ApplyOutcome::RejectedZeroDuration;
         }
         let effect = application.effect;
-        if matches!(effect, StatusEffect::ResistDown | StatusEffect::StatDown) {
+        if is_debuff(effect) {
             return self.apply_debuff(application, tick);
         }
         if self.immune_until.iter().any(|(immune, until)| *immune == effect && tick < *until) {

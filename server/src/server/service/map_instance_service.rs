@@ -537,6 +537,7 @@ impl MapInstanceService {
 
     fn notify_mob_status_change(&self, map_key: &MapInstanceKey, mob: &Mob, opts_before: (i16, i16), change: StoreChange, tick: u128) {
         let packets = status_change_packets(
+            &self.configuration_service.config().game.status_effect_jx1,
             self.configuration_service.packetver(),
             mob.id,
             opts_before,

@@ -318,6 +318,7 @@ impl CharacterService {
             let opts_before = opts_of(&character.status_effects);
             let removed = character.status_effects.clear_all();
             let packets = status_change_packets(
+                &self.configuration_service.config().game.status_effect_jx1,
                 self.configuration_service.packetver(),
                 character.char_id,
                 opts_before,
@@ -1419,7 +1420,10 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_health_state(opt2_of(&other_character.status_effects));
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
-                        let efsts = active_efsts(&other_character.status_effects);
+                        let efsts = active_efsts(
+                            &self.configuration_service.config().game.status_effect_jx1,
+                            &other_character.status_effects,
+                        );
                         self.push_active_efsts(&mut packets, map_item.id(), &efsts, tick);
                         // if other_character.is_moving() {
                         //     let mut packet_zc_notify_move =
