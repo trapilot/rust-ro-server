@@ -925,6 +925,7 @@ impl Config {
         let file_path = "./config/exp.json";
         Self::set_exp_requirements(&mut config, file_path).unwrap();
         config.game.status_effect_jx1 = Self::load_status_effect_jx1_config("./config/status_effect_jx1.json")?;
+        config.game.move_mode_jx1 = Self::load_move_mode_jx1_config("./config/move_mode_jx1.json")?;
 
         Ok(config)
     }
@@ -981,8 +982,29 @@ impl Config {
         serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))
     }
 
-    pub fn load_move_mode_jx1_config(_file_path: &str) -> Result<MoveModeJx1Config, String> {
-        todo!()
+    pub fn load_move_mode_jx1_config(file_path: &str) -> Result<MoveModeJx1Config, String> {
+        let path = Path::new(file_path);
+        if !path.exists() {
+            return Err(format!(
+                "{} file does not exists at {}",
+                file_path,
+                env::current_dir().unwrap().join(path).display()
+            ));
+        }
+        let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
+        let config: MoveModeJx1Config =
+            serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
+        let invalid = |field: &str| Err(format!("Invalid {field} in {file_path}"));
+        if config.max_stamina == 0 {
+            return invalid("maxStamina");
+        }
+        if config.regen_interval_ms == 0 {
+            return invalid("regenIntervalMs");
+        }
+        if !(1..=100).contains(&config.recover_percent) {
+            return invalid("recoverPercent");
+        }
+        Ok(config)
     }
 
     pub fn load_jobs_config(root: &str) -> Result<Vec<JobConfig>, String> {

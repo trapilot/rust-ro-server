@@ -1,0 +1,12 @@
+{
+  "maxStamina": 100,
+  "drainPerCell": 1,
+  "drainPerCellMounted": 1,
+  "regenPerInterval": 5,
+  "regenIntervalMs": 1000,
+  "recoverPercent": 10,
+  "walkSpeedPercent": -50,
+  "mountSpeedPercent": 30,
+  "mountRequiredItemIds": [],
+  "mountForbiddenMaps": []
+}
