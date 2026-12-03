@@ -40,20 +40,20 @@ use crate::tests::common::mob_helper::create_mob_with_mode;
 use crate::tests::common::test_script_vm;
 use crate::tests::status_effect_test::{CHAR_ID, MOB_ID, T, World, application, cfg, idle_character, with_magnitude};
 
-const OTHER_CHAR_ID: u32 = CHAR_ID + 1;
-const SLOW: i16 = 13;
+pub(crate) const OTHER_CHAR_ID: u32 = CHAR_ID + 1;
+pub(crate) const SLOW: i16 = 13;
 const ROOT: i16 = 45;
 const BURNING: i16 = 737;
 const NOMOTION: u8 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum To {
+pub(crate) enum To {
     Area(u16, u16),
     Char(u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Seen {
+pub(crate) enum Seen {
     State { aid: u32, opt1: i16, opt2: i16 },
     IconOn { aid: u32, index: i16, remain: u32, val: [i32; 3] },
     IconOff { aid: u32, index: i16 },
@@ -64,7 +64,7 @@ enum Seen {
     MapMove,
 }
 
-fn seen(notifications: &[Notification]) -> Vec<(To, Seen)> {
+pub(crate) fn seen(notifications: &[Notification]) -> Vec<(To, Seen)> {
     let packetver = GlobalConfigService::instance().packetver();
     let mut out = vec![];
     for notification in notifications {
@@ -132,7 +132,7 @@ fn seen(notifications: &[Notification]) -> Vec<(To, Seen)> {
     out
 }
 
-fn status_packets(seen: &[(To, Seen)]) -> Vec<Seen> {
+pub(crate) fn status_packets(seen: &[(To, Seen)]) -> Vec<Seen> {
     seen.iter()
         .map(|(_, packet)| *packet)
         .filter(|packet| matches!(packet, Seen::State { .. } | Seen::IconOn { .. } | Seen::IconOff { .. }))
@@ -166,7 +166,7 @@ fn icon_on(aid: u32, index: i16, remain: u32, val0: i32) -> Seen {
     }
 }
 
-fn icon_off(aid: u32, index: i16) -> Seen {
+pub(crate) fn icon_off(aid: u32, index: i16) -> Seen {
     Seen::IconOff { aid, index }
 }
 
@@ -311,15 +311,15 @@ fn clear_all_returns_removed() {
 
 // ---- B: character notifications ----
 
-fn character_world() -> World {
+pub(crate) fn character_world() -> World {
     World::with_character(idle_character())
 }
 
-fn sent(world: &World) -> Vec<(To, Seen)> {
+pub(crate) fn sent(world: &World) -> Vec<(To, Seen)> {
     seen(&world.sent())
 }
 
-const AT_CHAR: To = To::Area(50, 50);
+pub(crate) const AT_CHAR: To = To::Area(50, 50);
 
 #[test]
 fn char_stun_sends_state_change() {
@@ -458,7 +458,7 @@ fn char_change_map_clears_icons_first() {
 
 // ---- mob harness ----
 
-fn map_service(
+pub(crate) fn map_service(
     world_sender: std::sync::mpsc::SyncSender<Notification>,
 ) -> (
     MapInstanceService,
@@ -489,13 +489,13 @@ fn walkable_map(cells: Vec<u16>) -> MapInstance {
     )
 }
 
-struct MobScene {
+pub(crate) struct MobScene {
     map_instance: MapInstance,
     service: MapInstanceService,
     notifications: Receiver<Notification>,
 }
 
-fn mob_at(x: u16, y: u16, mode: u32, hp: u32) -> Mob {
+pub(crate) fn mob_at(x: u16, y: u16, mode: u32, hp: u32) -> Mob {
     common::before_all();
     let mut mob = create_mob_with_mode(MOB_ID, "PORING", mode);
     mob.x = x;
@@ -505,7 +505,7 @@ fn mob_at(x: u16, y: u16, mode: u32, hp: u32) -> Mob {
 }
 
 impl MobScene {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let mob = mob_at(50, 50, 0, 1000);
         let map_instance = walkable_map(vec![CellType::Walkable.as_flag(); 100 * 100 + 1]);
         map_instance.state_mut().insert_mob(mob);
@@ -522,7 +522,7 @@ impl MobScene {
         MapInstanceLoop::handle_event(&self.map_instance, &self.service, event, tick);
     }
 
-    fn apply(&self, application: StatusEffectApplication, tick: u128) {
+    pub(crate) fn apply(&self, application: StatusEffectApplication, tick: u128) {
         self.handle(
             MapEvent::MobApplyStatusEffect(MobApplyStatusEffect {
                 mob_id: MOB_ID,
@@ -536,11 +536,11 @@ impl MobScene {
         action(self.map_instance.state_mut().mobs_mut().get_mut(&MOB_ID).unwrap())
     }
 
-    fn iterate(&self, tick: u128) {
+    pub(crate) fn iterate(&self, tick: u128) {
         MapInstanceLoop::mobs_iteration(&self.map_instance, &self.service, tick);
     }
 
-    fn sent(&self) -> Vec<(To, Seen)> {
+    pub(crate) fn sent(&self) -> Vec<(To, Seen)> {
         seen(&self.notifications.try_iter().collect::<Vec<_>>())
     }
 }
@@ -556,7 +556,7 @@ fn damage(target_id: u32, amount: u32, element: Element) -> Damage {
     }
 }
 
-const AT_MOB: To = To::Area(50, 50);
+pub(crate) const AT_MOB: To = To::Area(50, 50);
 
 #[test]
 fn mob_freeze_break_sends_state_change() {
@@ -582,7 +582,7 @@ fn mob_burning_efst_on_then_off() {
 
 // ---- C: entering the field of view ----
 
-fn load_fov(world: &World) -> Vec<(To, Seen)> {
+pub(crate) fn load_fov(world: &World) -> Vec<(To, Seen)> {
     let view = world.map_instance.view();
     world.character(|server, character| {
         server
@@ -593,7 +593,7 @@ fn load_fov(world: &World) -> Vec<(To, Seen)> {
     sent(world)
 }
 
-fn publish(world: &World, mob: Mob) {
+pub(crate) fn publish(world: &World, mob: Mob) {
     world.map_instance.state_mut().insert_mob(mob);
     world.map_instance.publish_view();
 }

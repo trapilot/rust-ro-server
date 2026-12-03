@@ -140,6 +140,10 @@ pub struct SkillStatusOnHit {
     pub magnitude2: i32,
     #[serde(default)]
     pub guaranteed: bool,
+    #[serde(default)]
+    pub element: Option<String>,
+    #[serde(default)]
+    pub stat: Option<String>,
 }
 
 /// `deserialize_string_enum` panics on an unknown name.
@@ -1267,6 +1271,8 @@ mod tests {
             magnitude,
             magnitude2: 0,
             guaranteed: false,
+            element: None,
+            stat: None,
         };
         let frost_diver = skill("MG_FROSTDIVER");
         assert_eq!(frost_diver.status_on_hit.len(), 10);
@@ -1285,7 +1291,7 @@ mod tests {
             assert_eq!(envenom.status_on_hit_for_level(level)[0].rate, rate(10, 4));
             assert_eq!(envenom.status_on_hit_for_level(level)[0].magnitude, 5 * level as i32);
         }
-        assert!(skill("SM_BASH").status_on_hit_for_level(1).is_empty());
+        assert!(skill("MG_FIREBOLT").status_on_hit_for_level(1).is_empty());
 
         let json = r#"{"id": 1, "name": "X", "description": "x", "maxLevel": 2, "statusOnHit": [
             {"effect": "Stun"},
@@ -1301,9 +1307,39 @@ mod tests {
             magnitude: -5,
             magnitude2: -7,
             guaranteed: true,
+            element: None,
+            stat: None,
         };
         assert_eq!(custom.status_on_hit_for_level(1), vec![&every_level]);
         assert_eq!(custom.status_on_hit_for_level(2), vec![&every_level, &second]);
+    }
+
+    #[test]
+    fn skill_config_debuff_entries_load() {
+        let skills = Config::load_skills_config("../..").unwrap();
+        let entries = |name: &str| {
+            let skill = skills.values().find(|skill| skill.name == name).unwrap();
+            skill.status_on_hit_for_level(10).into_iter().cloned().collect::<Vec<_>>()
+        };
+        let debuff = |effect, rate, magnitude, magnitude2, element: Option<&str>, stat: Option<&str>| SkillStatusOnHit {
+            level: 0,
+            effect,
+            rate,
+            duration: None,
+            magnitude,
+            magnitude2,
+            guaranteed: false,
+            element: element.map(str::to_string),
+            stat: stat.map(str::to_string),
+        };
+        assert_eq!(
+            entries("MG_COLDBOLT"),
+            vec![debuff(StatusEffect::ResistDown, 20.0, 10, 5, Some("Water"), None)]
+        );
+        assert_eq!(
+            entries("SM_BASH"),
+            vec![debuff(StatusEffect::StatDown, 15.0, 10, 0, None, Some("Def"))]
+        );
     }
 
     #[test]

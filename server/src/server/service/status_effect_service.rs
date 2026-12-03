@@ -5,7 +5,9 @@ use models::enums::status::StatusEffect;
 use models::enums::{EnumWithNumberValue, EnumWithStringValue};
 use models::status::StatusSnapshot;
 
-use crate::server::model::status_effect::{ActiveStatusEffects, InflictSource, StatusEffectApplication, StatusInflictRequest};
+use crate::server::model::status_effect::{
+    ActiveStatusEffects, DebuffStat, DebuffTarget, InflictSource, StatusEffectApplication, StatusInflictRequest, is_debuff,
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct InflictChanceInput {
@@ -101,11 +103,41 @@ pub fn effect_duration(
     (duration.round() as u32).max(entry.min).min(entry.max)
 }
 
+/// The target's ResistDown totals, copied out so the roll does not borrow it.
+#[derive(Debug, Clone, Default)]
+pub struct ResistanceReduction {
+    status: f32,
+    elements: Vec<(Element, f32)>,
+}
+
+impl ResistanceReduction {
+    pub fn of(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects) -> Self {
+        let elements = effects
+            .debuffs()
+            .iter()
+            .filter_map(|debuff| match debuff.target {
+                DebuffTarget::Element(element) => Some((element, effects.resist_down_element(cfg, element))),
+                DebuffTarget::Stat(_) => None,
+            })
+            .collect();
+        Self {
+            status: effects.resist_down_status(cfg),
+            elements,
+        }
+    }
+
+    fn against(&self, element: Option<Element>) -> f32 {
+        let reduced = self.elements.iter().find(|(reduced, _)| Some(*reduced) == element);
+        self.status + reduced.map_or(0.0, |(_, percent)| *percent)
+    }
+}
+
 pub struct InflictTarget<'a> {
     pub level: u32,
     pub element: Element,
     pub is_boss: bool,
     pub bonuses: &'a [BonusType],
+    pub resistance_reduction: ResistanceReduction,
 }
 
 type EffectBonus = fn(&BonusType) -> Option<(StatusEffect, f32)>;
@@ -169,8 +201,10 @@ fn item_chances(cfg: &StatusEffectJx1Config, bonuses: &[BonusType], pick: Effect
     if effects.contains(&StatusEffect::AllStatusEffect) {
         effects = configured_effects(cfg, |_| true).into_iter().map(|(effect, _)| effect).collect();
     }
+    // A debuff needs a target element or stat, which no item bonus carries.
     effects
         .into_iter()
+        .filter(|effect| !is_debuff(*effect))
         .map(|effect| (effect, effect_bonus_sum(bonuses, effect, pick)))
         .collect()
 }
@@ -201,6 +235,7 @@ fn on_hit_source(cfg: &StatusEffectJx1Config, effect: StatusEffect, rate: f32, h
         magnitude2: 0,
         guaranteed: false,
         rate_bonus_percent: 0.0,
+        debuff_target: None,
     }
 }
 
@@ -231,27 +266,48 @@ pub fn when_hit_sources(cfg: &StatusEffectJx1Config, bonuses: &[BonusType], dama
         .collect()
 }
 
+fn debuff_target(entry: &SkillStatusOnHit) -> Option<DebuffTarget> {
+    match entry.effect {
+        StatusEffect::ResistDown => Element::try_from_string(entry.element.as_deref()?).ok().map(DebuffTarget::Element),
+        StatusEffect::StatDown => DebuffStat::parse(entry.stat.as_deref()?).map(DebuffTarget::Stat),
+        _ => None,
+    }
+}
+
 pub fn skill_sources(_cfg: &StatusEffectJx1Config, entries: &[&SkillStatusOnHit], attacker_bonuses: &[BonusType]) -> Vec<InflictSource> {
     entries
         .iter()
-        .map(|entry| InflictSource {
-            effect: entry.effect,
-            rate: entry.rate,
-            duration: entry.duration,
-            magnitude: entry.magnitude,
-            magnitude2: entry.magnitude2,
-            guaranteed: entry.guaranteed,
-            rate_bonus_percent: effect_bonus_sum(attacker_bonuses, entry.effect, status_rate_bonus),
+        .filter_map(|entry| {
+            let debuff_target = debuff_target(entry);
+            if is_debuff(entry.effect) && debuff_target.is_none() {
+                warn!(
+                    "Ignoring {:?} statusOnHit with element {:?} and stat {:?}",
+                    entry.effect, entry.element, entry.stat
+                );
+                return None;
+            }
+            Some(InflictSource {
+                effect: entry.effect,
+                rate: entry.rate,
+                duration: entry.duration,
+                magnitude: entry.magnitude,
+                magnitude2: entry.magnitude2,
+                guaranteed: entry.guaranteed,
+                rate_bonus_percent: effect_bonus_sum(attacker_bonuses, entry.effect, status_rate_bonus),
+                debuff_target,
+            })
         })
         .collect()
 }
 
-fn element_resistance(cfg: &StatusEffectJx1Config, effect: StatusEffect, bonuses: &[BonusType]) -> f32 {
-    let Some(element) = cfg
-        .entry(effect.as_str())
+fn effect_element(cfg: &StatusEffectJx1Config, effect: StatusEffect) -> Option<Element> {
+    cfg.entry(effect.as_str())
         .and_then(|entry| entry.element.as_deref())
         .and_then(|element| Element::try_from_string(element).ok())
-    else {
+}
+
+fn element_resistance(element: Option<Element>, bonuses: &[BonusType]) -> f32 {
+    let Some(element) = element else {
         return 0.0;
     };
     bonuses
@@ -265,6 +321,7 @@ fn element_resistance(cfg: &StatusEffectJx1Config, effect: StatusEffect, bonuses
 
 /// In percent.
 pub fn request_chance(cfg: &StatusEffectJx1Config, request: &StatusInflictRequest, source: &InflictSource, target: &InflictTarget) -> f32 {
+    let element = effect_element(cfg, source.effect);
     inflict_chance(
         cfg,
         &InflictChanceInput {
@@ -275,9 +332,9 @@ pub fn request_chance(cfg: &StatusEffectJx1Config, request: &StatusInflictReques
             target_level: target.level,
             attack_element: request.attack_element,
             target_element: target.element,
-            element_resistance: element_resistance(cfg, source.effect, target.bonuses),
+            element_resistance: element_resistance(element, target.bonuses),
             status_resistance: effect_bonus_sum(target.bonuses, source.effect, status_resistance),
-            resistance_reduction: 0.0,
+            resistance_reduction: target.resistance_reduction.against(element),
             guaranteed: source.guaranteed,
             target_is_boss: target.is_boss,
             // The target's store rejects immune effects itself.
@@ -320,6 +377,7 @@ fn resolve_source(
         magnitude,
         magnitude2,
         source_id: request.attacker_id,
+        debuff_target: source.debuff_target,
     })
 }
 
@@ -376,4 +434,25 @@ pub fn dot_damage_dealt(cfg: &StatusEffectJx1Config, effect: StatusEffect, hp: u
     } else {
         damage.min(hp.saturating_sub(1))
     }
+}
+
+pub fn effective_walk_delay(cfg: &StatusEffectJx1Config, speed: u16, effects: &ActiveStatusEffects) -> u16 {
+    let slowed = slowed_walk_delay(speed, effects) as u32;
+    stretched(slowed, -effects.stat_down_percent(cfg, DebuffStat::Speed)).min(u16::MAX as u32) as u16
+}
+
+pub fn effective_aspd(cfg: &StatusEffectJx1Config, aspd: f32, effects: &ActiveStatusEffects) -> f32 {
+    let slowed = slowed_aspd(aspd, effects);
+    slowed - (200.0 - slowed) * effects.stat_down_percent(cfg, DebuffStat::Aspd) as f32 / 100.0
+}
+
+pub fn effective_delay_ms(cfg: &StatusEffectJx1Config, ms: u32, effects: &ActiveStatusEffects) -> u32 {
+    stretched(slowed_delay_ms(ms, effects), -effects.stat_down_percent(cfg, DebuffStat::Aspd))
+}
+
+pub fn apply_stat_down(cfg: &StatusEffectJx1Config, snapshot: &mut StatusSnapshot, effects: &ActiveStatusEffects) {
+    let lowered = |value: i16, stat: DebuffStat| (value as i32 * (100 - effects.stat_down_percent(cfg, stat))).div_euclid(100) as i16;
+    snapshot.set_hit(lowered(snapshot.hit(), DebuffStat::Hit));
+    snapshot.set_flee(lowered(snapshot.flee(), DebuffStat::Flee));
+    snapshot.set_def(lowered(snapshot.def(), DebuffStat::Def));
 }

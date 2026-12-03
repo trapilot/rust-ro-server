@@ -33,6 +33,8 @@ mod skill_tree_service_test;
 #[cfg(test)]
 mod status_effect_client_test;
 #[cfg(test)]
+mod status_effect_debuff_test;
+#[cfg(test)]
 mod status_effect_source_test;
 #[cfg(test)]
 mod status_effect_test;

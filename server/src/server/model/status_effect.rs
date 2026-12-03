@@ -24,6 +24,39 @@ pub fn locks_of(effect: StatusEffect) -> u8 {
     }
 }
 
+/// Stored per target and source, apart from the other effects.
+pub fn is_debuff(effect: StatusEffect) -> bool {
+    matches!(effect, StatusEffect::ResistDown | StatusEffect::StatDown)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DebuffStat {
+    Speed,
+    Aspd,
+    Hit,
+    Flee,
+    Def,
+}
+
+impl DebuffStat {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "Speed" => Some(DebuffStat::Speed),
+            "Aspd" => Some(DebuffStat::Aspd),
+            "Hit" => Some(DebuffStat::Hit),
+            "Flee" => Some(DebuffStat::Flee),
+            "Def" => Some(DebuffStat::Def),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DebuffTarget {
+    Element(Element),
+    Stat(DebuffStat),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StatusEffectApplication {
     pub effect: StatusEffect,
@@ -31,6 +64,7 @@ pub struct StatusEffectApplication {
     pub magnitude: i32,
     pub magnitude2: i32,
     pub source_id: u32,
+    pub debuff_target: Option<DebuffTarget>,
 }
 
 /// The attacker's side only: the target's thread supplies the rest of the roll.
@@ -43,6 +77,7 @@ pub struct InflictSource {
     pub magnitude2: i32,
     pub guaranteed: bool,
     pub rate_bonus_percent: f32,
+    pub debuff_target: Option<DebuffTarget>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -65,12 +100,24 @@ pub struct ActiveStatusEffect {
     pub next_tick_at: Option<u128>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ActiveDebuff {
+    pub effect: StatusEffect,
+    pub target: DebuffTarget,
+    pub source_id: u32,
+    pub magnitude: i32,
+    pub magnitude2: i32,
+    pub started_at: u128,
+    pub expires_at: u128,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApplyOutcome {
     Applied,
     Refreshed,
     RejectedImmune,
     RejectedZeroDuration,
+    RejectedInvalid,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,7 +133,7 @@ impl DispelKind {
         match self {
             DispelKind::Control => matches!(effect, Stun | Root | Silence | Confuse | Freeze),
             DispelKind::Poison => matches!(effect, Poisoned | Burning),
-            DispelKind::Debuff => matches!(effect, Slow | Weaken),
+            DispelKind::Debuff => matches!(effect, Slow | Weaken | ResistDown | StatDown),
         }
     }
 }
@@ -127,6 +174,16 @@ impl ActiveStatusEffect {
 pub struct ActiveStatusEffects {
     active: Vec<ActiveStatusEffect>,
     immune_until: Vec<(StatusEffect, u128)>,
+    debuffs: Vec<ActiveDebuff>,
+}
+
+fn capped(cfg: &StatusEffectJx1Config, magnitudes: impl Iterator<Item = i32>) -> f32 {
+    // Not f32::clamp: it panics on a negative configured cap.
+    magnitudes
+        .map(|magnitude| magnitude as f32)
+        .sum::<f32>()
+        .min(cfg.debuff_stack_cap_percent)
+        .max(0.0)
 }
 
 impl ActiveStatusEffects {
@@ -135,6 +192,9 @@ impl ActiveStatusEffects {
             return ApplyOutcome::RejectedZeroDuration;
         }
         let effect = application.effect;
+        if is_debuff(effect) {
+            return self.apply_debuff(application, tick);
+        }
         if self.immune_until.iter().any(|(immune, until)| *immune == effect && tick < *until) {
             return ApplyOutcome::RejectedImmune;
         }
@@ -156,15 +216,60 @@ impl ActiveStatusEffects {
         ApplyOutcome::Applied
     }
 
+    fn apply_debuff(&mut self, application: StatusEffectApplication, tick: u128) -> ApplyOutcome {
+        let target = match (application.effect, application.debuff_target) {
+            (StatusEffect::ResistDown, Some(target @ DebuffTarget::Element(_))) => target,
+            (StatusEffect::StatDown, Some(target @ DebuffTarget::Stat(_))) => target,
+            _ => return ApplyOutcome::RejectedInvalid,
+        };
+        let debuff = ActiveDebuff {
+            effect: application.effect,
+            target,
+            source_id: application.source_id,
+            magnitude: application.magnitude.max(0),
+            magnitude2: application.magnitude2.max(0),
+            started_at: tick,
+            expires_at: tick + application.duration_ms as u128,
+        };
+        let key = |other: &ActiveDebuff| (other.effect, other.source_id) == (debuff.effect, debuff.source_id) && other.target == target;
+        if let Some(active) = self.debuffs.iter_mut().find(|active| key(active)) {
+            *active = ActiveDebuff {
+                started_at: active.started_at,
+                ..debuff
+            };
+            return ApplyOutcome::Refreshed;
+        }
+        self.debuffs.push(debuff);
+        ApplyOutcome::Applied
+    }
+
+    /// Each debuff effect is listed once, however many of its entries go.
+    fn remove_debuffs(&mut self, should_remove: impl Fn(&ActiveDebuff) -> bool) -> Vec<StatusEffect> {
+        let mut removed = vec![];
+        self.debuffs.retain(|debuff| {
+            if !should_remove(debuff) {
+                return true;
+            }
+            if !removed.contains(&debuff.effect) {
+                removed.push(debuff.effect);
+            }
+            false
+        });
+        removed
+    }
+
     /// Immunity runs from the expiry tick, however late this is called.
     pub fn expire(&mut self, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<StatusEffect> {
-        let expired = self.remove_where(cfg, |active| tick >= active.expires_at, |active| active.expires_at);
+        let mut expired = self.remove_where(cfg, |active| tick >= active.expires_at, |active| active.expires_at);
+        expired.extend(self.remove_debuffs(|debuff| tick >= debuff.expires_at));
         self.immune_until.retain(|(_, until)| tick < *until);
         expired
     }
 
     pub fn remove_kind(&mut self, kind: DispelKind, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<StatusEffect> {
-        self.remove_where(cfg, |active| kind.covers(active.effect), |_| tick)
+        let mut removed = self.remove_where(cfg, |active| kind.covers(active.effect), |_| tick);
+        removed.extend(self.remove_debuffs(|debuff| kind.covers(debuff.effect)));
+        removed
     }
 
     pub fn on_hit_by_element(&mut self, element: Element, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<StatusEffect> {
@@ -217,7 +322,9 @@ impl ActiveStatusEffects {
 
     pub fn clear_all(&mut self) -> Vec<StatusEffect> {
         self.immune_until.clear();
-        self.active.drain(..).map(|active| active.effect).collect()
+        let mut removed: Vec<StatusEffect> = self.active.drain(..).map(|active| active.effect).collect();
+        removed.extend(self.remove_debuffs(|_| true));
+        removed
     }
 
     pub fn active(&self) -> &[ActiveStatusEffect] {
@@ -230,6 +337,38 @@ impl ActiveStatusEffects {
 
     pub fn get(&self, effect: StatusEffect) -> Option<&ActiveStatusEffect> {
         self.active.iter().find(|active| active.effect == effect)
+    }
+
+    pub fn debuffs(&self) -> &[ActiveDebuff] {
+        &self.debuffs
+    }
+
+    pub fn has_debuff(&self, effect: StatusEffect) -> bool {
+        self.debuffs.iter().any(|debuff| debuff.effect == effect)
+    }
+
+    /// When the last entry of this effect runs out.
+    pub fn debuff_expires_at(&self, effect: StatusEffect) -> Option<u128> {
+        self.debuffs
+            .iter()
+            .filter(|debuff| debuff.effect == effect)
+            .map(|debuff| debuff.expires_at)
+            .max()
+    }
+
+    pub fn resist_down_element(&self, cfg: &StatusEffectJx1Config, element: Element) -> f32 {
+        let target = DebuffTarget::Element(element);
+        capped(cfg, self.debuffs.iter().filter(|d| d.target == target).map(|d| d.magnitude))
+    }
+
+    pub fn resist_down_status(&self, cfg: &StatusEffectJx1Config) -> f32 {
+        let resist_downs = self.debuffs.iter().filter(|d| d.effect == StatusEffect::ResistDown);
+        capped(cfg, resist_downs.map(|d| d.magnitude2))
+    }
+
+    pub fn stat_down_percent(&self, cfg: &StatusEffectJx1Config, stat: DebuffStat) -> i32 {
+        let target = DebuffTarget::Stat(stat);
+        capped(cfg, self.debuffs.iter().filter(|d| d.target == target).map(|d| d.magnitude)) as i32
     }
 
     pub fn locks(&self) -> u8 {

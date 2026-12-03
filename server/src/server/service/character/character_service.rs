@@ -42,7 +42,7 @@ use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_effect_notification::{
-    StoreChange, active_efsts, efst_on_packet, opt1_of, opt2_of, opts_of, status_change_packets,
+    EFST_MIN_REMAIN_MS, StoreChange, active_efsts, efst_on_packet, opt1_of, opt2_of, opts_of, status_change_packets,
 };
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
@@ -318,6 +318,7 @@ impl CharacterService {
             let opts_before = opts_of(&character.status_effects);
             let removed = character.status_effects.clear_all();
             let packets = status_change_packets(
+                &self.configuration_service.config().game.status_effect_jx1,
                 self.configuration_service.packetver(),
                 character.char_id,
                 opts_before,
@@ -1419,7 +1420,10 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_health_state(opt2_of(&other_character.status_effects));
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
-                        let efsts = active_efsts(&other_character.status_effects);
+                        let efsts = active_efsts(
+                            &self.configuration_service.config().game.status_effect_jx1,
+                            &other_character.status_effects,
+                        );
                         self.push_active_efsts(&mut packets, map_item.id(), &efsts, tick);
                         // if other_character.is_moving() {
                         //     let mut packet_zc_notify_move =
@@ -1619,6 +1623,9 @@ impl CharacterService {
 
     fn push_active_efsts(&self, packets: &mut Vec<u8>, unit_id: u32, efsts: &[(i16, u128, [i32; 3])], tick: u128) {
         for (index, expires_at, val) in efsts {
+            if expires_at.saturating_sub(tick) < EFST_MIN_REMAIN_MS {
+                continue;
+            }
             let packetver = self.configuration_service.packetver();
             if let Some(packet) = efst_on_packet(packetver, unit_id, *index, *expires_at, *val, tick) {
                 packets.extend(packet);

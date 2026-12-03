@@ -53,6 +53,7 @@ fn source(effect: StatusEffect, rate: f32) -> InflictSource {
         magnitude2: 0,
         guaranteed: false,
         rate_bonus_percent: 0.0,
+        debuff_target: None,
     }
 }
 
@@ -88,6 +89,7 @@ fn target(bonuses: &[BonusType]) -> InflictTarget<'_> {
         element: Element::Neutral,
         is_boss: false,
         bonuses,
+        resistance_reduction: Default::default(),
     }
 }
 
@@ -334,6 +336,8 @@ fn status_effect_source_rate_bonus_sum() {
         magnitude: 3,
         magnitude2: 4,
         guaranteed: true,
+        element: None,
+        stat: None,
     };
     let entries = [entry(StatusEffect::Stun), entry(StatusEffect::Slow)];
     let copied = |effect, rate_bonus_percent| InflictSource {
@@ -344,6 +348,7 @@ fn status_effect_source_rate_bonus_sum() {
         magnitude2: 4,
         guaranteed: true,
         rate_bonus_percent,
+        debuff_target: None,
     };
     assert_eq!(
         skill_sources(&cfg, &entries.iter().collect::<Vec<_>>(), &bonuses),
@@ -362,6 +367,7 @@ fn status_effect_source_resolve_hit_and_miss() {
             magnitude: 0,
             magnitude2: 0,
             source_id: CHAR_ID,
+            debuff_target: None,
         }]
     );
     assert_eq!(resolve(vec![source(StatusEffect::Stun, 0.0)], &target(&[])), vec![]);
@@ -1205,7 +1211,7 @@ fn status_effect_source_weaken_reduces_skill_damage() {
 
 #[test]
 fn status_effect_source_skill_without_status_on_hit_queues_none() {
-    let (_, events) = use_skill_on_mob(SkillEnum::SmBash, false);
+    let (_, events) = use_skill_on_mob(SkillEnum::MgFirebolt, false);
     assert_eq!(events.len(), 1, "{events:?}");
 }
 
