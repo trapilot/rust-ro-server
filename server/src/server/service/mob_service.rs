@@ -306,6 +306,9 @@ impl MobService {
     }
 
     fn start_chase(&self, mob: &mut Mob, target_pos: Position, cells: &[u16], x_size: u16, y_size: u16, tick: u128) -> Option<MobAIAction> {
+        if !mob.status_effects.can_move() {
+            return None;
+        }
         let path = path_search_client_side_algorithm(x_size, y_size, cells, mob.x, mob.y, target_pos.x, target_pos.y);
 
         if path.is_empty() {

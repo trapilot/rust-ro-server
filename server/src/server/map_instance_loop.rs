@@ -82,7 +82,11 @@ impl MapInstanceLoop {
     }
 
     pub(crate) fn mobs_iteration(map_instance: &MapInstance, map_instance_service: &MapInstanceService, tick: u128) {
-        map_instance_service.mobs_movement(map_instance.state_mut().as_mut(), tick);
+        let mut map_instance_state = map_instance.state_mut();
+        // Must precede this iteration's events: an immunity earned now already rejects
+        // them.
+        map_instance_service.mobs_expire_status_effects(map_instance_state.as_mut(), tick);
+        map_instance_service.mobs_movement(map_instance_state.as_mut(), tick);
     }
 
     pub(crate) fn handle_event(map_instance: &MapInstance, map_instance_service: &MapInstanceService, event: MapEvent, tick: u128) {
