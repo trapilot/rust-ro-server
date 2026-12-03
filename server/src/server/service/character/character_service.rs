@@ -42,7 +42,7 @@ use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_effect_notification::{
-    StoreChange, active_efsts, efst_on_packet, opt1_of, opt2_of, opts_of, status_change_packets,
+    EFST_MIN_REMAIN_MS, StoreChange, active_efsts, efst_on_packet, opt1_of, opt2_of, opts_of, status_change_packets,
 };
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
@@ -1623,6 +1623,9 @@ impl CharacterService {
 
     fn push_active_efsts(&self, packets: &mut Vec<u8>, unit_id: u32, efsts: &[(i16, u128, [i32; 3])], tick: u128) {
         for (index, expires_at, val) in efsts {
+            if expires_at.saturating_sub(tick) < EFST_MIN_REMAIN_MS {
+                continue;
+            }
             let packetver = self.configuration_service.packetver();
             if let Some(packet) = efst_on_packet(packetver, unit_id, *index, *expires_at, *val, tick) {
                 packets.extend(packet);

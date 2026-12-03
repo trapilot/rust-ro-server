@@ -7,9 +7,18 @@ use models::enums::status::StatusEffect;
 use models::enums::{EnumWithMaskValueU16, EnumWithNumberValue};
 use packets::packets::{Packet, PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer, PacketZcStateChange};
 
+use crate::server::game_loop::GAME_TICK_RATE;
+use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
 use crate::server::model::status_effect::{ActiveStatusEffect, ActiveStatusEffects, DebuffStat, is_debuff};
 use crate::util::coordinate;
 use crate::util::packet::{NotifyAct, build_notify_act};
+
+/// An icon this close to its end can reach a new viewer after its OFF.
+pub const EFST_MIN_REMAIN_MS: u128 = if GAME_TICK_RATE > MAP_LOOP_TICK_RATE {
+    GAME_TICK_RATE
+} else {
+    MAP_LOOP_TICK_RATE
+};
 
 const OPT1_FREEZE: i16 = 2;
 const OPT1_STUN: i16 = 3;
