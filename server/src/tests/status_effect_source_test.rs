@@ -9,14 +9,13 @@ use models::enums::cell::CellType;
 use models::enums::element::Element;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusEffect;
-use models::enums::{EnumWithMaskValueU16, EnumWithMaskValueU32, EnumWithNumberValue};
+use models::enums::{EnumWithMaskValueU16, EnumWithNumberValue};
 use models::status_bonus::TemporaryStatusBonus;
 use movement::{Movable, Movement};
 use packets::packets::{PacketZcNotifyAct, PacketZcNotifyActShortDamage, PacketZcNotifyActSpDamage, PacketZcParChange};
 use rathena_script_lang_interpreter::lang::compiler::{Compiler, DebugFlag as CompilerDebugFlag};
 use rathena_script_lang_interpreter::lang::vm::Vm;
 
-use crate::server::Server;
 use crate::server::map_instance_loop::MapInstanceLoop;
 use crate::server::model::action::Damage;
 use crate::server::model::events::client_notification::Notification;
@@ -35,12 +34,10 @@ use crate::server::service::status_effect_service::{
     InflictTarget, basic_attack_sources, dot_damage_dealt, effect_duration, request_chance, resolve_inflict, skill_sources, slowed_aspd,
     slowed_delay_ms, slowed_walk_delay, weakened_damage,
 };
-use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::mob::Mob;
 use crate::tests::common;
 use crate::tests::common::assert_helper::parse_packet;
-use crate::tests::common::character_helper::create_character;
 use crate::tests::common::{create_mpsc, test_script_vm};
 use crate::tests::status_effect_test::{
     CHAR_ID, MOB_ID, MobWorld, RunningMapInstance, T, World, aggressive_mob, application, cfg, idle_character, start_casting,
@@ -1158,4 +1155,66 @@ fn status_effect_source_invariant_inflict_events_stress() {
             "mob {index}"
         );
     }
+}
+
+// ---- beyond the matrix ----
+
+#[test]
+fn status_effect_source_late_loop_stops_ticking_at_death() {
+    common::before_all();
+    let mut character = idle_character();
+    character.status.hp = 10;
+    let world = World::with_character(character);
+    world.apply(poisoned(5000, 7), T);
+    world.sent();
+    world.game_tick(T + 5000);
+    assert_eq!(sent_hp(&world.sent()), vec![3, 0]);
+
+    let mob = MobWorld::sturdy(8);
+    mob.apply(burning(3000, 8, CHAR_ID), T);
+    mob.iterate(T + 3000);
+    assert_eq!(killers(&mob.server_events()), vec![CHAR_ID]);
+}
+
+/// The map events of one skill use on the mob, and the damage it carried.
+fn use_skill_on_mob(skill: SkillEnum, weakened: bool) -> (u32, Vec<MapEvent>) {
+    common::before_all();
+    let mut character = brawler();
+    let skill = skills::skill_enums::to_object(skill, 10).unwrap();
+    character.set_skill_in_use(Some(MOB_ID), T, skill);
+    let world = World::with_character(character);
+    world.publish_mob(51, 50);
+    if weakened {
+        world.apply(weaken(), T);
+    }
+    world.character(|server, character| server.server_service().character_use_skill(server.state(), T + 100_000, character));
+    let events = world.queued_map_events();
+    let Some(MapEvent::MobDamage(hit)) = events.first() else {
+        panic!("expected a damage first, got {events:?}");
+    };
+    (hit.damage, events.clone())
+}
+
+#[test]
+fn status_effect_source_weaken_reduces_skill_damage() {
+    let (healthy, _) = use_skill_on_mob(SkillEnum::TfPoison, false);
+    assert!(healthy > 10, "{healthy}");
+    let (weakened, _) = use_skill_on_mob(SkillEnum::TfPoison, true);
+    assert_eq!(weakened, healthy * 80 / 100);
+}
+
+#[test]
+fn status_effect_source_skill_without_status_on_hit_queues_none() {
+    let (_, events) = use_skill_on_mob(SkillEnum::SmBash, false);
+    assert_eq!(events.len(), 1, "{events:?}");
+}
+
+#[test]
+fn status_effect_source_inflict_unknown_mob_ignored() {
+    let world = MobWorld::sturdy(1000);
+    world.handle(
+        MapEvent::MobInflictStatus(request(MOB_ID + 1, CHAR_ID, vec![certain(StatusEffect::Stun)])),
+        T,
+    );
+    assert!(!world.is_affected(StatusEffect::Stun));
 }
