@@ -87,6 +87,8 @@ impl MapInstanceLoop {
 
     pub(crate) fn handle_event(map_instance: &MapInstance, map_instance_service: &MapInstanceService, event: MapEvent, tick: u128) {
         match event {
+            #[cfg(test)]
+            MapEvent::Inspect(inspection) => (inspection.0)(map_instance.state().as_ref()),
             MapEvent::MobApplyStatusEffect(_) => {}
             MapEvent::UpdateMobsFov(characters) => {
                 let map_instance_state = map_instance.state_mut().as_mut();

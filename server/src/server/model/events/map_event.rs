@@ -18,6 +18,27 @@ pub enum MapEvent {
     AdminKillAllMobs(u32),
     AdminTogglePauseMobMovement,
     CharDropItems(CharacterDropItems),
+    #[cfg(test)]
+    Inspect(MapInspection),
+}
+
+/// The only way for a test to read the state of a running map instance.
+#[cfg(test)]
+#[derive(Clone)]
+pub struct MapInspection(pub std::sync::Arc<dyn Fn(&crate::server::state::map_instance::MapInstanceState) + Send + Sync>);
+
+#[cfg(test)]
+impl std::fmt::Debug for MapInspection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("MapInspection")
+    }
+}
+
+#[cfg(test)]
+impl PartialEq for MapInspection {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]

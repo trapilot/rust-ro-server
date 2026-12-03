@@ -1,17 +1,20 @@
-use std::fs;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, sync_channel};
+use std::time::Duration;
+use std::{fs, thread};
 
 use configuration::configuration::StatusEffectJx1Config;
+use models::enums::cell::CellType;
 use models::enums::element::Element;
 use models::enums::mob::MobMode;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusEffect;
-use models::enums::{EnumWithMaskValueU8, EnumWithMaskValueU32, EnumWithNumberValue, EnumWithStringValue};
+use models::enums::{EnumWithMaskValueU8, EnumWithMaskValueU16, EnumWithMaskValueU32, EnumWithNumberValue, EnumWithStringValue};
 use movement::position::Position;
 use movement::{Movable, Movement};
 use packets::packets::{PacketZcDispel, PacketZcNotifySkill};
 use packets::packets_parser::parse;
+use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use tokio::runtime::Runtime;
 
 use crate::server::Server;
@@ -20,10 +23,11 @@ use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{
     CharacterApplyStatusEffect, CharacterAttack, CharacterChangeMap, CharacterMovement, CharacterUseSkill, GameEvent,
 };
-use crate::server::model::events::map_event::{MapEvent, MobApplyStatusEffect};
+use crate::server::model::events::map_event::{MapEvent, MapInspection, MobApplyStatusEffect};
 use crate::server::model::events::persistence_event::PersistenceEvent;
+use crate::server::model::map::Map;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
-use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType};
+use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems};
 use crate::server::model::status_effect::{ActiveStatusEffects, ApplyOutcome, DispelKind, StatusEffectApplication, StatusLock, locks_of};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::skill::ScriptSkillService;
@@ -1078,7 +1082,7 @@ impl MobWorld {
     fn new(mob: Mob, character_at: Option<(u16, u16)>) -> Self {
         common::before_all();
         let (sender, receiver) = create_mpsc::<Notification>();
-        std::thread::spawn(move || receiver.iter().for_each(drop));
+        thread::spawn(move || receiver.iter().for_each(drop));
         let map_instance = create_empty_map_instance(sender.clone(), Arc::new(TasksQueue::new()));
         let service = MapInstanceService::new(
             sender.clone(),
@@ -1262,4 +1266,102 @@ fn status_effect_apply_unknown_mob_ignored() {
         T,
     );
     assert!(!world.mob(|mob| mob.status_effects.is_active(StatusEffect::Stun)));
+}
+
+/// Shuts the map thread down on drop, so a failed assertion does not leak it.
+struct RunningMapInstance(Arc<MapInstance>);
+
+impl Drop for RunningMapInstance {
+    fn drop(&mut self) {
+        self.0.shutdown();
+    }
+}
+
+#[test]
+fn status_effect_invariant_mob_events_stress() {
+    const MOBS: u32 = 100;
+    const SENDERS: u32 = 4;
+    const FIRST_MOB_ID: u32 = 400000;
+    // Given a running map instance thread
+    common::before_all();
+    let map: &'static Map = Box::leak(Box::new(Map::new(
+        100,
+        100,
+        100 * 100,
+        "z6_st".to_string(),
+        "z6_st.gat".to_string(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+    )));
+    let (sender, receiver) = create_mpsc::<Notification>();
+    thread::spawn(move || receiver.iter().for_each(drop));
+    let map_instance = Arc::new(MapInstance::from_map(
+        Arc::new(Vm::new("../native_functions_list.txt", DebugFlag::None.value())),
+        map,
+        0,
+        vec![CellType::Walkable.as_flag(); 100 * 100 + 1],
+        sender.clone(),
+        MapItems::new(0),
+        Arc::new(TasksQueue::new()),
+    ));
+    for index in 0..MOBS {
+        let mut mob = aggressive_mob(10 + (index % 10) as u16 * 5, 10 + (index / 10) as u16 * 5);
+        mob.id = FIRST_MOB_ID + index;
+        map_instance.state_mut().insert_mob(mob);
+    }
+    let service = MapInstanceService::new(
+        sender.clone(),
+        GlobalConfigService::instance(),
+        MobService::new(sender, GlobalConfigService::instance()),
+        Arc::new(TasksQueue::new()),
+    );
+    MapInstanceLoop::start_map_instance_thread(map_instance.clone(), service);
+    let running = RunningMapInstance(map_instance);
+
+    // When other threads send one Stun and one Root per mob while the loop runs
+    let producers: Vec<_> = (0..SENDERS)
+        .map(|producer| {
+            let map_instance = running.0.clone();
+            thread::spawn(move || {
+                for n in (producer..MOBS * 2).step_by(SENDERS as usize) {
+                    let effect = if n % 2 == 0 { StatusEffect::Stun } else { StatusEffect::Root };
+                    map_instance.add_to_next_tick(MapEvent::MobApplyStatusEffect(MobApplyStatusEffect {
+                        mob_id: FIRST_MOB_ID + n / 2,
+                        application: StatusEffectApplication {
+                            source_id: n,
+                            ..application(effect, 600_000)
+                        },
+                    }));
+                    thread::sleep(Duration::from_millis(2));
+                }
+            })
+        })
+        .collect();
+    producers.into_iter().for_each(|producer| producer.join().unwrap());
+
+    // Then, queued after all of them, the loop reports every effect it was sent
+    let (report, reported) = sync_channel(1);
+    running.0.add_to_next_tick(MapEvent::Inspect(MapInspection(Arc::new(move |state| {
+        let effects: Vec<(u32, Vec<(StatusEffect, u32)>)> = (0..MOBS)
+            .map(|index| {
+                let mob = state.get_mob(FIRST_MOB_ID + index).unwrap();
+                let active = [StatusEffect::Stun, StatusEffect::Root, StatusEffect::Silence]
+                    .into_iter()
+                    .filter_map(|effect| mob.status_effects.get(effect).map(|active| (effect, active.source_id)))
+                    .collect();
+                (index, active)
+            })
+            .collect();
+        report.send(effects).unwrap();
+    }))));
+    let effects = reported.recv_timeout(Duration::from_secs(5)).expect("map loop did not answer");
+    assert_eq!(effects.len(), MOBS as usize);
+    for (index, active) in effects {
+        assert_eq!(
+            active,
+            vec![(StatusEffect::Stun, index * 2), (StatusEffect::Root, index * 2 + 1)],
+            "mob {index}"
+        );
+    }
 }
