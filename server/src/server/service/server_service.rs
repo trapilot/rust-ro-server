@@ -12,7 +12,7 @@ use models::enums::{EnumWithMaskValueU8, EnumWithNumberValue};
 use models::status::{Status, StatusSnapshot};
 use models::status_bonus::BonusExpiry;
 use movement::position::Position;
-use packets::packets::{Packet, PacketZcMsgStateChangeNoTimer};
+use packets::packets::{Packet, PacketZcDispel, PacketZcMsgStateChangeNoTimer};
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use tokio::runtime::Runtime;
 
@@ -385,8 +385,26 @@ impl ServerService {
             if locks & StatusLock::NoMove.as_flag() != 0 && character.is_moving() {
                 self.character_service.cancel_movement(character, tick);
             }
+            let is_casting = character.skill_in_use.as_ref().is_some_and(|skill| skill.used_at_tick.is_none());
+            if locks & StatusLock::NoSkill.as_flag() != 0 && is_casting {
+                self.interrupt_cast(character);
+            }
         }
         outcome
+    }
+
+    fn interrupt_cast(&self, character: &mut Character) {
+        character.clear_skill_in_use();
+        character.clear_pending_skill();
+        let mut packet_zc_dispel = PacketZcDispel::new(self.configuration_service.packetver());
+        packet_zc_dispel.set_aid(character.char_id);
+        packet_zc_dispel.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Area(AreaNotification::from_character(
+                character,
+                mem::take(packet_zc_dispel.raw_mut()),
+            )))
+            .unwrap_or_else(|_| error!("Failed to send notification packet_zc_dispel to client"));
     }
 
     fn apply_damage(&self, map_item_type: MapItemType, map_instance: &Arc<MapInstance>, damage: Damage) {
