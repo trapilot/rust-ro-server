@@ -5,7 +5,9 @@ use models::enums::status::StatusEffect;
 use models::enums::{EnumWithNumberValue, EnumWithStringValue};
 use models::status::StatusSnapshot;
 
-use crate::server::model::status_effect::{ActiveStatusEffects, InflictSource, StatusEffectApplication, StatusInflictRequest};
+use crate::server::model::status_effect::{
+    ActiveStatusEffects, DebuffStat, DebuffTarget, InflictSource, StatusEffectApplication, StatusInflictRequest,
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct InflictChanceInput {
@@ -179,8 +181,10 @@ fn item_chances(cfg: &StatusEffectJx1Config, bonuses: &[BonusType], pick: Effect
     if effects.contains(&StatusEffect::AllStatusEffect) {
         effects = configured_effects(cfg, |_| true).into_iter().map(|(effect, _)| effect).collect();
     }
+    // A debuff needs a target element or stat, which no item bonus carries.
     effects
         .into_iter()
+        .filter(|effect| !is_debuff(*effect))
         .map(|effect| (effect, effect_bonus_sum(bonuses, effect, pick)))
         .collect()
 }
@@ -242,18 +246,40 @@ pub fn when_hit_sources(cfg: &StatusEffectJx1Config, bonuses: &[BonusType], dama
         .collect()
 }
 
+fn is_debuff(effect: StatusEffect) -> bool {
+    matches!(effect, StatusEffect::ResistDown | StatusEffect::StatDown)
+}
+
+fn debuff_target(entry: &SkillStatusOnHit) -> Option<DebuffTarget> {
+    match entry.effect {
+        StatusEffect::ResistDown => Element::try_from_string(entry.element.as_deref()?).ok().map(DebuffTarget::Element),
+        StatusEffect::StatDown => DebuffStat::parse(entry.stat.as_deref()?).map(DebuffTarget::Stat),
+        _ => None,
+    }
+}
+
 pub fn skill_sources(_cfg: &StatusEffectJx1Config, entries: &[&SkillStatusOnHit], attacker_bonuses: &[BonusType]) -> Vec<InflictSource> {
     entries
         .iter()
-        .map(|entry| InflictSource {
-            effect: entry.effect,
-            rate: entry.rate,
-            duration: entry.duration,
-            magnitude: entry.magnitude,
-            magnitude2: entry.magnitude2,
-            guaranteed: entry.guaranteed,
-            rate_bonus_percent: effect_bonus_sum(attacker_bonuses, entry.effect, status_rate_bonus),
-            debuff_target: None,
+        .filter_map(|entry| {
+            let debuff_target = debuff_target(entry);
+            if is_debuff(entry.effect) && debuff_target.is_none() {
+                warn!(
+                    "Ignoring {:?} statusOnHit with element {:?} and stat {:?}",
+                    entry.effect, entry.element, entry.stat
+                );
+                return None;
+            }
+            Some(InflictSource {
+                effect: entry.effect,
+                rate: entry.rate,
+                duration: entry.duration,
+                magnitude: entry.magnitude,
+                magnitude2: entry.magnitude2,
+                guaranteed: entry.guaranteed,
+                rate_bonus_percent: effect_bonus_sum(attacker_bonuses, entry.effect, status_rate_bonus),
+                debuff_target,
+            })
         })
         .collect()
 }

@@ -289,8 +289,8 @@ pub enum StatusEffect {
     Slow,
     Root,
     Weaken,
-    StatDown,
     ResistDown,
+    StatDown,
     #[mask_all]
     AllStatusEffect,
 }

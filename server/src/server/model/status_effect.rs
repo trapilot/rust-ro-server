@@ -33,6 +33,19 @@ pub enum DebuffStat {
     Def,
 }
 
+impl DebuffStat {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "Speed" => Some(DebuffStat::Speed),
+            "Aspd" => Some(DebuffStat::Aspd),
+            "Hit" => Some(DebuffStat::Hit),
+            "Flee" => Some(DebuffStat::Flee),
+            "Def" => Some(DebuffStat::Def),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DebuffTarget {
     Element(Element),

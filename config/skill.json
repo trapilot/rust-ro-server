@@ -458,6 +458,9 @@
       "id": 5,
       "maxLevel": 10,
       "name": "SM_BASH",
+      "statusOnHit": [
+        {"effect": "StatDown", "stat": "Def", "rate": 15, "magnitude": 10}
+      ],
       "range": -1,
       "targetType": "Target",
       "type": "Offensive",
@@ -2326,6 +2329,9 @@
       "id": 14,
       "maxLevel": 10,
       "name": "MG_COLDBOLT",
+      "statusOnHit": [
+        {"effect": "ResistDown", "element": "Water", "rate": 20, "magnitude": 10, "magnitude2": 5}
+      ],
       "range": 9,
       "targetType": "Target",
       "type": "Offensive",
