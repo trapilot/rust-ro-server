@@ -52,15 +52,14 @@ fn state_change_packet(packetver: u32, unit_id: u32, (opt1, opt2): (i16, i16)) -
     packet.raw
 }
 
-/// `None` when the effect has no icon or has no time left.
-pub fn efst_on_packet(packetver: u32, unit_id: u32, effect: StatusEffect, expires_at: u128, val: [i32; 3], tick: u128) -> Option<Vec<u8>> {
-    let icon = efst_of(effect)?;
+/// `None` when there is no time left.
+pub fn efst_on_packet(packetver: u32, unit_id: u32, index: i16, expires_at: u128, val: [i32; 3], tick: u128) -> Option<Vec<u8>> {
     let remain_ms = u32::try_from(expires_at.saturating_sub(tick)).unwrap_or(u32::MAX);
     if remain_ms == 0 {
         return None;
     }
     let mut packet = PacketZcMsgStateChange::new(packetver);
-    packet.set_index(icon.value() as i16);
+    packet.set_index(index);
     packet.set_aid(unit_id);
     packet.set_state(true);
     packet.set_remain_ms(remain_ms);
@@ -101,11 +100,16 @@ pub fn status_change_packets(
         packets.push(state_change_packet(packetver, unit_id, opts));
     }
     match change {
-        StoreChange::Applied(effect) => packets.extend(
-            effects
-                .get(effect)
-                .and_then(|active| efst_on_packet(packetver, unit_id, effect, active.expires_at, efst_vals(active), tick)),
-        ),
+        StoreChange::Applied(effect) => packets.extend(efst_of(effect).zip(effects.get(effect)).and_then(|(icon, active)| {
+            efst_on_packet(
+                packetver,
+                unit_id,
+                icon.value() as i16,
+                active.expires_at,
+                efst_vals(active),
+                tick,
+            )
+        })),
         StoreChange::Removed(removed) => packets.extend(removed.iter().filter_map(|effect| efst_off_packet(packetver, unit_id, *effect))),
     }
     packets
@@ -123,6 +127,15 @@ pub fn efst_of(effect: StatusEffect) -> Option<ClientEffectIcon> {
 
 pub fn efst_vals(active: &ActiveStatusEffect) -> [i32; 3] {
     [active.magnitude, active.magnitude2, 0]
+}
+
+/// `(index, expires_at, val)` of each effect with a client icon.
+pub fn active_efsts(effects: &ActiveStatusEffects) -> Vec<(i16, u128, [i32; 3])> {
+    effects
+        .active()
+        .iter()
+        .filter_map(|active| Some((efst_of(active.effect)?.value() as i16, active.expires_at, efst_vals(active))))
+        .collect()
 }
 
 fn offset_cell(from: (u16, u16), offset: (i32, i32), x_size: u16, y_size: u16) -> Option<(u16, u16)> {
