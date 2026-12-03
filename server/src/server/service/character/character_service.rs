@@ -1276,7 +1276,7 @@ impl CharacterService {
 
     /// Mobs and dropped items are only read from `view`: the loop may publish a
     /// newer one, without them, while this runs.
-    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, view: &MapInstanceView) {
+    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, view: &MapInstanceView, _tick: u128) {
         let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
         for (_, item) in view.map_items().iter() {
             if let Some(position) = Self::position_in_view(server_state, character, view, item) {

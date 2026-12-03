@@ -1441,7 +1441,7 @@ mod tests {
         // When
         context
             .character_service
-            .load_units_in_fov(&server_state, &mut character, map_instance.view().as_ref());
+            .load_units_in_fov(&server_state, &mut character, map_instance.view().as_ref(), 0);
         // Then
         let mut seen: Vec<u32> = character.map_view.iter().map(|item| item.id()).collect();
         seen.sort_unstable();
@@ -1481,7 +1481,7 @@ mod tests {
         // When
         context
             .character_service
-            .load_units_in_fov(&server_state, &mut character, map_instance.view().as_ref());
+            .load_units_in_fov(&server_state, &mut character, map_instance.view().as_ref(), 0);
         // Then
         assert!(character.map_view.is_empty());
         let packetver = GlobalConfigService::instance().packetver();

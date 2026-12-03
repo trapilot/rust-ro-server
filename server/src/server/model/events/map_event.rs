@@ -15,6 +15,7 @@ pub enum MapEvent {
     MobDamage(Damage),
     MobApplyStatusEffect(MobApplyStatusEffect),
     MobInflictStatus(StatusInflictRequest),
+    MobKnockback(MobKnockback),
     MobDeathClientNotification(MobLocation),
     MobDropItems(MobDropItems),
     MobAttackCharacter(MobAttackCharacter),
@@ -48,6 +49,14 @@ impl PartialEq for MapInspection {
 pub struct MobApplyStatusEffect {
     pub mob_id: u32,
     pub application: StatusEffectApplication,
+}
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub struct MobKnockback {
+    pub mob_id: u32,
+    pub attacker_id: u32,
+    pub dir: (i8, i8),
+    pub cells: u8,
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]

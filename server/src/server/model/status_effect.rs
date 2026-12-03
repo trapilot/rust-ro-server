@@ -215,9 +215,14 @@ impl ActiveStatusEffects {
         due
     }
 
-    pub fn clear_all(&mut self) {
+    pub fn clear_all(&mut self) -> Vec<StatusEffect> {
         self.active.clear();
         self.immune_until.clear();
+        vec![]
+    }
+
+    pub fn active(&self) -> &[ActiveStatusEffect] {
+        &self.active
     }
 
     pub fn is_active(&self, effect: StatusEffect) -> bool {

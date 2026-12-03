@@ -539,6 +539,16 @@ impl ServerService {
         }));
     }
 
+    /// Call after the hit's damage and status roll are queued.
+    pub fn queue_mob_knockback(
+        &self,
+        _map_instance: &MapInstance,
+        _character: &Character,
+        _target: MapItemSnapshot,
+        _damage_to_target: i32,
+    ) {
+    }
+
     fn apply_damage(&self, map_item_type: MapItemType, map_instance: &Arc<MapInstance>, damage: Damage) {
         if matches!(map_item_type, MapItemType::Mob) {
             map_instance.add_to_next_tick(MapEvent::MobDamage(damage));

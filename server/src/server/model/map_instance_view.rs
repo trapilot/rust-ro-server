@@ -31,6 +31,10 @@ pub struct MobView {
     /// `movements.first()`, the position move packets are built with. `None`
     /// when the mob has no path, so it also answers `Mob::is_moving`.
     pub next_step: Option<Position>,
+    pub body_state: i16,
+    pub health_state: i16,
+    /// `(index, expires_at, val)` of each effect with a client icon.
+    pub efsts: Vec<(i16, u128, [i32; 3])>,
 }
 
 impl From<&Mob> for MobView {
@@ -44,6 +48,9 @@ impl From<&Mob> for MobView {
             status: mob.status.clone(),
             action: mob.action.clone(),
             next_step: mob.movements.first().map(|movement| *movement.position()),
+            body_state: 0,
+            health_state: 0,
+            efsts: vec![],
         }
     }
 }

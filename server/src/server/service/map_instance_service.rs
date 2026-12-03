@@ -14,7 +14,7 @@ use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
 use crate::server::model::action::Damage;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
 use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
-use crate::server::model::events::map_event::{CharacterDropItems, MapEvent, MobAttackCharacter, MobDropItems, MobLocation};
+use crate::server::model::events::map_event::{CharacterDropItems, MapEvent, MobAttackCharacter, MobDropItems, MobKnockback, MobLocation};
 use crate::server::model::map::Map;
 use crate::server::model::map_item::MapItemSnapshot;
 use crate::server::model::movement::{Movable, Movement};
@@ -381,6 +381,9 @@ impl MapInstanceService {
         }
         outcome
     }
+
+    /// Map instance loop thread only.
+    pub fn mob_knockback(&self, _map_instance_state: &mut MapInstanceState, _knockback: MobKnockback) {}
 
     /// Map instance loop thread only, before the effects expire.
     pub fn mobs_take_dot_ticks(&self, map_instance_state: &mut MapInstanceState, queue: &TasksQueue<MapEvent>, tick: u128) {

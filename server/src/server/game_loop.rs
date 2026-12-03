@@ -459,7 +459,7 @@ impl Server {
             if let Some(map_instance) = map_instance {
                 server_ref
                     .character_service()
-                    .load_units_in_fov(server_ref.state(), character, map_instance.view().as_ref());
+                    .load_units_in_fov(server_ref.state(), character, map_instance.view().as_ref(), tick);
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
             server_ref
