@@ -910,3 +910,32 @@ fn status_effect_source_invariant_attacker_never_touches_mob_store() {
             .is_active(StatusEffect::Stun)
     );
 }
+
+#[test]
+fn status_effect_source_invariant_mob_attack_queues_inflict_after_damage() {
+    let world = MobWorld::new(brute(Element::Earth), Some((51, 50)));
+    let level = mob_attack(&world, T).level;
+    let attack = mob_attack(&world, T + 60_000);
+    world.handle(MapEvent::MobAttackCharacter(attack), T + 60_000);
+
+    let batches: Vec<Vec<GameEvent>> = std::iter::from_fn(|| world.server_task_queue.pop())
+        .filter(|batch| !batch.is_empty())
+        .collect();
+    assert_eq!(batches.len(), 1, "{batches:?}");
+    match &batches[0][..] {
+        [GameEvent::CharacterDamage(hit), GameEvent::CharacterInflictStatus(inflict)] => {
+            assert_eq!(hit.element, Element::Earth);
+            assert_eq!(
+                *inflict,
+                StatusInflictRequest {
+                    target_id: CHAR_ID,
+                    attacker_id: MOB_ID,
+                    attacker_level: level,
+                    attack_element: Element::Earth,
+                    sources: vec![source(StatusEffect::Stun, 5.0)],
+                }
+            );
+        }
+        other => panic!("expected damage then inflict, got {other:?}"),
+    }
+}
