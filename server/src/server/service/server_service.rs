@@ -450,6 +450,15 @@ impl ServerService {
         }
     }
 
+    /// Game loop thread only, before the effects expire.
+    pub fn character_take_dot_ticks(&self, character: &mut Character, tick: u128) {
+        for (_, damage, _) in character.status_effects.due_dot_ticks(self.status_effect_config(), tick) {
+            if character.status.hp() == 0 || self.character_service.take_dot_damage(character, damage) {
+                break;
+            }
+        }
+    }
+
     /// Game loop thread only.
     pub fn character_take_hit(&self, server_state: &ServerState, character: &mut Character, damage: Damage, tick: u128) {
         // Death already cleared the effects, nothing more can happen to the corpse.

@@ -89,6 +89,7 @@ impl Server {
 
         let status_effect_config = &GlobalConfigService::instance().config().game.status_effect_jx1;
         for (_, character) in server_state_mut.characters_mut().iter_mut() {
+            server_ref.server_service.character_take_dot_ticks(character, tick);
             // Must precede this tick's events: an immunity earned now already rejects them.
             character.status_effects.expire(status_effect_config, tick);
             if character.loaded_from_client_side {
