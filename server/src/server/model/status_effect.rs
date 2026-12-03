@@ -5,7 +5,7 @@
 use configuration::configuration::StatusEffectJx1Config;
 use models::enums::element::Element;
 use models::enums::status::StatusEffect;
-use models::enums::{EnumWithMaskValueU8, WithMaskValueU8};
+use models::enums::{EnumWithMaskValueU8, EnumWithStringValue, WithMaskValueU8};
 
 #[derive(WithMaskValueU8, Debug, Copy, Clone, PartialEq, Eq)]
 pub enum StatusLock {
@@ -15,8 +15,17 @@ pub enum StatusLock {
     NoSkill,
 }
 
-pub fn locks_of(_effect: StatusEffect) -> u8 {
-    todo!("locks_of")
+pub fn locks_of(effect: StatusEffect) -> u8 {
+    let no_move = StatusLock::NoMove.as_flag();
+    let no_attack = StatusLock::NoAttack.as_flag();
+    let no_skill = StatusLock::NoSkill.as_flag();
+    match effect {
+        StatusEffect::Stun | StatusEffect::Freeze => no_move | no_attack | no_skill,
+        StatusEffect::Root => no_move,
+        StatusEffect::Silence => no_skill,
+        StatusEffect::Confuse => no_attack,
+        _ => 0,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,6 +63,47 @@ pub enum DispelKind {
     Debuff,
 }
 
+impl DispelKind {
+    fn covers(self, effect: StatusEffect) -> bool {
+        use StatusEffect::*;
+        match self {
+            DispelKind::Control => matches!(effect, Stun | Root | Silence | Confuse | Freeze),
+            DispelKind::Poison => matches!(effect, Poisoned | Burning),
+            DispelKind::Debuff => matches!(effect, Slow | Weaken),
+        }
+    }
+}
+
+impl ActiveStatusEffect {
+    fn take_strength_of(&mut self, application: StatusEffectApplication) {
+        self.magnitude = application.magnitude;
+        self.magnitude2 = application.magnitude2;
+        self.source_id = application.source_id;
+    }
+
+    fn refresh(&mut self, application: StatusEffectApplication, expires_at: u128) {
+        use StatusEffect::*;
+        match self.effect {
+            Stun | Freeze | Root | Silence | Confuse => {
+                self.expires_at = self.expires_at.max(expires_at);
+                return;
+            }
+            Slow | Weaken => {
+                if application.magnitude.unsigned_abs() >= self.magnitude.unsigned_abs() {
+                    self.take_strength_of(application);
+                }
+            }
+            Poisoned | Burning => {
+                if application.magnitude >= self.magnitude {
+                    self.take_strength_of(application);
+                }
+            }
+            _ => self.take_strength_of(application),
+        }
+        self.expires_at = expires_at;
+    }
+}
+
 /// Unsynchronised on purpose: only the loop thread owning the unit may touch
 /// it.
 #[derive(Debug, Clone, Default)]
@@ -63,47 +113,101 @@ pub struct ActiveStatusEffects {
 }
 
 impl ActiveStatusEffects {
-    pub fn apply(&mut self, _application: StatusEffectApplication, _cfg: &StatusEffectJx1Config, _tick: u128) -> ApplyOutcome {
-        todo!("ActiveStatusEffects::apply")
+    pub fn apply(&mut self, application: StatusEffectApplication, cfg: &StatusEffectJx1Config, tick: u128) -> ApplyOutcome {
+        if application.duration_ms == 0 {
+            return ApplyOutcome::RejectedZeroDuration;
+        }
+        let effect = application.effect;
+        if self.immune_until.iter().any(|(immune, until)| *immune == effect && tick < *until) {
+            return ApplyOutcome::RejectedImmune;
+        }
+        let expires_at = tick + application.duration_ms as u128;
+        if let Some(active) = self.active.iter_mut().find(|active| active.effect == effect) {
+            active.refresh(application, expires_at);
+            return ApplyOutcome::Refreshed;
+        }
+        let deals_damage_over_time = matches!(effect, StatusEffect::Poisoned | StatusEffect::Burning);
+        self.active.push(ActiveStatusEffect {
+            effect,
+            started_at: tick,
+            expires_at,
+            magnitude: application.magnitude,
+            magnitude2: application.magnitude2,
+            source_id: application.source_id,
+            next_tick_at: deals_damage_over_time.then(|| tick + cfg.dot_tick_ms as u128),
+        });
+        ApplyOutcome::Applied
     }
 
-    pub fn expire(&mut self, _cfg: &StatusEffectJx1Config, _tick: u128) -> Vec<StatusEffect> {
-        todo!("ActiveStatusEffects::expire")
+    /// Immunity runs from the expiry tick, however late this is called.
+    pub fn expire(&mut self, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<StatusEffect> {
+        let expired = self.remove_where(cfg, |active| tick >= active.expires_at, |active| active.expires_at);
+        self.immune_until.retain(|(_, until)| tick < *until);
+        expired
     }
 
-    pub fn remove_kind(&mut self, _kind: DispelKind, _cfg: &StatusEffectJx1Config, _tick: u128) -> Vec<StatusEffect> {
-        todo!("ActiveStatusEffects::remove_kind")
+    pub fn remove_kind(&mut self, kind: DispelKind, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<StatusEffect> {
+        self.remove_where(cfg, |active| kind.covers(active.effect), |_| tick)
     }
 
-    pub fn on_hit_by_element(&mut self, _element: Element, _cfg: &StatusEffectJx1Config, _tick: u128) -> Vec<StatusEffect> {
-        todo!("ActiveStatusEffects::on_hit_by_element")
+    pub fn on_hit_by_element(&mut self, element: Element, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<StatusEffect> {
+        let breaks = |active: &ActiveStatusEffect| {
+            cfg.entry(active.effect.as_str())
+                .and_then(|entry| entry.break_on_element.as_deref())
+                == Some(element.as_str())
+        };
+        self.remove_where(cfg, breaks, |_| tick)
+    }
+
+    fn remove_where(
+        &mut self,
+        cfg: &StatusEffectJx1Config,
+        should_remove: impl Fn(&ActiveStatusEffect) -> bool,
+        immunity_start: impl Fn(&ActiveStatusEffect) -> u128,
+    ) -> Vec<StatusEffect> {
+        let mut removed = vec![];
+        let immune_until = &mut self.immune_until;
+        self.active.retain(|active| {
+            if !should_remove(active) {
+                return true;
+            }
+            let immunity = cfg.entry(active.effect.as_str()).map_or(0, |entry| entry.immune);
+            if immunity > 0 {
+                immune_until.retain(|(effect, _)| *effect != active.effect);
+                immune_until.push((active.effect, immunity_start(active) + immunity as u128));
+            }
+            removed.push(active.effect);
+            false
+        });
+        removed
     }
 
     pub fn clear_all(&mut self) {
-        todo!("ActiveStatusEffects::clear_all")
+        self.active.clear();
+        self.immune_until.clear();
     }
 
-    pub fn is_active(&self, _effect: StatusEffect) -> bool {
-        todo!("ActiveStatusEffects::is_active")
+    pub fn is_active(&self, effect: StatusEffect) -> bool {
+        self.get(effect).is_some()
     }
 
-    pub fn get(&self, _effect: StatusEffect) -> Option<&ActiveStatusEffect> {
-        todo!("ActiveStatusEffects::get")
+    pub fn get(&self, effect: StatusEffect) -> Option<&ActiveStatusEffect> {
+        self.active.iter().find(|active| active.effect == effect)
     }
 
     pub fn locks(&self) -> u8 {
-        todo!("ActiveStatusEffects::locks")
+        self.active.iter().fold(0, |locks, active| locks | locks_of(active.effect))
     }
 
     pub fn can_move(&self) -> bool {
-        todo!("ActiveStatusEffects::can_move")
+        self.locks() & StatusLock::NoMove.as_flag() == 0
     }
 
     pub fn can_attack(&self) -> bool {
-        todo!("ActiveStatusEffects::can_attack")
+        self.locks() & StatusLock::NoAttack.as_flag() == 0
     }
 
     pub fn can_use_skill(&self) -> bool {
-        todo!("ActiveStatusEffects::can_use_skill")
+        self.locks() & StatusLock::NoSkill.as_flag() == 0
     }
 }
