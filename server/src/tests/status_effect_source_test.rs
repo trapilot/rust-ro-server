@@ -939,3 +939,17 @@ fn status_effect_source_invariant_mob_attack_queues_inflict_after_damage() {
         other => panic!("expected damage then inflict, got {other:?}"),
     }
 }
+
+#[test]
+fn status_effect_source_invariant_inflict_after_lethal_damage_ignored_mob() {
+    let inflict = || MapEvent::MobInflictStatus(on_mob(vec![certain(StatusEffect::Stun)]));
+    let world = MobWorld::sturdy(1000);
+    world.handle(inflict(), T);
+    assert!(world.is_affected(StatusEffect::Stun));
+
+    let world = MobWorld::sturdy(10);
+    world.hit(10, Element::Neutral);
+    world.handle(inflict(), T);
+    assert!(!world.mob(|mob| mob.is_present()));
+    assert!(!world.is_affected(StatusEffect::Stun));
+}
