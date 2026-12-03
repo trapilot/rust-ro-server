@@ -1,10 +1,13 @@
 // Nothing inflicts a status effect yet, so only tests call these.
 #![allow(dead_code)]
 
-use configuration::configuration::StatusEffectJx1Config;
+use configuration::configuration::{SkillStatusOnHit, StatusEffectJx1Config};
 use models::enums::EnumWithStringValue;
+use models::enums::bonus::BonusType;
 use models::enums::element::Element;
 use models::enums::status::StatusEffect;
+
+use crate::server::model::status_effect::{ActiveStatusEffects, InflictSource, StatusEffectApplication, StatusInflictRequest};
 
 #[derive(Debug, Clone, Copy)]
 pub struct InflictChanceInput {
@@ -98,4 +101,62 @@ pub fn effect_duration(
         duration *= cfg.boss_duration_factor;
     }
     (duration.round() as u32).max(entry.min).min(entry.max)
+}
+
+pub struct InflictTarget<'a> {
+    pub level: u32,
+    pub element: Element,
+    pub is_boss: bool,
+    pub bonuses: &'a [BonusType],
+}
+
+pub fn basic_attack_sources(
+    _cfg: &StatusEffectJx1Config,
+    _attack_element: Element,
+    _attacker_bonuses: &[BonusType],
+    _hit_damage: u32,
+) -> Vec<InflictSource> {
+    vec![]
+}
+
+pub fn skill_sources(_cfg: &StatusEffectJx1Config, _entries: &[&SkillStatusOnHit], _attacker_bonuses: &[BonusType]) -> Vec<InflictSource> {
+    vec![]
+}
+
+pub fn request_chance(
+    _cfg: &StatusEffectJx1Config,
+    _request: &StatusInflictRequest,
+    _source: &InflictSource,
+    _target: &InflictTarget,
+) -> f32 {
+    0.0
+}
+
+pub fn resolve_inflict(
+    _cfg: &StatusEffectJx1Config,
+    _request: &StatusInflictRequest,
+    _target: &InflictTarget,
+    _rng: &mut fastrand::Rng,
+) -> Vec<StatusEffectApplication> {
+    vec![]
+}
+
+pub fn slowed_walk_delay(speed: u16, _effects: &ActiveStatusEffects) -> u16 {
+    speed
+}
+
+pub fn slowed_aspd(aspd: f32, _effects: &ActiveStatusEffects) -> f32 {
+    aspd
+}
+
+pub fn slowed_delay_ms(ms: u32, _effects: &ActiveStatusEffects) -> u32 {
+    ms
+}
+
+pub fn weakened_damage(damage: u32, _effects: &ActiveStatusEffects) -> u32 {
+    damage
+}
+
+pub fn dot_damage_dealt(_cfg: &StatusEffectJx1Config, _effect: StatusEffect, _hp: u32, _damage: u32) -> u32 {
+    0
 }

@@ -403,6 +403,10 @@ impl ServerService {
         outcome
     }
 
+    pub fn character_snapshot(&self, character: &Character, tick: u128) -> StatusSnapshot {
+        self.get_status_snapshot(&character.status, tick)
+    }
+
     fn interrupt_cast(&self, character: &mut Character) {
         character.clear_skill_in_use();
         let mut packet_zc_dispel = PacketZcDispel::new(self.configuration_service.packetver());

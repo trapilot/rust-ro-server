@@ -37,6 +37,27 @@ pub struct StatusEffectApplication {
     pub source_id: u32,
 }
 
+/// What the attacker brings; the rest of the roll belongs to the target.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct InflictSource {
+    pub effect: StatusEffect,
+    pub rate: f32,
+    pub duration: Option<u32>,
+    pub magnitude: i32,
+    pub magnitude2: i32,
+    pub guaranteed: bool,
+    pub rate_bonus_percent: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatusInflictRequest {
+    pub target_id: u32,
+    pub attacker_id: u32,
+    pub attacker_level: u32,
+    pub attack_element: Element,
+    pub sources: Vec<InflictSource>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ActiveStatusEffect {
     pub effect: StatusEffect,
@@ -180,6 +201,10 @@ impl ActiveStatusEffects {
             false
         });
         removed
+    }
+
+    pub fn due_dot_ticks(&mut self, _cfg: &StatusEffectJx1Config, _tick: u128) -> Vec<(StatusEffect, u32, u32)> {
+        vec![]
     }
 
     pub fn clear_all(&mut self) {

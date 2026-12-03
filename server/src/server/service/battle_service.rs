@@ -406,6 +406,7 @@ impl BattleService {
                 damage: damage as u16 as u32,
                 attacked_at: tick + attack_motion as u128,
                 damage_motion: target_damage_motion,
+                element: Element::Neutral,
             })
         } else {
             // TODO handle heal if damage < 0

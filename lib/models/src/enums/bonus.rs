@@ -174,6 +174,9 @@ pub enum BonusType {
     SkillIdSuccessPercentage(u32, f32),
     AutospellSkillIdChancePercentage(u32, f32),
     DoubleCastSkillIdChancePercentage(u32, i8),
+    StatusRateBonusPercentage(StatusEffect, f32),
+    StatusDurationReductionPercentage(StatusEffect, f32),
+    ChanceToInflictStatusWhenHitPercentage(StatusEffect, f32),
 }
 
 impl Eq for BonusType {}
@@ -403,6 +406,9 @@ impl BonusType {
             BonusType::SkillIdSuccessPercentage(..) => 142usize,
             BonusType::AutospellSkillIdChancePercentage(..) => 143usize,
             BonusType::DoubleCastSkillIdChancePercentage(..) => 144usize,
+            BonusType::StatusRateBonusPercentage(..) => 145usize,
+            BonusType::StatusDurationReductionPercentage(..) => 146usize,
+            BonusType::ChanceToInflictStatusWhenHitPercentage(..) => 147usize,
         }
     }
 
@@ -562,6 +568,9 @@ impl BonusType {
             BonusType::SkillIdSuccessPercentage(skill_id, val) => (self.id() as i32, *skill_id as i32, (*val * 100.0) as i32),
             BonusType::AutospellSkillIdChancePercentage(skill_id, val) => (self.id() as i32, *skill_id as i32, (*val * 100.0) as i32),
             BonusType::DoubleCastSkillIdChancePercentage(skill_id, val) => (self.id() as i32, *skill_id as i32, *val as i32),
+            BonusType::StatusRateBonusPercentage(..) => (0, 0, 0),
+            BonusType::StatusDurationReductionPercentage(..) => (0, 0, 0),
+            BonusType::ChanceToInflictStatusWhenHitPercentage(..) => (0, 0, 0),
         }
     }
 

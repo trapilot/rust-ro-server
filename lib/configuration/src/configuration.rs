@@ -10,6 +10,7 @@ use models::enums::skill::{
     SkillCastTimeDelayType, SkillCopyType, SkillDamageFlags, SkillDamageType, SkillFlags, SkillState, SkillTargetType, SkillType,
     SkillUnitType,
 };
+use models::enums::status::StatusEffect;
 use models::enums::unit::UnitTargetType;
 use models::enums::weapon::{AmmoType, WeaponType};
 use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
@@ -119,6 +120,35 @@ impl StatusEffectJx1Config {
     pub fn entry(&self, name: &str) -> Option<&StatusEffectJx1Entry> {
         self.effects.get(name)
     }
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillStatusOnHit {
+    /// 0 for every level.
+    #[serde(default)]
+    pub level: u32,
+    #[serde(deserialize_with = "deserialize_status_effect")]
+    pub effect: StatusEffect,
+    #[serde(default)]
+    pub rate: f32,
+    #[serde(default)]
+    pub duration: Option<u32>,
+    #[serde(default)]
+    pub magnitude: i32,
+    #[serde(default)]
+    pub magnitude2: i32,
+    #[serde(default)]
+    pub guaranteed: bool,
+}
+
+/// `deserialize_string_enum` panics on an unknown name.
+fn deserialize_status_effect<'de, D>(deserializer: D) -> Result<StatusEffect, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let name: String = Deserialize::deserialize(deserializer)?;
+    StatusEffect::try_from_string(&name).map_err(serde::de::Error::custom)
 }
 
 #[derive(Deserialize, Default, Debug, SettersAll, Clone)]
@@ -531,6 +561,14 @@ pub struct SkillConfig {
     bonus_to_target_before_hit: Vec<BonusPerLevel>,
     #[serde(rename = "effectClientIcon", deserialize_with = "deserialize_optional_string_enum", default)]
     effect_client_icon: Option<ClientEffectIcon>,
+    #[serde(rename = "statusOnHit", default)]
+    pub status_on_hit: Vec<SkillStatusOnHit>,
+}
+
+impl SkillConfig {
+    pub fn status_on_hit_for_level(&self, _level: u32) -> Vec<&SkillStatusOnHit> {
+        vec![]
+    }
 }
 
 #[derive(Deserialize, Debug, Clone, GettersAll)]
@@ -1144,7 +1182,9 @@ impl Config {
 mod tests {
     use std::fs;
 
-    use crate::configuration::{Config, SkillsConfig};
+    use models::enums::status::StatusEffect;
+
+    use crate::configuration::{Config, SkillConfig, SkillStatusOnHit, SkillsConfig};
 
     #[test]
     fn test_status_effect_jx1_config_loads() {
@@ -1209,5 +1249,67 @@ mod tests {
                 assert!(!skill.bonus_to_target.is_empty());
             }
         }
+    }
+
+    #[test]
+    fn test_status_effect_skill_status_on_hit_loads() {
+        let skills = Config::load_skills_config("../..").unwrap();
+        let skill = |name: &str| skills.values().find(|skill| skill.name == name).unwrap();
+        let on_hit = |level, effect, rate, magnitude| SkillStatusOnHit {
+            level,
+            effect,
+            rate,
+            duration: None,
+            magnitude,
+            magnitude2: 0,
+            guaranteed: false,
+        };
+        let frost_diver = skill("MG_FROSTDIVER");
+        assert_eq!(frost_diver.status_on_hit.len(), 10);
+        assert_eq!(
+            frost_diver.status_on_hit_for_level(3),
+            vec![&on_hit(3, StatusEffect::Freeze, 44.0, 0)]
+        );
+        let envenom = skill("TF_POISON");
+        assert_eq!(
+            envenom.status_on_hit_for_level(10),
+            vec![&on_hit(10, StatusEffect::Poisoned, 50.0, 50)]
+        );
+        for level in 1..=10 {
+            let rate = |base, step| (base + step * level) as f32;
+            assert_eq!(frost_diver.status_on_hit_for_level(level)[0].rate, rate(35, 3));
+            assert_eq!(envenom.status_on_hit_for_level(level)[0].rate, rate(10, 4));
+            assert_eq!(envenom.status_on_hit_for_level(level)[0].magnitude, 5 * level as i32);
+        }
+        assert!(skill("SM_BASH").status_on_hit_for_level(1).is_empty());
+
+        let json = r#"{"id": 1, "name": "X", "description": "x", "maxLevel": 2, "statusOnHit": [
+            {"effect": "Stun"},
+            {"level": 2, "effect": "Slow", "rate": 14.5, "duration": 6000, "magnitude": -5, "magnitude2": -7, "guaranteed": true}
+        ]}"#;
+        let custom: SkillConfig = serde_json::from_str(json).unwrap();
+        let every_level = on_hit(0, StatusEffect::Stun, 0.0, 0);
+        let second = SkillStatusOnHit {
+            level: 2,
+            effect: StatusEffect::Slow,
+            rate: 14.5,
+            duration: Some(6000),
+            magnitude: -5,
+            magnitude2: -7,
+            guaranteed: true,
+        };
+        assert_eq!(custom.status_on_hit_for_level(1), vec![&every_level]);
+        assert_eq!(custom.status_on_hit_for_level(2), vec![&every_level, &second]);
+    }
+
+    #[test]
+    fn test_status_effect_skill_unknown_effect_is_err() {
+        let root = "../../target/status_on_hit_unknown";
+        fs::create_dir_all(format!("{root}/config")).unwrap();
+        let json = r#"{"skills": [{"id": 1, "name": "X", "description": "x", "maxLevel": 1,
+            "statusOnHit": [{"effect": "Banana"}]}]}"#;
+        fs::write(format!("{root}/config/skill.json"), json).unwrap();
+        let error = Config::load_skills_config(root).unwrap_err();
+        assert!(error.contains("Banana"), "{error}");
     }
 }

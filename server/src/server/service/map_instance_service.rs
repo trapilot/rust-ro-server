@@ -198,6 +198,7 @@ impl MapInstanceService {
                 damage: attack.damage,
                 attacked_at: tick + damage_delay,
                 damage_motion: PLAYER_DAMAGE_MOTION,
+                element: models::enums::element::Element::Neutral,
             }),
             delayed_tick(damage_delay, GAME_TICK_RATE),
         );
@@ -366,6 +367,17 @@ impl MapInstanceService {
             }
         }
         outcome
+    }
+
+    pub fn mob_take_dot_damage(
+        &self,
+        _map_instance_state: &mut MapInstanceState,
+        _mob_id: u32,
+        _damage: u32,
+        _source_id: u32,
+        _map_instance_tasks_queue: Arc<TasksQueue<MapEvent>>,
+        _tick: u128,
+    ) {
     }
 
     pub fn mobs_expire_status_effects(&self, map_instance_state: &mut MapInstanceState, tick: u128) {

@@ -25,6 +25,8 @@ pub struct MapInstanceState {
 
     #[set]
     mob_movement_paused: bool,
+    /// Map instance loop thread only.
+    pub status_rng: fastrand::Rng,
 }
 
 pub struct MobSpawnTrack {
@@ -71,6 +73,7 @@ impl MapInstanceState {
             mob_spawns_tracks,
             characters: Vec::new(),
             mob_movement_paused: false,
+            status_rng: fastrand::Rng::new(),
         }
     }
 

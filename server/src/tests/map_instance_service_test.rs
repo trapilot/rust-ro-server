@@ -54,6 +54,7 @@ mod tests {
     use std::mem;
     use std::sync::Arc;
 
+    use models::enums::element::Element;
     use models::item::DroppedItem;
     use movement::position::Position;
     use packets::packets::PacketZcItemDisappear;
@@ -230,6 +231,7 @@ mod tests {
                 damage: 10,
                 attacked_at: get_tick(),
                 damage_motion: 480,
+                element: Element::Neutral,
             },
             map_instance_tasks_queue,
             get_tick(),
@@ -258,6 +260,7 @@ mod tests {
                 damage: max_hp + 10,
                 attacked_at: get_tick(),
                 damage_motion: 480,
+                element: Element::Neutral,
             },
             map_instance_tasks_queue,
             get_tick(),
@@ -288,6 +291,7 @@ mod tests {
                 damage: max_hp + 10,
                 attacked_at: get_tick() + 10,
                 damage_motion: 480,
+                element: Element::Neutral,
             },
             map_instance_tasks_queue.clone(),
             get_tick(),

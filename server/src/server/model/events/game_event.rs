@@ -12,7 +12,7 @@ use crate::server::model::action::Damage;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::movement::Movement;
-use crate::server::model::status_effect::StatusEffectApplication;
+use crate::server::model::status_effect::{StatusEffectApplication, StatusInflictRequest};
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum GameEvent {
@@ -38,6 +38,7 @@ pub enum GameEvent {
     CharacterUseSkill(CharacterUseSkill),
     CharacterDamage(Damage),
     CharacterApplyStatusEffect(CharacterApplyStatusEffect),
+    CharacterInflictStatus(StatusInflictRequest),
     CharacterUpdateClientSideStats(u32),
     CharacterChangeLevel(CharacterChangeLevel),
     CharacterChangeJobLevel(CharacterChangeJobLevel),

@@ -301,6 +301,10 @@ impl CharacterService {
         died
     }
 
+    pub fn take_dot_damage(&self, _character: &mut Character, _damage: u32) -> bool {
+        false
+    }
+
     pub fn sit(&self, character: &mut Character) {
         if !character.transition_to_sitting() {
             return;

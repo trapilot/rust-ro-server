@@ -24,6 +24,8 @@ pub struct ServerState {
     characters: HashMap<u32, Character, NoopHasherU32>,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
                                                    * meanwhile. */
+    /// Game loop thread only.
+    pub status_rng: fastrand::Rng,
 }
 
 unsafe impl Sync for ServerState {}
@@ -38,6 +40,7 @@ impl ServerState {
             sessions: Arc::new(RwLock::new(HashMap::<u32, Arc<Session>>::new())),
             characters: Default::default(),
             locked_map_item: Default::default(),
+            status_rng: fastrand::Rng::new(),
         }
     }
 

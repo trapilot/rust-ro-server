@@ -275,6 +275,8 @@ impl MobService {
             attack_motion: mob.atk_motion,
             mob_x: mob.x,
             mob_y: mob.y,
+            element: models::enums::element::Element::Neutral,
+            level: 0,
         }))
     }
 

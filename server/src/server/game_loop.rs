@@ -357,6 +357,7 @@ impl Server {
                                 .character_apply_status_effect(server_ref.state(), character, event.application, tick);
                         }
                     }
+                    GameEvent::CharacterInflictStatus(_) => {}
                     GameEvent::CharacterDamage(damage) => {
                         if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
                             if character.is_moving() {
