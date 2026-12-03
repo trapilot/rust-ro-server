@@ -16,6 +16,7 @@ use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
+use crate::server::model::status_effect::ActiveStatusEffects;
 use crate::server::script::ScriptGlobalVariableStore;
 
 pub struct CharacterTiming {
@@ -139,6 +140,7 @@ pub struct Character {
     pub sex: u8,
     pub timing: CharacterTiming,
     pub action: CharacterAction,
+    pub status_effects: ActiveStatusEffects,
 }
 
 type InventoryIter<'a> = Box<dyn Iterator<Item = (usize, &'a InventoryItemModel)> + 'a>;
@@ -195,6 +197,7 @@ impl Character {
             sex,
             timing: CharacterTiming::new(),
             action: CharacterAction::Idle,
+            status_effects: Default::default(),
         }
     }
 

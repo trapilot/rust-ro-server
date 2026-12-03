@@ -294,7 +294,11 @@ impl CharacterService {
             )))
             .unwrap_or_else(|_| error!("Failed to send notification packet_status_change(damage) to client"));
 
-        new_hp == 0
+        let died = new_hp == 0;
+        if died {
+            character.status_effects.clear_all();
+        }
+        died
     }
 
     pub fn sit(&self, character: &mut Character) {

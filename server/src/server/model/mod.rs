@@ -14,6 +14,7 @@ pub mod response;
 pub mod script;
 pub mod session;
 pub mod status;
+pub mod status_effect;
 pub mod tasks_queue;
 pub mod warp;
 

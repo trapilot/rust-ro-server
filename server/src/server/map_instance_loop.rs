@@ -32,7 +32,7 @@ impl MapInstanceLoop {
                     }
                     let tick = get_tick();
                     let now = Instant::now();
-                    map_instance_service.mobs_movement(map_instance.state_mut().as_mut(), tick);
+                    Self::mobs_iteration(&map_instance, &map_instance_service, tick);
                     if !map_instance.state().mob_movement_paused()
                         && last_mobs_action.elapsed().as_millis()
                             >= (GlobalConfigService::instance().config().game.mob_action_refresh_frequency * 1000.0) as u128
@@ -81,8 +81,24 @@ impl MapInstanceLoop {
             .unwrap();
     }
 
+    pub(crate) fn mobs_iteration(map_instance: &MapInstance, map_instance_service: &MapInstanceService, tick: u128) {
+        let mut map_instance_state = map_instance.state_mut();
+        // Must precede this iteration's events: an immunity earned now already rejects
+        // them.
+        map_instance_service.mobs_expire_status_effects(map_instance_state.as_mut(), tick);
+        map_instance_service.mobs_movement(map_instance_state.as_mut(), tick);
+    }
+
     pub(crate) fn handle_event(map_instance: &MapInstance, map_instance_service: &MapInstanceService, event: MapEvent, tick: u128) {
         match event {
+            #[cfg(test)]
+            MapEvent::Inspect(inspection) => (inspection.0)(map_instance.state().as_ref()),
+            MapEvent::MobApplyStatusEffect(event) => {
+                let mut map_instance_state = map_instance.state_mut();
+                if let Some(mob) = map_instance_state.mobs_mut().get_mut(&event.mob_id).filter(|mob| mob.is_present()) {
+                    map_instance_service.mob_apply_status_effect(mob, event.application, tick);
+                }
+            }
             MapEvent::UpdateMobsFov(characters) => {
                 let map_instance_state = map_instance.state_mut().as_mut();
                 map_instance_service.update_mobs_fov(map_instance_state, characters);

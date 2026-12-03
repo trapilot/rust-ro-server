@@ -1,9 +1,9 @@
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
-use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::vanish::VanishType;
+use models::enums::{EnumWithMaskValueU8, EnumWithNumberValue};
 use models::item::DroppedItem;
 use movement::position::Position;
 use packets::packets::{Packet, PacketZcItemDisappear, PacketZcItemFallEntry, PacketZcNotifyMove, PacketZcNotifyVanish};
@@ -18,11 +18,12 @@ use crate::server::model::map::Map;
 use crate::server::model::map_item::MapItemSnapshot;
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::status::StatusFromDb;
+use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication, StatusLock, locks_of};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::mob_service::{MobAIAction, MobService};
 use crate::server::state::map_instance::MapInstanceState;
-use crate::server::state::mob::{Mob, MobMovement};
+use crate::server::state::mob::{Mob, MobAction, MobMovement};
 use crate::util::packet::{NotifyAct, build_notify_act};
 use crate::util::tick::{delayed_tick, get_tick, get_tick_client};
 
@@ -315,7 +316,7 @@ impl MapInstanceService {
             mob.update_flinch(tick);
 
             // Skip movement if not moving
-            if !mob.is_moving() {
+            if !mob.is_moving() || !mob.status_effects.can_move() {
                 continue;
             }
 
@@ -346,6 +347,31 @@ impl MapInstanceService {
                     }
                 }
             }
+        }
+    }
+
+    pub fn mob_apply_status_effect(&self, mob: &mut Mob, application: StatusEffectApplication, tick: u128) -> ApplyOutcome {
+        let outcome = mob
+            .status_effects
+            .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick);
+        if matches!(outcome, ApplyOutcome::Applied | ApplyOutcome::Refreshed) {
+            let locks = locks_of(application.effect);
+            if locks & StatusLock::NoMove.as_flag() != 0 {
+                mob.clear_movement();
+                mob.update_movement_complete();
+            }
+            // target_id survives, so the mob resumes on its target once free.
+            if locks & StatusLock::NoAttack.as_flag() != 0 && (mob.is_attacking() || mob.is_chasing()) {
+                mob.action = MobAction::Idle;
+            }
+        }
+        outcome
+    }
+
+    pub fn mobs_expire_status_effects(&self, map_instance_state: &mut MapInstanceState, tick: u128) {
+        let status_effect_config = &self.configuration_service.config().game.status_effect_jx1;
+        for mob in map_instance_state.mobs_mut().values_mut() {
+            mob.status_effects.expire(status_effect_config, tick);
         }
     }
 

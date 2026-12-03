@@ -71,10 +71,54 @@ pub struct GameConfig {
     pub status_point_raising_cost: Vec<StatusPointRaisingCost>,
     #[serde(skip)]
     pub exp_requirements: ExpRequirement,
+    #[serde(skip)]
+    pub status_effect_jx1: StatusEffectJx1Config,
 }
 
 fn default_max_character_slots() -> u8 {
     20
+}
+
+#[derive(Deserialize, Default, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusEffectJx1Config {
+    pub p_max: f32,
+    pub p_guaranteed: f32,
+    pub level_factor_per_level: f32,
+    pub level_factor_min: f32,
+    pub level_factor_max: f32,
+    pub element_counter_bonus: f32,
+    pub element_countered_malus: f32,
+    pub pvp_duration_factor: f32,
+    pub boss_duration_factor: f32,
+    pub dot_tick_ms: u32,
+    pub dot_on_hit_damage_percent: f32,
+    pub debuff_stack_cap_percent: f32,
+    pub effects: HashMap<String, StatusEffectJx1Entry>,
+}
+
+#[derive(Deserialize, Default, Debug, Clone)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StatusEffectJx1Entry {
+    pub element: Option<String>,
+    pub rate: f32,
+    pub duration: u32,
+    pub min: u32,
+    pub max: u32,
+    pub immune: u32,
+    pub boss_immune: bool,
+    pub speed_percent: Option<i32>,
+    pub aspd_percent: Option<i32>,
+    pub break_on_element: Option<String>,
+    pub can_kill: bool,
+    pub damage_percent: Option<i32>,
+    pub max_cells: Option<u8>,
+}
+
+impl StatusEffectJx1Config {
+    pub fn entry(&self, name: &str) -> Option<&StatusEffectJx1Entry> {
+        self.effects.get(name)
+    }
 }
 
 #[derive(Deserialize, Default, Debug, SettersAll, Clone)]
@@ -818,6 +862,7 @@ impl Config {
         Self::set_config_status_point_raising_cost(&mut config, file_path).unwrap();
         let file_path = "./config/exp.json";
         Self::set_exp_requirements(&mut config, file_path).unwrap();
+        config.game.status_effect_jx1 = Self::load_status_effect_jx1_config("./config/status_effect_jx1.json")?;
 
         Ok(config)
     }
@@ -859,6 +904,19 @@ impl Config {
         }
         config.game.exp_requirements = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
         Ok(())
+    }
+
+    pub fn load_status_effect_jx1_config(file_path: &str) -> Result<StatusEffectJx1Config, String> {
+        let path = Path::new(file_path);
+        if !path.exists() {
+            return Err(format!(
+                "{} file does not exists at {}",
+                file_path,
+                env::current_dir().unwrap().join(path).display()
+            ));
+        }
+        let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
+        serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))
     }
 
     pub fn load_jobs_config(root: &str) -> Result<Vec<JobConfig>, String> {
@@ -1086,7 +1144,54 @@ impl Config {
 mod tests {
     use std::fs;
 
-    use crate::configuration::SkillsConfig;
+    use crate::configuration::{Config, SkillsConfig};
+
+    #[test]
+    fn test_status_effect_jx1_config_loads() {
+        let config = Config::load_status_effect_jx1_config("../../config/status_effect_jx1.json").unwrap();
+        let mut names: Vec<&str> = config.effects.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            [
+                "Burning",
+                "Confuse",
+                "Freeze",
+                "Knockback",
+                "Poisoned",
+                "ResistDown",
+                "Root",
+                "Silence",
+                "Slow",
+                "StatDown",
+                "Stun",
+                "Weaken"
+            ]
+        );
+        assert_eq!(config.entry("Freeze").unwrap().break_on_element.as_deref(), Some("Fire"));
+        assert_eq!(config.entry("Knockback").unwrap().max_cells, Some(5));
+        assert!(config.entry("Poisoned").unwrap().can_kill);
+        assert_eq!(config.entry("Slow").unwrap().speed_percent, Some(-30));
+        assert!(config.entry("Curse").is_none());
+        assert_eq!(config.dot_tick_ms, 1000);
+        assert_eq!((config.p_max, config.p_guaranteed), (75.0, 100.0));
+    }
+
+    #[test]
+    fn test_status_effect_jx1_config_missing_file_is_err() {
+        let path = "../../config/no_such_status_effect.json";
+        let error = Config::load_status_effect_jx1_config(path).unwrap_err();
+        assert!(error.contains(path), "{error}");
+    }
+
+    #[test]
+    fn test_status_effect_jx1_config_invalid_json_is_err() {
+        fs::create_dir_all("../../target").unwrap();
+        let path = "../../target/status_effect_jx1_invalid.json";
+        fs::write(path, "{ \"pMax\": ").unwrap();
+        let error = Config::load_status_effect_jx1_config(path).unwrap_err();
+        assert!(error.contains(path), "{error}");
+    }
 
     #[test]
     fn test_deserialize_skill_config() {

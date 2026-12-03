@@ -87,12 +87,13 @@ impl Server {
     pub(crate) fn game_loop_iteration(server_ref: &Server, tick: u128) {
         let mut server_state_mut = server_ref.state_mut();
 
-        for (_, character) in server_state_mut
-            .characters_mut()
-            .iter_mut()
-            .filter(|(_, character)| character.loaded_from_client_side)
-        {
-            server_ref.server_service.character_remove_expired_bonuses(character, tick);
+        let status_effect_config = &GlobalConfigService::instance().config().game.status_effect_jx1;
+        for (_, character) in server_state_mut.characters_mut().iter_mut() {
+            // Must precede this tick's events: an immunity earned now already rejects them.
+            character.status_effects.expire(status_effect_config, tick);
+            if character.loaded_from_client_side {
+                server_ref.server_service.character_remove_expired_bonuses(character, tick);
+            }
         }
         if let Some(tasks) = server_ref.pop_task() {
             for task in tasks {
@@ -122,6 +123,7 @@ impl Server {
                                 )
                             });
                         let character = server_state_mut.characters_mut().get_mut(&event.char_id).unwrap();
+                        character.status_effects.clear_all();
                         server_ref
                             .character_service()
                             .change_map(map_instance.key(), event.new_position.unwrap(), character);
@@ -194,7 +196,7 @@ impl Server {
                     }
                     GameEvent::CharacterAttack(character_attack) => {
                         let character = server_state_mut.characters_mut().get_mut(&character_attack.char_id).unwrap();
-                        if !character.is_attacking() {
+                        if !character.is_attacking() && character.status_effects.can_attack() {
                             // last_attack_tick = 0 allows first attack to happen immediately
                             // canmove_tick is set in basic_attack() when attack animation starts
                             character.set_attack(character_attack.target_id, character_attack.repeat, 0);
@@ -348,6 +350,13 @@ impl Server {
                             .server_service
                             .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
                     }
+                    GameEvent::CharacterApplyStatusEffect(event) => {
+                        if let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) {
+                            server_ref
+                                .server_service
+                                .character_apply_status_effect(server_ref.state(), character, event.application, tick);
+                        }
+                    }
                     GameEvent::CharacterDamage(damage) => {
                         if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
                             if character.is_moving() {
@@ -490,6 +499,9 @@ impl Server {
                     let Some(character) = server_state_mut.characters_mut().get_mut(&character_movement.char_id) else {
                         continue;
                     };
+                    if !character.status_effects.can_move() {
+                        continue;
+                    }
                     if character_movement.cancel_attack {
                         character.clear_attack();
                         character.clear_pending_skill();
@@ -582,7 +594,7 @@ impl Server {
         for (_, character) in server_state_mut
             .characters_mut()
             .iter_mut()
-            .filter(|(_, character)| character.is_moving())
+            .filter(|(_, character)| character.is_moving() && character.status_effects.can_move())
         {
             let status_snapshot = server_ref.server_service.get_status_snapshot(&character.status, tick);
             let speed = status_snapshot.speed();

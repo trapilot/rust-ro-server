@@ -5,14 +5,14 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::SyncSender;
 
-use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::skill::SkillType;
 use models::enums::skill_enums::SkillEnum;
+use models::enums::{EnumWithMaskValueU8, EnumWithNumberValue};
 use models::status::{Status, StatusSnapshot};
 use models::status_bonus::BonusExpiry;
 use movement::position::Position;
-use packets::packets::{Packet, PacketZcMsgStateChangeNoTimer};
+use packets::packets::{Packet, PacketZcDispel, PacketZcMsgStateChangeNoTimer};
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use tokio::runtime::Runtime;
 
@@ -31,6 +31,7 @@ use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{CHARACTER_MAX_MAP_ITEM_ID, MAP_INSTANCE_MAX_MAP_ITEM_ID, MapItemSnapshot, MapItemType, MapItems};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{manhattan_distance, path_search_client_side_algorithm};
+use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication, StatusLock, locks_of};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::skill::ScriptSkillService;
 use crate::server::service::battle_service::BattleService;
@@ -248,6 +249,10 @@ impl ServerService {
         if !character.is_attacking() {
             return;
         }
+        if !character.status_effects.can_attack() {
+            character.clear_attack();
+            return;
+        }
 
         let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) else {
             character.clear_attack();
@@ -368,6 +373,49 @@ impl ServerService {
         }
     }
 
+    /// Game loop thread only.
+    pub fn character_apply_status_effect(
+        &self,
+        _server_state: &ServerState,
+        character: &mut Character,
+        application: StatusEffectApplication,
+        tick: u128,
+    ) -> ApplyOutcome {
+        let outcome = character
+            .status_effects
+            .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick);
+        if matches!(outcome, ApplyOutcome::Applied | ApplyOutcome::Refreshed) {
+            let locks = locks_of(application.effect);
+            if locks & StatusLock::NoMove.as_flag() != 0 && character.is_moving() {
+                self.character_service.cancel_movement(character, tick);
+                character.update_movement_complete();
+            }
+            if locks & StatusLock::NoAttack.as_flag() != 0 {
+                character.clear_attack();
+            }
+            if locks & StatusLock::NoSkill.as_flag() != 0 {
+                if character.skill_in_use.as_ref().is_some_and(|skill| skill.used_at_tick.is_none()) {
+                    self.interrupt_cast(character);
+                }
+                character.clear_pending_skill();
+            }
+        }
+        outcome
+    }
+
+    fn interrupt_cast(&self, character: &mut Character) {
+        character.clear_skill_in_use();
+        let mut packet_zc_dispel = PacketZcDispel::new(self.configuration_service.packetver());
+        packet_zc_dispel.set_aid(character.char_id);
+        packet_zc_dispel.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Area(AreaNotification::from_character(
+                character,
+                mem::take(packet_zc_dispel.raw_mut()),
+            )))
+            .unwrap_or_else(|_| error!("Failed to send notification packet_zc_dispel to client"));
+    }
+
     fn apply_damage(&self, map_item_type: MapItemType, map_instance: &Arc<MapInstance>, damage: Damage) {
         if matches!(map_item_type, MapItemType::Mob) {
             map_instance.add_to_next_tick(MapEvent::MobDamage(damage));
@@ -385,7 +433,7 @@ impl ServerService {
         character_use_skill: CharacterUseSkill,
         tick: u128,
     ) {
-        if character.is_using_skill() {
+        if character.is_using_skill() || !character.status_effects.can_use_skill() {
             return;
         }
         let target = Self::get_target(server_state, character, Some(character_use_skill.target_id));
@@ -468,6 +516,10 @@ impl ServerService {
 
     pub fn character_pending_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character) {
         if !character.has_pending_skill() {
+            return;
+        }
+        if !character.status_effects.can_use_skill() {
+            character.clear_pending_skill();
             return;
         }
         let pending = *character.pending_skill();
