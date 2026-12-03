@@ -58,14 +58,14 @@ mod tests {
             let mut pk_mode = PacketCzJxPkMode::new(packetver);
             pk_mode.set_on(1);
             pk_mode.fill_raw();
-            assert_eq!(pk_mode.raw, vec![0x00, 0x7a, 1]);
+            assert_eq!(pk_mode.raw, vec![0x00, 0x7A, 1]);
             let parsed = parse(&pk_mode.raw, packetver);
             assert_eq!(parsed.as_any().downcast_ref::<PacketCzJxPkMode>().unwrap().on, 1);
 
             let mut mount = PacketCzJxMount::new(packetver);
             mount.set_mount(1);
             mount.fill_raw();
-            assert_eq!(mount.raw, vec![0x01, 0x7a, 1]);
+            assert_eq!(mount.raw, vec![0x01, 0x7A, 1]);
             let parsed = parse(&mount.raw, packetver);
             assert_eq!(parsed.as_any().downcast_ref::<PacketCzJxMount>().unwrap().mount, 1);
 
@@ -73,7 +73,7 @@ mod tests {
             stamina.set_stamina(300);
             stamina.set_max_stamina(1000);
             stamina.fill_raw();
-            assert_eq!(stamina.raw, vec![0x02, 0x7a, 0x2c, 0x01, 0xe8, 0x03]);
+            assert_eq!(stamina.raw, vec![0x02, 0x7A, 0x2C, 0x01, 0xE8, 0x03]);
             let parsed = parse(&stamina.raw, packetver);
             let parsed = parsed.as_any().downcast_ref::<PacketZcJxStamina>().unwrap();
             assert_eq!((parsed.stamina, parsed.max_stamina), (300, 1000));
@@ -86,7 +86,7 @@ mod tests {
             move_mode.set_speed_percent(-50);
             move_mode.fill_raw();
             assert_eq!(move_mode.raw.len(), 11);
-            assert_eq!(move_mode.raw[..2], [0x03, 0x7a]);
+            assert_eq!(move_mode.raw[..2], [0x03, 0x7A]);
             let parsed = parse(&move_mode.raw, packetver);
             let parsed = parsed.as_any().downcast_ref::<PacketZcJxMoveMode>().unwrap();
             assert_eq!(
@@ -94,7 +94,7 @@ mod tests {
                 (150000, 1, 0, 1, -50)
             );
 
-            for (id, len) in [([0x00, 0x7a], 3), ([0x01, 0x7a], 3), ([0x02, 0x7a], 6), ([0x03, 0x7a], 11)] {
+            for (id, len) in [([0x00, 0x7A], 3), ([0x01, 0x7A], 3), ([0x02, 0x7A], 6), ([0x03, 0x7A], 11)] {
                 assert_eq!(packet_len(id, packetver), Some(len));
                 assert!(!is_variable_length(id, packetver));
             }

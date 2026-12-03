@@ -5,11 +5,15 @@ use models::enums::cell::CellType;
 use models::enums::client_effect_icon::ClientEffectIcon;
 use models::enums::status::StatusEffect;
 use models::enums::{EnumWithMaskValueU16, EnumWithNumberValue};
-use packets::packets::{Packet, PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer, PacketZcStateChange};
+use packets::packets::{
+    Packet, PacketZcJxMoveMode, PacketZcJxStamina, PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer, PacketZcStateChange,
+};
 
 use crate::server::game_loop::GAME_TICK_RATE;
 use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
+use crate::server::model::move_mode::MoveMode;
 use crate::server::model::status_effect::{ActiveStatusEffect, ActiveStatusEffects, DebuffStat, is_debuff};
+use crate::server::state::character::Character;
 use crate::util::coordinate;
 use crate::util::packet::{NotifyAct, build_notify_act};
 
@@ -25,6 +29,7 @@ const OPT1_STUN: i16 = 3;
 const OPT2_POISON: i16 = 0x1;
 const OPT2_SILENCE: i16 = 0x4;
 const OPT2_CONFUSE: i16 = 0x8;
+const OPTION_RIDING: i32 = 0x20;
 
 /// RO direction order, starting north and turning counterclockwise.
 const DIRS: [(i32, i32); 8] = [(0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1), (1, 0), (1, 1)];
@@ -55,13 +60,46 @@ pub fn opts_of(effects: &ActiveStatusEffects) -> (i16, i16) {
     (opt1_of(effects), opt2_of(effects))
 }
 
-fn state_change_packet(packetver: u32, unit_id: u32, (opt1, opt2): (i16, i16)) -> Vec<u8> {
+/// Unit state outside the status effects that `ZC_STATE_CHANGE` also carries.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct UnitOptions {
+    pub effect_state: i32,
+    pub pk_mode: bool,
+}
+
+pub fn character_unit_options(character: &Character) -> UnitOptions {
+    UnitOptions {
+        effect_state: if character.move_mode.mounted { OPTION_RIDING } else { 0 },
+        pk_mode: character.move_mode.pk_mode,
+    }
+}
+
+pub fn state_change_packet(packetver: u32, unit_id: u32, (opt1, opt2): (i16, i16), options: UnitOptions) -> Vec<u8> {
     let mut packet = PacketZcStateChange::new(packetver);
     packet.set_aid(unit_id);
     packet.set_body_state(opt1);
     packet.set_health_state(opt2);
-    packet.set_effect_state(0);
-    packet.set_is_pkmode_on(false);
+    packet.set_effect_state(options.effect_state);
+    packet.set_is_pkmode_on(options.pk_mode);
+    packet.fill_raw();
+    packet.raw
+}
+
+pub fn stamina_packet(packetver: u32, stamina: u16, max_stamina: u16) -> Vec<u8> {
+    let mut packet = PacketZcJxStamina::new(packetver);
+    packet.set_stamina(stamina);
+    packet.set_max_stamina(max_stamina);
+    packet.fill_raw();
+    packet.raw
+}
+
+pub fn move_mode_packet(packetver: u32, unit_id: u32, move_mode: &MoveMode, speed_percent: i32) -> Vec<u8> {
+    let mut packet = PacketZcJxMoveMode::new(packetver);
+    packet.set_aid(unit_id);
+    packet.set_pk_mode(move_mode.pk_mode as u8);
+    packet.set_mounted(move_mode.mounted as u8);
+    packet.set_walking(move_mode.walking as u8);
+    packet.set_speed_percent(speed_percent.clamp(i16::MIN as i32, i16::MAX as i32) as i16);
     packet.fill_raw();
     packet.raw
 }
@@ -102,6 +140,7 @@ pub fn status_change_packets(
     cfg: &StatusEffectJx1Config,
     packetver: u32,
     unit_id: u32,
+    options: UnitOptions,
     opts_before: (i16, i16),
     effects: &ActiveStatusEffects,
     change: StoreChange,
@@ -110,7 +149,7 @@ pub fn status_change_packets(
     let mut packets = vec![];
     let opts = opts_of(effects);
     if opts != opts_before {
-        packets.push(state_change_packet(packetver, unit_id, opts));
+        packets.push(state_change_packet(packetver, unit_id, opts, options));
     }
     match change {
         StoreChange::Applied(effect) => packets.extend(

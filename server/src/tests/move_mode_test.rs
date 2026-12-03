@@ -28,11 +28,34 @@ const TO_SELF: To = To::Char(CHAR_ID);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Jx {
-    State { aid: u32, effect_state: i32, pk: bool },
-    Stamina { stamina: u16, max: u16 },
-    Mode { aid: u32, pk: u8, mounted: u8, walking: u8, speed: i16 },
-    Stand { gid: u32, effect_state: i32, pk: bool, speed: i16 },
-    NewEntry { gid: u32, effect_state: i32, pk: bool, speed: i16 },
+    State {
+        aid: u32,
+        effect_state: i32,
+        pk: bool,
+    },
+    Stamina {
+        stamina: u16,
+        max: u16,
+    },
+    Mode {
+        aid: u32,
+        pk: u8,
+        mounted: u8,
+        walking: u8,
+        speed: i16,
+    },
+    Stand {
+        gid: u32,
+        effect_state: i32,
+        pk: bool,
+        speed: i16,
+    },
+    NewEntry {
+        gid: u32,
+        effect_state: i32,
+        pk: bool,
+        speed: i16,
+    },
     ParSpeed(i32),
 }
 
@@ -291,10 +314,7 @@ fn move_mode_regen_caps_at_max() {
 #[test]
 fn move_mode_walking_ends_at_recover_threshold() {
     assert_eq!(MoveMode::recover_threshold(&cfg()), 10);
-    let rounded_up = MoveModeJx1Config {
-        max_stamina: 101,
-        ..cfg()
-    };
+    let rounded_up = MoveModeJx1Config { max_stamina: 101, ..cfg() };
     assert_eq!(MoveMode::recover_threshold(&rounded_up), 11);
     let mut move_mode = model(|m| {
         m.walking = true;
@@ -398,7 +418,10 @@ fn mount_notifies_area_with_riding_bit() {
     let world = world_with(|_| {});
     set_mounted(&world, true);
     assert!(mounted(&world));
-    assert_eq!(sent(&world), vec![(AT_CHAR, state(RIDING, false)), (AT_CHAR, mode(0, 1, 0, 30))]);
+    assert_eq!(
+        sent(&world),
+        vec![(AT_CHAR, state(RIDING, false)), (AT_CHAR, mode(0, 1, 0, 30))]
+    );
 }
 
 #[test]
@@ -622,13 +645,14 @@ fn entering_view_new_entry_carries_riding_bit() {
     };
     let notifications = world.sent();
     assert_eq!(collect(&notifications), vec![(AT_CHAR, entry), (AT_CHAR, mode(1, 1, 0, 30))]);
-    // The client frames on PacketLength, so it must end where the next packet starts.
+    // The client frames on PacketLength, so it must end where the next packet
+    // starts.
     let Notification::Area(area) = &notifications[0] else {
         panic!("expected an area notification");
     };
     let bytes = area.serialized_packet();
     let entry_len = u16::from_le_bytes([bytes[2], bytes[3]]) as usize;
-    assert_eq!(bytes[entry_len..entry_len + 2], [0x03, 0x7a]);
+    assert_eq!(bytes[entry_len..entry_len + 2], [0x03, 0x7A]);
 }
 
 #[test]
@@ -674,12 +698,14 @@ fn stamina_running_out_mid_walk_slows_the_next_cell() {
 #[test]
 fn move_mode_events_are_handled_by_the_game_loop() {
     let world = world_with(|_| {});
-    world
-        .server
-        .add_to_next_tick(GameEvent::CharacterSetPkMode(CharacterSetPkMode { char_id: CHAR_ID, on: true }));
-    world
-        .server
-        .add_to_next_tick(GameEvent::CharacterSetMount(CharacterSetMount { char_id: CHAR_ID, mount: true }));
+    world.server.add_to_next_tick(GameEvent::CharacterSetPkMode(CharacterSetPkMode {
+        char_id: CHAR_ID,
+        on: true,
+    }));
+    world.server.add_to_next_tick(GameEvent::CharacterSetMount(CharacterSetMount {
+        char_id: CHAR_ID,
+        mount: true,
+    }));
     world.game_tick(T);
     world.character(|_, character| assert_eq!((character.move_mode.pk_mode, character.move_mode.mounted), (true, true)));
 }
@@ -688,15 +714,18 @@ fn move_mode_events_are_handled_by_the_game_loop() {
 fn move_mode_events_for_a_departed_character_are_ignored() {
     let world = world_with(|_| {});
     let departed = CHAR_ID + 50;
-    world
-        .server
-        .add_to_next_tick(GameEvent::CharacterSetPkMode(CharacterSetPkMode { char_id: departed, on: true }));
-    world
-        .server
-        .add_to_next_tick(GameEvent::CharacterSetMount(CharacterSetMount { char_id: departed, mount: true }));
-    world
-        .server
-        .add_to_next_tick(GameEvent::CharacterSetPkMode(CharacterSetPkMode { char_id: CHAR_ID, on: true }));
+    world.server.add_to_next_tick(GameEvent::CharacterSetPkMode(CharacterSetPkMode {
+        char_id: departed,
+        on: true,
+    }));
+    world.server.add_to_next_tick(GameEvent::CharacterSetMount(CharacterSetMount {
+        char_id: departed,
+        mount: true,
+    }));
+    world.server.add_to_next_tick(GameEvent::CharacterSetPkMode(CharacterSetPkMode {
+        char_id: CHAR_ID,
+        on: true,
+    }));
     world.game_tick(T);
     assert!(world.character(|_, character| character.move_mode.pk_mode));
 }
@@ -707,13 +736,19 @@ fn move_mode_events_for_a_departed_character_are_ignored() {
 fn handle_jx_pk_mode_and_mount_requests() {
     let packetver = 20120307;
     for (flag, expected) in [(1, true), (0, false), (2, true)] {
-        let packet = parse(&[0x00, 0x7a, flag], packetver);
+        let packet = parse(&[0x00, 0x7A, flag], packetver);
         let packet = packet.as_any().downcast_ref::<PacketCzJxPkMode>().unwrap();
         match jx_pk_mode_event(CHAR_ID, packet) {
-            GameEvent::CharacterSetPkMode(event) => assert_eq!(event, CharacterSetPkMode { char_id: CHAR_ID, on: expected }),
+            GameEvent::CharacterSetPkMode(event) => assert_eq!(
+                event,
+                CharacterSetPkMode {
+                    char_id: CHAR_ID,
+                    on: expected
+                }
+            ),
             _ => panic!("expected CharacterSetPkMode"),
         }
-        let packet = parse(&[0x01, 0x7a, flag], packetver);
+        let packet = parse(&[0x01, 0x7A, flag], packetver);
         let packet = packet.as_any().downcast_ref::<PacketCzJxMount>().unwrap();
         match jx_mount_event(CHAR_ID, packet) {
             GameEvent::CharacterSetMount(event) => assert_eq!(

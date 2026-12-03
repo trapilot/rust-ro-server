@@ -25,7 +25,7 @@ use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::mob_service::{MobAIAction, MobService};
 use crate::server::service::status_effect_notification::{
-    StoreChange, dot_damage_packet, knockback_destination, knockback_immune, opts_of, status_change_packets, walkable_in,
+    StoreChange, UnitOptions, dot_damage_packet, knockback_destination, knockback_immune, opts_of, status_change_packets, walkable_in,
 };
 use crate::server::service::status_effect_service::{
     InflictTarget, ResistanceReduction, basic_attack_sources, dot_damage_dealt, effective_walk_delay, resolve_inflict,
@@ -540,6 +540,7 @@ impl MapInstanceService {
             &self.configuration_service.config().game.status_effect_jx1,
             self.configuration_service.packetver(),
             mob.id,
+            UnitOptions::default(),
             opts_before,
             &mob.status_effects,
             change,

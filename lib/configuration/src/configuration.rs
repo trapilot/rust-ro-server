@@ -992,8 +992,7 @@ impl Config {
             ));
         }
         let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
-        let config: MoveModeJx1Config =
-            serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
+        let config: MoveModeJx1Config = serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
         let invalid = |field: &str| Err(format!("Invalid {field} in {file_path}"));
         if config.max_stamina == 0 {
             return invalid("maxStamina");
