@@ -5,10 +5,10 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::SyncSender;
 
-use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::skill::SkillType;
 use models::enums::skill_enums::SkillEnum;
+use models::enums::{EnumWithMaskValueU8, EnumWithNumberValue};
 use models::status::{Status, StatusSnapshot};
 use models::status_bonus::BonusExpiry;
 use movement::position::Position;
@@ -31,7 +31,7 @@ use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{CHARACTER_MAX_MAP_ITEM_ID, MAP_INSTANCE_MAX_MAP_ITEM_ID, MapItemSnapshot, MapItemType, MapItems};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{manhattan_distance, path_search_client_side_algorithm};
-use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication};
+use crate::server::model::status_effect::{ApplyOutcome, StatusEffectApplication, StatusLock, locks_of};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::skill::ScriptSkillService;
 use crate::server::service::battle_service::BattleService;
@@ -377,9 +377,16 @@ impl ServerService {
         application: StatusEffectApplication,
         tick: u128,
     ) -> ApplyOutcome {
-        character
+        let outcome = character
             .status_effects
-            .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick)
+            .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick);
+        if matches!(outcome, ApplyOutcome::Applied | ApplyOutcome::Refreshed) {
+            let locks = locks_of(application.effect);
+            if locks & StatusLock::NoMove.as_flag() != 0 && character.is_moving() {
+                self.character_service.cancel_movement(character, tick);
+            }
+        }
+        outcome
     }
 
     fn apply_damage(&self, map_item_type: MapItemType, map_instance: &Arc<MapInstance>, damage: Damage) {

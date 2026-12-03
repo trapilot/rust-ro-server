@@ -498,6 +498,9 @@ impl Server {
                     let Some(character) = server_state_mut.characters_mut().get_mut(&character_movement.char_id) else {
                         continue;
                     };
+                    if !character.status_effects.can_move() {
+                        continue;
+                    }
                     if character_movement.cancel_attack {
                         character.clear_attack();
                         character.clear_pending_skill();
@@ -590,7 +593,7 @@ impl Server {
         for (_, character) in server_state_mut
             .characters_mut()
             .iter_mut()
-            .filter(|(_, character)| character.is_moving())
+            .filter(|(_, character)| character.is_moving() && character.status_effects.can_move())
         {
             let status_snapshot = server_ref.server_service.get_status_snapshot(&character.status, tick);
             let speed = status_snapshot.speed();
