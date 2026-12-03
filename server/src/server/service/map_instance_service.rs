@@ -316,7 +316,7 @@ impl MapInstanceService {
             mob.update_flinch(tick);
 
             // Skip movement if not moving
-            if !mob.is_moving() {
+            if !mob.is_moving() || !mob.status_effects.can_move() {
                 continue;
             }
 

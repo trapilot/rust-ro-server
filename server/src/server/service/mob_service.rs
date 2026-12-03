@@ -33,7 +33,7 @@ impl MobService {
 
     pub fn action_move(&self, mob: &mut Mob, cells: &[u16], x_size: u16, y_size: u16, start_at: u128) -> Option<MobMovement> {
         // Check state machine - can't move if flinching or dead
-        if !mob.can_act() {
+        if !mob.can_act() || !mob.status_effects.can_move() {
             return None;
         }
         if !mob.is_present()
@@ -99,6 +99,11 @@ impl MobService {
 
         if !mob.can_act() {
             return None;
+        }
+
+        if !mob.status_effects.can_attack() {
+            mob.update_movement_complete();
+            return self.action_move(mob, cells, x_size, y_size, tick).map(MobAIAction::Move);
         }
 
         match &mob.action {
