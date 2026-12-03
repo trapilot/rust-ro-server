@@ -429,6 +429,33 @@ fn apply_and_expire_same_tick_order() {
     assert!(world.character(|_, character| character.status_effects.active().is_empty()));
 }
 
+#[test]
+fn char_change_map_clears_icons_first() {
+    let world = character_world();
+    world.apply(application(StatusEffect::Root, 60_000), T);
+    world.apply(application(StatusEffect::Stun, 60_000), T);
+    world.sent();
+    world.server.add_to_next_tick(GameEvent::CharacterChangeMap(CharacterChangeMap {
+        char_id: CHAR_ID,
+        new_map_name: "empty".to_string(),
+        new_instance_id: 0,
+        new_position: Some(Position { x: 10, y: 10, dir: 0 }),
+    }));
+    world.game_tick(T + 40);
+    let packets = sent(&world);
+    let position = |wanted: Seen| {
+        packets
+            .iter()
+            .position(|(to, packet)| *to == To::Char(CHAR_ID) && *packet == wanted)
+            .unwrap_or_else(|| panic!("{wanted:?} not sent to the character: {packets:?}"))
+    };
+    let map_move = position(Seen::MapMove);
+    assert!(position(icon_off(CHAR_ID, ROOT)) < map_move, "{packets:?}");
+    assert!(position(state(CHAR_ID, 0, 0)) < map_move, "{packets:?}");
+    let to_area: Vec<_> = packets.iter().filter(|(to, _)| matches!(to, To::Area(..))).collect();
+    assert!(to_area.is_empty(), "{to_area:?}");
+}
+
 // ---- mob harness ----
 
 fn map_service(
