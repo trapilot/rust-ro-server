@@ -23,8 +23,7 @@ pub struct InflictChanceInput {
     pub target_is_immune: bool,
 }
 
-/// The element each of the five JX elements overcomes.
-fn countered_by(element: Element) -> Option<Element> {
+fn overcomes(element: Element) -> Option<Element> {
     match element {
         Element::Neutral => Some(Element::Wind),
         Element::Wind => Some(Element::Earth),
@@ -36,9 +35,9 @@ fn countered_by(element: Element) -> Option<Element> {
 }
 
 pub fn element_factor(cfg: &StatusEffectJx1Config, attack: Element, target: Element) -> f32 {
-    if countered_by(attack) == Some(target) {
+    if overcomes(attack) == Some(target) {
         cfg.element_counter_bonus
-    } else if countered_by(target) == Some(attack) {
+    } else if overcomes(target) == Some(attack) {
         cfg.element_countered_malus
     } else {
         1.0

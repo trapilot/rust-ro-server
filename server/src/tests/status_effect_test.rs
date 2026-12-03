@@ -109,8 +109,6 @@ fn status_effect_enum_new_variants_keep_ids() {
     assert_eq!(StatusEffect::Weaken.as_flag(), 1 << 25);
 }
 
-// Chance
-
 fn chance_input() -> InflictChanceInput {
     InflictChanceInput {
         effect: StatusEffect::Stun,
@@ -270,8 +268,6 @@ fn status_effect_roll_deterministic_bounds() {
     assert!((400..600).contains(&hits), "50% gave {hits}/1000");
 }
 
-// Duration
-
 #[test]
 fn status_effect_duration_base_and_source() {
     let cfg = cfg();
@@ -312,8 +308,6 @@ fn status_effect_duration_clamp_and_negative_reduction() {
     assert_eq!(effect_duration(&cfg, StatusEffect::Stun, None, 0.0, -50.0, false, false), 1500);
     assert_eq!(effect_duration(&cfg, StatusEffect::Stun, None, 0.0, -100.0, false, false), 1500);
 }
-
-// Store
 
 #[test]
 fn status_effect_store_apply_new() {
@@ -529,8 +523,6 @@ fn status_effect_locks_table() {
         assert_eq!(locks_of(effect), 0, "{effect:?}");
     }
 }
-
-// Character: world loop
 
 struct World {
     server: Server,
@@ -1075,8 +1067,6 @@ fn status_effect_apply_unknown_character_ignored() {
     assert!(!world.character(|_, character| character.status_effects.is_active(StatusEffect::Stun)));
     assert!(world.character(|_, character| character.status_effects.is_active(StatusEffect::Root)));
 }
-
-// Mob: map instance loop
 
 fn aggressive_mob(x: u16, y: u16) -> Mob {
     common::before_all();
