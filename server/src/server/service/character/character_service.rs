@@ -4,7 +4,7 @@ use std::io::Write;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
-use configuration::configuration::MoveModeWuxiaConfig;
+use configuration::configuration::MoveModeConfig;
 use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::class::{JOB_BASE_MASK, JobName};
@@ -326,7 +326,7 @@ impl CharacterService {
             let opts_before = opts_of(&character.status_effects);
             let removed = character.status_effects.clear_all();
             let packets = status_change_packets(
-                &self.configuration_service.config().game.status_effect_wuxia,
+                &self.configuration_service.config().game.status_effect,
                 self.configuration_service.packetver(),
                 character.char_id,
                 character_unit_options(character),
@@ -357,7 +357,7 @@ impl CharacterService {
         self.set_mounted_with(self.move_mode_config(), character, mount);
     }
 
-    pub fn set_mounted_with(&self, cfg: &MoveModeWuxiaConfig, character: &mut Character, mount: bool) {
+    pub fn set_mounted_with(&self, cfg: &MoveModeConfig, character: &mut Character, mount: bool) {
         if character.move_mode.mounted == mount || (mount && !Self::can_mount(cfg, character)) {
             return;
         }
@@ -365,7 +365,7 @@ impl CharacterService {
         self.notify_unit_options(character);
     }
 
-    fn can_mount(cfg: &MoveModeWuxiaConfig, character: &Character) -> bool {
+    fn can_mount(cfg: &MoveModeConfig, character: &Character) -> bool {
         let has_mount_item = cfg.mount_required_item_ids.is_empty()
             || character
                 .inventory_iter()
@@ -373,7 +373,7 @@ impl CharacterService {
         character.status.hp() > 0 && !Self::is_mount_forbidden(cfg, &character.map_instance_key) && has_mount_item
     }
 
-    fn is_mount_forbidden(cfg: &MoveModeWuxiaConfig, map: &MapInstanceKey) -> bool {
+    fn is_mount_forbidden(cfg: &MoveModeConfig, map: &MapInstanceKey) -> bool {
         let map_name = map.map_without_ext();
         cfg.mount_forbidden_maps
             .iter()
@@ -437,8 +437,8 @@ impl CharacterService {
         )
     }
 
-    fn move_mode_config(&self) -> &'static MoveModeWuxiaConfig {
-        &self.configuration_service.config().game.move_mode_wuxia
+    fn move_mode_config(&self) -> &'static MoveModeConfig {
+        &self.configuration_service.config().game.move_mode
     }
 
     pub fn sit(&self, character: &mut Character) {
@@ -1530,7 +1530,7 @@ impl CharacterService {
                         packets.extend(packet_zc_notify_standentry.raw);
                         packets.extend(self.move_mode_packet(other_character));
                         let efsts = active_efsts(
-                            &self.configuration_service.config().game.status_effect_wuxia,
+                            &self.configuration_service.config().game.status_effect,
                             &other_character.status_effects,
                         );
                         self.push_active_efsts(&mut packets, map_item.id(), &efsts, tick);

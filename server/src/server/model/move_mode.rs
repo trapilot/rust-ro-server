@@ -1,4 +1,4 @@
-use configuration::configuration::MoveModeWuxiaConfig;
+use configuration::configuration::MoveModeConfig;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct StepOutcome {
@@ -18,18 +18,18 @@ pub struct MoveMode {
 }
 
 impl MoveMode {
-    pub fn new(cfg: &MoveModeWuxiaConfig) -> Self {
+    pub fn new(cfg: &MoveModeConfig) -> Self {
         Self {
             stamina: cfg.max_stamina,
             ..Default::default()
         }
     }
 
-    pub fn recover_threshold(cfg: &MoveModeWuxiaConfig) -> u16 {
+    pub fn recover_threshold(cfg: &MoveModeConfig) -> u16 {
         (cfg.max_stamina as u32 * cfg.recover_percent as u32).div_ceil(100) as u16
     }
 
-    pub fn on_step(&mut self, cfg: &MoveModeWuxiaConfig) -> StepOutcome {
+    pub fn on_step(&mut self, cfg: &MoveModeConfig) -> StepOutcome {
         if !self.pk_mode || self.walking {
             return StepOutcome::default();
         }
@@ -47,7 +47,7 @@ impl MoveMode {
         }
     }
 
-    pub fn regen(&mut self, cfg: &MoveModeWuxiaConfig, tick: u128, last_moved_at: u128) -> RegenOutcome {
+    pub fn regen(&mut self, cfg: &MoveModeConfig, tick: u128, last_moved_at: u128) -> RegenOutcome {
         let interval = cfg.regen_interval_ms as u128;
         let resting = tick.saturating_sub(last_moved_at) >= interval;
         if tick.saturating_sub(self.last_stamina_regen_at) < interval || (self.pk_mode && !resting) {
@@ -66,7 +66,7 @@ impl MoveMode {
         }
     }
 
-    pub fn speed_percent(&self, cfg: &MoveModeWuxiaConfig) -> i32 {
+    pub fn speed_percent(&self, cfg: &MoveModeConfig) -> i32 {
         let mount = if self.mounted { cfg.mount_speed_percent } else { 0 };
         let walk = if self.walking { cfg.walk_speed_percent } else { 0 };
         mount.saturating_add(walk)

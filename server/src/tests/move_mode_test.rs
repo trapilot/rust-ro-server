@@ -1,4 +1,4 @@
-use configuration::configuration::MoveModeWuxiaConfig;
+use configuration::configuration::MoveModeConfig;
 use models::enums::EnumWithNumberValue;
 use models::enums::status::{StatusEffect, StatusTypes};
 use movement::position::Position;
@@ -174,7 +174,7 @@ fn regen_stamina(world: &World, tick: u128) {
     world.character(|server, character| server.character_service().regen_stamina(character, tick));
 }
 
-fn cfg() -> MoveModeWuxiaConfig {
+fn cfg() -> MoveModeConfig {
     move_mode_config()
 }
 
@@ -314,7 +314,7 @@ fn move_mode_regen_caps_at_max() {
 #[test]
 fn move_mode_walking_ends_at_recover_threshold() {
     assert_eq!(MoveMode::recover_threshold(&cfg()), 10);
-    let rounded_up = MoveModeWuxiaConfig { max_stamina: 101, ..cfg() };
+    let rounded_up = MoveModeConfig { max_stamina: 101, ..cfg() };
     assert_eq!(MoveMode::recover_threshold(&rounded_up), 11);
     let mut move_mode = model(|m| {
         m.walking = true;
@@ -444,7 +444,7 @@ fn mount_refused_on_forbidden_map() {
 fn mount_requires_configured_item() {
     let world = world_with(|_| {});
     let item_id = GlobalConfigService::instance().get_item_by_name("Red_Potion").id;
-    let requiring = MoveModeWuxiaConfig {
+    let requiring = MoveModeConfig {
         mount_required_item_ids: vec![item_id],
         ..cfg()
     };

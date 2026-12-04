@@ -1,4 +1,4 @@
-use configuration::configuration::{SkillStatusOnHit, StatusEffectWuxiaConfig, StatusEffectWuxiaEntry};
+use configuration::configuration::{SkillStatusOnHit, StatusEffectConfig, StatusEffectEntry};
 use models::enums::bonus::BonusType;
 use models::enums::element::Element;
 use models::enums::status::StatusEffect;
@@ -37,7 +37,7 @@ fn overcomes(element: Element) -> Option<Element> {
     }
 }
 
-pub fn element_factor(cfg: &StatusEffectWuxiaConfig, attack: Element, target: Element) -> f32 {
+pub fn element_factor(cfg: &StatusEffectConfig, attack: Element, target: Element) -> f32 {
     if overcomes(attack) == Some(target) {
         cfg.element_counter_bonus
     } else if overcomes(target) == Some(attack) {
@@ -47,7 +47,7 @@ pub fn element_factor(cfg: &StatusEffectWuxiaConfig, attack: Element, target: El
     }
 }
 
-pub fn level_factor(cfg: &StatusEffectWuxiaConfig, attacker_level: u32, target_level: u32) -> f32 {
+pub fn level_factor(cfg: &StatusEffectConfig, attacker_level: u32, target_level: u32) -> f32 {
     let level_gap = attacker_level as i64 - target_level as i64;
     // Not f32::clamp: it panics when the configured bounds are inverted.
     (1.0 + level_gap as f32 * cfg.level_factor_per_level)
@@ -56,7 +56,7 @@ pub fn level_factor(cfg: &StatusEffectWuxiaConfig, attacker_level: u32, target_l
 }
 
 /// In percent.
-pub fn inflict_chance(cfg: &StatusEffectWuxiaConfig, input: &InflictChanceInput) -> f32 {
+pub fn inflict_chance(cfg: &StatusEffectConfig, input: &InflictChanceInput) -> f32 {
     let Some(entry) = cfg.entry(input.effect.as_str()) else {
         return 0.0;
     };
@@ -81,7 +81,7 @@ pub fn roll_inflict(chance: f32, rng: &mut fastrand::Rng) -> bool {
 /// In milliseconds.
 #[allow(clippy::too_many_arguments)]
 pub fn effect_duration(
-    cfg: &StatusEffectWuxiaConfig,
+    cfg: &StatusEffectConfig,
     effect: StatusEffect,
     source_duration: Option<u32>,
     attacker_duration_bonus_percent: f32,
@@ -111,7 +111,7 @@ pub struct ResistanceReduction {
 }
 
 impl ResistanceReduction {
-    pub fn of(cfg: &StatusEffectWuxiaConfig, effects: &ActiveStatusEffects) -> Self {
+    pub fn of(cfg: &StatusEffectConfig, effects: &ActiveStatusEffects) -> Self {
         let elements = effects
             .debuffs()
             .iter()
@@ -191,7 +191,7 @@ fn effect_bonus_sum(bonuses: &[BonusType], effect: StatusEffect, pick: EffectBon
         .sum()
 }
 
-fn item_chances(cfg: &StatusEffectWuxiaConfig, bonuses: &[BonusType], pick: EffectBonus) -> Vec<(StatusEffect, f32)> {
+fn item_chances(cfg: &StatusEffectConfig, bonuses: &[BonusType], pick: EffectBonus) -> Vec<(StatusEffect, f32)> {
     let mut effects: Vec<StatusEffect> = vec![];
     for (effect, _) in bonuses.iter().filter_map(pick) {
         if !effects.contains(&effect) {
@@ -210,7 +210,7 @@ fn item_chances(cfg: &StatusEffectWuxiaConfig, bonuses: &[BonusType], pick: Effe
 }
 
 /// Sorted, as the config map has no stable order.
-fn configured_effects(cfg: &StatusEffectWuxiaConfig, keep: impl Fn(&StatusEffectWuxiaEntry) -> bool) -> Vec<(StatusEffect, f32)> {
+fn configured_effects(cfg: &StatusEffectConfig, keep: impl Fn(&StatusEffectEntry) -> bool) -> Vec<(StatusEffect, f32)> {
     let mut effects: Vec<(StatusEffect, f32)> = cfg
         .effects
         .iter()
@@ -221,7 +221,7 @@ fn configured_effects(cfg: &StatusEffectWuxiaConfig, keep: impl Fn(&StatusEffect
     effects
 }
 
-fn on_hit_source(cfg: &StatusEffectWuxiaConfig, effect: StatusEffect, rate: f32, hit_damage: u32) -> InflictSource {
+fn on_hit_source(cfg: &StatusEffectConfig, effect: StatusEffect, rate: f32, hit_damage: u32) -> InflictSource {
     let magnitude = if matches!(effect, StatusEffect::Poisoned | StatusEffect::Burning) {
         ((hit_damage as f32 * cfg.dot_on_hit_damage_percent / 100.0).floor() as i32).max(1)
     } else {
@@ -240,7 +240,7 @@ fn on_hit_source(cfg: &StatusEffectWuxiaConfig, effect: StatusEffect, rate: f32,
 }
 
 pub fn basic_attack_sources(
-    cfg: &StatusEffectWuxiaConfig,
+    cfg: &StatusEffectConfig,
     attack_element: Element,
     attacker_bonuses: &[BonusType],
     hit_damage: u32,
@@ -259,7 +259,7 @@ pub fn basic_attack_sources(
 }
 
 /// `bAddEffWhenHit`, aimed back at whoever dealt `damage_taken`.
-pub fn when_hit_sources(cfg: &StatusEffectWuxiaConfig, bonuses: &[BonusType], damage_taken: u32) -> Vec<InflictSource> {
+pub fn when_hit_sources(cfg: &StatusEffectConfig, bonuses: &[BonusType], damage_taken: u32) -> Vec<InflictSource> {
     item_chances(cfg, bonuses, chance_when_hit)
         .into_iter()
         .map(|(effect, rate)| on_hit_source(cfg, effect, rate, damage_taken))
@@ -274,7 +274,7 @@ fn debuff_target(entry: &SkillStatusOnHit) -> Option<DebuffTarget> {
     }
 }
 
-pub fn skill_sources(_cfg: &StatusEffectWuxiaConfig, entries: &[&SkillStatusOnHit], attacker_bonuses: &[BonusType]) -> Vec<InflictSource> {
+pub fn skill_sources(_cfg: &StatusEffectConfig, entries: &[&SkillStatusOnHit], attacker_bonuses: &[BonusType]) -> Vec<InflictSource> {
     entries
         .iter()
         .filter_map(|entry| {
@@ -300,7 +300,7 @@ pub fn skill_sources(_cfg: &StatusEffectWuxiaConfig, entries: &[&SkillStatusOnHi
         .collect()
 }
 
-fn effect_element(cfg: &StatusEffectWuxiaConfig, effect: StatusEffect) -> Option<Element> {
+fn effect_element(cfg: &StatusEffectConfig, effect: StatusEffect) -> Option<Element> {
     cfg.entry(effect.as_str())
         .and_then(|entry| entry.element.as_deref())
         .and_then(|element| Element::try_from_string(element).ok())
@@ -320,12 +320,7 @@ fn element_resistance(element: Option<Element>, bonuses: &[BonusType]) -> f32 {
 }
 
 /// In percent.
-pub fn request_chance(
-    cfg: &StatusEffectWuxiaConfig,
-    request: &StatusInflictRequest,
-    source: &InflictSource,
-    target: &InflictTarget,
-) -> f32 {
+pub fn request_chance(cfg: &StatusEffectConfig, request: &StatusInflictRequest, source: &InflictSource, target: &InflictTarget) -> f32 {
     let element = effect_element(cfg, source.effect);
     inflict_chance(
         cfg,
@@ -349,7 +344,7 @@ pub fn request_chance(
 }
 
 fn resolve_source(
-    cfg: &StatusEffectWuxiaConfig,
+    cfg: &StatusEffectConfig,
     request: &StatusInflictRequest,
     source: &InflictSource,
     target: &InflictTarget,
@@ -388,7 +383,7 @@ fn resolve_source(
 
 /// Only on the thread owning the target.
 pub fn resolve_inflict(
-    cfg: &StatusEffectWuxiaConfig,
+    cfg: &StatusEffectConfig,
     request: &StatusInflictRequest,
     target: &InflictTarget,
     rng: &mut fastrand::Rng,
@@ -433,7 +428,7 @@ pub fn weakened_damage(damage: u32, effects: &ActiveStatusEffects) -> u32 {
 }
 
 /// An effect that cannot kill leaves 1 HP.
-pub fn dot_damage_dealt(cfg: &StatusEffectWuxiaConfig, effect: StatusEffect, hp: u32, damage: u32) -> u32 {
+pub fn dot_damage_dealt(cfg: &StatusEffectConfig, effect: StatusEffect, hp: u32, damage: u32) -> u32 {
     if cfg.entry(effect.as_str()).is_some_and(|entry| entry.can_kill) {
         damage
     } else {
@@ -441,7 +436,7 @@ pub fn dot_damage_dealt(cfg: &StatusEffectWuxiaConfig, effect: StatusEffect, hp:
     }
 }
 
-pub fn effective_walk_delay(cfg: &StatusEffectWuxiaConfig, speed: u16, effects: &ActiveStatusEffects) -> u16 {
+pub fn effective_walk_delay(cfg: &StatusEffectConfig, speed: u16, effects: &ActiveStatusEffects) -> u16 {
     let slowed = slowed_walk_delay(speed, effects) as u32;
     stretched(slowed, -effects.stat_down_percent(cfg, DebuffStat::Speed)).min(u16::MAX as u32) as u16
 }
@@ -451,16 +446,16 @@ pub fn move_mode_walk_delay(speed: u16, speed_percent: i32) -> u16 {
     stretched(speed as u32, speed_percent).min(u16::MAX as u32) as u16
 }
 
-pub fn effective_aspd(cfg: &StatusEffectWuxiaConfig, aspd: f32, effects: &ActiveStatusEffects) -> f32 {
+pub fn effective_aspd(cfg: &StatusEffectConfig, aspd: f32, effects: &ActiveStatusEffects) -> f32 {
     let slowed = slowed_aspd(aspd, effects);
     slowed - (200.0 - slowed) * effects.stat_down_percent(cfg, DebuffStat::Aspd) as f32 / 100.0
 }
 
-pub fn effective_delay_ms(cfg: &StatusEffectWuxiaConfig, ms: u32, effects: &ActiveStatusEffects) -> u32 {
+pub fn effective_delay_ms(cfg: &StatusEffectConfig, ms: u32, effects: &ActiveStatusEffects) -> u32 {
     stretched(slowed_delay_ms(ms, effects), -effects.stat_down_percent(cfg, DebuffStat::Aspd))
 }
 
-pub fn apply_stat_down(cfg: &StatusEffectWuxiaConfig, snapshot: &mut StatusSnapshot, effects: &ActiveStatusEffects) {
+pub fn apply_stat_down(cfg: &StatusEffectConfig, snapshot: &mut StatusSnapshot, effects: &ActiveStatusEffects) {
     let lowered = |value: i16, stat: DebuffStat| (value as i32 * (100 - effects.stat_down_percent(cfg, stat))).div_euclid(100) as i16;
     snapshot.set_hit(lowered(snapshot.hit(), DebuffStat::Hit));
     snapshot.set_flee(lowered(snapshot.flee(), DebuffStat::Flee));

@@ -1423,7 +1423,7 @@ return str.toLowerCase()
         .join('');
 }
 let skills = JSON.parse(fs.readFileSync("C:\\dev\\ragnarok\\rust-ragnarok-server\\config\\skill.json")).skills;
-let status_effect = JSON.parse(fs.readFileSync("C:\\dev\\ragnarok\\rust-ragnarok-server\\config\\status_effect.json"));
+let status_effect = JSON.parse(fs.readFileSync("C:\\dev\\ragnarok\\rust-ragnarok-server\\config\\status_effect.json")).rathenaDb;
 
 for (let i = 0; i < status_effect.length; i++) {
     let effect = status_effect[i];

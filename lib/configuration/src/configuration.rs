@@ -20,8 +20,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::bonus_type_wrapper::BonusTypeWrapper;
 use crate::serde_helper::*;
 
-pub const STATUS_EFFECT_WUXIA_CONFIG_PATH: &str = "./config/status_effect_wuxia.json";
-pub const MOVE_MODE_WUXIA_CONFIG_PATH: &str = "./config/move_mode_wuxia.json";
+pub const STATUS_EFFECT_CONFIG_PATH: &str = "./config/status_effect.json";
+pub const MOVE_MODE_CONFIG_PATH: &str = "./config/move_mode.json";
 const DEFAULT_LOG_LEVEL: &str = "info";
 const LOG_LEVELS: [&str; 4] = ["debug", "info", "warn", "error"];
 
@@ -75,9 +75,9 @@ pub struct GameConfig {
     #[serde(skip)]
     pub exp_requirements: ExpRequirement,
     #[serde(skip)]
-    pub status_effect_wuxia: StatusEffectWuxiaConfig,
+    pub status_effect: StatusEffectConfig,
     #[serde(skip)]
-    pub move_mode_wuxia: MoveModeWuxiaConfig,
+    pub move_mode: MoveModeConfig,
 }
 
 fn default_max_character_slots() -> u8 {
@@ -86,7 +86,7 @@ fn default_max_character_slots() -> u8 {
 
 #[derive(Deserialize, Default, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct StatusEffectWuxiaConfig {
+pub struct StatusEffectConfig {
     pub p_max: f32,
     pub p_guaranteed: f32,
     pub level_factor_per_level: f32,
@@ -99,12 +99,12 @@ pub struct StatusEffectWuxiaConfig {
     pub dot_tick_ms: u32,
     pub dot_on_hit_damage_percent: f32,
     pub debuff_stack_cap_percent: f32,
-    pub effects: HashMap<String, StatusEffectWuxiaEntry>,
+    pub effects: HashMap<String, StatusEffectEntry>,
 }
 
 #[derive(Deserialize, Default, Debug, Clone)]
 #[serde(rename_all = "camelCase", default)]
-pub struct StatusEffectWuxiaEntry {
+pub struct StatusEffectEntry {
     pub element: Option<String>,
     pub rate: f32,
     pub duration: u32,
@@ -122,7 +122,7 @@ pub struct StatusEffectWuxiaEntry {
 
 #[derive(Deserialize, Default, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct MoveModeWuxiaConfig {
+pub struct MoveModeConfig {
     pub max_stamina: u16,
     pub drain_per_cell: u16,
     pub drain_per_cell_mounted: u16,
@@ -135,8 +135,8 @@ pub struct MoveModeWuxiaConfig {
     pub mount_forbidden_maps: Vec<String>,
 }
 
-impl StatusEffectWuxiaConfig {
-    pub fn entry(&self, name: &str) -> Option<&StatusEffectWuxiaEntry> {
+impl StatusEffectConfig {
+    pub fn entry(&self, name: &str) -> Option<&StatusEffectEntry> {
         self.effects.get(name)
     }
 }
@@ -926,8 +926,8 @@ impl Config {
         Self::set_config_status_point_raising_cost(&mut config, file_path).unwrap();
         let file_path = "./config/exp.json";
         Self::set_exp_requirements(&mut config, file_path).unwrap();
-        config.game.status_effect_wuxia = Self::load_status_effect_wuxia_config(STATUS_EFFECT_WUXIA_CONFIG_PATH)?;
-        config.game.move_mode_wuxia = Self::load_move_mode_wuxia_config(MOVE_MODE_WUXIA_CONFIG_PATH)?;
+        config.game.status_effect = Self::load_status_effect_config(STATUS_EFFECT_CONFIG_PATH)?;
+        config.game.move_mode = Self::load_move_mode_config(MOVE_MODE_CONFIG_PATH)?;
 
         Ok(config)
     }
@@ -971,7 +971,7 @@ impl Config {
         Ok(())
     }
 
-    pub fn load_status_effect_wuxia_config(file_path: &str) -> Result<StatusEffectWuxiaConfig, String> {
+    pub fn load_status_effect_config(file_path: &str) -> Result<StatusEffectConfig, String> {
         let path = Path::new(file_path);
         if !path.exists() {
             return Err(format!(
@@ -984,7 +984,7 @@ impl Config {
         serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))
     }
 
-    pub fn load_move_mode_wuxia_config(file_path: &str) -> Result<MoveModeWuxiaConfig, String> {
+    pub fn load_move_mode_config(file_path: &str) -> Result<MoveModeConfig, String> {
         let path = Path::new(file_path);
         if !path.exists() {
             return Err(format!(
@@ -994,8 +994,7 @@ impl Config {
             ));
         }
         let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
-        let config: MoveModeWuxiaConfig =
-            serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
+        let config: MoveModeConfig = serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
         let invalid = |field: &str| Err(format!("Invalid {field} in {file_path}"));
         if config.max_stamina == 0 {
             return invalid("maxStamina");
@@ -1237,21 +1236,19 @@ mod tests {
 
     use models::enums::status::StatusEffect;
 
-    use crate::configuration::{
-        Config, MOVE_MODE_WUXIA_CONFIG_PATH, STATUS_EFFECT_WUXIA_CONFIG_PATH, SkillConfig, SkillStatusOnHit, SkillsConfig,
-    };
+    use crate::configuration::{Config, MOVE_MODE_CONFIG_PATH, STATUS_EFFECT_CONFIG_PATH, SkillConfig, SkillStatusOnHit, SkillsConfig};
 
     #[test]
-    fn test_wuxia_config_boot_paths_load() {
+    fn test_config_boot_paths_load() {
         let from_crate = |path: &str| format!("../../{}", path.trim_start_matches("./"));
-        let status_effects = Config::load_status_effect_wuxia_config(&from_crate(STATUS_EFFECT_WUXIA_CONFIG_PATH)).unwrap();
+        let status_effects = Config::load_status_effect_config(&from_crate(STATUS_EFFECT_CONFIG_PATH)).unwrap();
         assert!(!status_effects.effects.is_empty());
-        Config::load_move_mode_wuxia_config(&from_crate(MOVE_MODE_WUXIA_CONFIG_PATH)).unwrap();
+        Config::load_move_mode_config(&from_crate(MOVE_MODE_CONFIG_PATH)).unwrap();
     }
 
     #[test]
-    fn test_status_effect_wuxia_config_loads() {
-        let config = Config::load_status_effect_wuxia_config("../../config/status_effect_wuxia.json").unwrap();
+    fn test_status_effect_config_loads() {
+        let config = Config::load_status_effect_config("../../config/status_effect.json").unwrap();
         let mut names: Vec<&str> = config.effects.keys().map(String::as_str).collect();
         names.sort_unstable();
         assert_eq!(
@@ -1281,24 +1278,31 @@ mod tests {
     }
 
     #[test]
-    fn test_status_effect_wuxia_config_missing_file_is_err() {
+    fn test_rathena_status_effect_db_kept() {
+        let content = fs::read_to_string("../../config/status_effect.json").unwrap();
+        let value: serde_json::Value = serde_json::from_str(&content).unwrap();
+        assert!(value["rathenaDb"].as_array().is_some_and(|db| !db.is_empty()));
+    }
+
+    #[test]
+    fn test_status_effect_config_missing_file_is_err() {
         let path = "../../config/no_such_status_effect.json";
-        let error = Config::load_status_effect_wuxia_config(path).unwrap_err();
+        let error = Config::load_status_effect_config(path).unwrap_err();
         assert!(error.contains(path), "{error}");
     }
 
     #[test]
-    fn test_status_effect_wuxia_config_invalid_json_is_err() {
+    fn test_status_effect_config_invalid_json_is_err() {
         fs::create_dir_all("../../target").unwrap();
-        let path = "../../target/status_effect_wuxia_invalid.json";
+        let path = "../../target/status_effect_invalid.json";
         fs::write(path, "{ \"pMax\": ").unwrap();
-        let error = Config::load_status_effect_wuxia_config(path).unwrap_err();
+        let error = Config::load_status_effect_config(path).unwrap_err();
         assert!(error.contains(path), "{error}");
     }
 
     #[test]
-    fn test_move_mode_wuxia_config_loads() {
-        let config = Config::load_move_mode_wuxia_config("../../config/move_mode_wuxia.json").unwrap();
+    fn test_move_mode_config_loads() {
+        let config = Config::load_move_mode_config("../../config/move_mode.json").unwrap();
         assert_eq!(config.max_stamina, 100);
         assert_eq!((config.drain_per_cell, config.drain_per_cell_mounted), (1, 1));
         assert_eq!((config.regen_per_interval, config.regen_interval_ms), (5, 1000));
@@ -1309,24 +1313,24 @@ mod tests {
     }
 
     #[test]
-    fn test_move_mode_wuxia_config_missing_file_is_err() {
+    fn test_move_mode_config_missing_file_is_err() {
         let path = "../../config/no_such_move_mode.json";
-        let error = Config::load_move_mode_wuxia_config(path).unwrap_err();
+        let error = Config::load_move_mode_config(path).unwrap_err();
         assert!(error.contains(path), "{error}");
     }
 
     #[test]
-    fn test_move_mode_wuxia_config_invalid_values_are_err() {
+    fn test_move_mode_config_invalid_values_are_err() {
         fs::create_dir_all("../../target").unwrap();
         let load = |name: &str, max_stamina: u16, regen_interval_ms: u32, recover_percent: u16| {
-            let path = format!("../../target/move_mode_wuxia_{name}.json");
+            let path = format!("../../target/move_mode_{name}.json");
             let json = format!(
                 r#"{{"maxStamina":{max_stamina},"drainPerCell":1,"drainPerCellMounted":1,"regenPerInterval":5,
                 "regenIntervalMs":{regen_interval_ms},"recoverPercent":{recover_percent},"walkSpeedPercent":-50,
                 "mountSpeedPercent":30,"mountRequiredItemIds":[],"mountForbiddenMaps":[]}}"#
             );
             fs::write(&path, json).unwrap();
-            Config::load_move_mode_wuxia_config(&path)
+            Config::load_move_mode_config(&path)
         };
         assert!(load("valid_low", 1, 1, 1).is_ok());
         assert!(load("valid_high", 100, 1000, 100).is_ok());
