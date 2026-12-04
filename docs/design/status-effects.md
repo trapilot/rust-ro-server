@@ -21,13 +21,13 @@ Kết luận chung: **server chưa có cơ chế hiệu ứng trạng thái nào
 | Bùa giảm thuộc tính (tốc chạy, tốc đánh, chính xác, né, phòng thủ) | bonus `SpeedPercentage`, `AspdPercentage`, `Hit`, `Flee`, `Def` có, chỉ áp dụng cho bản thân | icon theo EFST | Thiếu đường gán debuff lên mục tiêu | như trên |
 | Suy yếu (Weaken, giảm sát thương gây ra) | không có | không có icon | Thiếu | — |
 | Xác suất gây hiệu ứng | `bAddEff`/`bAddEff2`/`bAddEffWhenHit` parse thành `ChanceToInflictStatus*`, không ai đọc; skill `_inflict_status_effect_to_target` mặc định trả `vec![]`, 28 override sinh sẵn trong `lib/skills` có trả hiệu ứng nhưng không nơi nào gọi (giữ nguyên, không gọi); `SkillUsed.effects` luôn rỗng | — | Thiếu | `server/src/server/script/bonus.rs` ~373–398; `lib/skills/src/lib.rs` ~433; `server/src/server/service/skill_service.rs` (`effects: vec![]`) |
-| Ngủ, Hoá đá, Nguyền, Mù, Chảy máu, Coma, phá/lột đồ | enum + config rAthena | có hình | Giữ nguyên, **không dùng** trong thiết kế JX | `config/status_effect.json` (DB rAthena, chưa được nạp) |
+| Ngủ, Hoá đá, Nguyền, Mù, Chảy máu, Coma, phá/lột đồ | enum + config rAthena | có hình | Giữ nguyên, **không dùng** trong thiết kế JX | `config/status_effect.json` (khoá `rathenaDb`, DB rAthena, chưa được nạp) |
 
 Lỗi phát hiện kèm (sửa ở issue code): `baddeffwhenhit` đang map sang `ChanceToInflictStatusOnAttackPercentage` (phải là "khi bị đánh"). Mob chưa có `temporary_bonuses` nên chưa nhận được debuff.
 
 ## B. Nguyên tắc thiết kế
 1. Giữ engine RO: tái dùng `StatusEffect` cũ cho hiệu ứng tương đương (giữ id), chỉ thêm biến thể mới cho Slow, Root, Weaken. opt1/opt2/EFST gửi theo chuẩn RO để client hiện có dùng được.
-2. Mọi số nằm trong config mới `config/status_effect_wuxia.json` (schema ở mục E). Không hard-code.
+2. Mọi số nằm trong config mới `config/status_effect.json` (schema ở mục E). Không hard-code.
 3. Ngũ hành theo ro-wuxia-design: Thủy=Water, Thổ=Earth, Hỏa=Fire, Mộc=Wind, Kim=Neutral. Tương khắc: Kim khắc Mộc, Mộc khắc Thổ, Thổ khắc Thủy, Thủy khắc Hỏa, Hỏa khắc Kim.
 4. "Kiếm Thế" chỉ là tham chiếu phong cách; tên và số là của dự án, đều [GUESS].
 
@@ -134,7 +134,7 @@ D = clamp(D, min, max) theo bảng C
 
 | # | Việc | Repo | Risk | Phụ thuộc |
 |---|---|---|---|---|
-| 1 | Nạp `config/status_effect_wuxia.json` (lib/configuration) + hàm thuần tính P và D (mục D), RNG tiêm vào | server | T1 | — |
+| 1 | Nạp `config/status_effect.json` (lib/configuration) + hàm thuần tính P và D (mục D), RNG tiêm vào | server | T1 | — |
 | 2 | Kho hiệu ứng đang có trên Character và Mob (effect, bắt đầu, kết thúc, magnitude, nguồn, tick kế), áp/làm mới/hết hạn/miễn nhiễm trong game loop và map instance loop; chặn NM/NA/NC ở movement, attack, skill; ngắt cast khi Choáng/Đóng băng/Câm | server | T1-C | 1 |
 | 3 | Gán hiệu ứng từ nguồn: `statusOnHit` của skill (thay `effects: vec![]`), `bAddEff*` (sửa map `bAddEffWhenHit`), ngũ hành đòn thường, skill quái; đường gán debuff (`TemporaryStatusBonuses`) lên mục tiêu, thêm temporary bonus cho Mob; bonus mới `StatusDurationReductionPercentage`, `StatusRateBonusPercentage`. 28 override `_inflict_status_effect_to_target` trong `lib/skills` giữ nguyên, không gọi; nguồn hiệu ứng từ skill chỉ là `statusOnHit` trong config | server | T1 | 2 |
 | 4 | DoT Trúng độc/Bỏng qua pipeline Damage, cờ `canKill` | server | T1 | 2 |

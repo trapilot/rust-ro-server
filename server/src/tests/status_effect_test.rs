@@ -61,7 +61,7 @@ pub(crate) const MOB_ID: u32 = 300123;
 const SKILL_LEVEL: u8 = 1;
 
 pub(crate) fn cfg() -> StatusEffectConfig {
-    serde_json::from_str(&fs::read_to_string("../config/status_effect_wuxia.json").unwrap()).unwrap()
+    serde_json::from_str(&fs::read_to_string("../config/status_effect.json").unwrap()).unwrap()
 }
 
 pub(crate) fn application(effect: StatusEffect, duration_ms: u32) -> StatusEffectApplication {

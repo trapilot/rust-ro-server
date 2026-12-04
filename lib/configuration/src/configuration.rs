@@ -20,7 +20,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::bonus_type_wrapper::BonusTypeWrapper;
 use crate::serde_helper::*;
 
-pub const STATUS_EFFECT_CONFIG_PATH: &str = "./config/status_effect_wuxia.json";
+pub const STATUS_EFFECT_CONFIG_PATH: &str = "./config/status_effect.json";
 pub const MOVE_MODE_CONFIG_PATH: &str = "./config/move_mode.json";
 const DEFAULT_LOG_LEVEL: &str = "info";
 const LOG_LEVELS: [&str; 4] = ["debug", "info", "warn", "error"];
@@ -1248,7 +1248,7 @@ mod tests {
 
     #[test]
     fn test_status_effect_config_loads() {
-        let config = Config::load_status_effect_config("../../config/status_effect_wuxia.json").unwrap();
+        let config = Config::load_status_effect_config("../../config/status_effect.json").unwrap();
         let mut names: Vec<&str> = config.effects.keys().map(String::as_str).collect();
         names.sort_unstable();
         assert_eq!(
@@ -1275,6 +1275,13 @@ mod tests {
         assert!(config.entry("Curse").is_none());
         assert_eq!(config.dot_tick_ms, 1000);
         assert_eq!((config.p_max, config.p_guaranteed), (75.0, 100.0));
+    }
+
+    #[test]
+    fn test_rathena_status_effect_db_kept() {
+        let content = fs::read_to_string("../../config/status_effect.json").unwrap();
+        let value: serde_json::Value = serde_json::from_str(&content).unwrap();
+        assert!(value["rathenaDb"].as_array().is_some_and(|db| !db.is_empty()));
     }
 
     #[test]
