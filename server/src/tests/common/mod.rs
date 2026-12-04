@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
 use std::{fs, thread};
 
-use configuration::configuration::{Config, MoveModeWuxiaConfig};
+use configuration::configuration::{Config, MoveModeConfig};
 use packets::packets::Packet;
 use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use tokio::runtime::Runtime;
@@ -205,8 +205,8 @@ pub fn create_mpsc<T>() -> (SyncSender<T>, Receiver<T>) {
 pub(crate) const NO_MOUNT_MAP: &str = "jx_no_mount";
 
 /// Mounted drain differs from the plain one so that tests can tell them apart.
-pub(crate) fn move_mode_config() -> MoveModeWuxiaConfig {
-    MoveModeWuxiaConfig {
+pub(crate) fn move_mode_config() -> MoveModeConfig {
+    MoveModeConfig {
         max_stamina: 100,
         drain_per_cell: 1,
         drain_per_cell_mounted: 2,
@@ -230,8 +230,8 @@ pub fn before_all() {
             Config::set_config_status_point_raising_cost(&mut config, file_path).unwrap();
             let file_path = "../config/exp.json";
             Config::set_exp_requirements(&mut config, file_path).unwrap();
-            config.game.status_effect_wuxia = Config::load_status_effect_wuxia_config("../config/status_effect_wuxia.json").unwrap();
-            config.game.move_mode_wuxia = move_mode_config();
+            config.game.status_effect = Config::load_status_effect_config("../config/status_effect_wuxia.json").unwrap();
+            config.game.move_mode = move_mode_config();
             config.game.mob_move_frequency_when_no_player_around = 0.95;
             config.game.mob_spawn_refresh_frequency = 0.2;
             config.game.mob_action_refresh_frequency = 0.2;
