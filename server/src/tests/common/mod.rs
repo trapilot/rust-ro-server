@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
 use std::{fs, thread};
 
-use configuration::configuration::Config;
+use configuration::configuration::{Config, MoveModeJx1Config};
 use packets::packets::Packet;
 use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use tokio::runtime::Runtime;
@@ -202,6 +202,24 @@ pub fn create_mpsc<T>() -> (SyncSender<T>, Receiver<T>) {
     std::sync::mpsc::sync_channel::<T>(0)
 }
 
+pub(crate) const NO_MOUNT_MAP: &str = "jx_no_mount";
+
+/// Mounted drain differs from the plain one so that tests can tell them apart.
+pub(crate) fn move_mode_config() -> MoveModeJx1Config {
+    MoveModeJx1Config {
+        max_stamina: 100,
+        drain_per_cell: 1,
+        drain_per_cell_mounted: 2,
+        regen_per_interval: 5,
+        regen_interval_ms: 1000,
+        recover_percent: 10,
+        walk_speed_percent: -50,
+        mount_speed_percent: 30,
+        mount_required_item_ids: vec![],
+        mount_forbidden_maps: vec![NO_MOUNT_MAP.to_string()],
+    }
+}
+
 pub fn before_all() {
     INIT.call_once(|| {
         unsafe {
@@ -213,6 +231,7 @@ pub fn before_all() {
             let file_path = "../config/exp.json";
             Config::set_exp_requirements(&mut config, file_path).unwrap();
             config.game.status_effect_jx1 = Config::load_status_effect_jx1_config("../config/status_effect_jx1.json").unwrap();
+            config.game.move_mode_jx1 = move_mode_config();
             config.game.mob_move_frequency_when_no_player_around = 0.95;
             config.game.mob_spawn_refresh_frequency = 0.2;
             config.game.mob_action_refresh_frequency = 0.2;

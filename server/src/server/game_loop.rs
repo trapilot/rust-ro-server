@@ -162,6 +162,7 @@ impl Server {
                         let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
                         character.loaded_from_client_side = true;
                         character.clear_map_view();
+                        server_ref.character_service().send_move_mode_to_self(character);
                     }
                     GameEvent::CharacterMove(_) => {
                         // handled by character_movement_iteration
@@ -407,6 +408,18 @@ impl Server {
                         let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
                         server_ref.character_service().stand(character);
                     }
+                    GameEvent::CharacterSetPkMode(event) => {
+                        let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) else {
+                            continue;
+                        };
+                        server_ref.character_service().set_pk_mode(character, event.on);
+                    }
+                    GameEvent::CharacterSetMount(event) => {
+                        let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) else {
+                            continue;
+                        };
+                        server_ref.character_service().set_mounted(character, event.mount);
+                    }
                     GameEvent::CharacterRequestCardCompositionList(character_request_card_composition_list) => {
                         let character = server_state_mut
                             .characters_mut()
@@ -474,6 +487,7 @@ impl Server {
             server_ref.server_service.character_use_skill(server_ref.state(), tick, character);
             server_ref.character_service().regen_hp(character, tick);
             server_ref.character_service().regen_sp(character, tick);
+            server_ref.character_service().regen_stamina(character, tick);
         }
         for (_, map) in server_ref.state().map_instances().iter() {
             for instance in map.iter() {
@@ -656,6 +670,12 @@ impl Server {
                     }
                     character.set_last_moved_at(tick);
                     character.update_position(movement.position().x, movement.position().y);
+                    let step = server_ref.character_service().on_character_step(character);
+                    let speed = if step.walking_changed {
+                        server_ref.server_service.character_snapshot(character, tick).speed()
+                    } else {
+                        speed
+                    };
                     let map_ref = server_ref.state().get_map_instance_from_character(character);
                     if let Some(map_ref) = map_ref {
                         if map_ref.is_warp_cell(movement.position().x, movement.position().y) {

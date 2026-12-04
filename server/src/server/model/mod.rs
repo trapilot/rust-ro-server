@@ -9,6 +9,7 @@ pub mod map_item;
 pub mod mob_spawn;
 pub use movement;
 pub use movement::{path, position};
+pub mod move_mode;
 pub mod request;
 pub mod response;
 pub mod script;

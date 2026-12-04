@@ -10,8 +10,10 @@ mod print;
 
 #[cfg(test)]
 mod tests {
-    use crate::packets::{Packet, PacketCzRenameMer, PacketCzRequestMove};
-    use crate::packets_parser::parse_json;
+    use crate::packets::{
+        Packet, PacketCzJxMount, PacketCzJxPkMode, PacketCzRenameMer, PacketCzRequestMove, PacketZcJxMoveMode, PacketZcJxStamina,
+    };
+    use crate::packets_parser::{is_variable_length, packet_len, parse, parse_json};
 
     #[test]
     fn json_serde_when_packet_contains_position() {
@@ -48,5 +50,54 @@ mod tests {
         let rename_mer_from_json = packet.as_any().downcast_ref::<PacketCzRenameMer>().unwrap();
         // Then
         assert_eq!(rename_mer_from_json.name, rename_mer.name);
+    }
+
+    #[test]
+    fn test_jx_move_mode_packets_roundtrip() {
+        for packetver in [20120307, 20111102] {
+            let mut pk_mode = PacketCzJxPkMode::new(packetver);
+            pk_mode.set_on(1);
+            pk_mode.fill_raw();
+            assert_eq!(pk_mode.raw, vec![0x00, 0x7A, 1]);
+            let parsed = parse(&pk_mode.raw, packetver);
+            assert_eq!(parsed.as_any().downcast_ref::<PacketCzJxPkMode>().unwrap().on, 1);
+
+            let mut mount = PacketCzJxMount::new(packetver);
+            mount.set_mount(1);
+            mount.fill_raw();
+            assert_eq!(mount.raw, vec![0x01, 0x7A, 1]);
+            let parsed = parse(&mount.raw, packetver);
+            assert_eq!(parsed.as_any().downcast_ref::<PacketCzJxMount>().unwrap().mount, 1);
+
+            let mut stamina = PacketZcJxStamina::new(packetver);
+            stamina.set_stamina(300);
+            stamina.set_max_stamina(1000);
+            stamina.fill_raw();
+            assert_eq!(stamina.raw, vec![0x02, 0x7A, 0x2C, 0x01, 0xE8, 0x03]);
+            let parsed = parse(&stamina.raw, packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketZcJxStamina>().unwrap();
+            assert_eq!((parsed.stamina, parsed.max_stamina), (300, 1000));
+
+            let mut move_mode = PacketZcJxMoveMode::new(packetver);
+            move_mode.set_aid(150000);
+            move_mode.set_pk_mode(1);
+            move_mode.set_mounted(0);
+            move_mode.set_walking(1);
+            move_mode.set_speed_percent(-50);
+            move_mode.fill_raw();
+            assert_eq!(move_mode.raw.len(), 11);
+            assert_eq!(move_mode.raw[..2], [0x03, 0x7A]);
+            let parsed = parse(&move_mode.raw, packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketZcJxMoveMode>().unwrap();
+            assert_eq!(
+                (parsed.aid, parsed.pk_mode, parsed.mounted, parsed.walking, parsed.speed_percent),
+                (150000, 1, 0, 1, -50)
+            );
+
+            for (id, len) in [([0x00, 0x7A], 3), ([0x01, 0x7A], 3), ([0x02, 0x7A], 6), ([0x03, 0x7A], 11)] {
+                assert_eq!(packet_len(id, packetver), Some(len));
+                assert!(!is_variable_length(id, packetver));
+            }
+        }
     }
 }

@@ -11462,6 +11462,52 @@ pub struct PacketZcNotifyActSpDamage {
 }
 
 #[derive(Clone)]
+pub struct PacketCzJxPkMode {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub on: u8,
+    pub on_raw: [u8; 1],
+}
+
+#[derive(Clone)]
+pub struct PacketCzJxMount {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub mount: u8,
+    pub mount_raw: [u8; 1],
+}
+
+#[derive(Clone)]
+pub struct PacketZcJxStamina {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub stamina: u16,
+    pub stamina_raw: [u8; 2],
+    pub max_stamina: u16,
+    pub max_stamina_raw: [u8; 2],
+}
+
+#[derive(Clone)]
+pub struct PacketZcJxMoveMode {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub aid: u32,
+    pub aid_raw: [u8; 4],
+    pub pk_mode: u8,
+    pub pk_mode_raw: [u8; 1],
+    pub mounted: u8,
+    pub mounted_raw: [u8; 1],
+    pub walking: u8,
+    pub walking_raw: [u8; 1],
+    pub speed_percent: i16,
+    pub speed_percent_raw: [u8; 2],
+}
+
+#[derive(Clone)]
 pub struct ServerAddr {
     pub raw: Vec<u8>,
     pub ip: u32,

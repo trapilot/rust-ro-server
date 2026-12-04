@@ -74,6 +74,8 @@ pub struct GameConfig {
     pub exp_requirements: ExpRequirement,
     #[serde(skip)]
     pub status_effect_jx1: StatusEffectJx1Config,
+    #[serde(skip)]
+    pub move_mode_jx1: MoveModeJx1Config,
 }
 
 fn default_max_character_slots() -> u8 {
@@ -114,6 +116,21 @@ pub struct StatusEffectJx1Entry {
     pub can_kill: bool,
     pub damage_percent: Option<i32>,
     pub max_cells: Option<u8>,
+}
+
+#[derive(Deserialize, Default, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveModeJx1Config {
+    pub max_stamina: u16,
+    pub drain_per_cell: u16,
+    pub drain_per_cell_mounted: u16,
+    pub regen_per_interval: u16,
+    pub regen_interval_ms: u32,
+    pub recover_percent: u16,
+    pub walk_speed_percent: i32,
+    pub mount_speed_percent: i32,
+    pub mount_required_item_ids: Vec<i32>,
+    pub mount_forbidden_maps: Vec<String>,
 }
 
 impl StatusEffectJx1Config {
@@ -908,6 +925,7 @@ impl Config {
         let file_path = "./config/exp.json";
         Self::set_exp_requirements(&mut config, file_path).unwrap();
         config.game.status_effect_jx1 = Self::load_status_effect_jx1_config("./config/status_effect_jx1.json")?;
+        config.game.move_mode_jx1 = Self::load_move_mode_jx1_config("./config/move_mode_jx1.json")?;
 
         Ok(config)
     }
@@ -962,6 +980,30 @@ impl Config {
         }
         let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
         serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))
+    }
+
+    pub fn load_move_mode_jx1_config(file_path: &str) -> Result<MoveModeJx1Config, String> {
+        let path = Path::new(file_path);
+        if !path.exists() {
+            return Err(format!(
+                "{} file does not exists at {}",
+                file_path,
+                env::current_dir().unwrap().join(path).display()
+            ));
+        }
+        let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
+        let config: MoveModeJx1Config = serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
+        let invalid = |field: &str| Err(format!("Invalid {field} in {file_path}"));
+        if config.max_stamina == 0 {
+            return invalid("maxStamina");
+        }
+        if config.regen_interval_ms == 0 {
+            return invalid("regenIntervalMs");
+        }
+        if !(1..=100).contains(&config.recover_percent) {
+            return invalid("recoverPercent");
+        }
+        Ok(config)
     }
 
     pub fn load_jobs_config(root: &str) -> Result<Vec<JobConfig>, String> {
@@ -1239,6 +1281,51 @@ mod tests {
         fs::write(path, "{ \"pMax\": ").unwrap();
         let error = Config::load_status_effect_jx1_config(path).unwrap_err();
         assert!(error.contains(path), "{error}");
+    }
+
+    #[test]
+    fn test_move_mode_jx1_config_loads() {
+        let config = Config::load_move_mode_jx1_config("../../config/move_mode_jx1.json").unwrap();
+        assert_eq!(config.max_stamina, 100);
+        assert_eq!((config.drain_per_cell, config.drain_per_cell_mounted), (1, 1));
+        assert_eq!((config.regen_per_interval, config.regen_interval_ms), (5, 1000));
+        assert_eq!(config.recover_percent, 10);
+        assert_eq!((config.walk_speed_percent, config.mount_speed_percent), (-50, 30));
+        assert!(config.mount_required_item_ids.is_empty());
+        assert!(config.mount_forbidden_maps.is_empty());
+    }
+
+    #[test]
+    fn test_move_mode_jx1_config_missing_file_is_err() {
+        let path = "../../config/no_such_move_mode.json";
+        let error = Config::load_move_mode_jx1_config(path).unwrap_err();
+        assert!(error.contains(path), "{error}");
+    }
+
+    #[test]
+    fn test_move_mode_jx1_config_invalid_values_are_err() {
+        fs::create_dir_all("../../target").unwrap();
+        let load = |name: &str, max_stamina: u16, regen_interval_ms: u32, recover_percent: u16| {
+            let path = format!("../../target/move_mode_jx1_{name}.json");
+            let json = format!(
+                r#"{{"maxStamina":{max_stamina},"drainPerCell":1,"drainPerCellMounted":1,"regenPerInterval":5,
+                "regenIntervalMs":{regen_interval_ms},"recoverPercent":{recover_percent},"walkSpeedPercent":-50,
+                "mountSpeedPercent":30,"mountRequiredItemIds":[],"mountForbiddenMaps":[]}}"#
+            );
+            fs::write(&path, json).unwrap();
+            Config::load_move_mode_jx1_config(&path)
+        };
+        assert!(load("valid_low", 1, 1, 1).is_ok());
+        assert!(load("valid_high", 100, 1000, 100).is_ok());
+        for (name, max_stamina, interval, percent, field) in [
+            ("zero_max", 0, 1000, 10, "maxStamina"),
+            ("zero_interval", 100, 0, 10, "regenIntervalMs"),
+            ("zero_percent", 100, 1000, 0, "recoverPercent"),
+            ("high_percent", 100, 1000, 101, "recoverPercent"),
+        ] {
+            let error = load(name, max_stamina, interval, percent).unwrap_err();
+            assert!(error.contains(field), "{name}: {error}");
+        }
     }
 
     #[test]

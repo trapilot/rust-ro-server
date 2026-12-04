@@ -1,11 +1,11 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use movement::position::Position;
-use packets::packets::PacketCzRequestMove;
+use packets::packets::{PacketCzJxMount, PacketCzJxPkMode, PacketCzRequestMove};
 
 use crate::server::Server;
-use crate::server::model::events::game_event::CharacterMovement;
 use crate::server::model::events::game_event::GameEvent::CharacterMove;
+use crate::server::model::events::game_event::{CharacterMovement, CharacterSetMount, CharacterSetPkMode, GameEvent};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{get_cell_index_of, path_search_client_side_algorithm};
 use crate::server::model::position::PositionPacket;
@@ -91,4 +91,28 @@ pub fn handle_char_move(server: &Server, context: Request) {
     // (node.x, node.y)).collect::<Vec<(u16, u16)>>()));
     // debug_in_game_chat(&session, format!("current_position: {:?}, destination
     // {:?}", current_position, destination));
+}
+
+pub fn handle_jx_pk_mode(server: &Server, context: Request) {
+    let packet = cast!(context.packet(), PacketCzJxPkMode);
+    server.add_to_next_tick(jx_pk_mode_event(context.session().char_id(), packet));
+}
+
+pub fn handle_jx_mount(server: &Server, context: Request) {
+    let packet = cast!(context.packet(), PacketCzJxMount);
+    server.add_to_next_tick(jx_mount_event(context.session().char_id(), packet));
+}
+
+pub fn jx_pk_mode_event(char_id: u32, packet: &PacketCzJxPkMode) -> GameEvent {
+    GameEvent::CharacterSetPkMode(CharacterSetPkMode {
+        char_id,
+        on: packet.on != 0,
+    })
+}
+
+pub fn jx_mount_event(char_id: u32, packet: &PacketCzJxMount) -> GameEvent {
+    GameEvent::CharacterSetMount(CharacterSetMount {
+        char_id,
+        mount: packet.mount != 0,
+    })
 }

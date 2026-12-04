@@ -441,6 +441,11 @@ pub fn effective_walk_delay(cfg: &StatusEffectJx1Config, speed: u16, effects: &A
     stretched(slowed, -effects.stat_down_percent(cfg, DebuffStat::Speed)).min(u16::MAX as u32) as u16
 }
 
+/// Applied before the debuffs; the client rounds in the same order.
+pub fn move_mode_walk_delay(speed: u16, speed_percent: i32) -> u16 {
+    stretched(speed as u32, speed_percent).min(u16::MAX as u32) as u16
+}
+
 pub fn effective_aspd(cfg: &StatusEffectJx1Config, aspd: f32, effects: &ActiveStatusEffects) -> f32 {
     let slowed = slowed_aspd(aspd, effects);
     slowed - (200.0 - slowed) * effects.stat_down_percent(cfg, DebuffStat::Aspd) as f32 / 100.0

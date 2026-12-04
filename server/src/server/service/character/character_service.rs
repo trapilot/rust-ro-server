@@ -4,6 +4,7 @@ use std::io::Write;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
+use configuration::configuration::MoveModeJx1Config;
 use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::class::{JOB_BASE_MASK, JobName};
@@ -33,16 +34,19 @@ use crate::server::model::events::persistence_event::{
     IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
 };
 use crate::server::model::hotkey::Hotkey;
+use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
 use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemType};
+use crate::server::model::move_mode::StepOutcome;
 use crate::server::model::movement::Movable;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_effect_notification::{
-    EFST_MIN_REMAIN_MS, StoreChange, active_efsts, efst_on_packet, opt1_of, opt2_of, opts_of, status_change_packets,
+    EFST_MIN_REMAIN_MS, StoreChange, active_efsts, character_unit_options, efst_on_packet, move_mode_packet, opt1_of, opt2_of, opts_of,
+    stamina_packet, state_change_packet, status_change_packets,
 };
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
@@ -154,6 +158,9 @@ impl CharacterService {
     }
 
     pub fn change_map(&self, new_map_instance_key: &MapInstanceKey, new_position: Position, character: &mut Character) {
+        if Self::is_mount_forbidden(self.move_mode_config(), new_map_instance_key) {
+            self.set_mounted(character, false);
+        }
         character.set_current_map_with_key(new_map_instance_key.clone());
         character.movements = vec![];
         let mut packet_zc_npcack_mapmove = PacketZcNpcAckMapMove::new(self.configuration_service.packetver());
@@ -315,12 +322,14 @@ impl CharacterService {
 
         let died = new_hp == 0;
         if died {
+            self.set_mounted(character, false);
             let opts_before = opts_of(&character.status_effects);
             let removed = character.status_effects.clear_all();
             let packets = status_change_packets(
                 &self.configuration_service.config().game.status_effect_jx1,
                 self.configuration_service.packetver(),
                 character.char_id,
+                character_unit_options(character),
                 opts_before,
                 &character.status_effects,
                 StoreChange::Removed(&removed),
@@ -334,6 +343,102 @@ impl CharacterService {
     /// Unlike a hit, must not stop the character or break a cast.
     pub fn take_dot_damage(&self, character: &mut Character, damage: u32) -> bool {
         self.take_damage(character, damage)
+    }
+
+    pub fn set_pk_mode(&self, character: &mut Character, on: bool) {
+        if character.move_mode.pk_mode == on {
+            return;
+        }
+        character.move_mode.pk_mode = on;
+        self.notify_unit_options(character);
+    }
+
+    pub fn set_mounted(&self, character: &mut Character, mount: bool) {
+        self.set_mounted_with(self.move_mode_config(), character, mount);
+    }
+
+    pub fn set_mounted_with(&self, cfg: &MoveModeJx1Config, character: &mut Character, mount: bool) {
+        if character.move_mode.mounted == mount || (mount && !Self::can_mount(cfg, character)) {
+            return;
+        }
+        character.move_mode.mounted = mount;
+        self.notify_unit_options(character);
+    }
+
+    fn can_mount(cfg: &MoveModeJx1Config, character: &Character) -> bool {
+        let has_mount_item = cfg.mount_required_item_ids.is_empty()
+            || character
+                .inventory_iter()
+                .any(|(_, item)| cfg.mount_required_item_ids.contains(&item.item_id));
+        character.status.hp() > 0 && !Self::is_mount_forbidden(cfg, &character.map_instance_key) && has_mount_item
+    }
+
+    fn is_mount_forbidden(cfg: &MoveModeJx1Config, map: &MapInstanceKey) -> bool {
+        let map_name = map.map_without_ext();
+        cfg.mount_forbidden_maps
+            .iter()
+            .any(|forbidden| forbidden.strip_suffix(MAP_EXT).unwrap_or(forbidden) == map_name)
+    }
+
+    pub fn on_character_step(&self, character: &mut Character) -> StepOutcome {
+        let outcome = character.move_mode.on_step(self.move_mode_config());
+        self.notify_stamina_outcome(character, outcome);
+        outcome
+    }
+
+    pub fn regen_stamina(&self, character: &mut Character, tick: u128) {
+        // A slowed step can outlast the regen interval, so `last_moved_at` alone is not
+        // "standing".
+        let last_moved_at = if character.is_moving() { tick } else { character.last_moved_at };
+        let outcome = character.move_mode.regen(self.move_mode_config(), tick, last_moved_at);
+        self.notify_stamina_outcome(character, outcome);
+    }
+
+    pub fn send_move_mode_to_self(&self, character: &Character) {
+        self.notify_status_self(
+            character,
+            vec![self.stamina_packet(character), self.move_mode_packet(character)],
+        );
+    }
+
+    fn notify_stamina_outcome(&self, character: &Character, outcome: StepOutcome) {
+        if outcome.stamina_changed {
+            self.notify_status_self(character, vec![self.stamina_packet(character)]);
+        }
+        if outcome.walking_changed {
+            self.notify_status_area(character, vec![self.move_mode_packet(character)]);
+        }
+    }
+
+    fn notify_unit_options(&self, character: &Character) {
+        let state = state_change_packet(
+            self.configuration_service.packetver(),
+            character.char_id,
+            opts_of(&character.status_effects),
+            character_unit_options(character),
+        );
+        self.notify_status_area(character, vec![state, self.move_mode_packet(character)]);
+    }
+
+    fn stamina_packet(&self, character: &Character) -> Vec<u8> {
+        stamina_packet(
+            self.configuration_service.packetver(),
+            character.move_mode.stamina,
+            self.move_mode_config().max_stamina,
+        )
+    }
+
+    fn move_mode_packet(&self, character: &Character) -> Vec<u8> {
+        move_mode_packet(
+            self.configuration_service.packetver(),
+            character.char_id,
+            &character.move_mode,
+            character.move_mode.speed_percent(self.move_mode_config()),
+        )
+    }
+
+    fn move_mode_config(&self) -> &'static MoveModeJx1Config {
+        &self.configuration_service.config().game.move_mode_jx1
     }
 
     pub fn sit(&self, character: &mut Character) {
@@ -1418,8 +1523,12 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_sex(other_character.sex);
                         packet_zc_notify_standentry.set_body_state(opt1_of(&other_character.status_effects));
                         packet_zc_notify_standentry.set_health_state(opt2_of(&other_character.status_effects));
+                        let options = character_unit_options(other_character);
+                        packet_zc_notify_standentry.set_effect_state(options.effect_state);
+                        packet_zc_notify_standentry.set_is_pkmode_on(options.pk_mode);
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
+                        packets.extend(self.move_mode_packet(other_character));
                         let efsts = active_efsts(
                             &self.configuration_service.config().game.status_effect_jx1,
                             &other_character.status_effects,
@@ -1612,11 +1721,15 @@ impl CharacterService {
         }
         packet_zc_notify_newentry3.set_x_size(5);
         packet_zc_notify_newentry3.set_y_size(5);
+        let options = character_unit_options(character);
+        packet_zc_notify_newentry3.set_effect_state(options.effect_state);
+        packet_zc_notify_newentry3.set_is_pkmode_on(options.pk_mode);
         packet_zc_notify_newentry3.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
+        let mut packets = packet_zc_notify_newentry3.raw;
+        packets.extend(self.move_mode_packet(character));
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::from_character_exclude_self(
-                character,
-                packet_zc_notify_newentry3.raw,
+                character, packets,
             )))
             .unwrap_or_else(|_| error!("Failed to send area notification for character notify new entry to client"));
     }
