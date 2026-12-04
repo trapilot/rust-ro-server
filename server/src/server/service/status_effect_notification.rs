@@ -1,4 +1,4 @@
-use configuration::configuration::StatusEffectJx1Config;
+use configuration::configuration::StatusEffectWuxiaConfig;
 use models::enums::action::ActionType;
 use models::enums::bonus::BonusType;
 use models::enums::cell::CellType;
@@ -137,7 +137,7 @@ pub enum StoreChange<'a> {
 }
 
 pub fn status_change_packets(
-    cfg: &StatusEffectJx1Config,
+    cfg: &StatusEffectWuxiaConfig,
     packetver: u32,
     unit_id: u32,
     options: UnitOptions,
@@ -181,7 +181,7 @@ pub fn efst_vals(active: &ActiveStatusEffect) -> [i32; 3] {
     [active.magnitude, active.magnitude2, 0]
 }
 
-fn debuff_vals(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects, effect: StatusEffect) -> [i32; 3] {
+fn debuff_vals(cfg: &StatusEffectWuxiaConfig, effects: &ActiveStatusEffects, effect: StatusEffect) -> [i32; 3] {
     if effect == StatusEffect::ResistDown {
         return [effects.resist_down_status(cfg) as i32, 0, 0];
     }
@@ -190,7 +190,7 @@ fn debuff_vals(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects, effec
 }
 
 /// `(index, expires_at, val)`; a debuff has one icon for all its entries.
-fn icon_of(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects, effect: StatusEffect) -> Option<(i16, u128, [i32; 3])> {
+fn icon_of(cfg: &StatusEffectWuxiaConfig, effects: &ActiveStatusEffects, effect: StatusEffect) -> Option<(i16, u128, [i32; 3])> {
     let index = efst_of(effect)?.value() as i16;
     if is_debuff(effect) {
         let expires_at = effects.debuff_expires_at(effect)?;
@@ -201,7 +201,7 @@ fn icon_of(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects, effect: S
 }
 
 /// `(index, expires_at, val)` of each client icon the unit shows.
-pub fn active_efsts(cfg: &StatusEffectJx1Config, effects: &ActiveStatusEffects) -> Vec<(i16, u128, [i32; 3])> {
+pub fn active_efsts(cfg: &StatusEffectWuxiaConfig, effects: &ActiveStatusEffects) -> Vec<(i16, u128, [i32; 3])> {
     effects
         .active()
         .iter()

@@ -265,7 +265,7 @@ impl MobService {
 
     fn execute_attack(&self, mob: &mut Mob, target_id: u32, _target_x: u16, _target_y: u16, tick: u128) -> Option<MobAIAction> {
         mob.update_last_attack(tick);
-        let cfg = &self.configuration_service.config().game.status_effect_jx1;
+        let cfg = &self.configuration_service.config().game.status_effect_wuxia;
         let atk_delay = effective_delay_ms(cfg, mob.atk_delay, &mob.status_effects);
         mob.timing.set_canattack_tick(tick + atk_delay as u128);
 

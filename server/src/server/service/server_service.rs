@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::SyncSender;
 
-use configuration::configuration::StatusEffectJx1Config;
+use configuration::configuration::StatusEffectWuxiaConfig;
 use models::enums::action::ActionType;
 use models::enums::element::Element;
 use models::enums::skill::SkillType;
@@ -402,7 +402,7 @@ impl ServerService {
         let opts_before = opts_of(&character.status_effects);
         let outcome = character
             .status_effects
-            .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick);
+            .apply(application, &self.configuration_service.config().game.status_effect_wuxia, tick);
         if matches!(outcome, ApplyOutcome::Applied | ApplyOutcome::Refreshed) {
             self.notify_character_status_change(character, opts_before, StoreChange::Applied(application.effect), tick);
             let locks = locks_of(application.effect);
@@ -468,7 +468,7 @@ impl ServerService {
         let cfg = self.status_effect_config();
         let move_mode_percent = character
             .move_mode
-            .speed_percent(&self.configuration_service.config().game.move_mode_jx1);
+            .speed_percent(&self.configuration_service.config().game.move_mode_wuxia);
         let speed = move_mode_walk_delay(snapshot.speed(), move_mode_percent);
         snapshot.set_speed(effective_walk_delay(cfg, speed, &character.status_effects));
         snapshot.set_aspd(effective_aspd(cfg, snapshot.aspd(), &character.status_effects));
@@ -574,8 +574,8 @@ impl ServerService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_dispel to client"));
     }
 
-    fn status_effect_config(&self) -> &'static StatusEffectJx1Config {
-        &self.configuration_service.config().game.status_effect_jx1
+    fn status_effect_config(&self) -> &'static StatusEffectWuxiaConfig {
+        &self.configuration_service.config().game.status_effect_wuxia
     }
 
     /// Call right after queuing the hit's damage: the map loop keeps that

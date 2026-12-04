@@ -201,7 +201,7 @@ impl Character {
             timing: CharacterTiming::new(),
             action: CharacterAction::Idle,
             status_effects: Default::default(),
-            move_mode: MoveMode::new(&GlobalConfigService::instance().config().game.move_mode_jx1),
+            move_mode: MoveMode::new(&GlobalConfigService::instance().config().game.move_mode_wuxia),
         }
     }
 

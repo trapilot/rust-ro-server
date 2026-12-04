@@ -211,7 +211,7 @@ impl MapInstanceService {
             }),
             damage_tick,
         );
-        let cfg = &self.configuration_service.config().game.status_effect_jx1;
+        let cfg = &self.configuration_service.config().game.status_effect_wuxia;
         let sources = basic_attack_sources(cfg, attack.element, &[], attack.damage);
         if !sources.is_empty() {
             // Same index, right behind the damage: the game loop keeps that order.
@@ -241,7 +241,7 @@ impl MapInstanceService {
             if !mob.is_present() {
                 return;
             }
-            let cfg = &self.configuration_service.config().game.status_effect_jx1;
+            let cfg = &self.configuration_service.config().game.status_effect_wuxia;
             let opts_before = opts_of(&mob.status_effects);
             let broken = mob.status_effects.on_hit_by_element(damage.element, cfg, tick);
             mob.add_attack(damage.attacker_id, damage.damage);
@@ -344,7 +344,7 @@ impl MapInstanceService {
                 continue;
             }
 
-            let cfg = &self.configuration_service.config().game.status_effect_jx1;
+            let cfg = &self.configuration_service.config().game.status_effect_wuxia;
             let speed = effective_walk_delay(cfg, mob.status.speed(), &mob.status_effects);
             if let Some(movement) = mob.peek_movement() {
                 if tick >= movement.move_at() {
@@ -385,7 +385,7 @@ impl MapInstanceService {
         let opts_before = opts_of(&mob.status_effects);
         let outcome = mob
             .status_effects
-            .apply(application, &self.configuration_service.config().game.status_effect_jx1, tick);
+            .apply(application, &self.configuration_service.config().game.status_effect_wuxia, tick);
         if matches!(outcome, ApplyOutcome::Applied | ApplyOutcome::Refreshed) {
             self.notify_mob_status_change(map_key, mob, opts_before, StoreChange::Applied(application.effect), tick);
             let locks = locks_of(application.effect);
@@ -441,7 +441,7 @@ impl MapInstanceService {
 
     /// Map instance loop thread only, before the effects expire.
     pub fn mobs_take_dot_ticks(&self, map_instance_state: &mut MapInstanceState, queue: &TasksQueue<MapEvent>, tick: u128) {
-        let cfg = &self.configuration_service.config().game.status_effect_jx1;
+        let cfg = &self.configuration_service.config().game.status_effect_wuxia;
         let due: Vec<_> = map_instance_state
             .mobs_mut()
             .iter_mut()
@@ -506,7 +506,7 @@ impl MapInstanceService {
         if !mob.is_present() {
             return;
         }
-        let cfg = &self.configuration_service.config().game.status_effect_jx1;
+        let cfg = &self.configuration_service.config().game.status_effect_wuxia;
         let target = InflictTarget {
             level: self.mob_level(mob),
             element: *mob.status.element(),
@@ -524,7 +524,7 @@ impl MapInstanceService {
     }
 
     pub fn mobs_expire_status_effects(&self, map_instance_state: &mut MapInstanceState, tick: u128) {
-        let status_effect_config = &self.configuration_service.config().game.status_effect_jx1;
+        let status_effect_config = &self.configuration_service.config().game.status_effect_wuxia;
         let map_key = map_instance_state.key().clone();
         for mob in map_instance_state.mobs_mut().values_mut() {
             let opts_before = opts_of(&mob.status_effects);
@@ -537,7 +537,7 @@ impl MapInstanceService {
 
     fn notify_mob_status_change(&self, map_key: &MapInstanceKey, mob: &Mob, opts_before: (i16, i16), change: StoreChange, tick: u128) {
         let packets = status_change_packets(
-            &self.configuration_service.config().game.status_effect_jx1,
+            &self.configuration_service.config().game.status_effect_wuxia,
             self.configuration_service.packetver(),
             mob.id,
             UnitOptions::default(),

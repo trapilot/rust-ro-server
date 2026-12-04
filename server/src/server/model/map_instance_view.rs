@@ -41,7 +41,7 @@ pub struct MobView {
 
 impl From<&Mob> for MobView {
     fn from(mob: &Mob) -> Self {
-        let cfg = &GlobalConfigService::instance().config().game.status_effect_jx1;
+        let cfg = &GlobalConfigService::instance().config().game.status_effect_wuxia;
         let mut status = mob.status.clone();
         apply_stat_down(cfg, &mut status, &mob.status_effects);
         Self {
