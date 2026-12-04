@@ -30,6 +30,8 @@ cargo test --features unit_tests
 
 ## Architecture Overview
 
+For architecture orientation, read the `Main crates and modules`, `God Nodes` and `Community Hubs` sections of `graphify-out/GRAPH_REPORT.md` (a point-in-time graphify snapshot; the code wins if they disagree).
+
 This is a Ragnarok Online MMORPG server implementation written in Rust that combines the traditional Login/Char/Map server architecture into a single unified server. The architecture is built around message-passing and event-driven design patterns.
 
 This project focus exclusively on "pre-re" (or "pre renewal") version of the game.
