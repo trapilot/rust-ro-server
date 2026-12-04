@@ -20,7 +20,7 @@ Derived from graph.json (Rust sources only). "Hubs" are the most connected types
 | `lib/models` | 22 | 1298 | `StatusTypes`, `BonusType`, `StatusSnapshot`, `StatusEffect`, `JobName` |
 | `tools` | 9 | 178 | `StructDefinition`, `StructField`, `PacketStructDefinition`, `Condition`, `PacketId` |
 | `lib/skills` | 1 | 125 | `SkillBase`, `Skill`, `SkillRequirementResult`, `OffensiveSkill`, `OffensiveSkillBase` |
-| `lib/configuration` | 4 | 99 | `SkillConfig`, `Config`, `StatusEffectJx1Config`, `BonusTypeWrapper`, `JobSkillTree` |
+| `lib/configuration` | 4 | 99 | `SkillConfig`, `Config`, `StatusEffectWuxiaConfig`, `BonusTypeWrapper`, `JobSkillTree` |
 | `lib/movement` | 3 | 66 | `Position`, `Movement`, `Movable`, `PathNode`, `PositionPacket` |
 | `lib/map-cache` | 1 | 43 | `MapCacheError`, `MapCells`, `Corrupt`, `Io`, `MapCacheSource` |
 | `lib/enum_macro` | 8 | 25 |  |
@@ -171,7 +171,7 @@ Snapshot scope. Excluded: `config/`, `db/pg.sql`, test fixture data, generated p
 - notes monster-attack-implementation-plan
 - notes skills_schema
 - notes sync-issue
-- design status-effects-jx1
+- design status-effects-wuxia
 - flat-map
 - skills
 - models class
@@ -253,7 +253,7 @@ Snapshot scope. Excluded: `config/`, `db/pg.sql`, test fixture data, generated p
 
 ## Hyperedges (group relationships)
 - **Event-driven server threads** — docs_architecture_game_loop_thread, claude_map_instance_loop_threads, docs_architecture_persistence_thread, docs_architecture_client_notification_thread [EXTRACTED 1.00]
-- **JX1 status effect pipeline** — docs_design_status_effects_jx1_status_effect_jx1_json_config_schema, docs_design_status_effects_jx1_status_infliction_chance_formula, docs_design_status_effects_jx1_status_duration_and_dot_formula, docs_design_status_effects_jx1_skill_statusonhit_config_sources, docs_design_status_effects_jx1_knockback_with_zc_stopmove [INFERRED 0.85]
+- **Wuxia status effect pipeline** — docs_design_status_effects_wuxia_status_effect_wuxia_json_config_schema, docs_design_status_effects_wuxia_status_infliction_chance_formula, docs_design_status_effects_wuxia_status_duration_and_dot_formula, docs_design_status_effects_wuxia_skill_statusonhit_config_sources, docs_design_status_effects_wuxia_knockback_with_zc_stopmove [INFERRED 0.85]
 - **Combat movement sync fix** — docs_notes_sync_issue_no_stop_packet_on_mob_flinch, docs_state_machine_design_atomic_canmove_tick_timing, docs_state_machine_design_characteraction_enum_design, docs_state_machine_design_mobaction_enum_design, docs_state_machine_design_20_ms_base_tick_alignment [INFERRED 0.85]
 
 ## Communities (184 total, 37 thin omitted)
@@ -264,7 +264,7 @@ Nodes (244): StatusTypes, Addclassdropitem, Adddamageclass, Adddefclass, Addeff,
 
 ### Community 1 - "server status effects"
 Cohesion: 0.04
-Nodes (90): StatusEffectJx1Config, StatusEffectJx1Entry, StatusEffect, AllStatusEffect, ArmorBreak, Bleeding, Blind, Burning (+82 more)
+Nodes (90): StatusEffectWuxiaConfig, StatusEffectWuxiaEntry, StatusEffect, AllStatusEffect, ArmorBreak, Bleeding, Blind, Burning (+82 more)
 
 ### Community 2 - "status effect client tests"
 Cohesion: 0.05
@@ -762,9 +762,9 @@ Nodes (11): properties, required, type, properties, required, type, castdelayfla
 Cohesion: 0.22
 Nodes (9): Attack queue versus movement race, Attack tick initialization bug, Combat movement sync issues, Tick rate mismatch 16 20 40 ms, Walk delay formula, 20 ms base tick alignment, CharacterAction enum design, MobAction enum design (+1 more)
 
-### Community 139 - "design status-effects-jx1"
+### Community 139 - "design status-effects-wuxia"
 Cohesion: 0.22
-Nodes (9): Five element counter cycle, JX1 status effect design, Knockback with ZC_STOPMOVE, Skill statusOnHit config sources, Status duration and DoT formula, Status effect implementation task list, Status effect inventory gap on server, status_effect_jx1.json config schema (+1 more)
+Nodes (9): Five element counter cycle, Wuxia status effect design, Knockback with ZC_STOPMOVE, Skill statusOnHit config sources, Status duration and DoT formula, Status effect implementation task list, Status effect inventory gap on server, status_effect_wuxia.json config schema (+1 more)
 
 ### Community 140 - "flat-map"
 Cohesion: 0.27

@@ -198,7 +198,7 @@ impl SkillService {
                 }
                 element = self.battle_service.attack_element(source_status, Some(skill));
                 status_on_hit = skill_sources(
-                    &self.configuration_service.config().game.status_effect_jx1,
+                    &self.configuration_service.config().game.status_effect_wuxia,
                     &self
                         .configuration_service
                         .get_skill_config(skill.id())

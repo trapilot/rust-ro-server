@@ -1,4 +1,4 @@
-use configuration::configuration::StatusEffectJx1Config;
+use configuration::configuration::StatusEffectWuxiaConfig;
 use models::enums::element::Element;
 use models::enums::status::StatusEffect;
 use models::enums::{EnumWithMaskValueU8, EnumWithStringValue, WithMaskValueU8};
@@ -177,7 +177,7 @@ pub struct ActiveStatusEffects {
     debuffs: Vec<ActiveDebuff>,
 }
 
-fn capped(cfg: &StatusEffectJx1Config, magnitudes: impl Iterator<Item = i32>) -> f32 {
+fn capped(cfg: &StatusEffectWuxiaConfig, magnitudes: impl Iterator<Item = i32>) -> f32 {
     // Not f32::clamp: it panics on a negative configured cap.
     magnitudes
         .map(|magnitude| magnitude as f32)
@@ -187,7 +187,7 @@ fn capped(cfg: &StatusEffectJx1Config, magnitudes: impl Iterator<Item = i32>) ->
 }
 
 impl ActiveStatusEffects {
-    pub fn apply(&mut self, application: StatusEffectApplication, cfg: &StatusEffectJx1Config, tick: u128) -> ApplyOutcome {
+    pub fn apply(&mut self, application: StatusEffectApplication, cfg: &StatusEffectWuxiaConfig, tick: u128) -> ApplyOutcome {
         if application.duration_ms == 0 {
             return ApplyOutcome::RejectedZeroDuration;
         }
@@ -259,20 +259,20 @@ impl ActiveStatusEffects {
     }
 
     /// Immunity runs from the expiry tick, however late this is called.
-    pub fn expire(&mut self, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<StatusEffect> {
+    pub fn expire(&mut self, cfg: &StatusEffectWuxiaConfig, tick: u128) -> Vec<StatusEffect> {
         let mut expired = self.remove_where(cfg, |active| tick >= active.expires_at, |active| active.expires_at);
         expired.extend(self.remove_debuffs(|debuff| tick >= debuff.expires_at));
         self.immune_until.retain(|(_, until)| tick < *until);
         expired
     }
 
-    pub fn remove_kind(&mut self, kind: DispelKind, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<StatusEffect> {
+    pub fn remove_kind(&mut self, kind: DispelKind, cfg: &StatusEffectWuxiaConfig, tick: u128) -> Vec<StatusEffect> {
         let mut removed = self.remove_where(cfg, |active| kind.covers(active.effect), |_| tick);
         removed.extend(self.remove_debuffs(|debuff| kind.covers(debuff.effect)));
         removed
     }
 
-    pub fn on_hit_by_element(&mut self, element: Element, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<StatusEffect> {
+    pub fn on_hit_by_element(&mut self, element: Element, cfg: &StatusEffectWuxiaConfig, tick: u128) -> Vec<StatusEffect> {
         let breaks = |active: &ActiveStatusEffect| {
             cfg.entry(active.effect.as_str())
                 .and_then(|entry| entry.break_on_element.as_deref())
@@ -283,7 +283,7 @@ impl ActiveStatusEffects {
 
     fn remove_where(
         &mut self,
-        cfg: &StatusEffectJx1Config,
+        cfg: &StatusEffectWuxiaConfig,
         should_remove: impl Fn(&ActiveStatusEffect) -> bool,
         immunity_start: impl Fn(&ActiveStatusEffect) -> u128,
     ) -> Vec<StatusEffect> {
@@ -305,7 +305,7 @@ impl ActiveStatusEffects {
     }
 
     /// Call before `expire`, or the tick falling on the expiry is lost.
-    pub fn due_dot_ticks(&mut self, cfg: &StatusEffectJx1Config, tick: u128) -> Vec<(StatusEffect, u32, u32)> {
+    pub fn due_dot_ticks(&mut self, cfg: &StatusEffectWuxiaConfig, tick: u128) -> Vec<(StatusEffect, u32, u32)> {
         let interval = cfg.dot_tick_ms.max(1) as u128;
         let mut due = vec![];
         for active in &mut self.active {
@@ -356,17 +356,17 @@ impl ActiveStatusEffects {
             .max()
     }
 
-    pub fn resist_down_element(&self, cfg: &StatusEffectJx1Config, element: Element) -> f32 {
+    pub fn resist_down_element(&self, cfg: &StatusEffectWuxiaConfig, element: Element) -> f32 {
         let target = DebuffTarget::Element(element);
         capped(cfg, self.debuffs.iter().filter(|d| d.target == target).map(|d| d.magnitude))
     }
 
-    pub fn resist_down_status(&self, cfg: &StatusEffectJx1Config) -> f32 {
+    pub fn resist_down_status(&self, cfg: &StatusEffectWuxiaConfig) -> f32 {
         let resist_downs = self.debuffs.iter().filter(|d| d.effect == StatusEffect::ResistDown);
         capped(cfg, resist_downs.map(|d| d.magnitude2))
     }
 
-    pub fn stat_down_percent(&self, cfg: &StatusEffectJx1Config, stat: DebuffStat) -> i32 {
+    pub fn stat_down_percent(&self, cfg: &StatusEffectWuxiaConfig, stat: DebuffStat) -> i32 {
         let target = DebuffTarget::Stat(stat);
         capped(cfg, self.debuffs.iter().filter(|d| d.target == target).map(|d| d.magnitude)) as i32
     }

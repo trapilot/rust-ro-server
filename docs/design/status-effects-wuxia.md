@@ -1,4 +1,4 @@
-# Hiệu ứng trạng thái kiểu JX1: kiểm kê và thiết kế
+# Hiệu ứng trạng thái kiểu kiếm hiệp: kiểm kê và thiết kế
 
 Tài liệu thiết kế, chưa có code nào triển khai. Hiện trạng đối chiếu với server master `62b50d7b`; đường dẫn không ghi repo là của rust-ro-server. Mọi con số thiết kế đều là **[GUESS]** (chưa có nguồn) và phải nằm trong config.
 
@@ -27,8 +27,8 @@ Lỗi phát hiện kèm (sửa ở issue code): `baddeffwhenhit` đang map sang 
 
 ## B. Nguyên tắc thiết kế
 1. Giữ engine RO: tái dùng `StatusEffect` cũ cho hiệu ứng tương đương (giữ id), chỉ thêm biến thể mới cho Slow, Root, Weaken. opt1/opt2/EFST gửi theo chuẩn RO để client hiện có dùng được.
-2. Mọi số nằm trong config mới `config/status_effect_jx1.json` (schema ở mục E). Không hard-code.
-3. Ngũ hành theo ro-jx1-conversion: Thủy=Water, Thổ=Earth, Hỏa=Fire, Mộc=Wind, Kim=Neutral. Tương khắc: Kim khắc Mộc, Mộc khắc Thổ, Thổ khắc Thủy, Thủy khắc Hỏa, Hỏa khắc Kim.
+2. Mọi số nằm trong config mới `config/status_effect_wuxia.json` (schema ở mục E). Không hard-code.
+3. Ngũ hành theo ro-wuxia-design: Thủy=Water, Thổ=Earth, Hỏa=Fire, Mộc=Wind, Kim=Neutral. Tương khắc: Kim khắc Mộc, Mộc khắc Thổ, Thổ khắc Thủy, Thủy khắc Hỏa, Hỏa khắc Kim.
 4. "Kiếm Thế" chỉ là tham chiếu phong cách; tên và số là của dự án, đều [GUESS].
 
 ## C. Bảng hiệu ứng (mỗi ngũ hành có một hiệu ứng riêng, cộng các hiệu ứng khống chế)
@@ -134,7 +134,7 @@ D = clamp(D, min, max) theo bảng C
 
 | # | Việc | Repo | Risk | Phụ thuộc |
 |---|---|---|---|---|
-| 1 | Nạp `config/status_effect_jx1.json` (lib/configuration) + hàm thuần tính P và D (mục D), RNG tiêm vào | server | T1 | — |
+| 1 | Nạp `config/status_effect_wuxia.json` (lib/configuration) + hàm thuần tính P và D (mục D), RNG tiêm vào | server | T1 | — |
 | 2 | Kho hiệu ứng đang có trên Character và Mob (effect, bắt đầu, kết thúc, magnitude, nguồn, tick kế), áp/làm mới/hết hạn/miễn nhiễm trong game loop và map instance loop; chặn NM/NA/NC ở movement, attack, skill; ngắt cast khi Choáng/Đóng băng/Câm | server | T1-C | 1 |
 | 3 | Gán hiệu ứng từ nguồn: `statusOnHit` của skill (thay `effects: vec![]`), `bAddEff*` (sửa map `bAddEffWhenHit`), ngũ hành đòn thường, skill quái; đường gán debuff (`TemporaryStatusBonuses`) lên mục tiêu, thêm temporary bonus cho Mob; bonus mới `StatusDurationReductionPercentage`, `StatusRateBonusPercentage`. 28 override `_inflict_status_effect_to_target` trong `lib/skills` giữ nguyên, không gọi; nguồn hiệu ứng từ skill chỉ là `statusOnHit` trong config | server | T1 | 2 |
 | 4 | DoT Trúng độc/Bỏng qua pipeline Damage, cờ `canKill` | server | T1 | 2 |

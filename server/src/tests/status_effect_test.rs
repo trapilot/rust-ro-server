@@ -3,7 +3,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::Duration;
 use std::{fs, thread};
 
-use configuration::configuration::StatusEffectJx1Config;
+use configuration::configuration::StatusEffectWuxiaConfig;
 use models::enums::cell::CellType;
 use models::enums::element::Element;
 use models::enums::mob::MobMode;
@@ -60,8 +60,8 @@ pub(crate) const CHAR_ID: u32 = 150000;
 pub(crate) const MOB_ID: u32 = 300123;
 const SKILL_LEVEL: u8 = 1;
 
-pub(crate) fn cfg() -> StatusEffectJx1Config {
-    serde_json::from_str(&fs::read_to_string("../config/status_effect_jx1.json").unwrap()).unwrap()
+pub(crate) fn cfg() -> StatusEffectWuxiaConfig {
+    serde_json::from_str(&fs::read_to_string("../config/status_effect_wuxia.json").unwrap()).unwrap()
 }
 
 pub(crate) fn application(effect: StatusEffect, duration_ms: u32) -> StatusEffectApplication {
@@ -94,7 +94,7 @@ fn store_with(effects: &[StatusEffect]) -> ActiveStatusEffects {
 fn status_effect_config_available_in_global_config() {
     common::before_all();
     assert_eq!(
-        GlobalConfigService::instance().config().game.status_effect_jx1.effects.len(),
+        GlobalConfigService::instance().config().game.status_effect_wuxia.effects.len(),
         12
     );
 }
