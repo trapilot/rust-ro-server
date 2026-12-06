@@ -81,7 +81,7 @@ pub(crate) fn is_numeric(field: &Field) -> bool {
         Type::Path(_) => {
             matches!(
                 field_type(field).unwrap().as_str(),
-                "u8" | "i8" | "u16" | "i16" | "i32" | "u32" | "i64" | "u64" | "i128" | "u128"
+                "u8" | "i8" | "u16" | "i16" | "i32" | "u32" | "i64" | "u64" | "i128" | "u128" | "f32"
             )
         }
         _ => false,

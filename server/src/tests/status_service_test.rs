@@ -54,7 +54,7 @@ mod tests {
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use models::item::{WearGear, WearWeapon};
     use models::status::StatusSnapshot;
-    use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus};
+    use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus, TemporaryStatusBonuses};
 
     use super::*;
     use crate::tests::common::character_helper::{
@@ -529,6 +529,67 @@ mod tests {
 
     fn temporary_bonus(bonus: BonusType, source: SkillEnum) -> TemporaryStatusBonus {
         TemporaryStatusBonus::with_duration(bonus, StatusBonusFlag::Default.as_flag(), 0, 10000, source.id() as u16)
+    }
+
+    fn close(actual: f32, expected: f32) {
+        assert!((actual - expected).abs() < 0.05, "{actual} != {expected}");
+    }
+
+    #[test]
+    fn bonus_f32_crit_stacks_in_snapshot() {
+        let context = before_each();
+        let mut character = create_character();
+        let base_crit = status_snapshot!(context, character).crit();
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::Crit(10.0), SkillEnum::AlBlessing));
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::Crit(2.5), SkillEnum::AlIncagi));
+        let snapshot = status_snapshot!(context, character);
+        close(snapshot.crit(), base_crit + 12.5);
+    }
+
+    #[test]
+    fn bonus_f32_aspd_rate_stacks_in_snapshot() {
+        let context = before_each();
+        let mut character = create_character();
+        let base_aspd = status_snapshot!(context, character).aspd();
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::AspdPercentage(10.0), SkillEnum::AlBlessing));
+        character
+            .status
+            .temporary_bonuses
+            .add(temporary_bonus(BonusType::AspdPercentage(20.0), SkillEnum::AlIncagi));
+        let snapshot = status_snapshot!(context, character);
+        close(snapshot.aspd(), base_aspd + (200.0 - base_aspd) * 0.30);
+    }
+
+    #[test]
+    fn bonus_f32_same_source_refresh_does_not_stack() {
+        let context = before_each();
+        let mut character = create_character();
+        let base_crit = status_snapshot!(context, character).crit();
+        character
+            .status
+            .temporary_bonuses
+            .merge(TemporaryStatusBonuses::new(vec![temporary_bonus(
+                BonusType::Crit(10.0),
+                SkillEnum::AlBlessing,
+            )]));
+        character
+            .status
+            .temporary_bonuses
+            .merge(TemporaryStatusBonuses::new(vec![temporary_bonus(
+                BonusType::Crit(10.0),
+                SkillEnum::AlBlessing,
+            )]));
+        let snapshot = status_snapshot!(context, character);
+        close(snapshot.crit(), base_crit + 10.0);
     }
 
     #[test]
