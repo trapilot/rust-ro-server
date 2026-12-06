@@ -481,10 +481,6 @@ pub(crate) fn free_char_slot(used: &[i16], max: u8) -> Option<i16> {
     (0..max as i16).find(|slot| !used.contains(slot))
 }
 
-pub(crate) fn listed_on_char_select(delete_date: i32, now_unix: u64) -> bool {
-    delete_date == 0 || delete_date as u64 > now_unix
-}
-
 pub(crate) fn can_select_character(delete_date: i32) -> bool {
     delete_date == 0
 }

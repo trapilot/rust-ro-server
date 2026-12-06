@@ -962,7 +962,7 @@ mod tests {
 
     #[test]
     fn bonus_f32_get_enum_value() {
-        let merged = vec![
+        let merged = [
             BonusType::Crit(12.5),
             BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 30.5),
         ];
