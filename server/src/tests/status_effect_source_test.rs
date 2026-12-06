@@ -32,8 +32,9 @@ use crate::server::service::map_instance_service::MapInstanceService;
 use crate::server::service::mob_service::MobService;
 use crate::server::service::status_effect_service::{
     InflictTarget, basic_attack_sources, dot_damage_dealt, effect_duration, request_chance, resolve_inflict, skill_sources, slowed_aspd,
-    slowed_delay_ms, slowed_walk_delay, weakened_damage,
+    slowed_delay_ms, slowed_walk_delay, snapshot_bonuses, weakened_damage,
 };
+use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::mob::Mob;
 use crate::tests::common;
@@ -1223,4 +1224,50 @@ fn status_effect_source_inflict_unknown_mob_ignored() {
         T,
     );
     assert!(!world.is_affected(StatusEffect::Stun));
+}
+
+fn stacked_bonuses(character: &Character) -> Vec<BonusType> {
+    let status_service = StatusService::new(GlobalConfigService::instance(), test_script_vm());
+    snapshot_bonuses(&status_service.to_snapshot(&character.status))
+}
+
+#[test]
+fn bonus_f32_status_resistance_stacks() {
+    let cfg = cfg();
+    let mut character = idle_character();
+    passive(
+        &mut character,
+        BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 50.0),
+    );
+    character.status.temporary_bonuses.add(TemporaryStatusBonus::with_passive_skill(
+        BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 50.0),
+        0,
+        2,
+    ));
+    let bonuses = stacked_bonuses(&character);
+    let stun = source(StatusEffect::Stun, 20.0);
+    let chance = request_chance(&cfg, &on_mob(vec![stun]), &stun, &target(&bonuses));
+    assert!((chance - 10.0).abs() < 0.01, "{chance} != 10.0");
+}
+
+#[test]
+fn bonus_f32_on_attack_chance_stacks() {
+    let cfg = cfg();
+    let mut character = idle_character();
+    passive(
+        &mut character,
+        BonusType::ChanceToInflictStatusOnAttackPercentage(StatusEffect::Stun, 3.0),
+    );
+    character.status.temporary_bonuses.add(TemporaryStatusBonus::with_passive_skill(
+        BonusType::ChanceToInflictStatusOnAttackPercentage(StatusEffect::Stun, 2.0),
+        0,
+        2,
+    ));
+    let bonuses = stacked_bonuses(&character);
+    let stun_sources: Vec<InflictSource> = basic_attack_sources(&cfg, Element::Neutral, &bonuses, 100)
+        .into_iter()
+        .filter(|s| s.effect == StatusEffect::Stun)
+        .collect();
+    assert_eq!(stun_sources.len(), 1, "{stun_sources:?}");
+    assert!((stun_sources[0].rate - 5.0).abs() < 0.01, "{}", stun_sources[0].rate);
 }

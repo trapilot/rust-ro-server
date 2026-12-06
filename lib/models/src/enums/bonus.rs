@@ -824,6 +824,8 @@ mod tests {
     use crate::enums::EnumStackable;
     use crate::enums::bonus::BonusType;
     use crate::enums::element::Element;
+    use crate::enums::mob::{MobClass, MobRace};
+    use crate::enums::status::StatusEffect;
 
     #[test]
     fn test_merge_bonus() {
@@ -877,6 +879,120 @@ mod tests {
             ),
             None
         );
+    }
+
+    fn merged_debug(bonuses: &[BonusType]) -> String {
+        format!("{:?}", BonusType::merge_enums(&bonuses.to_vec()))
+    }
+
+    fn debug(bonuses: &[BonusType]) -> String {
+        format!("{bonuses:?}")
+    }
+
+    #[test]
+    fn bonus_f32_merge_sums_unkeyed() {
+        let merged = merged_debug(&[BonusType::Crit(10.0), BonusType::Crit(2.5)]);
+        assert_eq!(merged, debug(&[BonusType::Crit(12.5)]));
+    }
+
+    #[test]
+    fn bonus_f32_merge_sums_per_status_effect() {
+        let merged = merged_debug(&[
+            BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 20.0),
+            BonusType::ResistanceToStatusPercentage(StatusEffect::Blind, 5.0),
+            BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 10.5),
+        ]);
+        let expected = [
+            BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 30.5),
+            BonusType::ResistanceToStatusPercentage(StatusEffect::Blind, 5.0),
+        ];
+        assert_eq!(merged, debug(&expected));
+    }
+
+    #[test]
+    fn bonus_f32_merge_sums_per_skill_id() {
+        let merged = merged_debug(&[
+            BonusType::SkillIdSuccessPercentage(378, 3.0),
+            BonusType::SkillIdSuccessPercentage(378, 0.5),
+            BonusType::SkillIdSuccessPercentage(1, 0.5),
+        ]);
+        let expected = [
+            BonusType::SkillIdSuccessPercentage(378, 3.5),
+            BonusType::SkillIdSuccessPercentage(1, 0.5),
+        ];
+        assert_eq!(merged, debug(&expected));
+    }
+
+    #[test]
+    fn bonus_f32_merge_mixes_signs() {
+        let slowed = merged_debug(&[BonusType::AspdPercentage(-25.0), BonusType::AspdPercentage(30.0)]);
+        assert_eq!(slowed, debug(&[BonusType::AspdPercentage(5.0)]));
+        let cancelled = merged_debug(&[BonusType::AspdPercentage(10.0), BonusType::AspdPercentage(-10.0)]);
+        assert_eq!(cancelled, debug(&[BonusType::AspdPercentage(0.0)]));
+    }
+
+    #[test]
+    fn bonus_f32_every_variant_stacks() {
+        let table: [fn() -> BonusType; 17] = [
+            || BonusType::Crit(1.5),
+            || BonusType::AspdPercentage(1.5),
+            || BonusType::HpRecoveryMaxSpPercentage(1.5),
+            || BonusType::SpRecoveryMaxSpPercentage(1.5),
+            || BonusType::ChanceToInflictStatusComaOnAttackOnClassPercentage(MobClass::Boss, 1.5),
+            || BonusType::ChanceToInflictStatusComaOnAttackOnRacePercentage(MobRace::All, 1.5),
+            || BonusType::ChanceToInflictStatusToSelfOnAttackPercentage(StatusEffect::Stun, 1.5),
+            || BonusType::ChanceToInflictStatusToPartyOnAttackPercentage(StatusEffect::Stun, 1.5),
+            || BonusType::ChanceToInflictStatusOnAttackPercentage(StatusEffect::Stun, 1.5),
+            || BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 1.5),
+            || BonusType::BreakArmorPercentage(1.5),
+            || BonusType::BreakSelfWeaponPercentage(1.5),
+            || BonusType::SkillIdSuccessPercentage(7, 1.5),
+            || BonusType::AutospellSkillIdChancePercentage(7, 1.5),
+            || BonusType::StatusRateBonusPercentage(StatusEffect::Stun, 1.5),
+            || BonusType::StatusDurationReductionPercentage(StatusEffect::Stun, 1.5),
+            || BonusType::ChanceToInflictStatusWhenHitPercentage(StatusEffect::Stun, 1.5),
+        ];
+        for make in table {
+            let merged = BonusType::merge_enums(&vec![make(), make()]);
+            assert_eq!(merged.len(), 1, "{merged:?}");
+            let refs: Vec<&BonusType> = merged.iter().collect();
+            assert_eq!(BonusType::get_enum_value(&make(), &refs), Some(3.0), "{merged:?}");
+        }
+    }
+
+    #[test]
+    fn bonus_f32_get_enum_value() {
+        let merged = vec![
+            BonusType::Crit(12.5),
+            BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 30.5),
+        ];
+        let refs: Vec<&BonusType> = merged.iter().collect();
+        assert_eq!(BonusType::get_enum_value(&BonusType::Crit(0.0), &refs), Some(12.5));
+        let stun = BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 0.0);
+        assert_eq!(BonusType::get_enum_value(&stun, &refs), Some(30.5));
+        let blind = BonusType::ResistanceToStatusPercentage(StatusEffect::Blind, 0.0);
+        assert_eq!(BonusType::get_enum_value(&blind, &refs), None);
+        assert_eq!(BonusType::get_enum_value(&BonusType::Crit(0.0), &vec![]), None);
+    }
+
+    #[test]
+    fn bonus_f32_other_variants_unchanged() {
+        let strength = merged_debug(&[BonusType::Str(10), BonusType::Str(3)]);
+        assert_eq!(strength, debug(&[BonusType::Str(13)]));
+
+        let weapon_elements = vec![BonusType::ElementWeapon(Element::Fire), BonusType::ElementWeapon(Element::Water)];
+        let merged = BonusType::merge_enums(&weapon_elements);
+        assert_eq!(debug(&merged), debug(&[BonusType::ElementWeapon(Element::Fire)]));
+        let refs: Vec<&BonusType> = merged.iter().collect();
+        assert_eq!(
+            BonusType::get_enum_value(&BonusType::ElementWeapon(Element::Fire), &refs),
+            Some(0.0)
+        );
+
+        let regen = merged_debug(&[BonusType::DisableHpRegen, BonusType::DisableHpRegen]);
+        assert_eq!(regen, debug(&[BonusType::DisableHpRegen]));
+        assert_eq!(merged_debug(&[BonusType::Crit(7.5)]), debug(&[BonusType::Crit(7.5)]));
+        assert_eq!(merged_debug(&[]), debug(&[]));
     }
 
     fn round_trip(id: i32, val1: i32) -> (i32, i32, i32) {
