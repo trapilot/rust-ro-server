@@ -177,7 +177,6 @@ fn chance_when_hit(bonus: &BonusType) -> Option<(StatusEffect, f32)> {
     }
 }
 
-/// Not `EnumStackable::get_enum_value`, which reads every f32 bonus as 0.
 pub fn snapshot_bonuses(snapshot: &StatusSnapshot) -> Vec<BonusType> {
     snapshot.bonuses_raw().into_iter().copied().collect()
 }
