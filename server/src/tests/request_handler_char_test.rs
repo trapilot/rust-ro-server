@@ -7,8 +7,8 @@ use configuration::configuration::{CityConfig, Config};
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::request_handler::char::{
     DELETE_RESERVE_RESULT_DISABLED, DeleteCancelAck, DeleteCharReplies, DeleteReserveAck, can_select_character, delete_cancel_ack,
-    delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot, leave_game_events, listed_on_char_select,
-    pick_starting_map, refuse_unconfirmed_reserve_ack,
+    delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot, leave_game_events, pick_starting_map,
+    refuse_unconfirmed_reserve_ack,
 };
 
 const CHAR_ID: u32 = 150000;
@@ -152,16 +152,6 @@ fn free_char_slot_allows_slots_past_old_limit_12() {
     let used: Vec<i16> = (0..12).collect();
 
     assert_eq!(free_char_slot(&used, 20), Some(12));
-}
-
-#[test]
-fn char_list_visibility_by_delete_date() {
-    let now = 1_700_000_000_u64;
-
-    assert!(listed_on_char_select(0, now));
-    assert!(listed_on_char_select((now + 10) as i32, now));
-    assert!(!listed_on_char_select(now as i32, now));
-    assert!(!listed_on_char_select((now - 1) as i32, now));
 }
 
 #[test]

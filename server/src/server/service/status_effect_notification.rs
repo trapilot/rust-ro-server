@@ -136,6 +136,7 @@ pub enum StoreChange<'a> {
     Removed(&'a [StatusEffect]),
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn status_change_packets(
     cfg: &StatusEffectConfig,
     packetver: u32,
