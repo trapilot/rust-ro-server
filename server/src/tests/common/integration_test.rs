@@ -32,6 +32,7 @@ use crate::tests::common::{CONFIGS, create_mpsc};
 static INIT: Once = Once::new();
 pub static mut SERVER: Option<Arc<Server>> = None;
 static SERVER_RUNTIME: OnceLock<Arc<Runtime>> = OnceLock::new();
+static PG_REPOSITORY: OnceLock<Arc<PgRepository>> = OnceLock::new();
 static MOB_MOVE_NOTIFICATIONS: AtomicUsize = AtomicUsize::new(0);
 static SHARED_CHARACTER: OnceLock<(u32, Arc<MapInstance>)> = OnceLock::new();
 
@@ -102,6 +103,7 @@ pub async fn before_all() -> Arc<Server> {
             PgRepository::new_pg_lazy(&database_config, runtime.clone())
         };
         let repository_arc = Arc::new(repository);
+        PG_REPOSITORY.set(repository_arc.clone()).ok();
         let mut map_item_ids = MapItems::default();
 
         let mob_models = serde_json::from_str::<MobModels>(&fs::read_to_string("../config/mobs.json").unwrap());
@@ -168,6 +170,10 @@ pub async fn before_all() -> Arc<Server> {
             .unwrap();
     });
     server()
+}
+
+pub fn pg_repository() -> Arc<PgRepository> {
+    PG_REPOSITORY.get().unwrap().clone()
 }
 
 pub fn server() -> Arc<Server> {

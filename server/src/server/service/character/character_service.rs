@@ -359,6 +359,7 @@ impl CharacterService {
         match posture {
             Posture::Standing => self.end_posture(character),
             Posture::Meditating => self.start_meditation(character),
+            Posture::Transferring => {}
         }
     }
 

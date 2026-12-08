@@ -52,6 +52,9 @@ impl Server {
                             .await
                             .unwrap();
                     }
+                    PersistenceEvent::SaveMentorship(_) => todo!("persist mentorship"),
+                    PersistenceEvent::DeleteMentorship(_) => todo!("persist mentorship"),
+                    PersistenceEvent::SaveMentorshipUsage(_) => todo!("persist mentorship"),
                     PersistenceEvent::Shutdown => {}
                 }
             });

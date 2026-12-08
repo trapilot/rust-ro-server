@@ -204,8 +204,9 @@ mod tests {
                     .iter()
                     .map(|m| (m.char_id, m.role, m.level, m.online, m.name))
                     .collect();
-                let expected: Vec<(u32, u8, u16, u8, [char; 24])> =
-                    (0..count).map(|index| (150000 + index, index as u8, 99, 1, name24("Member"))).collect();
+                let expected: Vec<(u32, u8, u16, u8, [char; 24])> = (0..count)
+                    .map(|index| (150000 + index, index as u8, 99, 1, name24("Member")))
+                    .collect();
                 assert_eq!(fields, expected);
             }
 

@@ -5,8 +5,8 @@ use sqlx::postgres::PgQueryResult;
 use crate::repository::model::char_model::CharSelectModel;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::repository::{
-    CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MobRepository, Repository,
-    ScriptVariableRepository,
+    CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MentorshipRepository, MobRepository,
+    Repository, ScriptVariableRepository,
 };
 use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
@@ -17,6 +17,8 @@ pub struct MockedRepository;
 impl Repository for MockedRepository {}
 
 impl HotKeyRepository for MockedRepository {}
+
+impl MentorshipRepository for MockedRepository {}
 
 impl ItemRepository for MockedRepository {}
 

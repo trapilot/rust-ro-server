@@ -6,6 +6,9 @@ use crate::repository::model::item_model::InventoryItemModel;
 
 #[derive(Debug, PartialEq)]
 pub enum PersistenceEvent {
+    SaveMentorship(SaveMentorship),
+    DeleteMentorship(u32),
+    SaveMentorshipUsage(SaveMentorshipUsage),
     SaveCharacterPosition(SavePositionUpdate),
     UpdateCharacterStatusU32(StatusUpdate<u32>),
     DeleteItemsFromInventory(DeleteItems),
@@ -13,6 +16,17 @@ pub enum PersistenceEvent {
     ResetSkills(ResetSkills),
     IncreaseSkillLevel(IncreaseSkillLevel),
     Shutdown,
+}
+#[derive(Debug, PartialEq)]
+pub struct SaveMentorship {
+    pub disciple_id: u32,
+    pub mentor_id: u32,
+}
+#[derive(Debug, PartialEq)]
+pub struct SaveMentorshipUsage {
+    pub char_id: u32,
+    pub day: i32,
+    pub used_ticks: u32,
 }
 #[derive(Debug, PartialEq)]
 pub struct SavePositionUpdate {

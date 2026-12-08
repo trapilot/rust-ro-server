@@ -46,6 +46,7 @@ pub mod char;
 pub mod chat;
 pub mod login;
 pub mod map;
+pub mod mentorship;
 pub mod movement;
 
 pub fn handle(server: Arc<Server>, mut context: Request) {

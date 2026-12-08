@@ -698,6 +698,10 @@ impl World {
         self.map_instance.publish_view();
     }
 
+    pub(crate) fn persisted(&self) -> Vec<PersistenceEvent> {
+        self.persistence_events.try_iter().collect()
+    }
+
     pub(crate) fn sent(&self) -> Vec<Notification> {
         // The persistence channel is only drained so it can't fill up.
         self.persistence_events.try_iter().for_each(drop);
