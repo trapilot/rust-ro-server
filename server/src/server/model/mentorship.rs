@@ -112,6 +112,19 @@ impl Mentorships {
         self.relations.contains_key(&char_id) || self.relations.values().any(|relation| relation.mentor_id == char_id)
     }
 
+    pub fn used_ticks(&self, char_id: u32, day: i32) -> u32 {
+        self.usages
+            .get(&char_id)
+            .filter(|usage| usage.day == day)
+            .map_or(0, |usage| usage.ticks)
+    }
+
+    pub fn is_transferring(&self, char_id: u32) -> bool {
+        self.transfers
+            .iter()
+            .any(|transfer| transfer.mentor_id == char_id || transfer.disciple_id == char_id)
+    }
+
     pub fn bond_error(
         &self,
         cfg: &MentorshipConfig,
@@ -127,6 +140,10 @@ impl Mentorships {
         let full = self.disciples_of(mentor_id).len() >= cfg.max_disciples as usize;
         full.then_some(MentorshipResult::MentorFull)
     }
+}
+
+pub fn day_of(tick_ms: u128, utc_offset_minutes: i32) -> i32 {
+    ((tick_ms as i128 + utc_offset_minutes as i128 * 60_000) / 86_400_000) as i32
 }
 
 pub fn levels_match(cfg: &MentorshipConfig, mentor_level: u32, disciple_level: u32) -> bool {

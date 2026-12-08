@@ -6,7 +6,10 @@ use packets::packets::{MentorshipMember, Packet, PacketZcMentorshipInvite, Packe
 use crate::server::model::events::client_notification::{CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterMentorshipReply, CharacterMentorshipRequest};
 use crate::server::model::events::persistence_event::{PersistenceEvent, SaveMentorship};
-use crate::server::model::mentorship::{Invite, Mentorship, MentorshipAction, MentorshipResult, Mentorships};
+use crate::server::model::mentorship::{
+    Invite, Mentorship, MentorshipAction, MentorshipResult, Mentorships, Transfer, day_of, levels_match,
+};
+use crate::server::model::move_mode::Posture;
 use crate::server::service::character::character_service::CharacterService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
@@ -70,7 +73,9 @@ impl CharacterService {
             return self.send_to_pair(characters, inviter, replier, error);
         }
         let (mentor_id, disciple_id) = roles(invite.action, inviter, replier);
-        if invite.action != MentorshipAction::Transfer {
+        if invite.action == MentorshipAction::Transfer {
+            self.start_transfer(characters, mentorships, mentor_id, disciple_id, tick);
+        } else {
             self.bond(characters, mentorships, mentor_id, disciple_id);
         }
     }
@@ -138,12 +143,62 @@ impl CharacterService {
         action: MentorshipAction,
         inviter: u32,
         target: u32,
-        _tick: u128,
+        tick: u128,
     ) -> Option<MentorshipResult> {
         let (mentor_id, disciple_id) = roles(action, inviter, target);
+        if action == MentorshipAction::Transfer {
+            return self.transfer_error(characters, mentorships, mentor_id, disciple_id, tick);
+        }
         let level = |id: u32| characters.get(&id).map_or(0, |character| character.status.base_level);
         let cfg = self.mentorship_config();
         mentorships.bond_error(cfg, (mentor_id, level(mentor_id)), (disciple_id, level(disciple_id)))
+    }
+
+    fn transfer_error(
+        &self,
+        characters: &mut Characters,
+        mentorships: &Mentorships,
+        mentor_id: u32,
+        disciple_id: u32,
+        tick: u128,
+    ) -> Option<MentorshipResult> {
+        let cfg = self.mentorship_config();
+        if !mentorships.is_mentor_of(mentor_id, disciple_id) {
+            return Some(MentorshipResult::NotRelated);
+        }
+        let (Some(mentor), Some(disciple)) = (characters.get(&mentor_id), characters.get(&disciple_id)) else {
+            return Some(MentorshipResult::NotNearby);
+        };
+        if !levels_match(cfg, mentor.status.base_level, disciple.status.base_level) {
+            return Some(MentorshipResult::LevelMismatch);
+        }
+        if !within(characters, mentor_id, disciple_id, cfg.transfer_range_cells) {
+            return Some(MentorshipResult::NotNearby);
+        }
+        for char_id in [mentor_id, disciple_id] {
+            let free = !mentorships.is_transferring(char_id) && characters.get_mut(&char_id).is_some_and(Self::can_start_posture);
+            if !free {
+                return Some(MentorshipResult::Busy);
+            }
+        }
+        let day = day_of(tick, cfg.day_utc_offset_minutes);
+        let exhausted = mentorships.used_ticks(mentor_id, day) >= cfg.mentor_daily_ticks
+            || mentorships.used_ticks(disciple_id, day) >= cfg.disciple_daily_ticks;
+        exhausted.then_some(MentorshipResult::DailyLimitReached)
+    }
+
+    fn start_transfer(&self, characters: &mut Characters, mentorships: &mut Mentorships, mentor_id: u32, disciple_id: u32, tick: u128) {
+        for char_id in [mentor_id, disciple_id] {
+            if let Some(character) = characters.get_mut(&char_id) {
+                self.start_posture(character, Posture::Transferring);
+            }
+        }
+        mentorships.transfers.push(Transfer {
+            mentor_id,
+            disciple_id,
+            next_exp_at: tick + self.mentorship_config().transfer_interval_ms as u128,
+        });
+        self.send_to_pair(characters, mentor_id, disciple_id, MentorshipResult::TransferStarted);
     }
 
     fn bond(&self, characters: &Characters, mentorships: &mut Mentorships, mentor_id: u32, disciple_id: u32) {

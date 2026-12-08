@@ -364,22 +364,27 @@ impl CharacterService {
     }
 
     fn start_meditation(&self, character: &mut Character) {
-        if character.move_mode.posture == Posture::Meditating {
+        if character.move_mode.posture == Posture::Meditating || !Self::can_start_posture(character) {
             return;
         }
+        self.start_posture(character, Posture::Meditating);
+    }
+
+    pub(super) fn can_start_posture(character: &mut Character) -> bool {
         // A hit or map change mid-walk leaves the action at Moving with no path left.
         character.update_movement_complete();
         let effects = &character.status_effects;
         let controlled = !effects.can_move() || !effects.can_attack() || !effects.can_use_skill();
         let free = character.is_idle() || character.is_sitting();
-        if character.status.hp() == 0 || character.move_mode.mounted || character.is_moving() || controlled || !free {
-            return;
-        }
+        character.status.hp() > 0 && !character.move_mode.mounted && !character.is_moving() && !controlled && free
+    }
+
+    pub(super) fn start_posture(&self, character: &mut Character, posture: Posture) {
         if character.is_sitting() {
             self.stand(character);
         }
         character.transition_to_sitting();
-        character.move_mode.posture = Posture::Meditating;
+        character.move_mode.posture = posture;
         self.notify_posture(character);
     }
 
