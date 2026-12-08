@@ -1006,6 +1006,9 @@ impl Config {
         if !(1..=100).contains(&config.recover_percent) {
             return invalid("recoverPercent");
         }
+        if config.meditate_regen_percent < 100 {
+            return invalid("meditateRegenPercent");
+        }
         Ok(config)
     }
 
