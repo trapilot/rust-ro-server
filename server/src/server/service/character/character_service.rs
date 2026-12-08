@@ -56,10 +56,10 @@ use crate::util::string::StringUtil;
 use crate::util::tick::{get_tick, get_tick_client};
 
 pub struct CharacterService {
-    client_notification_sender: SyncSender<Notification>,
-    persistence_event_sender: SyncSender<PersistenceEvent>,
+    pub(super) client_notification_sender: SyncSender<Notification>,
+    pub(super) persistence_event_sender: SyncSender<PersistenceEvent>,
     repository: Arc<dyn CharacterRepository + Sync>,
-    configuration_service: &'static GlobalConfigService,
+    pub(super) configuration_service: &'static GlobalConfigService,
     skill_tree_service: SkillTreeService,
     server_task_queue: Arc<TasksQueue<GameEvent>>,
     status_service: &'static StatusService,

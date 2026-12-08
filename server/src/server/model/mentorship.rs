@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use configuration::configuration::MentorshipConfig;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MentorshipAction {
     List = 0,
@@ -79,4 +81,54 @@ pub struct Mentorships {
     pub invites: HashMap<u32, Invite>,
     pub last_invite_at: HashMap<u32, u128>,
     pub transfers: Vec<Transfer>,
+}
+
+impl Mentorships {
+    pub fn is_mentor_of(&self, mentor_id: u32, disciple_id: u32) -> bool {
+        self.relations
+            .get(&disciple_id)
+            .is_some_and(|relation| relation.mentor_id == mentor_id)
+    }
+
+    pub fn disciple_of_pair(&self, first: u32, second: u32) -> Option<u32> {
+        if self.is_mentor_of(first, second) {
+            return Some(second);
+        }
+        self.is_mentor_of(second, first).then_some(first)
+    }
+
+    pub fn disciples_of(&self, mentor_id: u32) -> Vec<(u32, &Mentorship)> {
+        let mut disciples: Vec<(u32, &Mentorship)> = self
+            .relations
+            .iter()
+            .filter(|(_, relation)| relation.mentor_id == mentor_id)
+            .map(|(disciple_id, relation)| (*disciple_id, relation))
+            .collect();
+        disciples.sort_by_key(|(disciple_id, _)| *disciple_id);
+        disciples
+    }
+
+    pub fn has_relation(&self, char_id: u32) -> bool {
+        self.relations.contains_key(&char_id) || self.relations.values().any(|relation| relation.mentor_id == char_id)
+    }
+
+    pub fn bond_error(
+        &self,
+        cfg: &MentorshipConfig,
+        (mentor_id, mentor_level): (u32, u32),
+        (disciple_id, disciple_level): (u32, u32),
+    ) -> Option<MentorshipResult> {
+        if self.relations.contains_key(&disciple_id) || self.is_mentor_of(disciple_id, mentor_id) {
+            return Some(MentorshipResult::AlreadyBound);
+        }
+        if !levels_match(cfg, mentor_level, disciple_level) {
+            return Some(MentorshipResult::LevelMismatch);
+        }
+        let full = self.disciples_of(mentor_id).len() >= cfg.max_disciples as usize;
+        full.then_some(MentorshipResult::MentorFull)
+    }
+}
+
+pub fn levels_match(cfg: &MentorshipConfig, mentor_level: u32, disciple_level: u32) -> bool {
+    mentor_level >= cfg.mentor_min_level && mentor_level >= disciple_level.saturating_add(cfg.min_level_gap)
 }

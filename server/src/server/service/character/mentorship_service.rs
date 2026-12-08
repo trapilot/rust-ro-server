@@ -1,8 +1,287 @@
+use std::collections::HashMap;
+
+use configuration::configuration::MentorshipConfig;
+use packets::packets::{MentorshipMember, Packet, PacketZcMentorshipInvite, PacketZcMentorshipList, PacketZcMentorshipResult};
+
+use crate::server::model::events::client_notification::{CharNotification, Notification};
+use crate::server::model::events::game_event::{CharacterMentorshipReply, CharacterMentorshipRequest};
+use crate::server::model::events::persistence_event::{PersistenceEvent, SaveMentorship};
+use crate::server::model::mentorship::{Invite, Mentorship, MentorshipAction, MentorshipResult, Mentorships};
 use crate::server::service::character::character_service::CharacterService;
+use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
+use crate::util::hasher::NoopHasherU32;
+use crate::util::string::StringUtil;
+
+type Characters = HashMap<u32, Character, NoopHasherU32>;
+
+const ROLE_MENTOR: u8 = 0;
+const ROLE_DISCIPLE: u8 = 1;
 
 impl CharacterService {
-    pub fn update_transfers(&self, _state: &mut ServerState, _tick: u128) {
-        todo!("update_transfers")
+    pub fn mentorship_request(&self, state: &mut ServerState, event: CharacterMentorshipRequest, tick: u128) {
+        let (characters, mentorships) = state.characters_and_mentorships_mut();
+        if !characters.contains_key(&event.char_id) {
+            return;
+        }
+        if !mentorships.enabled {
+            return self.send_mentorship_result(event.char_id, MentorshipResult::Closed, "");
+        }
+        match event.action {
+            MentorshipAction::List => self.send_mentorship_list(characters, mentorships, event.char_id),
+            MentorshipAction::Leave => self.end_mentorship(characters, mentorships, event.char_id, event.target_id),
+            MentorshipAction::TakeDisciple | MentorshipAction::AskMentor | MentorshipAction::Transfer => {
+                self.invite_to_mentorship(characters, mentorships, event, tick)
+            }
+        }
     }
+
+    pub fn mentorship_reply(&self, state: &mut ServerState, event: CharacterMentorshipReply, tick: u128) {
+        let (characters, mentorships) = state.characters_and_mentorships_mut();
+        if !characters.contains_key(&event.char_id) {
+            return;
+        }
+        if !mentorships.enabled {
+            return self.send_mentorship_result(event.char_id, MentorshipResult::Closed, "");
+        }
+        let Some(invite) = mentorships
+            .invites
+            .get(&event.char_id)
+            .copied()
+            .filter(|invite| invite.inviter_id == event.inviter_id && invite.action == event.action)
+        else {
+            return;
+        };
+        mentorships.invites.remove(&event.char_id);
+        let (inviter, replier) = (invite.inviter_id, event.char_id);
+        if tick > invite.expires_at {
+            return self.send_mentorship_result(replier, MentorshipResult::InviteExpired, &name_of(characters, inviter));
+        }
+        if !event.accept {
+            return self.send_mentorship_result(inviter, MentorshipResult::Refused, &name_of(characters, replier));
+        }
+        let cfg = self.mentorship_config();
+        let error = if within(characters, inviter, replier, cfg.invite_range_cells) {
+            self.mentorship_error(characters, mentorships, invite.action, inviter, replier, tick)
+        } else {
+            Some(MentorshipResult::NotNearby)
+        };
+        if let Some(error) = error {
+            return self.send_to_pair(characters, inviter, replier, error);
+        }
+        let (mentor_id, disciple_id) = roles(invite.action, inviter, replier);
+        if invite.action != MentorshipAction::Transfer {
+            self.bond(characters, mentorships, mentor_id, disciple_id);
+        }
+    }
+
+    pub fn send_mentorship_list_if_related(&self, state: &mut ServerState, char_id: u32) {
+        let (characters, mentorships) = state.characters_and_mentorships_mut();
+        if mentorships.enabled && mentorships.has_relation(char_id) {
+            self.send_mentorship_list(characters, mentorships, char_id);
+        }
+    }
+
+    pub fn update_transfers(&self, _state: &mut ServerState, _tick: u128) {}
+
+    fn mentorship_config(&self) -> &'static MentorshipConfig {
+        &self.configuration_service.config().game.mentorship
+    }
+
+    fn invite_to_mentorship(
+        &self,
+        characters: &mut Characters,
+        mentorships: &mut Mentorships,
+        event: CharacterMentorshipRequest,
+        tick: u128,
+    ) {
+        let (inviter, target) = (event.char_id, event.target_id);
+        if inviter == target {
+            return;
+        }
+        let cfg = self.mentorship_config();
+        let busy = || {
+            mentorships.invites.get(&target).is_some_and(|invite| tick <= invite.expires_at)
+                || mentorships
+                    .last_invite_at
+                    .get(&inviter)
+                    .is_some_and(|at| tick.saturating_sub(*at) < cfg.invite_cooldown_ms as u128)
+        };
+        let error = if !within(characters, inviter, target, cfg.invite_range_cells) {
+            Some(MentorshipResult::NotNearby)
+        } else if busy() {
+            Some(MentorshipResult::Busy)
+        } else {
+            self.mentorship_error(characters, mentorships, event.action, inviter, target, tick)
+        };
+        let target_name = name_of(characters, target);
+        if let Some(error) = error {
+            return self.send_mentorship_result(inviter, error, &target_name);
+        }
+        mentorships.invites.insert(
+            target,
+            Invite {
+                inviter_id: inviter,
+                action: event.action,
+                expires_at: tick + cfg.invite_timeout_ms as u128,
+            },
+        );
+        mentorships.last_invite_at.insert(inviter, tick);
+        self.send_mentorship_invite(target, event.action, inviter, &name_of(characters, inviter));
+        self.send_mentorship_result(inviter, MentorshipResult::InviteSent, &target_name);
+    }
+
+    fn mentorship_error(
+        &self,
+        characters: &mut Characters,
+        mentorships: &Mentorships,
+        action: MentorshipAction,
+        inviter: u32,
+        target: u32,
+        _tick: u128,
+    ) -> Option<MentorshipResult> {
+        let (mentor_id, disciple_id) = roles(action, inviter, target);
+        let level = |id: u32| characters.get(&id).map_or(0, |character| character.status.base_level);
+        let cfg = self.mentorship_config();
+        mentorships.bond_error(cfg, (mentor_id, level(mentor_id)), (disciple_id, level(disciple_id)))
+    }
+
+    fn bond(&self, characters: &Characters, mentorships: &mut Mentorships, mentor_id: u32, disciple_id: u32) {
+        mentorships.relations.insert(
+            disciple_id,
+            Mentorship {
+                mentor_id,
+                mentor_name: name_of(characters, mentor_id),
+                disciple_name: name_of(characters, disciple_id),
+            },
+        );
+        self.persist_mentorship(PersistenceEvent::SaveMentorship(SaveMentorship { disciple_id, mentor_id }));
+        for (char_id, other) in [(mentor_id, disciple_id), (disciple_id, mentor_id)] {
+            self.send_mentorship_result(char_id, MentorshipResult::Bonded, &name_of(characters, other));
+            self.send_mentorship_list(characters, mentorships, char_id);
+        }
+    }
+
+    fn end_mentorship(&self, characters: &Characters, mentorships: &mut Mentorships, char_id: u32, other: u32) {
+        let Some(disciple_id) = mentorships.disciple_of_pair(char_id, other) else {
+            return self.send_mentorship_result(char_id, MentorshipResult::NotRelated, &name_of(characters, other));
+        };
+        let Some(relation) = mentorships.relations.remove(&disciple_id) else {
+            return;
+        };
+        self.persist_mentorship(PersistenceEvent::DeleteMentorship(disciple_id));
+        for party in [char_id, other] {
+            if !characters.contains_key(&party) {
+                continue;
+            }
+            let other_name = if party == disciple_id {
+                &relation.mentor_name
+            } else {
+                &relation.disciple_name
+            };
+            self.send_mentorship_result(party, MentorshipResult::Ended, other_name);
+            self.send_mentorship_list(characters, mentorships, party);
+        }
+    }
+
+    fn send_to_pair(&self, characters: &Characters, first: u32, second: u32, result: MentorshipResult) {
+        for (char_id, other) in [(first, second), (second, first)] {
+            if characters.contains_key(&char_id) {
+                self.send_mentorship_result(char_id, result, &name_of(characters, other));
+            }
+        }
+    }
+
+    fn send_mentorship_result(&self, char_id: u32, result: MentorshipResult, name: &str) {
+        let mut packet = PacketZcMentorshipResult::new(self.configuration_service.packetver());
+        packet.set_result(result as u8);
+        let mut other_name = [0 as char; 24];
+        name.fill_char_array(other_name.as_mut());
+        packet.set_name(other_name);
+        packet.fill_raw();
+        self.send_mentorship_packet(char_id, packet.raw);
+    }
+
+    fn send_mentorship_invite(&self, char_id: u32, action: MentorshipAction, inviter_id: u32, inviter_name: &str) {
+        let mut packet = PacketZcMentorshipInvite::new(self.configuration_service.packetver());
+        packet.set_action(action.value());
+        packet.set_inviter_id(inviter_id);
+        let mut name = [0 as char; 24];
+        inviter_name.fill_char_array(name.as_mut());
+        packet.set_name(name);
+        packet.fill_raw();
+        self.send_mentorship_packet(char_id, packet.raw);
+    }
+
+    fn send_mentorship_list(&self, characters: &Characters, mentorships: &Mentorships, char_id: u32) {
+        let packetver = self.configuration_service.packetver();
+        let mentor = mentorships
+            .relations
+            .get(&char_id)
+            .map(|relation| (relation.mentor_id, ROLE_MENTOR, relation.mentor_name.as_str()));
+        let disciples = mentorships
+            .disciples_of(char_id)
+            .into_iter()
+            .map(|(disciple_id, relation)| (disciple_id, ROLE_DISCIPLE, relation.disciple_name.as_str()));
+        let members: Vec<MentorshipMember> = mentor
+            .into_iter()
+            .chain(disciples)
+            .map(|(member_id, role, member_name)| {
+                let online = characters.get(&member_id);
+                let mut member = MentorshipMember::new(packetver);
+                member.set_char_id(member_id);
+                member.set_role(role);
+                member.set_level(online.map_or(0, |character| u16::try_from(character.status.base_level).unwrap_or(u16::MAX)));
+                member.set_online(u8::from(online.is_some()));
+                let mut name = [0 as char; 24];
+                member_name.fill_char_array(name.as_mut());
+                member.set_name(name);
+                member.fill_raw();
+                member
+            })
+            .collect();
+        let length = PacketZcMentorshipList::base_len(packetver) + MentorshipMember::base_len(packetver) * members.len();
+        let mut packet = PacketZcMentorshipList::new(packetver);
+        packet.set_members(members);
+        packet.set_packet_length(length as i16);
+        packet.fill_raw();
+        self.send_mentorship_packet(char_id, packet.raw);
+    }
+
+    fn send_mentorship_packet(&self, char_id: u32, raw: Vec<u8>) {
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(char_id, raw)))
+            .unwrap_or_else(|_| error!("Failed to send mentorship packet to client"));
+    }
+
+    fn persist_mentorship(&self, event: PersistenceEvent) {
+        self.persistence_event_sender
+            .send(event)
+            .unwrap_or_else(|_| error!("Failed to queue mentorship persistence"));
+    }
+}
+
+fn roles(action: MentorshipAction, inviter: u32, target: u32) -> (u32, u32) {
+    match action {
+        MentorshipAction::AskMentor => (target, inviter),
+        _ => (inviter, target),
+    }
+}
+
+fn name_of(characters: &Characters, char_id: u32) -> String {
+    characters.get(&char_id).map(|character| character.name.clone()).unwrap_or_default()
+}
+
+fn within(characters: &Characters, from: u32, to: u32, range: u16) -> bool {
+    let (Some(from), Some(to)) = (characters.get(&from), characters.get(&to)) else {
+        return false;
+    };
+    to.loaded_from_client_side
+        && from.loaded_from_client_side
+        && from.map_instance_key == to.map_instance_key
+        && cells_between(from, to) <= range
+}
+
+fn cells_between(first: &Character, second: &Character) -> u16 {
+    first.x.abs_diff(second.x).max(first.y.abs_diff(second.y))
 }
