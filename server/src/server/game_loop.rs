@@ -207,6 +207,7 @@ impl Server {
                         if !character.is_attacking() && character.status_effects.can_attack() {
                             // last_attack_tick = 0 allows first attack to happen immediately
                             // canmove_tick is set in basic_attack() when attack animation starts
+                            server_ref.character_service().end_posture(character);
                             character.set_attack(character_attack.target_id, character_attack.repeat, 0);
                         }
                     }
@@ -296,6 +297,7 @@ impl Server {
                             .state()
                             .get_map_instance(character.current_map_name(), character.current_map_instance())
                             .unwrap();
+                        server_ref.character_service().end_posture(character);
                         server_ref.server_service.character_pickup_item(
                             server_ref.state_mut().as_mut(),
                             character,
@@ -605,6 +607,7 @@ impl Server {
                     if heads_to_same_destination {
                         continue;
                     }
+                    server_ref.character_service().end_posture(character);
                     character.set_movement(character_movement.path);
                     character.transition_to_moving();
                     let movement = character.peek_mut_movement().unwrap();

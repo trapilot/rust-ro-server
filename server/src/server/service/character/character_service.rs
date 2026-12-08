@@ -158,6 +158,7 @@ impl CharacterService {
     }
 
     pub fn change_map(&self, new_map_instance_key: &MapInstanceKey, new_position: Position, character: &mut Character) {
+        self.end_posture(character);
         if Self::is_mount_forbidden(self.move_mode_config(), new_map_instance_key) {
             self.set_mounted(character, false);
         }
@@ -322,6 +323,7 @@ impl CharacterService {
 
         let died = new_hp == 0;
         if died {
+            self.end_posture(character);
             self.set_mounted(character, false);
             let opts_before = opts_of(&character.status_effects);
             let removed = character.status_effects.clear_all();
@@ -406,6 +408,9 @@ impl CharacterService {
     pub fn set_mounted_with(&self, cfg: &MoveModeConfig, character: &mut Character, mount: bool) {
         if character.move_mode.mounted == mount || (mount && !Self::can_mount(cfg, character)) {
             return;
+        }
+        if mount {
+            self.end_posture(character);
         }
         character.move_mode.mounted = mount;
         self.notify_unit_options(character);
