@@ -422,7 +422,12 @@ impl Server {
                         };
                         server_ref.character_service().set_mounted(character, event.mount);
                     }
-                    GameEvent::CharacterSetPosture(_) => {}
+                    GameEvent::CharacterSetPosture(event) => {
+                        let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) else {
+                            continue;
+                        };
+                        server_ref.character_service().set_posture(character, event.posture);
+                    }
                     GameEvent::CharacterRequestCardCompositionList(character_request_card_composition_list) => {
                         let character = server_state_mut
                             .characters_mut()

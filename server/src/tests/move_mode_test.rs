@@ -12,11 +12,11 @@ use packets::packets::{
 };
 use packets::packets_parser::parse;
 
-use crate::server::model::events::client_notification::Notification;
 use crate::server::model::action::Damage;
+use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{
-    CharacterAttack, CharacterMovement, CharacterPickUpItem, CharacterSetMount, CharacterSetPkMode, CharacterSetPosture,
-    CharacterUseSkill, GameEvent,
+    CharacterAttack, CharacterMovement, CharacterPickUpItem, CharacterSetMount, CharacterSetPkMode, CharacterSetPosture, CharacterUseSkill,
+    GameEvent,
 };
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::ToMapItem;

@@ -45,8 +45,8 @@ use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_effect_notification::{
-    EFST_MIN_REMAIN_MS, StoreChange, active_efsts, character_unit_options, efst_on_packet, move_mode_packet, opt1_of, opt2_of, opts_of, posture_packet,
-    stamina_packet, state_change_packet, status_change_packets,
+    EFST_MIN_REMAIN_MS, StoreChange, active_efsts, character_unit_options, efst_on_packet, move_mode_packet, opt1_of, opt2_of, opts_of,
+    posture_packet, stamina_packet, state_change_packet, status_change_packets,
 };
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
@@ -393,12 +393,15 @@ impl CharacterService {
     }
 
     fn notify_posture(&self, character: &Character) {
-        let packet = posture_packet(
+        self.notify_status_area(character, vec![self.posture_packet(character)]);
+    }
+
+    fn posture_packet(&self, character: &Character) -> Vec<u8> {
+        posture_packet(
             self.configuration_service.packetver(),
             character.char_id,
             character.move_mode.posture,
-        );
-        self.notify_status_area(character, vec![packet]);
+        )
     }
 
     pub fn set_mounted(&self, character: &mut Character, mount: bool) {
@@ -1584,6 +1587,9 @@ impl CharacterService {
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
                         packets.extend(self.move_mode_packet(other_character));
+                        if other_character.move_mode.posture != Posture::Standing {
+                            packets.extend(self.posture_packet(other_character));
+                        }
                         let efsts = active_efsts(
                             &self.configuration_service.config().game.status_effect,
                             &other_character.status_effects,

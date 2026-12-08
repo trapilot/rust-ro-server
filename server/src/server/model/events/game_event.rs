@@ -8,10 +8,10 @@ use models::status::Status;
 use movement::position::Position;
 
 use crate::repository::model::item_model::InventoryItemModel;
-use crate::server::model::move_mode::Posture;
 use crate::server::model::action::Damage;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
+use crate::server::model::move_mode::Posture;
 use crate::server::model::movement::Movement;
 use crate::server::model::status_effect::{StatusEffectApplication, StatusInflictRequest};
 
