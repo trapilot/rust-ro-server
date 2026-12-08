@@ -10,8 +10,14 @@ pub enum MentorshipAction {
 }
 
 impl MentorshipAction {
-    pub fn from_u8(_value: u8) -> Option<Self> {
-        todo!("MentorshipAction::from_u8")
+    pub fn from_u8(value: u8) -> Option<Self> {
+        [Self::List, Self::TakeDisciple, Self::AskMentor, Self::Leave, Self::Transfer]
+            .into_iter()
+            .find(|action| action.value() == value)
+    }
+
+    pub fn needs_consent(self) -> bool {
+        matches!(self, Self::TakeDisciple | Self::AskMentor | Self::Transfer)
     }
 
     pub fn value(self) -> u8 {
