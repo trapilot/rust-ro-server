@@ -119,6 +119,12 @@ impl Mentorships {
             .map_or(0, |usage| usage.ticks)
     }
 
+    pub fn add_used_tick(&mut self, char_id: u32, day: i32) -> u32 {
+        let ticks = self.used_ticks(char_id, day).saturating_add(1);
+        self.usages.insert(char_id, DailyUsage { day, ticks });
+        ticks
+    }
+
     pub fn is_transferring(&self, char_id: u32) -> bool {
         self.transfers
             .iter()

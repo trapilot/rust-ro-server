@@ -510,6 +510,7 @@ impl Server {
             server_ref.character_service().regen_sp(character, tick);
             server_ref.character_service().regen_stamina(character, tick);
         }
+        server_ref.character_service().update_transfers(server_state_mut.as_mut(), tick);
         for (_, map) in server_ref.state().map_instances().iter() {
             for instance in map.iter() {
                 let map_name = instance.key().map_name();

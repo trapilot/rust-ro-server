@@ -5,7 +5,7 @@ use packets::packets::{MentorshipMember, Packet, PacketZcMentorshipInvite, Packe
 
 use crate::server::model::events::client_notification::{CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterMentorshipReply, CharacterMentorshipRequest};
-use crate::server::model::events::persistence_event::{PersistenceEvent, SaveMentorship};
+use crate::server::model::events::persistence_event::{PersistenceEvent, SaveMentorship, SaveMentorshipUsage};
 use crate::server::model::mentorship::{
     Invite, Mentorship, MentorshipAction, MentorshipResult, Mentorships, Transfer, day_of, levels_match,
 };
@@ -87,7 +87,113 @@ impl CharacterService {
         }
     }
 
-    pub fn update_transfers(&self, _state: &mut ServerState, _tick: u128) {}
+    pub fn update_transfers(&self, state: &mut ServerState, tick: u128) {
+        let (characters, mentorships) = state.characters_and_mentorships_mut();
+        if mentorships.transfers.is_empty() {
+            return;
+        }
+        for mut transfer in std::mem::take(&mut mentorships.transfers) {
+            let stop = if !self.transfer_is_valid(characters, mentorships, &transfer) {
+                Some(MentorshipResult::TransferEnded)
+            } else if tick >= transfer.next_exp_at {
+                transfer.next_exp_at = tick + self.mentorship_config().transfer_interval_ms as u128;
+                let exhausted = self.grant_transfer_tick(characters, mentorships, &transfer, tick);
+                exhausted.then_some(MentorshipResult::DailyLimitReached)
+            } else {
+                None
+            };
+            match stop {
+                Some(result) => self.stop_transfer(characters, mentorships, &transfer, result),
+                None => mentorships.transfers.push(transfer),
+            }
+        }
+    }
+
+    fn transfer_is_valid(&self, characters: &Characters, mentorships: &Mentorships, transfer: &Transfer) -> bool {
+        let seated = |char_id: u32| {
+            characters
+                .get(&char_id)
+                .is_some_and(|character| character.move_mode.posture == Posture::Transferring)
+        };
+        seated(transfer.mentor_id)
+            && seated(transfer.disciple_id)
+            && within(
+                characters,
+                transfer.mentor_id,
+                transfer.disciple_id,
+                self.mentorship_config().transfer_range_cells,
+            )
+            && mentorships.is_mentor_of(transfer.mentor_id, transfer.disciple_id)
+    }
+
+    fn grant_transfer_tick(&self, characters: &mut Characters, mentorships: &mut Mentorships, transfer: &Transfer, tick: u128) -> bool {
+        let cfg = self.mentorship_config();
+        let day = day_of(tick, cfg.day_utc_offset_minutes);
+        let mut exhausted = false;
+        for (char_id, permyriad, daily_ticks) in [
+            (transfer.mentor_id, cfg.mentor_exp_permyriad, cfg.mentor_daily_ticks),
+            (transfer.disciple_id, cfg.disciple_exp_permyriad, cfg.disciple_daily_ticks),
+        ] {
+            let Some(character) = characters.get_mut(&char_id) else {
+                continue;
+            };
+            self.grant_transfer_exp(character, permyriad);
+            let used_ticks = mentorships.add_used_tick(char_id, day);
+            self.persist_mentorship(PersistenceEvent::SaveMentorshipUsage(SaveMentorshipUsage {
+                char_id,
+                day,
+                used_ticks,
+            }));
+            exhausted |= used_ticks >= daily_ticks;
+        }
+        exhausted
+    }
+
+    /// Bypasses the server exp rates: the share of a level is the balance
+    /// value.
+    fn grant_transfer_exp(&self, character: &mut Character, permyriad: u32) {
+        if permyriad == 0 {
+            return;
+        }
+        let share = |requirement: u32| (requirement as u64 * permyriad as u64 / 10_000).max(1) as u32;
+        if character.status.base_level < self.configuration_service.config().game.max_base_level {
+            let requirement = self.next_base_level_required_exp(&character.status);
+            if requirement != u32::MAX {
+                self.add_base_exp(character, share(requirement));
+            }
+        }
+        if character.status.job_level < self.get_job_level_max(character) {
+            let requirement = self.next_job_level_required_exp(&character.status);
+            if requirement != u32::MAX {
+                self.add_job_exp(character, share(requirement));
+            }
+        }
+    }
+
+    fn stop_transfer(&self, characters: &mut Characters, mentorships: &Mentorships, transfer: &Transfer, result: MentorshipResult) {
+        let names = mentorships.relations.get(&transfer.disciple_id);
+        for (char_id, other, other_name) in [
+            (
+                transfer.mentor_id,
+                transfer.disciple_id,
+                names.map(|relation| &relation.disciple_name),
+            ),
+            (
+                transfer.disciple_id,
+                transfer.mentor_id,
+                names.map(|relation| &relation.mentor_name),
+            ),
+        ] {
+            let other_name = other_name.cloned().unwrap_or_else(|| name_of(characters, other));
+            let Some(character) = characters.get_mut(&char_id) else {
+                continue;
+            };
+            if character.move_mode.posture == Posture::Transferring {
+                self.end_posture(character);
+            }
+            self.send_mentorship_result(char_id, result, &other_name);
+        }
+    }
 
     fn mentorship_config(&self) -> &'static MentorshipConfig {
         &self.configuration_service.config().game.mentorship
