@@ -950,6 +950,7 @@ impl Config {
         Self::set_exp_requirements(&mut config, file_path).unwrap();
         config.game.status_effect = Self::load_status_effect_config(STATUS_EFFECT_CONFIG_PATH)?;
         config.game.move_mode = Self::load_move_mode_config(MOVE_MODE_CONFIG_PATH)?;
+        config.game.mentorship = Self::load_mentorship_config(MENTORSHIP_CONFIG_PATH)?;
 
         Ok(config)
     }
@@ -1033,8 +1034,49 @@ impl Config {
         Ok(config)
     }
 
-    pub fn load_mentorship_config(_file_path: &str) -> Result<MentorshipConfig, String> {
-        todo!("load_mentorship_config")
+    pub fn load_mentorship_config(file_path: &str) -> Result<MentorshipConfig, String> {
+        let path = Path::new(file_path);
+        if !path.exists() {
+            return Err(format!(
+                "{} file does not exists at {}",
+                file_path,
+                env::current_dir().unwrap().join(path).display()
+            ));
+        }
+        let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
+        let config: MentorshipConfig = serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
+        let invalid = |field: &str| Err(format!("Invalid {field} in {file_path}"));
+        if config.max_disciples == 0 {
+            return invalid("maxDisciples");
+        }
+        if config.invite_range_cells == 0 {
+            return invalid("inviteRangeCells");
+        }
+        if config.invite_timeout_ms < 1000 {
+            return invalid("inviteTimeoutMs");
+        }
+        if config.transfer_range_cells == 0 {
+            return invalid("transferRangeCells");
+        }
+        if config.transfer_interval_ms < 1000 {
+            return invalid("transferIntervalMs");
+        }
+        if config.disciple_exp_permyriad > 10_000 {
+            return invalid("discipleExpPermyriad");
+        }
+        if config.mentor_exp_permyriad > 10_000 {
+            return invalid("mentorExpPermyriad");
+        }
+        if config.disciple_daily_ticks == 0 {
+            return invalid("discipleDailyTicks");
+        }
+        if config.mentor_daily_ticks == 0 {
+            return invalid("mentorDailyTicks");
+        }
+        if !(-720..=840).contains(&config.day_utc_offset_minutes) {
+            return invalid("dayUtcOffsetMinutes");
+        }
+        Ok(config)
     }
 
     pub fn load_jobs_config(root: &str) -> Result<Vec<JobConfig>, String> {
