@@ -406,6 +406,9 @@ impl ServerService {
         if matches!(outcome, ApplyOutcome::Applied | ApplyOutcome::Refreshed) {
             self.notify_character_status_change(character, opts_before, StoreChange::Applied(application.effect), tick);
             let locks = locks_of(application.effect);
+            if locks != 0 {
+                self.character_service.end_posture(character);
+            }
             if locks & StatusLock::NoMove.as_flag() != 0 && character.is_moving() {
                 self.character_service.cancel_movement(character, tick);
                 character.update_movement_complete();
@@ -528,6 +531,7 @@ impl ServerService {
         if character.status.hp() == 0 {
             return;
         }
+        self.character_service.end_posture(character);
         if character.is_moving() {
             self.character_service.cancel_movement(character, tick);
         }
@@ -666,6 +670,7 @@ impl ServerService {
             return;
         }
         let skill = skill.unwrap();
+        self.character_service.end_posture(character);
         let skill_range = skill.range();
         let effective_range = if skill_range < 0 {
             character.status.attack_range() as i8

@@ -5,10 +5,10 @@ use packets::packets::{
     PacketChMakeCharNoStats, PacketChMakeCharWithClass, PacketChSelectAccessibleMapName, PacketChSelectChar, PacketCzAckSelectDealType,
     PacketCzBlockingPlayCancel, PacketCzChooseMenu, PacketCzContactNpc, PacketCzEnter, PacketCzInputEditDlg, PacketCzInputEditDlgStr,
     PacketCzItemPickup, PacketCzItemThrow, PacketCzJxMount, PacketCzJxPkMode, PacketCzNotifyActorInit, PacketCzPcPurchaseItemList,
-    PacketCzPcSellItemList, PacketCzPlayerChat, PacketCzReqDisconnect, PacketCzReqItemComposition, PacketCzReqItemCompositionList,
-    PacketCzReqName, PacketCzReqNextScript, PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzRequestAct, PacketCzRequestMove,
-    PacketCzRequestTime, PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkillLevel, PacketCzUseItem,
-    PacketCzUseSkill, PacketUnknown, PacketZcNotifyTime,
+    PacketCzPcSellItemList, PacketCzPlayerChat, PacketCzPosture, PacketCzReqDisconnect, PacketCzReqItemComposition,
+    PacketCzReqItemCompositionList, PacketCzReqName, PacketCzReqNextScript, PacketCzReqTakeoffEquip, PacketCzReqWearEquip,
+    PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime, PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange,
+    PacketCzUpgradeSkillLevel, PacketCzUseItem, PacketCzUseSkill, PacketUnknown, PacketZcNotifyTime,
 };
 
 use crate::packets::packets::Packet;
@@ -33,7 +33,7 @@ use crate::server::request_handler::char::{
 use crate::server::request_handler::chat::handle_chat;
 use crate::server::request_handler::login::handle_login;
 use crate::server::request_handler::map::{handle_char_loaded_client_side, handle_map_item_name};
-use crate::server::request_handler::movement::{handle_char_move, handle_jx_mount, handle_jx_pk_mode};
+use crate::server::request_handler::movement::{handle_char_move, handle_jx_mount, handle_jx_pk_mode, handle_posture};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::tick::{get_tick, get_tick_client};
 
@@ -151,6 +151,9 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     }
     if context.packet().as_any().downcast_ref::<PacketCzJxMount>().is_some() {
         return handle_jx_mount(server.as_ref(), context);
+    }
+    if context.packet().as_any().downcast_ref::<PacketCzPosture>().is_some() {
+        return handle_posture(server.as_ref(), context);
     }
     if context.packet().as_any().downcast_ref::<PacketCzRequestMove>().is_some() {
         debug!("PacketCzRequestMove");

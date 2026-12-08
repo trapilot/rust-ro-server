@@ -11508,6 +11508,26 @@ pub struct PacketZcJxMoveMode {
 }
 
 #[derive(Clone)]
+pub struct PacketCzPosture {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub posture: u8,
+    pub posture_raw: [u8; 1],
+}
+
+#[derive(Clone)]
+pub struct PacketZcPosture {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub aid: u32,
+    pub aid_raw: [u8; 4],
+    pub posture: u8,
+    pub posture_raw: [u8; 1],
+}
+
+#[derive(Clone)]
 pub struct ServerAddr {
     pub raw: Vec<u8>,
     pub ip: u32,

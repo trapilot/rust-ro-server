@@ -128,6 +128,7 @@ pub struct MoveModeConfig {
     pub drain_per_cell_mounted: u16,
     pub regen_per_interval: u16,
     pub regen_interval_ms: u32,
+    pub meditate_regen_percent: u16,
     pub recover_percent: u16,
     pub walk_speed_percent: i32,
     pub mount_speed_percent: i32,
@@ -1005,6 +1006,9 @@ impl Config {
         if !(1..=100).contains(&config.recover_percent) {
             return invalid("recoverPercent");
         }
+        if config.meditate_regen_percent < 100 {
+            return invalid("meditateRegenPercent");
+        }
         Ok(config)
     }
 
@@ -1307,6 +1311,7 @@ mod tests {
         assert_eq!((config.drain_per_cell, config.drain_per_cell_mounted), (1, 1));
         assert_eq!((config.regen_per_interval, config.regen_interval_ms), (5, 1000));
         assert_eq!(config.recover_percent, 10);
+        assert_eq!(config.meditate_regen_percent, 300);
         assert_eq!((config.walk_speed_percent, config.mount_speed_percent), (-50, 30));
         assert!(config.mount_required_item_ids.is_empty());
         assert!(config.mount_forbidden_maps.is_empty());
@@ -1322,16 +1327,22 @@ mod tests {
     #[test]
     fn test_move_mode_config_invalid_values_are_err() {
         fs::create_dir_all("../../target").unwrap();
-        let load = |name: &str, max_stamina: u16, regen_interval_ms: u32, recover_percent: u16| {
+        let load_with = |name: &str, max_stamina: u16, regen_interval_ms: u32, recover_percent: u16, meditate_regen_percent: u16| {
             let path = format!("../../target/move_mode_{name}.json");
             let json = format!(
                 r#"{{"maxStamina":{max_stamina},"drainPerCell":1,"drainPerCellMounted":1,"regenPerInterval":5,
                 "regenIntervalMs":{regen_interval_ms},"recoverPercent":{recover_percent},"walkSpeedPercent":-50,
-                "mountSpeedPercent":30,"mountRequiredItemIds":[],"mountForbiddenMaps":[]}}"#
+                "mountSpeedPercent":30,"mountRequiredItemIds":[],"mountForbiddenMaps":[],"meditateRegenPercent":{meditate_regen_percent}}}"#
             );
             fs::write(&path, json).unwrap();
             Config::load_move_mode_config(&path)
         };
+        let load = |name: &str, max_stamina, regen_interval_ms, recover_percent| {
+            load_with(name, max_stamina, regen_interval_ms, recover_percent, 300)
+        };
+        assert!(load_with("meditate_floor", 100, 1000, 10, 100).is_ok());
+        let error = load_with("low_meditate", 100, 1000, 10, 99).unwrap_err();
+        assert!(error.contains("meditateRegenPercent"), "{error}");
         assert!(load("valid_low", 1, 1, 1).is_ok());
         assert!(load("valid_high", 100, 1000, 100).is_ok());
         for (name, max_stamina, interval, percent, field) in [

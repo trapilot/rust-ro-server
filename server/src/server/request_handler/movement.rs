@@ -1,11 +1,12 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use movement::position::Position;
-use packets::packets::{PacketCzJxMount, PacketCzJxPkMode, PacketCzRequestMove};
+use packets::packets::{PacketCzJxMount, PacketCzJxPkMode, PacketCzPosture, PacketCzRequestMove};
 
 use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::CharacterMove;
-use crate::server::model::events::game_event::{CharacterMovement, CharacterSetMount, CharacterSetPkMode, GameEvent};
+use crate::server::model::events::game_event::{CharacterMovement, CharacterSetMount, CharacterSetPkMode, CharacterSetPosture, GameEvent};
+use crate::server::model::move_mode::Posture;
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{get_cell_index_of, path_search_client_side_algorithm};
 use crate::server::model::position::PositionPacket;
@@ -115,4 +116,18 @@ pub fn jx_mount_event(char_id: u32, packet: &PacketCzJxMount) -> GameEvent {
         char_id,
         mount: packet.mount != 0,
     })
+}
+
+pub fn handle_posture(server: &Server, context: Request) {
+    let packet = cast!(context.packet(), PacketCzPosture);
+    if let Some(event) = posture_event(context.session().char_id(), packet) {
+        server.add_to_next_tick(event);
+    }
+}
+
+pub fn posture_event(char_id: u32, packet: &PacketCzPosture) -> Option<GameEvent> {
+    let posture = [Posture::Standing, Posture::Meditating]
+        .into_iter()
+        .find(|posture| posture.value() == packet.posture)?;
+    Some(GameEvent::CharacterSetPosture(CharacterSetPosture { char_id, posture }))
 }

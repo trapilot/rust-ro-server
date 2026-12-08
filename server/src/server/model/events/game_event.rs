@@ -11,6 +11,7 @@ use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
+use crate::server::model::move_mode::Posture;
 use crate::server::model::movement::Movement;
 use crate::server::model::status_effect::{StatusEffectApplication, StatusInflictRequest};
 
@@ -37,6 +38,7 @@ pub enum GameEvent {
     CharacterStand(u32),
     CharacterSetPkMode(CharacterSetPkMode),
     CharacterSetMount(CharacterSetMount),
+    CharacterSetPosture(CharacterSetPosture),
     CharacterUseSkill(CharacterUseSkill),
     CharacterDamage(Damage),
     CharacterApplyStatusEffect(CharacterApplyStatusEffect),
@@ -229,6 +231,12 @@ pub struct CharacterSetPkMode {
 pub struct CharacterSetMount {
     pub char_id: u32,
     pub mount: bool,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterSetPosture {
+    pub char_id: u32,
+    pub posture: Posture,
 }
 
 #[derive(Debug, PartialEq, Clone)]

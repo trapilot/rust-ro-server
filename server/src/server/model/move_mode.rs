@@ -8,8 +8,22 @@ pub struct StepOutcome {
 
 pub type RegenOutcome = StepOutcome;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Posture {
+    #[default]
+    Standing = 0,
+    Meditating = 1,
+}
+
+impl Posture {
+    pub fn value(self) -> u8 {
+        self as u8
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MoveMode {
+    pub posture: Posture,
     pub pk_mode: bool,
     pub mounted: bool,
     pub walking: bool,
@@ -55,7 +69,7 @@ impl MoveMode {
         }
         self.last_stamina_regen_at = tick;
         let before = self.stamina;
-        self.stamina = self.stamina.saturating_add(cfg.regen_per_interval).min(cfg.max_stamina);
+        self.stamina = self.stamina.saturating_add(self.regen_amount(cfg)).min(cfg.max_stamina);
         let recovered = self.walking && self.stamina >= Self::recover_threshold(cfg);
         if recovered {
             self.walking = false;
@@ -63,6 +77,16 @@ impl MoveMode {
         RegenOutcome {
             stamina_changed: self.stamina != before,
             walking_changed: recovered,
+        }
+    }
+
+    fn regen_amount(&self, cfg: &MoveModeConfig) -> u16 {
+        match self.posture {
+            Posture::Standing => cfg.regen_per_interval,
+            Posture::Meditating => {
+                let boosted = cfg.regen_per_interval as u32 * cfg.meditate_regen_percent as u32 / 100;
+                u16::try_from(boosted).unwrap_or(u16::MAX)
+            }
         }
     }
 

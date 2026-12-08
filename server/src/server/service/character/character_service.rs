@@ -38,7 +38,7 @@ use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
 use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemType};
-use crate::server::model::move_mode::StepOutcome;
+use crate::server::model::move_mode::{Posture, StepOutcome};
 use crate::server::model::movement::Movable;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -46,7 +46,7 @@ use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_effect_notification::{
     EFST_MIN_REMAIN_MS, StoreChange, active_efsts, character_unit_options, efst_on_packet, move_mode_packet, opt1_of, opt2_of, opts_of,
-    stamina_packet, state_change_packet, status_change_packets,
+    posture_packet, stamina_packet, state_change_packet, status_change_packets,
 };
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
@@ -158,6 +158,7 @@ impl CharacterService {
     }
 
     pub fn change_map(&self, new_map_instance_key: &MapInstanceKey, new_position: Position, character: &mut Character) {
+        self.end_posture(character);
         if Self::is_mount_forbidden(self.move_mode_config(), new_map_instance_key) {
             self.set_mounted(character, false);
         }
@@ -322,6 +323,7 @@ impl CharacterService {
 
         let died = new_hp == 0;
         if died {
+            self.end_posture(character);
             self.set_mounted(character, false);
             let opts_before = opts_of(&character.status_effects);
             let removed = character.status_effects.clear_all();
@@ -353,6 +355,55 @@ impl CharacterService {
         self.notify_unit_options(character);
     }
 
+    pub fn set_posture(&self, character: &mut Character, posture: Posture) {
+        match posture {
+            Posture::Standing => self.end_posture(character),
+            Posture::Meditating => self.start_meditation(character),
+        }
+    }
+
+    fn start_meditation(&self, character: &mut Character) {
+        if character.move_mode.posture == Posture::Meditating {
+            return;
+        }
+        // A hit or map change mid-walk leaves the action at Moving with no path left.
+        character.update_movement_complete();
+        let effects = &character.status_effects;
+        let controlled = !effects.can_move() || !effects.can_attack() || !effects.can_use_skill();
+        let free = character.is_idle() || character.is_sitting();
+        if character.status.hp() == 0 || character.move_mode.mounted || character.is_moving() || controlled || !free {
+            return;
+        }
+        if character.is_sitting() {
+            self.stand(character);
+        }
+        character.transition_to_sitting();
+        character.move_mode.posture = Posture::Meditating;
+        self.notify_posture(character);
+    }
+
+    /// The single place a posture is interrupted.
+    pub fn end_posture(&self, character: &mut Character) {
+        if character.move_mode.posture == Posture::Standing {
+            return;
+        }
+        character.move_mode.posture = Posture::Standing;
+        character.transition_to_standing();
+        self.notify_posture(character);
+    }
+
+    fn notify_posture(&self, character: &Character) {
+        self.notify_status_area(character, vec![self.posture_packet(character)]);
+    }
+
+    fn posture_packet(&self, character: &Character) -> Vec<u8> {
+        posture_packet(
+            self.configuration_service.packetver(),
+            character.char_id,
+            character.move_mode.posture,
+        )
+    }
+
     pub fn set_mounted(&self, character: &mut Character, mount: bool) {
         self.set_mounted_with(self.move_mode_config(), character, mount);
     }
@@ -360,6 +411,9 @@ impl CharacterService {
     pub fn set_mounted_with(&self, cfg: &MoveModeConfig, character: &mut Character, mount: bool) {
         if character.move_mode.mounted == mount || (mount && !Self::can_mount(cfg, character)) {
             return;
+        }
+        if mount {
+            self.end_posture(character);
         }
         character.move_mode.mounted = mount;
         self.notify_unit_options(character);
@@ -469,6 +523,10 @@ impl CharacterService {
     }
 
     pub fn stand(&self, character: &mut Character) {
+        if character.move_mode.posture != Posture::Standing {
+            self.end_posture(character);
+            return;
+        }
         if !character.transition_to_standing() {
             return;
         }
@@ -1529,6 +1587,9 @@ impl CharacterService {
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
                         packets.extend(self.move_mode_packet(other_character));
+                        if other_character.move_mode.posture != Posture::Standing {
+                            packets.extend(self.posture_packet(other_character));
+                        }
                         let efsts = active_efsts(
                             &self.configuration_service.config().game.status_effect,
                             &other_character.status_effects,

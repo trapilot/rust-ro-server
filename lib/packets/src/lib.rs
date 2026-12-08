@@ -11,7 +11,8 @@ mod print;
 #[cfg(test)]
 mod tests {
     use crate::packets::{
-        Packet, PacketCzJxMount, PacketCzJxPkMode, PacketCzRenameMer, PacketCzRequestMove, PacketZcJxMoveMode, PacketZcJxStamina,
+        Packet, PacketCzJxMount, PacketCzJxPkMode, PacketCzPosture, PacketCzRenameMer, PacketCzRequestMove, PacketZcJxMoveMode,
+        PacketZcJxStamina, PacketZcPosture,
     };
     use crate::packets_parser::{is_variable_length, packet_len, parse, parse_json};
 
@@ -50,6 +51,31 @@ mod tests {
         let rename_mer_from_json = packet.as_any().downcast_ref::<PacketCzRenameMer>().unwrap();
         // Then
         assert_eq!(rename_mer_from_json.name, rename_mer.name);
+    }
+
+    #[test]
+    fn test_posture_packets_roundtrip() {
+        for packetver in [20120307, 20111102] {
+            let mut request = PacketCzPosture::new(packetver);
+            request.set_posture(1);
+            request.fill_raw();
+            assert_eq!(request.raw, vec![0x04, 0x7A, 1]);
+            assert_eq!(packet_len([0x04, 0x7A], packetver), Some(3));
+            assert!(!is_variable_length([0x04, 0x7A], packetver));
+            let parsed = parse(&request.raw, packetver);
+            assert_eq!(parsed.as_any().downcast_ref::<PacketCzPosture>().unwrap().posture, 1);
+
+            let mut posture = PacketZcPosture::new(packetver);
+            posture.set_aid(150000);
+            posture.set_posture(1);
+            posture.fill_raw();
+            assert_eq!(posture.raw, vec![0x05, 0x7A, 0xF0, 0x49, 0x02, 0x00, 1]);
+            assert_eq!(packet_len([0x05, 0x7A], packetver), Some(7));
+            assert!(!is_variable_length([0x05, 0x7A], packetver));
+            let parsed = parse(&posture.raw, packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketZcPosture>().unwrap();
+            assert_eq!((parsed.aid, parsed.posture), (150000, 1));
+        }
     }
 
     #[test]

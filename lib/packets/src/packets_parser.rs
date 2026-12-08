@@ -2815,6 +2815,12 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x03 && buffer[1] == 0x7A {
         return Box::new(PacketZcJxMoveMode::from(buffer, packetver));
     }
+    if buffer[0] == 0x04 && buffer[1] == 0x7A {
+        return Box::new(PacketCzPosture::from(buffer, packetver));
+    }
+    if buffer[0] == 0x05 && buffer[1] == 0x7A {
+        return Box::new(PacketZcPosture::from(buffer, packetver));
+    }
     Box::new(PacketUnknown::from(buffer))
 }
 
@@ -5634,6 +5640,12 @@ pub fn packet_len(packet_id: [u8; 2], packetver: u32) -> Option<usize> {
     if packet_id == [0x03, 0x7A] {
         return Some(PacketZcJxMoveMode::base_len(packetver));
     }
+    if packet_id == [0x04, 0x7A] {
+        return Some(PacketCzPosture::base_len(packetver));
+    }
+    if packet_id == [0x05, 0x7A] {
+        return Some(PacketZcPosture::base_len(packetver));
+    }
     None
 }
 
@@ -8451,6 +8463,12 @@ pub fn parse_json(json: &str, packetver: u32) -> Result<Box<dyn Packet>, String>
         }
         if packet_id.value.unwrap().eq("0x037a") {
             return PacketZcJxMoveMode::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x047a") {
+            return PacketCzPosture::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x057a") {
+            return PacketZcPosture::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
         }
     }
     PacketUnknown::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>)
