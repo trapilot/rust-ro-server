@@ -201666,6 +201666,332 @@ impl Packet for PacketZcJxMoveMode {
     }
 }
 
+impl PacketCzPosture {
+    pub fn packet_id(packetver: u32) -> &'static str {
+        "0x047a"
+    }
+
+    pub fn from(buffer: &[u8], packetver: u32) -> PacketCzPosture {
+        let mut offset: usize = 0;
+        PacketCzPosture {
+            packet_id: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_id_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            posture: {
+                let field = u8::from_le_bytes([buffer[offset]]);
+                field
+            },
+            posture_raw: {
+                let mut dst: [u8; 1] = [0u8; 1];
+                dst.clone_from_slice(&buffer[offset..offset + 1]);
+                offset += 1;
+                dst
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+
+    pub fn base_len(packetver: u32) -> usize {
+        let base_len: usize = 3;
+        base_len
+    }
+
+    pub fn set_packet_id(&mut self, value: i16) {
+        self.packet_id = value;
+    }
+
+    pub fn set_packet_id_raw(&mut self, value: [u8; 2]) {
+        self.packet_id_raw = value;
+    }
+
+    pub fn set_posture(&mut self, value: u8) {
+        self.posture = value;
+    }
+
+    pub fn set_posture_raw(&mut self, value: [u8; 1]) {
+        self.posture_raw = value;
+    }
+
+    pub fn new(packetver: u32) -> PacketCzPosture {
+        let packet_id = i16::from_le_bytes([0x04, 0x7A]);
+        let packet_id_raw = [0x04, 0x7A];
+        PacketCzPosture {
+            raw: vec![],
+            packet_id,
+            packet_id_raw,
+            posture: 0,
+            posture_raw: [0; 1],
+        }
+    }
+
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = PacketCzPosture::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/posture")) {
+            if let Some(value) = entry.value {
+                packet.set_posture(value.parse().map_err(|_| format!("Invalid value {} for posture", value))?);
+            }
+        }
+        Ok(packet)
+    }
+}
+
+impl Packet for PacketCzPosture {
+    fn id(&self, packetver: u32) -> &str {
+        PacketCzPosture::packet_id(packetver)
+    }
+
+    fn name(&self) -> &str {
+        "PacketCzPosture"
+    }
+
+    fn debug(&self) {
+        println!("{:?}", self)
+    }
+
+    fn display(&self) {
+        println!("{}", self)
+    }
+
+    fn pretty_debug(&self) {
+        println!("{:#?}", self)
+    }
+
+    fn raw(&self) -> &Vec<u8> {
+        &self.raw
+    }
+
+    fn raw_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.raw
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
+    fn base_len(&self, packetver: u32) -> usize {
+        Self::base_len(packetver)
+    }
+
+    fn to_json(&self, packetver: u32) -> String {
+        let mut json = String::from("{\n");
+        json.push_str(format!("\"packet_id\": {},\n", format!("\"{}\"", self.id(packetver))).as_str());
+        json.push_str(format!("\"posture\": {},\n", self.posture.to_string()).as_str());
+        json.pop();
+        json.pop();
+        json.push_str("\n}");
+        json
+    }
+
+    fn fill_raw(&mut self) {
+        self.fill_raw_with_packetver(None)
+    }
+
+    fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+        let mut wtr;
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_id).unwrap();
+        self.packet_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u8(self.posture).unwrap();
+        self.posture_raw = wtr.try_into().unwrap();
+
+        wtr = vec![];
+        wtr.append(&mut self.packet_id_raw.to_vec());
+        wtr.append(&mut self.posture_raw.to_vec());
+        self.raw = wtr;
+    }
+}
+
+impl PacketZcPosture {
+    pub fn packet_id(packetver: u32) -> &'static str {
+        "0x057a"
+    }
+
+    pub fn from(buffer: &[u8], packetver: u32) -> PacketZcPosture {
+        let mut offset: usize = 0;
+        PacketZcPosture {
+            packet_id: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_id_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            aid: {
+                let field = u32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            aid_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            posture: {
+                let field = u8::from_le_bytes([buffer[offset]]);
+                field
+            },
+            posture_raw: {
+                let mut dst: [u8; 1] = [0u8; 1];
+                dst.clone_from_slice(&buffer[offset..offset + 1]);
+                offset += 1;
+                dst
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+
+    pub fn base_len(packetver: u32) -> usize {
+        let base_len: usize = 7;
+        base_len
+    }
+
+    pub fn set_packet_id(&mut self, value: i16) {
+        self.packet_id = value;
+    }
+
+    pub fn set_packet_id_raw(&mut self, value: [u8; 2]) {
+        self.packet_id_raw = value;
+    }
+
+    pub fn set_aid(&mut self, value: u32) {
+        self.aid = value;
+    }
+
+    pub fn set_aid_raw(&mut self, value: [u8; 4]) {
+        self.aid_raw = value;
+    }
+
+    pub fn set_posture(&mut self, value: u8) {
+        self.posture = value;
+    }
+
+    pub fn set_posture_raw(&mut self, value: [u8; 1]) {
+        self.posture_raw = value;
+    }
+
+    pub fn new(packetver: u32) -> PacketZcPosture {
+        let packet_id = i16::from_le_bytes([0x05, 0x7A]);
+        let packet_id_raw = [0x05, 0x7A];
+        PacketZcPosture {
+            raw: vec![],
+            packet_id,
+            packet_id_raw,
+            aid: 0,
+            aid_raw: [0; 4],
+            posture: 0,
+            posture_raw: [0; 1],
+        }
+    }
+
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = PacketZcPosture::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/aid")) {
+            if let Some(value) = entry.value {
+                packet.set_aid(value.parse().map_err(|_| format!("Invalid value {} for aid", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/posture")) {
+            if let Some(value) = entry.value {
+                packet.set_posture(value.parse().map_err(|_| format!("Invalid value {} for posture", value))?);
+            }
+        }
+        Ok(packet)
+    }
+}
+
+impl Packet for PacketZcPosture {
+    fn id(&self, packetver: u32) -> &str {
+        PacketZcPosture::packet_id(packetver)
+    }
+
+    fn name(&self) -> &str {
+        "PacketZcPosture"
+    }
+
+    fn debug(&self) {
+        println!("{:?}", self)
+    }
+
+    fn display(&self) {
+        println!("{}", self)
+    }
+
+    fn pretty_debug(&self) {
+        println!("{:#?}", self)
+    }
+
+    fn raw(&self) -> &Vec<u8> {
+        &self.raw
+    }
+
+    fn raw_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.raw
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
+    fn base_len(&self, packetver: u32) -> usize {
+        Self::base_len(packetver)
+    }
+
+    fn to_json(&self, packetver: u32) -> String {
+        let mut json = String::from("{\n");
+        json.push_str(format!("\"packet_id\": {},\n", format!("\"{}\"", self.id(packetver))).as_str());
+        json.push_str(format!("\"aid\": {},\n", self.aid.to_string()).as_str());
+        json.push_str(format!("\"posture\": {},\n", self.posture.to_string()).as_str());
+        json.pop();
+        json.pop();
+        json.push_str("\n}");
+        json
+    }
+
+    fn fill_raw(&mut self) {
+        self.fill_raw_with_packetver(None)
+    }
+
+    fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+        let mut wtr;
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_id).unwrap();
+        self.packet_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u32::<LittleEndian>(self.aid).unwrap();
+        self.aid_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u8(self.posture).unwrap();
+        self.posture_raw = wtr.try_into().unwrap();
+
+        wtr = vec![];
+        wtr.append(&mut self.packet_id_raw.to_vec());
+        wtr.append(&mut self.aid_raw.to_vec());
+        wtr.append(&mut self.posture_raw.to_vec());
+        self.raw = wtr;
+    }
+}
+
 impl ServerAddr {
     pub fn from(buffer: &[u8], packetver: u32) -> ServerAddr {
         let mut offset: usize = 0;

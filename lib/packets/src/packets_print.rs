@@ -22419,6 +22419,50 @@ impl Display for PacketZcJxMoveMode {
     }
 }
 
+impl Debug for PacketCzPosture {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketCzPosture")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("posture[2, 3]", &format!("{:02X?}", &self.posture_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketCzPosture {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("posture(unsigned char as u8)[2, 3]: {}", &self.posture));
+        write!(f, "PacketCzPosture\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketZcPosture {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketZcPosture")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("aid[2, 6]", &format!("{:02X?}", &self.aid_raw))
+            .field("posture[6, 7]", &format!("{:02X?}", &self.posture_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketZcPosture {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
+        fields.push(format!("posture(unsigned char as u8)[6, 7]: {}", &self.posture));
+        write!(f, "PacketZcPosture\n {}", fields.join(",\n "))
+    }
+}
+
 impl Debug for ServerAddr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ServerAddr")

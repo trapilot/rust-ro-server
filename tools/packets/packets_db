@@ -6980,3 +6980,14 @@ struct PACKET_ZC_JX_MOVE_MODE {
   unsigned char walking
   short speedPercent
  }
+0x7a04
+struct PACKET_CZ_POSTURE {
+  short PacketId
+  unsigned char posture
+ }
+0x7a05
+struct PACKET_ZC_POSTURE {
+  short PacketId
+  unsigned long AID
+  unsigned char posture
+ }
