@@ -74,6 +74,14 @@ pub async fn before_all() -> Arc<Server> {
                     "/db/add_status_bonus_table.sql",
                 ))
                 .with_volume((
+                    env::current_dir()
+                        .unwrap()
+                        .join("../db/add_mentorship_tables.sql")
+                        .to_str()
+                        .unwrap(),
+                    "/db/add_mentorship_tables.sql",
+                ))
+                .with_volume((
                     env::current_dir().unwrap().join("../db/test_account.sql").to_str().unwrap(),
                     "/db/test_account.sql",
                 ))

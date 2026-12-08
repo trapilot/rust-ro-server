@@ -79,7 +79,7 @@ impl GlobalConfigService {
         });
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "integration_tests")))]
     pub(crate) fn leaked_copy_with(&self, configuration: Config) -> &'static GlobalConfigService {
         Box::leak(Box::new(GlobalConfigService {
             configuration,

@@ -84,6 +84,12 @@ pub struct Mentorships {
 }
 
 impl Mentorships {
+    pub fn load(&mut self, relations: Vec<(u32, Mentorship)>, usages: Vec<(u32, DailyUsage)>) {
+        self.relations = relations.into_iter().collect();
+        self.usages = usages.into_iter().collect();
+        self.enabled = true;
+    }
+
     pub fn is_mentor_of(&self, mentor_id: u32, disciple_id: u32) -> bool {
         self.relations
             .get(&disciple_id)

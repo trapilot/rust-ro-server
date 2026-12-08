@@ -52,9 +52,24 @@ impl Server {
                             .await
                             .unwrap();
                     }
-                    PersistenceEvent::SaveMentorship(_) => todo!("persist mentorship"),
-                    PersistenceEvent::DeleteMentorship(_) => todo!("persist mentorship"),
-                    PersistenceEvent::SaveMentorshipUsage(_) => todo!("persist mentorship"),
+                    PersistenceEvent::SaveMentorship(relation) => {
+                        repository
+                            .save_mentorship(relation.disciple_id, relation.mentor_id)
+                            .await
+                            .unwrap_or_else(|e| error!("Failed to save mentorship {relation:?}: {e}"));
+                    }
+                    PersistenceEvent::DeleteMentorship(disciple_id) => {
+                        repository
+                            .delete_mentorship(disciple_id)
+                            .await
+                            .unwrap_or_else(|e| error!("Failed to delete mentorship of {disciple_id}: {e}"));
+                    }
+                    PersistenceEvent::SaveMentorshipUsage(usage) => {
+                        repository
+                            .save_mentorship_usage(usage.char_id, usage.day, usage.used_ticks)
+                            .await
+                            .unwrap_or_else(|e| error!("Failed to save mentorship usage {usage:?}: {e}"));
+                    }
                     PersistenceEvent::Shutdown => {}
                 }
             });
