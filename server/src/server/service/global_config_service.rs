@@ -79,6 +79,22 @@ impl GlobalConfigService {
         });
     }
 
+    #[cfg(all(test, not(feature = "integration_tests")))]
+    pub(crate) fn leaked_copy_with(&self, configuration: Config) -> &'static GlobalConfigService {
+        Box::leak(Box::new(GlobalConfigService {
+            configuration,
+            items: Default::default(),
+            items_name_id: Default::default(),
+            mobs: Default::default(),
+            mobs_name_id: Default::default(),
+            jobs: self.jobs.clone(),
+            jobs_skills_tree: vec![],
+            skills: Default::default(),
+            skills_name_id: Default::default(),
+            maps: Default::default(),
+        }))
+    }
+
     pub fn packetver(&self) -> u32 {
         self.configuration.packetver()
     }

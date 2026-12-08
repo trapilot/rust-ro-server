@@ -22463,6 +22463,136 @@ impl Display for PacketZcPosture {
     }
 }
 
+impl Debug for PacketCzMentorship {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketCzMentorship")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("action[2, 3]", &format!("{:02X?}", &self.action_raw))
+            .field("target_id[3, 7]", &format!("{:02X?}", &self.target_id_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketCzMentorship {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("action(unsigned char as u8)[2, 3]: {}", &self.action));
+        fields.push(format!("target_id(unsigned long as u32)[3, 7]: {}", &self.target_id));
+        write!(f, "PacketCzMentorship\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketCzMentorshipReply {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketCzMentorshipReply")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("action[2, 3]", &format!("{:02X?}", &self.action_raw))
+            .field("inviter_id[3, 7]", &format!("{:02X?}", &self.inviter_id_raw))
+            .field("accept[7, 8]", &format!("{:02X?}", &self.accept_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketCzMentorshipReply {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("action(unsigned char as u8)[2, 3]: {}", &self.action));
+        fields.push(format!("inviter_id(unsigned long as u32)[3, 7]: {}", &self.inviter_id));
+        fields.push(format!("accept(unsigned char as u8)[7, 8]: {}", &self.accept));
+        write!(f, "PacketCzMentorshipReply\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketZcMentorshipInvite {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketZcMentorshipInvite")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("action[2, 3]", &format!("{:02X?}", &self.action_raw))
+            .field("inviter_id[3, 7]", &format!("{:02X?}", &self.inviter_id_raw))
+            .field("name[7, 31]", &format!("{:02X?}", &self.name_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketZcMentorshipInvite {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("action(unsigned char as u8)[2, 3]: {}", &self.action));
+        fields.push(format!("inviter_id(unsigned long as u32)[3, 7]: {}", &self.inviter_id));
+        fields.push(format!("name(char[] as char[])[7, 31]: {}", &self.name.pretty_output()));
+        write!(f, "PacketZcMentorshipInvite\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketZcMentorshipResult {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketZcMentorshipResult")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("result[2, 3]", &format!("{:02X?}", &self.result_raw))
+            .field("name[3, 27]", &format!("{:02X?}", &self.name_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketZcMentorshipResult {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("result(unsigned char as u8)[2, 3]: {}", &self.result));
+        fields.push(format!("name(char[] as char[])[3, 27]: {}", &self.name.pretty_output()));
+        write!(f, "PacketZcMentorshipResult\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketZcMentorshipList {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketZcMentorshipList")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("packet_length[2, 4]", &format!("{:02X?}", &self.packet_length_raw))
+            .field("members[4, 36]", &format!("{:02X?}", &self.members_raw))
+            .finish()
+    }
+}
+
+impl Display for PacketZcMentorshipList {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!(
+            "packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}",
+            &self.packet_id_raw[0], &self.packet_id_raw[1]
+        ));
+        fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
+        fields.push(format!(
+            "members([] as Vec)[4, 36]: {}",
+            &self
+                .members
+                .iter()
+                .map(|item| format!(
+                    "
+  >{}",
+                    item
+                ))
+                .collect::<String>()
+        ));
+        write!(f, "PacketZcMentorshipList\n {}", fields.join(",\n "))
+    }
+}
+
 impl Debug for ServerAddr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ServerAddr")
@@ -24035,5 +24165,29 @@ impl Display for AccessibleMapnameInfo {
         fields.push(format!("status(unsigned int as u32)[0, 4]: {}", &self.status));
         fields.push(format!("map_name(char[] as char[])[4, 20]: {}", &self.map_name.pretty_output()));
         write!(f, "AccessibleMapnameInfo\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for MentorshipMember {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MentorshipMember")
+            .field("char_id[0, 4]", &format!("{:02X?}", &self.char_id_raw))
+            .field("role[4, 5]", &format!("{:02X?}", &self.role_raw))
+            .field("level[5, 7]", &format!("{:02X?}", &self.level_raw))
+            .field("online[7, 8]", &format!("{:02X?}", &self.online_raw))
+            .field("name[8, 32]", &format!("{:02X?}", &self.name_raw))
+            .finish()
+    }
+}
+
+impl Display for MentorshipMember {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!("char_id(unsigned long as u32)[0, 4]: {}", &self.char_id));
+        fields.push(format!("role(unsigned char as u8)[4, 5]: {}", &self.role));
+        fields.push(format!("level(unsigned short as u16)[5, 7]: {}", &self.level));
+        fields.push(format!("online(unsigned char as u8)[7, 8]: {}", &self.online));
+        fields.push(format!("name(char[] as char[])[8, 32]: {}", &self.name.pretty_output()));
+        write!(f, "MentorshipMember\n {}", fields.join(",\n "))
     }
 }

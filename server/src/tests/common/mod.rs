@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
 use std::{fs, thread};
 
-use configuration::configuration::{Config, MoveModeConfig};
+use configuration::configuration::{Config, MentorshipConfig, MoveModeConfig};
 use packets::packets::Packet;
 use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use tokio::runtime::Runtime;
@@ -205,6 +205,24 @@ pub fn create_mpsc<T>() -> (SyncSender<T>, Receiver<T>) {
 pub(crate) const NO_MOUNT_MAP: &str = "jx_no_mount";
 
 /// Mounted drain differs from the plain one so that tests can tell them apart.
+pub(crate) fn mentorship_config() -> MentorshipConfig {
+    MentorshipConfig {
+        mentor_min_level: 50,
+        min_level_gap: 10,
+        max_disciples: 3,
+        invite_range_cells: 9,
+        invite_timeout_ms: 30000,
+        invite_cooldown_ms: 3000,
+        transfer_range_cells: 3,
+        transfer_interval_ms: 1000,
+        disciple_exp_permyriad: 20,
+        mentor_exp_permyriad: 5,
+        disciple_daily_ticks: 3,
+        mentor_daily_ticks: 5,
+        day_utc_offset_minutes: 420,
+    }
+}
+
 pub(crate) fn move_mode_config() -> MoveModeConfig {
     MoveModeConfig {
         max_stamina: 100,
@@ -233,6 +251,7 @@ pub fn before_all() {
             Config::set_exp_requirements(&mut config, file_path).unwrap();
             config.game.status_effect = Config::load_status_effect_config("../config/status_effect.json").unwrap();
             config.game.move_mode = move_mode_config();
+            config.game.mentorship = mentorship_config();
             config.game.mob_move_frequency_when_no_player_around = 0.95;
             config.game.mob_spawn_refresh_frequency = 0.2;
             config.game.mob_action_refresh_frequency = 0.2;

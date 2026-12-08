@@ -13,6 +13,7 @@ pub enum Posture {
     #[default]
     Standing = 0,
     Meditating = 1,
+    Transferring = 2,
 }
 
 impl Posture {
@@ -82,7 +83,7 @@ impl MoveMode {
 
     fn regen_amount(&self, cfg: &MoveModeConfig) -> u16 {
         match self.posture {
-            Posture::Standing => cfg.regen_per_interval,
+            Posture::Standing | Posture::Transferring => cfg.regen_per_interval,
             Posture::Meditating => {
                 let boosted = cfg.regen_per_interval as u32 * cfg.meditate_regen_percent as u32 / 100;
                 u16::try_from(boosted).unwrap_or(u16::MAX)

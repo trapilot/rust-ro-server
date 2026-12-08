@@ -6,6 +6,7 @@ pub mod map;
 pub mod map_instance;
 pub mod map_instance_view;
 pub mod map_item;
+pub mod mentorship;
 pub mod mob_spawn;
 pub use movement;
 pub use movement::{path, position};

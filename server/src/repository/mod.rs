@@ -3,6 +3,7 @@ mod hotkey_repository;
 pub mod inventory_repository;
 pub mod item_repository;
 mod login_repository;
+mod mentorship_repository;
 pub mod mob_repository;
 pub mod model;
 pub mod persistence_error;
@@ -24,6 +25,7 @@ use crate::repository::model::mob_model::MobModel;
 use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
 use crate::server::model::hotkey::Hotkey;
+use crate::server::model::mentorship::{DailyUsage, Mentorship};
 use crate::server::script::Value;
 
 pub struct PgRepository {
@@ -79,10 +81,30 @@ pub trait Repository:
     + ScriptVariableRepository
     + LoginRepository
     + HotKeyRepository
+    + MentorshipRepository
 {
 }
 
 impl Repository for PgRepository {}
+
+#[async_trait]
+pub trait MentorshipRepository {
+    async fn load_mentorships(&self) -> Result<Vec<(u32, Mentorship)>, Error> {
+        todo!()
+    }
+    async fn load_mentorship_usages(&self) -> Result<Vec<(u32, DailyUsage)>, Error> {
+        todo!()
+    }
+    async fn save_mentorship(&self, _disciple_id: u32, _mentor_id: u32) -> Result<(), Error> {
+        todo!()
+    }
+    async fn delete_mentorship(&self, _disciple_id: u32) -> Result<(), Error> {
+        todo!()
+    }
+    async fn save_mentorship_usage(&self, _char_id: u32, _day: i32, _used_ticks: u32) -> Result<(), Error> {
+        todo!()
+    }
+}
 
 #[async_trait]
 pub trait LoginRepository {

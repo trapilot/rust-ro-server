@@ -15,6 +15,8 @@ mod map_instance_service_test;
 #[cfg(test)]
 mod map_loader_test;
 #[cfg(test)]
+mod mentorship_test;
+#[cfg(test)]
 mod mob_service_test;
 #[cfg(test)]
 mod move_mode_test;

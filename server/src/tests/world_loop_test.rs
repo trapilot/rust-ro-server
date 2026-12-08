@@ -13,8 +13,8 @@ use sqlx::Error;
 use tokio::runtime::Runtime;
 
 use crate::repository::{
-    CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MobRepository, Repository,
-    ScriptVariableRepository,
+    CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MentorshipRepository, MobRepository,
+    Repository, ScriptVariableRepository,
 };
 use crate::server::Server;
 use crate::server::game_loop::WorldClock;
@@ -45,6 +45,7 @@ const CHAR_ID: u32 = 150000;
 struct SavingRepository;
 
 impl Repository for SavingRepository {}
+impl MentorshipRepository for SavingRepository {}
 impl InventoryRepository for SavingRepository {}
 impl ItemRepository for SavingRepository {}
 impl LoginRepository for SavingRepository {}

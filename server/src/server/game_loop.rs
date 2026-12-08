@@ -163,6 +163,9 @@ impl Server {
                         character.loaded_from_client_side = true;
                         character.clear_map_view();
                         server_ref.character_service().send_move_mode_to_self(character);
+                        server_ref
+                            .character_service()
+                            .send_mentorship_list_if_related(server_state_mut.as_mut(), char_id);
                     }
                     GameEvent::CharacterMove(_) => {
                         // handled by character_movement_iteration
@@ -428,6 +431,16 @@ impl Server {
                         };
                         server_ref.character_service().set_posture(character, event.posture);
                     }
+                    GameEvent::CharacterMentorshipRequest(event) => {
+                        server_ref
+                            .character_service()
+                            .mentorship_request(server_state_mut.as_mut(), event, tick);
+                    }
+                    GameEvent::CharacterMentorshipReply(event) => {
+                        server_ref
+                            .character_service()
+                            .mentorship_reply(server_state_mut.as_mut(), event, tick);
+                    }
                     GameEvent::CharacterRequestCardCompositionList(character_request_card_composition_list) => {
                         let character = server_state_mut
                             .characters_mut()
@@ -497,6 +510,7 @@ impl Server {
             server_ref.character_service().regen_sp(character, tick);
             server_ref.character_service().regen_stamina(character, tick);
         }
+        server_ref.character_service().update_transfers(server_state_mut.as_mut(), tick);
         for (_, map) in server_ref.state().map_instances().iter() {
             for instance in map.iter() {
                 let map_name = instance.key().map_name();

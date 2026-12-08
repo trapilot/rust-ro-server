@@ -22,6 +22,7 @@ use crate::serde_helper::*;
 
 pub const STATUS_EFFECT_CONFIG_PATH: &str = "./config/status_effect.json";
 pub const MOVE_MODE_CONFIG_PATH: &str = "./config/move_mode.json";
+pub const MENTORSHIP_CONFIG_PATH: &str = "./config/mentorship.json";
 const DEFAULT_LOG_LEVEL: &str = "info";
 const LOG_LEVELS: [&str; 4] = ["debug", "info", "warn", "error"];
 
@@ -78,6 +79,8 @@ pub struct GameConfig {
     pub status_effect: StatusEffectConfig,
     #[serde(skip)]
     pub move_mode: MoveModeConfig,
+    #[serde(skip)]
+    pub mentorship: MentorshipConfig,
 }
 
 fn default_max_character_slots() -> u8 {
@@ -134,6 +137,24 @@ pub struct MoveModeConfig {
     pub mount_speed_percent: i32,
     pub mount_required_item_ids: Vec<i32>,
     pub mount_forbidden_maps: Vec<String>,
+}
+
+#[derive(Deserialize, Default, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MentorshipConfig {
+    pub mentor_min_level: u32,
+    pub min_level_gap: u32,
+    pub max_disciples: u32,
+    pub invite_range_cells: u16,
+    pub invite_timeout_ms: u32,
+    pub invite_cooldown_ms: u32,
+    pub transfer_range_cells: u16,
+    pub transfer_interval_ms: u32,
+    pub disciple_exp_permyriad: u32,
+    pub mentor_exp_permyriad: u32,
+    pub disciple_daily_ticks: u32,
+    pub mentor_daily_ticks: u32,
+    pub day_utc_offset_minutes: i32,
 }
 
 impl StatusEffectConfig {
@@ -929,6 +950,7 @@ impl Config {
         Self::set_exp_requirements(&mut config, file_path).unwrap();
         config.game.status_effect = Self::load_status_effect_config(STATUS_EFFECT_CONFIG_PATH)?;
         config.game.move_mode = Self::load_move_mode_config(MOVE_MODE_CONFIG_PATH)?;
+        config.game.mentorship = Self::load_mentorship_config(MENTORSHIP_CONFIG_PATH)?;
 
         Ok(config)
     }
@@ -1008,6 +1030,51 @@ impl Config {
         }
         if config.meditate_regen_percent < 100 {
             return invalid("meditateRegenPercent");
+        }
+        Ok(config)
+    }
+
+    pub fn load_mentorship_config(file_path: &str) -> Result<MentorshipConfig, String> {
+        let path = Path::new(file_path);
+        if !path.exists() {
+            return Err(format!(
+                "{} file does not exists at {}",
+                file_path,
+                env::current_dir().unwrap().join(path).display()
+            ));
+        }
+        let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
+        let config: MentorshipConfig = serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
+        let invalid = |field: &str| Err(format!("Invalid {field} in {file_path}"));
+        if config.max_disciples == 0 {
+            return invalid("maxDisciples");
+        }
+        if config.invite_range_cells == 0 {
+            return invalid("inviteRangeCells");
+        }
+        if config.invite_timeout_ms < 1000 {
+            return invalid("inviteTimeoutMs");
+        }
+        if config.transfer_range_cells == 0 {
+            return invalid("transferRangeCells");
+        }
+        if config.transfer_interval_ms < 1000 {
+            return invalid("transferIntervalMs");
+        }
+        if config.disciple_exp_permyriad > 10_000 {
+            return invalid("discipleExpPermyriad");
+        }
+        if config.mentor_exp_permyriad > 10_000 {
+            return invalid("mentorExpPermyriad");
+        }
+        if config.disciple_daily_ticks == 0 {
+            return invalid("discipleDailyTicks");
+        }
+        if config.mentor_daily_ticks == 0 {
+            return invalid("mentorDailyTicks");
+        }
+        if !(-720..=840).contains(&config.day_utc_offset_minutes) {
+            return invalid("dayUtcOffsetMinutes");
         }
         Ok(config)
     }
@@ -1240,7 +1307,9 @@ mod tests {
 
     use models::enums::status::StatusEffect;
 
-    use crate::configuration::{Config, MOVE_MODE_CONFIG_PATH, STATUS_EFFECT_CONFIG_PATH, SkillConfig, SkillStatusOnHit, SkillsConfig};
+    use crate::configuration::{
+        Config, MENTORSHIP_CONFIG_PATH, MOVE_MODE_CONFIG_PATH, STATUS_EFFECT_CONFIG_PATH, SkillConfig, SkillStatusOnHit, SkillsConfig,
+    };
 
     #[test]
     fn test_config_boot_paths_load() {
@@ -1248,6 +1317,78 @@ mod tests {
         let status_effects = Config::load_status_effect_config(&from_crate(STATUS_EFFECT_CONFIG_PATH)).unwrap();
         assert!(!status_effects.effects.is_empty());
         Config::load_move_mode_config(&from_crate(MOVE_MODE_CONFIG_PATH)).unwrap();
+    }
+
+    #[test]
+    fn test_mentorship_config_loads() {
+        let config = Config::load_mentorship_config(&format!("../../{}", MENTORSHIP_CONFIG_PATH.trim_start_matches("./"))).unwrap();
+        assert_eq!(
+            (config.mentor_min_level, config.min_level_gap, config.max_disciples),
+            (50, 10, 3)
+        );
+        assert_eq!(
+            (config.invite_range_cells, config.invite_timeout_ms, config.invite_cooldown_ms),
+            (9, 30000, 3000)
+        );
+        assert_eq!((config.transfer_range_cells, config.transfer_interval_ms), (3, 10000));
+        assert_eq!((config.disciple_exp_permyriad, config.mentor_exp_permyriad), (20, 5));
+        assert_eq!((config.disciple_daily_ticks, config.mentor_daily_ticks), (180, 360));
+        assert_eq!(config.day_utc_offset_minutes, 420);
+    }
+
+    #[test]
+    fn test_mentorship_config_missing_file_is_err() {
+        let path = "../../config/no_such_mentorship.json";
+        let error = Config::load_mentorship_config(path).unwrap_err();
+        assert!(error.contains(path), "{error}");
+    }
+
+    #[test]
+    fn test_mentorship_config_invalid_values_are_err() {
+        fs::create_dir_all("../../target").unwrap();
+        let content = fs::read_to_string("../../config/mentorship.json").unwrap();
+        let load_with = |field: &str, value: i64| {
+            let mut json: serde_json::Value = serde_json::from_str(&content).unwrap();
+            assert!(json.get(field).is_some(), "unknown field {field}");
+            json[field] = value.into();
+            let path = format!("../../target/mentorship_{field}_{value}.json");
+            fs::write(&path, json.to_string()).unwrap();
+            (Config::load_mentorship_config(&path), path)
+        };
+        let invalid = [
+            ("maxDisciples", 0),
+            ("inviteRangeCells", 0),
+            ("transferRangeCells", 0),
+            ("discipleDailyTicks", 0),
+            ("mentorDailyTicks", 0),
+            ("inviteTimeoutMs", 999),
+            ("transferIntervalMs", 999),
+            ("discipleExpPermyriad", 10001),
+            ("mentorExpPermyriad", 10001),
+            ("dayUtcOffsetMinutes", -721),
+            ("dayUtcOffsetMinutes", 841),
+        ];
+        for (field, value) in invalid {
+            let (result, path) = load_with(field, value);
+            assert_eq!(result.unwrap_err(), format!("Invalid {field} in {path}"));
+        }
+        let boundaries = [
+            ("maxDisciples", 1),
+            ("inviteRangeCells", 1),
+            ("transferRangeCells", 1),
+            ("discipleDailyTicks", 1),
+            ("mentorDailyTicks", 1),
+            ("inviteTimeoutMs", 1000),
+            ("transferIntervalMs", 1000),
+            ("discipleExpPermyriad", 10000),
+            ("mentorExpPermyriad", 10000),
+            ("dayUtcOffsetMinutes", -720),
+            ("dayUtcOffsetMinutes", 840),
+        ];
+        for (field, value) in boundaries {
+            let (result, _) = load_with(field, value);
+            assert!(result.is_ok(), "{field}={value}: {result:?}");
+        }
     }
 
     #[test]

@@ -10,6 +10,7 @@ use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems, ToMapItem, ToMapItemSnapshot};
+use crate::server::model::mentorship::Mentorships;
 use crate::server::model::request::Request;
 use crate::server::model::script::Script;
 use crate::server::model::session::Session;
@@ -22,6 +23,7 @@ pub struct ServerState {
     map_instances_count: AtomicI8,
     sessions: Arc<RwLock<HashMap<u32, Arc<Session>>>>,
     characters: HashMap<u32, Character, NoopHasherU32>,
+    pub mentorships: Mentorships,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
                                                    * meanwhile. */
     /// Game loop thread only.
@@ -39,6 +41,7 @@ impl ServerState {
             map_instances_count: Default::default(),
             sessions: Arc::new(RwLock::new(HashMap::<u32, Arc<Session>>::new())),
             characters: Default::default(),
+            mentorships: Mentorships::default(),
             locked_map_item: Default::default(),
             status_rng: fastrand::Rng::new(),
         }
@@ -121,6 +124,10 @@ impl ServerState {
 
     pub fn map_instances_count(&self) -> &AtomicI8 {
         &self.map_instances_count
+    }
+
+    pub fn characters_and_mentorships_mut(&mut self) -> (&mut HashMap<u32, Character, NoopHasherU32>, &mut Mentorships) {
+        (&mut self.characters, &mut self.mentorships)
     }
 
     pub fn insert_locked_map_item(&mut self, id: u32) {

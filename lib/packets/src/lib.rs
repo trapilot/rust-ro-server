@@ -11,8 +11,9 @@ mod print;
 #[cfg(test)]
 mod tests {
     use crate::packets::{
-        Packet, PacketCzJxMount, PacketCzJxPkMode, PacketCzPosture, PacketCzRenameMer, PacketCzRequestMove, PacketZcJxMoveMode,
-        PacketZcJxStamina, PacketZcPosture,
+        MentorshipMember, Packet, PacketCzJxMount, PacketCzJxPkMode, PacketCzMentorship, PacketCzMentorshipReply, PacketCzPosture,
+        PacketCzRenameMer, PacketCzRequestMove, PacketZcJxMoveMode, PacketZcJxStamina, PacketZcMentorshipInvite, PacketZcMentorshipList,
+        PacketZcMentorshipResult, PacketZcPosture,
     };
     use crate::packets_parser::{is_variable_length, packet_len, parse, parse_json};
 
@@ -124,6 +125,96 @@ mod tests {
                 assert_eq!(packet_len(id, packetver), Some(len));
                 assert!(!is_variable_length(id, packetver));
             }
+        }
+    }
+
+    fn name24(value: &str) -> [char; 24] {
+        let mut name = [0 as char; 24];
+        value.chars().take(23).enumerate().for_each(|(index, c)| name[index] = c);
+        name
+    }
+
+    #[test]
+    fn test_mentorship_packets_roundtrip() {
+        for packetver in [20120307, 20111102] {
+            let mut request = PacketCzMentorship::new(packetver);
+            request.set_action(4);
+            request.set_target_id(150001);
+            request.fill_raw();
+            assert_eq!(request.raw, vec![0x06, 0x7A, 4, 0xF1, 0x49, 0x02, 0x00]);
+            let parsed = parse(&request.raw, packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketCzMentorship>().unwrap();
+            assert_eq!((parsed.action, parsed.target_id), (4, 150001));
+
+            let mut reply = PacketCzMentorshipReply::new(packetver);
+            reply.set_action(2);
+            reply.set_inviter_id(150000);
+            reply.set_accept(1);
+            reply.fill_raw();
+            assert_eq!(reply.raw, vec![0x07, 0x7A, 2, 0xF0, 0x49, 0x02, 0x00, 1]);
+            let parsed = parse(&reply.raw, packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketCzMentorshipReply>().unwrap();
+            assert_eq!((parsed.action, parsed.inviter_id, parsed.accept), (2, 150000, 1));
+
+            let mut invite = PacketZcMentorshipInvite::new(packetver);
+            invite.set_action(1);
+            invite.set_inviter_id(150000);
+            invite.set_name(name24("Master"));
+            invite.fill_raw();
+            assert_eq!(invite.raw.len(), 31);
+            assert_eq!(invite.raw[..7], [0x08, 0x7A, 1, 0xF0, 0x49, 0x02, 0x00]);
+            let parsed = parse(&invite.raw, packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketZcMentorshipInvite>().unwrap();
+            assert_eq!((parsed.action, parsed.inviter_id, parsed.name), (1, 150000, name24("Master")));
+
+            let mut result = PacketZcMentorshipResult::new(packetver);
+            result.set_result(13);
+            result.set_name(name24("Pupil"));
+            result.fill_raw();
+            assert_eq!(result.raw.len(), 27);
+            assert_eq!(result.raw[..4], [0x09, 0x7A, 13, b'P']);
+            let parsed = parse(&result.raw, packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketZcMentorshipResult>().unwrap();
+            assert_eq!((parsed.result, parsed.name), (13, name24("Pupil")));
+
+            for count in [0u32, 2] {
+                let members: Vec<MentorshipMember> = (0..count)
+                    .map(|index| {
+                        let mut member = MentorshipMember::new(packetver);
+                        member.set_char_id(150000 + index);
+                        member.set_role(index as u8);
+                        member.set_level(99);
+                        member.set_online(1);
+                        member.set_name(name24("Member"));
+                        member.fill_raw();
+                        member
+                    })
+                    .collect();
+                let length = PacketZcMentorshipList::base_len(packetver) + MentorshipMember::base_len(packetver) * members.len();
+                let mut list = PacketZcMentorshipList::new(packetver);
+                list.set_members(members);
+                list.set_packet_length(length as i16);
+                list.fill_raw();
+                assert_eq!(list.raw.len(), 4 + 32 * count as usize);
+                assert_eq!(list.raw[..4], [0x0A, 0x7A, (4 + 32 * count) as u8, 0]);
+                let parsed = parse(&list.raw, packetver);
+                let parsed = parsed.as_any().downcast_ref::<PacketZcMentorshipList>().unwrap();
+                let fields: Vec<(u32, u8, u16, u8, [char; 24])> = parsed
+                    .members
+                    .iter()
+                    .map(|m| (m.char_id, m.role, m.level, m.online, m.name))
+                    .collect();
+                let expected: Vec<(u32, u8, u16, u8, [char; 24])> = (0..count)
+                    .map(|index| (150000 + index, index as u8, 99, 1, name24("Member")))
+                    .collect();
+                assert_eq!(fields, expected);
+            }
+
+            for (id, len) in [([0x06, 0x7A], 7), ([0x07, 0x7A], 8), ([0x08, 0x7A], 31), ([0x09, 0x7A], 27)] {
+                assert_eq!(packet_len(id, packetver), Some(len));
+                assert!(!is_variable_length(id, packetver));
+            }
+            assert!(is_variable_length([0x0A, 0x7A], packetver));
         }
     }
 }

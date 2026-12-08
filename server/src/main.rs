@@ -49,7 +49,7 @@ use crate::repository::model::item_model::ItemModels;
 use crate::repository::model::mob_model::MobModel;
 #[cfg(feature = "static_db_update")]
 use crate::repository::model::mob_model::MobModels;
-use crate::repository::{ItemRepository, MobRepository, PgRepository, Repository};
+use crate::repository::{ItemRepository, MentorshipRepository, MobRepository, PgRepository, Repository};
 use crate::server::boot::map_loader::MapLoader;
 use crate::server::boot::mob_spawn_loader::MobSpawnLoader;
 use crate::server::boot::script_loader::ScriptLoader;
@@ -153,6 +153,13 @@ pub async fn main() {
         persistence_event_sender.clone(),
         runtime,
     );
+    match (
+        repository_arc.load_mentorships().await,
+        repository_arc.load_mentorship_usages().await,
+    ) {
+        (Ok(relations), Ok(usages)) => server.state_mut().mentorships.load(relations, usages),
+        (Err(e), _) | (_, Err(e)) => error!("Mentorship is disabled, did you run db/add_mentorship_tables.sql? {e}"),
+    }
     let server_ref = Arc::new(server);
     PlayerScriptHandler::init(GlobalConfigService::instance(), server_ref.clone());
     let server_ref_clone = server_ref;

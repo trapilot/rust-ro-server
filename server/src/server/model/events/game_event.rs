@@ -11,6 +11,7 @@ use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
+use crate::server::model::mentorship::MentorshipAction;
 use crate::server::model::move_mode::Posture;
 use crate::server::model::movement::Movement;
 use crate::server::model::status_effect::{StatusEffectApplication, StatusInflictRequest};
@@ -39,6 +40,8 @@ pub enum GameEvent {
     CharacterSetPkMode(CharacterSetPkMode),
     CharacterSetMount(CharacterSetMount),
     CharacterSetPosture(CharacterSetPosture),
+    CharacterMentorshipRequest(CharacterMentorshipRequest),
+    CharacterMentorshipReply(CharacterMentorshipReply),
     CharacterUseSkill(CharacterUseSkill),
     CharacterDamage(Damage),
     CharacterApplyStatusEffect(CharacterApplyStatusEffect),
@@ -237,6 +240,21 @@ pub struct CharacterSetMount {
 pub struct CharacterSetPosture {
     pub char_id: u32,
     pub posture: Posture,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterMentorshipRequest {
+    pub char_id: u32,
+    pub action: MentorshipAction,
+    pub target_id: u32,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterMentorshipReply {
+    pub char_id: u32,
+    pub action: MentorshipAction,
+    pub inviter_id: u32,
+    pub accept: bool,
 }
 
 #[derive(Debug, PartialEq, Clone)]

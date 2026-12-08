@@ -1,0 +1,15 @@
+{
+  "mentorMinLevel": 50,
+  "minLevelGap": 10,
+  "maxDisciples": 3,
+  "inviteRangeCells": 9,
+  "inviteTimeoutMs": 30000,
+  "inviteCooldownMs": 3000,
+  "transferRangeCells": 3,
+  "transferIntervalMs": 10000,
+  "discipleExpPermyriad": 20,
+  "mentorExpPermyriad": 5,
+  "discipleDailyTicks": 180,
+  "mentorDailyTicks": 360,
+  "dayUtcOffsetMinutes": 420
+}
