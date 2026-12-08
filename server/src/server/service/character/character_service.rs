@@ -38,7 +38,7 @@ use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
 use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemType};
-use crate::server::model::move_mode::StepOutcome;
+use crate::server::model::move_mode::{Posture, StepOutcome};
 use crate::server::model::movement::Movable;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -352,6 +352,10 @@ impl CharacterService {
         character.move_mode.pk_mode = on;
         self.notify_unit_options(character);
     }
+
+    pub fn set_posture(&self, _character: &mut Character, _posture: Posture) {}
+
+    pub fn end_posture(&self, _character: &mut Character) {}
 
     pub fn set_mounted(&self, character: &mut Character, mount: bool) {
         self.set_mounted_with(self.move_mode_config(), character, mount);

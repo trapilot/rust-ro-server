@@ -212,6 +212,7 @@ pub(crate) fn move_mode_config() -> MoveModeConfig {
         drain_per_cell_mounted: 2,
         regen_per_interval: 5,
         regen_interval_ms: 1000,
+        meditate_regen_percent: 300,
         recover_percent: 10,
         walk_speed_percent: -50,
         mount_speed_percent: 30,

@@ -420,6 +420,7 @@ impl Server {
                         };
                         server_ref.character_service().set_mounted(character, event.mount);
                     }
+                    GameEvent::CharacterSetPosture(_) => {}
                     GameEvent::CharacterRequestCardCompositionList(character_request_card_composition_list) => {
                         let character = server_state_mut
                             .characters_mut()

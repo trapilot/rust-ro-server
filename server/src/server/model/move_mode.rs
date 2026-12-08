@@ -8,8 +8,22 @@ pub struct StepOutcome {
 
 pub type RegenOutcome = StepOutcome;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Posture {
+    #[default]
+    Standing = 0,
+    Meditating = 1,
+}
+
+impl Posture {
+    pub fn value(self) -> u8 {
+        self as u8
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MoveMode {
+    pub posture: Posture,
     pub pk_mode: bool,
     pub mounted: bool,
     pub walking: bool,

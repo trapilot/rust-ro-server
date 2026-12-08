@@ -4,6 +4,7 @@
   "drainPerCellMounted": 1,
   "regenPerInterval": 5,
   "regenIntervalMs": 1000,
+  "meditateRegenPercent": 100,
   "recoverPercent": 10,
   "walkSpeedPercent": -50,
   "mountSpeedPercent": 30,

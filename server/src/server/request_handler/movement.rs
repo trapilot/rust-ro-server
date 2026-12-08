@@ -1,7 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use movement::position::Position;
-use packets::packets::{PacketCzJxMount, PacketCzJxPkMode, PacketCzRequestMove};
+use packets::packets::{PacketCzJxMount, PacketCzJxPkMode, PacketCzPosture, PacketCzRequestMove};
 
 use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::CharacterMove;
@@ -115,4 +115,8 @@ pub fn jx_mount_event(char_id: u32, packet: &PacketCzJxMount) -> GameEvent {
         char_id,
         mount: packet.mount != 0,
     })
+}
+
+pub fn posture_event(_char_id: u32, _packet: &PacketCzPosture) -> Option<GameEvent> {
+    None
 }
