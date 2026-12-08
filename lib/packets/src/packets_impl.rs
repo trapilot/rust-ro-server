@@ -201992,6 +201992,998 @@ impl Packet for PacketZcPosture {
     }
 }
 
+impl PacketCzMentorship {
+    pub fn packet_id(packetver: u32) -> &'static str {
+        "0x067a"
+    }
+
+    pub fn from(buffer: &[u8], packetver: u32) -> PacketCzMentorship {
+        let mut offset: usize = 0;
+        PacketCzMentorship {
+            packet_id: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_id_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            action: {
+                let field = u8::from_le_bytes([buffer[offset]]);
+                field
+            },
+            action_raw: {
+                let mut dst: [u8; 1] = [0u8; 1];
+                dst.clone_from_slice(&buffer[offset..offset + 1]);
+                offset += 1;
+                dst
+            },
+            target_id: {
+                let field = u32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            target_id_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+
+    pub fn base_len(packetver: u32) -> usize {
+        let base_len: usize = 7;
+        base_len
+    }
+
+    pub fn set_packet_id(&mut self, value: i16) {
+        self.packet_id = value;
+    }
+
+    pub fn set_packet_id_raw(&mut self, value: [u8; 2]) {
+        self.packet_id_raw = value;
+    }
+
+    pub fn set_action(&mut self, value: u8) {
+        self.action = value;
+    }
+
+    pub fn set_action_raw(&mut self, value: [u8; 1]) {
+        self.action_raw = value;
+    }
+
+    pub fn set_target_id(&mut self, value: u32) {
+        self.target_id = value;
+    }
+
+    pub fn set_target_id_raw(&mut self, value: [u8; 4]) {
+        self.target_id_raw = value;
+    }
+
+    pub fn new(packetver: u32) -> PacketCzMentorship {
+        let packet_id = i16::from_le_bytes([0x06, 0x7A]);
+        let packet_id_raw = [0x06, 0x7A];
+        PacketCzMentorship {
+            raw: vec![],
+            packet_id,
+            packet_id_raw,
+            action: 0,
+            action_raw: [0; 1],
+            target_id: 0,
+            target_id_raw: [0; 4],
+        }
+    }
+
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = PacketCzMentorship::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/action")) {
+            if let Some(value) = entry.value {
+                packet.set_action(value.parse().map_err(|_| format!("Invalid value {} for action", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/target_id")) {
+            if let Some(value) = entry.value {
+                packet.set_target_id(value.parse().map_err(|_| format!("Invalid value {} for target_id", value))?);
+            }
+        }
+        Ok(packet)
+    }
+}
+
+impl Packet for PacketCzMentorship {
+    fn id(&self, packetver: u32) -> &str {
+        PacketCzMentorship::packet_id(packetver)
+    }
+
+    fn name(&self) -> &str {
+        "PacketCzMentorship"
+    }
+
+    fn debug(&self) {
+        println!("{:?}", self)
+    }
+
+    fn display(&self) {
+        println!("{}", self)
+    }
+
+    fn pretty_debug(&self) {
+        println!("{:#?}", self)
+    }
+
+    fn raw(&self) -> &Vec<u8> {
+        &self.raw
+    }
+
+    fn raw_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.raw
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
+    fn base_len(&self, packetver: u32) -> usize {
+        Self::base_len(packetver)
+    }
+
+    fn to_json(&self, packetver: u32) -> String {
+        let mut json = String::from("{\n");
+        json.push_str(format!("\"packet_id\": {},\n", format!("\"{}\"", self.id(packetver))).as_str());
+        json.push_str(format!("\"action\": {},\n", self.action.to_string()).as_str());
+        json.push_str(format!("\"target_id\": {},\n", self.target_id.to_string()).as_str());
+        json.pop();
+        json.pop();
+        json.push_str("\n}");
+        json
+    }
+
+    fn fill_raw(&mut self) {
+        self.fill_raw_with_packetver(None)
+    }
+
+    fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+        let mut wtr;
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_id).unwrap();
+        self.packet_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u8(self.action).unwrap();
+        self.action_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u32::<LittleEndian>(self.target_id).unwrap();
+        self.target_id_raw = wtr.try_into().unwrap();
+
+        wtr = vec![];
+        wtr.append(&mut self.packet_id_raw.to_vec());
+        wtr.append(&mut self.action_raw.to_vec());
+        wtr.append(&mut self.target_id_raw.to_vec());
+        self.raw = wtr;
+    }
+}
+
+impl PacketCzMentorshipReply {
+    pub fn packet_id(packetver: u32) -> &'static str {
+        "0x077a"
+    }
+
+    pub fn from(buffer: &[u8], packetver: u32) -> PacketCzMentorshipReply {
+        let mut offset: usize = 0;
+        PacketCzMentorshipReply {
+            packet_id: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_id_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            action: {
+                let field = u8::from_le_bytes([buffer[offset]]);
+                field
+            },
+            action_raw: {
+                let mut dst: [u8; 1] = [0u8; 1];
+                dst.clone_from_slice(&buffer[offset..offset + 1]);
+                offset += 1;
+                dst
+            },
+            inviter_id: {
+                let field = u32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            inviter_id_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            accept: {
+                let field = u8::from_le_bytes([buffer[offset]]);
+                field
+            },
+            accept_raw: {
+                let mut dst: [u8; 1] = [0u8; 1];
+                dst.clone_from_slice(&buffer[offset..offset + 1]);
+                offset += 1;
+                dst
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+
+    pub fn base_len(packetver: u32) -> usize {
+        let base_len: usize = 8;
+        base_len
+    }
+
+    pub fn set_packet_id(&mut self, value: i16) {
+        self.packet_id = value;
+    }
+
+    pub fn set_packet_id_raw(&mut self, value: [u8; 2]) {
+        self.packet_id_raw = value;
+    }
+
+    pub fn set_action(&mut self, value: u8) {
+        self.action = value;
+    }
+
+    pub fn set_action_raw(&mut self, value: [u8; 1]) {
+        self.action_raw = value;
+    }
+
+    pub fn set_inviter_id(&mut self, value: u32) {
+        self.inviter_id = value;
+    }
+
+    pub fn set_inviter_id_raw(&mut self, value: [u8; 4]) {
+        self.inviter_id_raw = value;
+    }
+
+    pub fn set_accept(&mut self, value: u8) {
+        self.accept = value;
+    }
+
+    pub fn set_accept_raw(&mut self, value: [u8; 1]) {
+        self.accept_raw = value;
+    }
+
+    pub fn new(packetver: u32) -> PacketCzMentorshipReply {
+        let packet_id = i16::from_le_bytes([0x07, 0x7A]);
+        let packet_id_raw = [0x07, 0x7A];
+        PacketCzMentorshipReply {
+            raw: vec![],
+            packet_id,
+            packet_id_raw,
+            action: 0,
+            action_raw: [0; 1],
+            inviter_id: 0,
+            inviter_id_raw: [0; 4],
+            accept: 0,
+            accept_raw: [0; 1],
+        }
+    }
+
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = PacketCzMentorshipReply::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/action")) {
+            if let Some(value) = entry.value {
+                packet.set_action(value.parse().map_err(|_| format!("Invalid value {} for action", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/inviter_id")) {
+            if let Some(value) = entry.value {
+                packet.set_inviter_id(value.parse().map_err(|_| format!("Invalid value {} for inviter_id", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/accept")) {
+            if let Some(value) = entry.value {
+                packet.set_accept(value.parse().map_err(|_| format!("Invalid value {} for accept", value))?);
+            }
+        }
+        Ok(packet)
+    }
+}
+
+impl Packet for PacketCzMentorshipReply {
+    fn id(&self, packetver: u32) -> &str {
+        PacketCzMentorshipReply::packet_id(packetver)
+    }
+
+    fn name(&self) -> &str {
+        "PacketCzMentorshipReply"
+    }
+
+    fn debug(&self) {
+        println!("{:?}", self)
+    }
+
+    fn display(&self) {
+        println!("{}", self)
+    }
+
+    fn pretty_debug(&self) {
+        println!("{:#?}", self)
+    }
+
+    fn raw(&self) -> &Vec<u8> {
+        &self.raw
+    }
+
+    fn raw_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.raw
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
+    fn base_len(&self, packetver: u32) -> usize {
+        Self::base_len(packetver)
+    }
+
+    fn to_json(&self, packetver: u32) -> String {
+        let mut json = String::from("{\n");
+        json.push_str(format!("\"packet_id\": {},\n", format!("\"{}\"", self.id(packetver))).as_str());
+        json.push_str(format!("\"action\": {},\n", self.action.to_string()).as_str());
+        json.push_str(format!("\"inviter_id\": {},\n", self.inviter_id.to_string()).as_str());
+        json.push_str(format!("\"accept\": {},\n", self.accept.to_string()).as_str());
+        json.pop();
+        json.pop();
+        json.push_str("\n}");
+        json
+    }
+
+    fn fill_raw(&mut self) {
+        self.fill_raw_with_packetver(None)
+    }
+
+    fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+        let mut wtr;
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_id).unwrap();
+        self.packet_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u8(self.action).unwrap();
+        self.action_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u32::<LittleEndian>(self.inviter_id).unwrap();
+        self.inviter_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u8(self.accept).unwrap();
+        self.accept_raw = wtr.try_into().unwrap();
+
+        wtr = vec![];
+        wtr.append(&mut self.packet_id_raw.to_vec());
+        wtr.append(&mut self.action_raw.to_vec());
+        wtr.append(&mut self.inviter_id_raw.to_vec());
+        wtr.append(&mut self.accept_raw.to_vec());
+        self.raw = wtr;
+    }
+}
+
+impl PacketZcMentorshipInvite {
+    pub fn packet_id(packetver: u32) -> &'static str {
+        "0x087a"
+    }
+
+    pub fn from(buffer: &[u8], packetver: u32) -> PacketZcMentorshipInvite {
+        let mut offset: usize = 0;
+        PacketZcMentorshipInvite {
+            packet_id: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_id_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            action: {
+                let field = u8::from_le_bytes([buffer[offset]]);
+                field
+            },
+            action_raw: {
+                let mut dst: [u8; 1] = [0u8; 1];
+                dst.clone_from_slice(&buffer[offset..offset + 1]);
+                offset += 1;
+                dst
+            },
+            inviter_id: {
+                let field = u32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            inviter_id_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            name: {
+                let field = {
+                    let mut dst: [char; 24] = [0 as char; 24];
+                    for (index, byte) in buffer[offset..offset + 24].iter().enumerate() {
+                        dst[index] = *byte as char;
+                    }
+                    dst
+                };
+                field
+            },
+            name_raw: {
+                let mut dst: [u8; 24] = [0u8; 24];
+                dst.clone_from_slice(&buffer[offset..offset + 24]);
+                offset += 24;
+                dst
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+
+    pub fn base_len(packetver: u32) -> usize {
+        let base_len: usize = 31;
+        base_len
+    }
+
+    pub fn set_packet_id(&mut self, value: i16) {
+        self.packet_id = value;
+    }
+
+    pub fn set_packet_id_raw(&mut self, value: [u8; 2]) {
+        self.packet_id_raw = value;
+    }
+
+    pub fn set_action(&mut self, value: u8) {
+        self.action = value;
+    }
+
+    pub fn set_action_raw(&mut self, value: [u8; 1]) {
+        self.action_raw = value;
+    }
+
+    pub fn set_inviter_id(&mut self, value: u32) {
+        self.inviter_id = value;
+    }
+
+    pub fn set_inviter_id_raw(&mut self, value: [u8; 4]) {
+        self.inviter_id_raw = value;
+    }
+
+    pub fn set_name(&mut self, value: [char; 24]) {
+        self.name = value;
+    }
+
+    pub fn set_name_raw(&mut self, value: [u8; 24]) {
+        self.name_raw = value;
+    }
+
+    pub fn new(packetver: u32) -> PacketZcMentorshipInvite {
+        let packet_id = i16::from_le_bytes([0x08, 0x7A]);
+        let packet_id_raw = [0x08, 0x7A];
+        PacketZcMentorshipInvite {
+            raw: vec![],
+            packet_id,
+            packet_id_raw,
+            action: 0,
+            action_raw: [0; 1],
+            inviter_id: 0,
+            inviter_id_raw: [0; 4],
+            name: [0 as char; 24],
+            name_raw: [0; 24],
+        }
+    }
+
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = PacketZcMentorshipInvite::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/action")) {
+            if let Some(value) = entry.value {
+                packet.set_action(value.parse().map_err(|_| format!("Invalid value {} for action", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/inviter_id")) {
+            if let Some(value) = entry.value {
+                packet.set_inviter_id(value.parse().map_err(|_| format!("Invalid value {} for inviter_id", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/name")) {
+            if let Some(value) = entry.value {
+                let mut char_value: [char; 24] = [0 as char; 24];
+                for (i, c) in value.chars().enumerate() {
+                    if i >= char_value.len() {
+                        break;
+                    }
+                    char_value[i] = c;
+                }
+                packet.set_name(char_value);
+            }
+        }
+        Ok(packet)
+    }
+}
+
+impl Packet for PacketZcMentorshipInvite {
+    fn id(&self, packetver: u32) -> &str {
+        PacketZcMentorshipInvite::packet_id(packetver)
+    }
+
+    fn name(&self) -> &str {
+        "PacketZcMentorshipInvite"
+    }
+
+    fn debug(&self) {
+        println!("{:?}", self)
+    }
+
+    fn display(&self) {
+        println!("{}", self)
+    }
+
+    fn pretty_debug(&self) {
+        println!("{:#?}", self)
+    }
+
+    fn raw(&self) -> &Vec<u8> {
+        &self.raw
+    }
+
+    fn raw_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.raw
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
+    fn base_len(&self, packetver: u32) -> usize {
+        Self::base_len(packetver)
+    }
+
+    fn to_json(&self, packetver: u32) -> String {
+        let mut json = String::from("{\n");
+        json.push_str(format!("\"packet_id\": {},\n", format!("\"{}\"", self.id(packetver))).as_str());
+        json.push_str(format!("\"action\": {},\n", self.action.to_string()).as_str());
+        json.push_str(format!("\"inviter_id\": {},\n", self.inviter_id.to_string()).as_str());
+        json.push_str(format!("\"name\": {},\n", format!("\"{}\"", self.name.iter().collect::<String>())).as_str());
+        json.pop();
+        json.pop();
+        json.push_str("\n}");
+        json
+    }
+
+    fn fill_raw(&mut self) {
+        self.fill_raw_with_packetver(None)
+    }
+
+    fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+        let mut wtr;
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_id).unwrap();
+        self.packet_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u8(self.action).unwrap();
+        self.action_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u32::<LittleEndian>(self.inviter_id).unwrap();
+        self.inviter_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        for item in self.name {
+            wtr.write_u8(item as u8).unwrap();
+        }
+        self.name_raw = wtr.try_into().unwrap();
+
+        wtr = vec![];
+        wtr.append(&mut self.packet_id_raw.to_vec());
+        wtr.append(&mut self.action_raw.to_vec());
+        wtr.append(&mut self.inviter_id_raw.to_vec());
+        wtr.append(&mut self.name_raw.to_vec());
+        self.raw = wtr;
+    }
+}
+
+impl PacketZcMentorshipResult {
+    pub fn packet_id(packetver: u32) -> &'static str {
+        "0x097a"
+    }
+
+    pub fn from(buffer: &[u8], packetver: u32) -> PacketZcMentorshipResult {
+        let mut offset: usize = 0;
+        PacketZcMentorshipResult {
+            packet_id: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_id_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            result: {
+                let field = u8::from_le_bytes([buffer[offset]]);
+                field
+            },
+            result_raw: {
+                let mut dst: [u8; 1] = [0u8; 1];
+                dst.clone_from_slice(&buffer[offset..offset + 1]);
+                offset += 1;
+                dst
+            },
+            name: {
+                let field = {
+                    let mut dst: [char; 24] = [0 as char; 24];
+                    for (index, byte) in buffer[offset..offset + 24].iter().enumerate() {
+                        dst[index] = *byte as char;
+                    }
+                    dst
+                };
+                field
+            },
+            name_raw: {
+                let mut dst: [u8; 24] = [0u8; 24];
+                dst.clone_from_slice(&buffer[offset..offset + 24]);
+                offset += 24;
+                dst
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+
+    pub fn base_len(packetver: u32) -> usize {
+        let base_len: usize = 27;
+        base_len
+    }
+
+    pub fn set_packet_id(&mut self, value: i16) {
+        self.packet_id = value;
+    }
+
+    pub fn set_packet_id_raw(&mut self, value: [u8; 2]) {
+        self.packet_id_raw = value;
+    }
+
+    pub fn set_result(&mut self, value: u8) {
+        self.result = value;
+    }
+
+    pub fn set_result_raw(&mut self, value: [u8; 1]) {
+        self.result_raw = value;
+    }
+
+    pub fn set_name(&mut self, value: [char; 24]) {
+        self.name = value;
+    }
+
+    pub fn set_name_raw(&mut self, value: [u8; 24]) {
+        self.name_raw = value;
+    }
+
+    pub fn new(packetver: u32) -> PacketZcMentorshipResult {
+        let packet_id = i16::from_le_bytes([0x09, 0x7A]);
+        let packet_id_raw = [0x09, 0x7A];
+        PacketZcMentorshipResult {
+            raw: vec![],
+            packet_id,
+            packet_id_raw,
+            result: 0,
+            result_raw: [0; 1],
+            name: [0 as char; 24],
+            name_raw: [0; 24],
+        }
+    }
+
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = PacketZcMentorshipResult::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/result")) {
+            if let Some(value) = entry.value {
+                packet.set_result(value.parse().map_err(|_| format!("Invalid value {} for result", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/name")) {
+            if let Some(value) = entry.value {
+                let mut char_value: [char; 24] = [0 as char; 24];
+                for (i, c) in value.chars().enumerate() {
+                    if i >= char_value.len() {
+                        break;
+                    }
+                    char_value[i] = c;
+                }
+                packet.set_name(char_value);
+            }
+        }
+        Ok(packet)
+    }
+}
+
+impl Packet for PacketZcMentorshipResult {
+    fn id(&self, packetver: u32) -> &str {
+        PacketZcMentorshipResult::packet_id(packetver)
+    }
+
+    fn name(&self) -> &str {
+        "PacketZcMentorshipResult"
+    }
+
+    fn debug(&self) {
+        println!("{:?}", self)
+    }
+
+    fn display(&self) {
+        println!("{}", self)
+    }
+
+    fn pretty_debug(&self) {
+        println!("{:#?}", self)
+    }
+
+    fn raw(&self) -> &Vec<u8> {
+        &self.raw
+    }
+
+    fn raw_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.raw
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
+    fn base_len(&self, packetver: u32) -> usize {
+        Self::base_len(packetver)
+    }
+
+    fn to_json(&self, packetver: u32) -> String {
+        let mut json = String::from("{\n");
+        json.push_str(format!("\"packet_id\": {},\n", format!("\"{}\"", self.id(packetver))).as_str());
+        json.push_str(format!("\"result\": {},\n", self.result.to_string()).as_str());
+        json.push_str(format!("\"name\": {},\n", format!("\"{}\"", self.name.iter().collect::<String>())).as_str());
+        json.pop();
+        json.pop();
+        json.push_str("\n}");
+        json
+    }
+
+    fn fill_raw(&mut self) {
+        self.fill_raw_with_packetver(None)
+    }
+
+    fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+        let mut wtr;
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_id).unwrap();
+        self.packet_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u8(self.result).unwrap();
+        self.result_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        for item in self.name {
+            wtr.write_u8(item as u8).unwrap();
+        }
+        self.name_raw = wtr.try_into().unwrap();
+
+        wtr = vec![];
+        wtr.append(&mut self.packet_id_raw.to_vec());
+        wtr.append(&mut self.result_raw.to_vec());
+        wtr.append(&mut self.name_raw.to_vec());
+        self.raw = wtr;
+    }
+}
+
+impl PacketZcMentorshipList {
+    pub fn packet_id(packetver: u32) -> &'static str {
+        "0x0a7a"
+    }
+
+    pub fn from(buffer: &[u8], packetver: u32) -> PacketZcMentorshipList {
+        let mut offset: usize = 0;
+        let vec_type_len = MentorshipMember::base_len(packetver);
+        let vec_start: usize = 4;
+        let iter_count = (&buffer.len() - vec_start) / vec_type_len;
+        let mut vec_field: Vec<MentorshipMember> = Vec::new();
+        let mut i = 1;
+        while i <= iter_count {
+            let start_pos = vec_start + (vec_type_len * (i - 1));
+            let end_pos = vec_start + vec_type_len * i;
+            vec_field.push(MentorshipMember::from(&buffer[start_pos..end_pos], packetver));
+            i += 1;
+        }
+        PacketZcMentorshipList {
+            packet_id: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_id_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            packet_length: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_length_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            members: {
+                let field = vec_field.clone();
+                field
+            },
+            members_raw: {
+                vec_field
+                    .iter()
+                    .map(|item| {
+                        offset += item.raw.len();
+                        item.raw.clone()
+                    })
+                    .collect::<Vec<Vec<u8>>>()
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+
+    pub fn base_len(packetver: u32) -> usize {
+        let base_len: usize = 4;
+        base_len
+    }
+
+    pub fn set_packet_id(&mut self, value: i16) {
+        self.packet_id = value;
+    }
+
+    pub fn set_packet_id_raw(&mut self, value: [u8; 2]) {
+        self.packet_id_raw = value;
+    }
+
+    pub fn set_packet_length(&mut self, value: i16) {
+        self.packet_length = value;
+    }
+
+    pub fn set_packet_length_raw(&mut self, value: [u8; 2]) {
+        self.packet_length_raw = value;
+    }
+
+    pub fn set_members(&mut self, value: Vec<MentorshipMember>) {
+        self.members = value;
+    }
+
+    pub fn set_members_raw(&mut self, value: Vec<Vec<u8>>) {
+        self.members_raw = value;
+    }
+
+    pub fn new(packetver: u32) -> PacketZcMentorshipList {
+        let packet_id = i16::from_le_bytes([0x0A, 0x7A]);
+        let packet_id_raw = [0x0A, 0x7A];
+        PacketZcMentorshipList {
+            raw: vec![],
+            packet_id,
+            packet_id_raw,
+            packet_length: 0,
+            packet_length_raw: [0; 2],
+            members: vec![],
+            members_raw: vec![],
+        }
+    }
+
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = PacketZcMentorshipList::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/packet_length")) {
+            if let Some(value) = entry.value {
+                packet.set_packet_length(value.parse().map_err(|_| format!("Invalid value {} for packet_length", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/members")) {
+            if let Some(value) = entry.value {}
+        }
+        Ok(packet)
+    }
+}
+
+impl Packet for PacketZcMentorshipList {
+    fn id(&self, packetver: u32) -> &str {
+        PacketZcMentorshipList::packet_id(packetver)
+    }
+
+    fn name(&self) -> &str {
+        "PacketZcMentorshipList"
+    }
+
+    fn debug(&self) {
+        println!("{:?}", self)
+    }
+
+    fn display(&self) {
+        println!("{}", self)
+    }
+
+    fn pretty_debug(&self) {
+        println!("{:#?}", self)
+    }
+
+    fn raw(&self) -> &Vec<u8> {
+        &self.raw
+    }
+
+    fn raw_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.raw
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
+    fn base_len(&self, packetver: u32) -> usize {
+        Self::base_len(packetver)
+    }
+
+    fn to_json(&self, packetver: u32) -> String {
+        let mut json = String::from("{\n");
+        json.push_str(format!("\"packet_id\": {},\n", format!("\"{}\"", self.id(packetver))).as_str());
+        json.push_str(format!("\"packet_length\": {},\n", self.packet_length.to_string()).as_str());
+        json.pop();
+        json.pop();
+        json.push_str("\n}");
+        json
+    }
+
+    fn fill_raw(&mut self) {
+        self.fill_raw_with_packetver(None)
+    }
+
+    fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+        let mut wtr;
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_id).unwrap();
+        self.packet_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_length).unwrap();
+        self.packet_length_raw = wtr.try_into().unwrap();
+        self.members_raw = {
+            self.members.iter_mut().for_each(|item| item.fill_raw_with_packetver(packetver));
+            self.members.iter().map(|item| item.raw.clone()).collect()
+        };
+
+        wtr = vec![];
+        wtr.append(&mut self.packet_id_raw.to_vec());
+        wtr.append(&mut self.packet_length_raw.to_vec());
+        self.members.iter_mut().for_each(|item| wtr.append(&mut item.raw));
+        self.raw = wtr;
+    }
+}
+
 impl ServerAddr {
     pub fn from(buffer: &[u8], packetver: u32) -> ServerAddr {
         let mut offset: usize = 0;
@@ -214318,6 +215310,203 @@ impl AccessibleMapnameInfo {
         wtr = vec![];
         wtr.append(&mut self.status_raw.to_vec());
         wtr.append(&mut self.map_name_raw.to_vec());
+        self.raw = wtr;
+    }
+}
+
+impl MentorshipMember {
+    pub fn from(buffer: &[u8], packetver: u32) -> MentorshipMember {
+        let mut offset: usize = 0;
+        MentorshipMember {
+            char_id: {
+                let field = u32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            char_id_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            role: {
+                let field = u8::from_le_bytes([buffer[offset]]);
+                field
+            },
+            role_raw: {
+                let mut dst: [u8; 1] = [0u8; 1];
+                dst.clone_from_slice(&buffer[offset..offset + 1]);
+                offset += 1;
+                dst
+            },
+            level: {
+                let field = u16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            level_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            online: {
+                let field = u8::from_le_bytes([buffer[offset]]);
+                field
+            },
+            online_raw: {
+                let mut dst: [u8; 1] = [0u8; 1];
+                dst.clone_from_slice(&buffer[offset..offset + 1]);
+                offset += 1;
+                dst
+            },
+            name: {
+                let field = {
+                    let mut dst: [char; 24] = [0 as char; 24];
+                    for (index, byte) in buffer[offset..offset + 24].iter().enumerate() {
+                        dst[index] = *byte as char;
+                    }
+                    dst
+                };
+                field
+            },
+            name_raw: {
+                let mut dst: [u8; 24] = [0u8; 24];
+                dst.clone_from_slice(&buffer[offset..offset + 24]);
+                offset += 24;
+                dst
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+
+    pub fn base_len(packetver: u32) -> usize {
+        let base_len: usize = 32;
+        base_len
+    }
+
+    pub fn set_char_id(&mut self, value: u32) {
+        self.char_id = value;
+    }
+
+    pub fn set_char_id_raw(&mut self, value: [u8; 4]) {
+        self.char_id_raw = value;
+    }
+
+    pub fn set_role(&mut self, value: u8) {
+        self.role = value;
+    }
+
+    pub fn set_role_raw(&mut self, value: [u8; 1]) {
+        self.role_raw = value;
+    }
+
+    pub fn set_level(&mut self, value: u16) {
+        self.level = value;
+    }
+
+    pub fn set_level_raw(&mut self, value: [u8; 2]) {
+        self.level_raw = value;
+    }
+
+    pub fn set_online(&mut self, value: u8) {
+        self.online = value;
+    }
+
+    pub fn set_online_raw(&mut self, value: [u8; 1]) {
+        self.online_raw = value;
+    }
+
+    pub fn set_name(&mut self, value: [char; 24]) {
+        self.name = value;
+    }
+
+    pub fn set_name_raw(&mut self, value: [u8; 24]) {
+        self.name_raw = value;
+    }
+
+    pub fn new(packetver: u32) -> MentorshipMember {
+        MentorshipMember {
+            raw: vec![],
+            char_id: 0,
+            char_id_raw: [0; 4],
+            role: 0,
+            role_raw: [0; 1],
+            level: 0,
+            level_raw: [0; 2],
+            online: 0,
+            online_raw: [0; 1],
+            name: [0 as char; 24],
+            name_raw: [0; 24],
+        }
+    }
+
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = MentorshipMember::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/char_id")) {
+            if let Some(value) = entry.value {
+                packet.set_char_id(value.parse().map_err(|_| format!("Invalid value {} for char_id", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/role")) {
+            if let Some(value) = entry.value {
+                packet.set_role(value.parse().map_err(|_| format!("Invalid value {} for role", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/level")) {
+            if let Some(value) = entry.value {
+                packet.set_level(value.parse().map_err(|_| format!("Invalid value {} for level", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/online")) {
+            if let Some(value) = entry.value {
+                packet.set_online(value.parse().map_err(|_| format!("Invalid value {} for online", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/name")) {
+            if let Some(value) = entry.value {
+                let mut char_value: [char; 24] = [0 as char; 24];
+                for (i, c) in value.chars().enumerate() {
+                    if i >= char_value.len() {
+                        break;
+                    }
+                    char_value[i] = c;
+                }
+                packet.set_name(char_value);
+            }
+        }
+        Ok(packet)
+    }
+
+    pub fn fill_raw(&mut self) {
+        self.fill_raw_with_packetver(None)
+    }
+
+    pub fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+        let mut wtr;
+        wtr = vec![];
+        wtr.write_u32::<LittleEndian>(self.char_id).unwrap();
+        self.char_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u8(self.role).unwrap();
+        self.role_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u16::<LittleEndian>(self.level).unwrap();
+        self.level_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_u8(self.online).unwrap();
+        self.online_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        for item in self.name {
+            wtr.write_u8(item as u8).unwrap();
+        }
+        self.name_raw = wtr.try_into().unwrap();
+
+        wtr = vec![];
+        wtr.append(&mut self.char_id_raw.to_vec());
+        wtr.append(&mut self.role_raw.to_vec());
+        wtr.append(&mut self.level_raw.to_vec());
+        wtr.append(&mut self.online_raw.to_vec());
+        wtr.append(&mut self.name_raw.to_vec());
         self.raw = wtr;
     }
 }

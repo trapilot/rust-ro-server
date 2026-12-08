@@ -11528,6 +11528,65 @@ pub struct PacketZcPosture {
 }
 
 #[derive(Clone)]
+pub struct PacketCzMentorship {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub action: u8,
+    pub action_raw: [u8; 1],
+    pub target_id: u32,
+    pub target_id_raw: [u8; 4],
+}
+
+#[derive(Clone)]
+pub struct PacketCzMentorshipReply {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub action: u8,
+    pub action_raw: [u8; 1],
+    pub inviter_id: u32,
+    pub inviter_id_raw: [u8; 4],
+    pub accept: u8,
+    pub accept_raw: [u8; 1],
+}
+
+#[derive(Clone)]
+pub struct PacketZcMentorshipInvite {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub action: u8,
+    pub action_raw: [u8; 1],
+    pub inviter_id: u32,
+    pub inviter_id_raw: [u8; 4],
+    pub name: [char; 24],
+    pub name_raw: [u8; 24],
+}
+
+#[derive(Clone)]
+pub struct PacketZcMentorshipResult {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub result: u8,
+    pub result_raw: [u8; 1],
+    pub name: [char; 24],
+    pub name_raw: [u8; 24],
+}
+
+#[derive(Clone)]
+pub struct PacketZcMentorshipList {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub packet_length: i16,
+    pub packet_length_raw: [u8; 2],
+    pub members: Vec<MentorshipMember>,
+    pub members_raw: Vec<Vec<u8>>,
+}
+
+#[derive(Clone)]
 pub struct ServerAddr {
     pub raw: Vec<u8>,
     pub ip: u32,
@@ -12471,6 +12530,21 @@ pub struct AccessibleMapnameInfo {
     pub status_raw: [u8; 4],
     pub map_name: [char; 16],
     pub map_name_raw: [u8; 16],
+}
+
+#[derive(Clone)]
+pub struct MentorshipMember {
+    pub raw: Vec<u8>,
+    pub char_id: u32,
+    pub char_id_raw: [u8; 4],
+    pub role: u8,
+    pub role_raw: [u8; 1],
+    pub level: u16,
+    pub level_raw: [u8; 2],
+    pub online: u8,
+    pub online_raw: [u8; 1],
+    pub name: [char; 24],
+    pub name_raw: [u8; 24],
 }
 
 #[derive(Debug)]

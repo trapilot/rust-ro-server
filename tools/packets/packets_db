@@ -6991,3 +6991,41 @@ struct PACKET_ZC_POSTURE {
   unsigned long AID
   unsigned char posture
  }
+0x7a06
+struct PACKET_CZ_MENTORSHIP {
+  short PacketId
+  unsigned char action
+  unsigned long targetId
+ }
+0x7a07
+struct PACKET_CZ_MENTORSHIP_REPLY {
+  short PacketId
+  unsigned char action
+  unsigned long inviterId
+  unsigned char accept
+ }
+0x7a08
+struct PACKET_ZC_MENTORSHIP_INVITE {
+  short PacketId
+  unsigned char action
+  unsigned long inviterId
+  char name[24]
+ }
+0x7a09
+struct PACKET_ZC_MENTORSHIP_RESULT {
+  short PacketId
+  unsigned char result
+  char name[24]
+ }
+0x7a0a
+struct PACKET_ZC_MENTORSHIP_LIST {
+  short PacketId
+  short PacketLength
+  struct MENTORSHIP_MEMBER members[...] { // Size 32
+  unsigned long charId
+  unsigned char role
+  unsigned short level
+  unsigned char online
+  char name[24]
+  }
+ }

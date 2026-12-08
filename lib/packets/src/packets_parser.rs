@@ -2821,6 +2821,21 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0x05 && buffer[1] == 0x7A {
         return Box::new(PacketZcPosture::from(buffer, packetver));
     }
+    if buffer[0] == 0x06 && buffer[1] == 0x7A {
+        return Box::new(PacketCzMentorship::from(buffer, packetver));
+    }
+    if buffer[0] == 0x07 && buffer[1] == 0x7A {
+        return Box::new(PacketCzMentorshipReply::from(buffer, packetver));
+    }
+    if buffer[0] == 0x08 && buffer[1] == 0x7A {
+        return Box::new(PacketZcMentorshipInvite::from(buffer, packetver));
+    }
+    if buffer[0] == 0x09 && buffer[1] == 0x7A {
+        return Box::new(PacketZcMentorshipResult::from(buffer, packetver));
+    }
+    if buffer[0] == 0x0A && buffer[1] == 0x7A {
+        return Box::new(PacketZcMentorshipList::from(buffer, packetver));
+    }
     Box::new(PacketUnknown::from(buffer))
 }
 
@@ -3204,6 +3219,9 @@ pub fn is_variable_length(packet_id: [u8; 2], packetver: u32) -> bool {
         return true;
     }
     if packet_id == [0x3B, 0x0A] {
+        return true;
+    }
+    if packet_id == [0x0A, 0x7A] {
         return true;
     }
     false
@@ -5645,6 +5663,18 @@ pub fn packet_len(packet_id: [u8; 2], packetver: u32) -> Option<usize> {
     }
     if packet_id == [0x05, 0x7A] {
         return Some(PacketZcPosture::base_len(packetver));
+    }
+    if packet_id == [0x06, 0x7A] {
+        return Some(PacketCzMentorship::base_len(packetver));
+    }
+    if packet_id == [0x07, 0x7A] {
+        return Some(PacketCzMentorshipReply::base_len(packetver));
+    }
+    if packet_id == [0x08, 0x7A] {
+        return Some(PacketZcMentorshipInvite::base_len(packetver));
+    }
+    if packet_id == [0x09, 0x7A] {
+        return Some(PacketZcMentorshipResult::base_len(packetver));
     }
     None
 }
@@ -8469,6 +8499,21 @@ pub fn parse_json(json: &str, packetver: u32) -> Result<Box<dyn Packet>, String>
         }
         if packet_id.value.unwrap().eq("0x057a") {
             return PacketZcPosture::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x067a") {
+            return PacketCzMentorship::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x077a") {
+            return PacketCzMentorshipReply::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x087a") {
+            return PacketZcMentorshipInvite::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x097a") {
+            return PacketZcMentorshipResult::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+        }
+        if packet_id.value.unwrap().eq("0x0a7a") {
+            return PacketZcMentorshipList::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
         }
     }
     PacketUnknown::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>)
