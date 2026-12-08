@@ -6,12 +6,13 @@ use models::enums::client_effect_icon::ClientEffectIcon;
 use models::enums::status::StatusEffect;
 use models::enums::{EnumWithMaskValueU16, EnumWithNumberValue};
 use packets::packets::{
-    Packet, PacketZcJxMoveMode, PacketZcJxStamina, PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer, PacketZcStateChange,
+    Packet, PacketZcJxMoveMode, PacketZcJxStamina, PacketZcMsgStateChange, PacketZcMsgStateChangeNoTimer, PacketZcPosture,
+    PacketZcStateChange,
 };
 
 use crate::server::game_loop::GAME_TICK_RATE;
 use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
-use crate::server::model::move_mode::MoveMode;
+use crate::server::model::move_mode::{MoveMode, Posture};
 use crate::server::model::status_effect::{ActiveStatusEffect, ActiveStatusEffects, DebuffStat, is_debuff};
 use crate::server::state::character::Character;
 use crate::util::coordinate;
@@ -100,6 +101,14 @@ pub fn move_mode_packet(packetver: u32, unit_id: u32, move_mode: &MoveMode, spee
     packet.set_mounted(move_mode.mounted as u8);
     packet.set_walking(move_mode.walking as u8);
     packet.set_speed_percent(speed_percent.clamp(i16::MIN as i32, i16::MAX as i32) as i16);
+    packet.fill_raw();
+    packet.raw
+}
+
+pub fn posture_packet(packetver: u32, unit_id: u32, posture: Posture) -> Vec<u8> {
+    let mut packet = PacketZcPosture::new(packetver);
+    packet.set_aid(unit_id);
+    packet.set_posture(posture.value());
     packet.fill_raw();
     packet.raw
 }
