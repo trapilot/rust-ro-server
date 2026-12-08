@@ -1036,7 +1036,8 @@ fn meditate_after_interrupted_walk() {
     world.sent();
     set_posture(&world, Posture::Meditating);
     assert_eq!(posture_state(&world), MEDITATING);
-    assert_eq!(postures(&world), vec![(AT_CHAR, posture(1))]);
+    let (x, y) = world.character(|_, character| (character.x, character.y));
+    assert_eq!(postures(&world), vec![(To::Area(x, y), posture(1))]);
 }
 
 #[test]
