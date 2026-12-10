@@ -22,6 +22,6 @@ fn load_maps_registers_the_tanthu_login_map() {
     let maps = MapLoader::load_maps(HashMap::new(), HashMap::new(), HashMap::new(), &mut MapItems::default(), dir);
 
     let tanthu = maps.get("tanthu").expect("tanthu must be loaded");
-    assert_eq!(tanthu.x_size(), 64);
-    assert_eq!(tanthu.length(), 64 * 64);
+    assert_eq!(tanthu.x_size(), 300);
+    assert_eq!(tanthu.length(), 300 * 360);
 }
