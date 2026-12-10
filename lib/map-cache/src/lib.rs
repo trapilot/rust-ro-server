@@ -430,7 +430,9 @@ mod tests {
     fn tanthu_spawn_cell_is_walkable() {
         let tanthu = committed_pre_re_map("tanthu");
 
-        let [ground, wall] = decode_cells(&[0, 1])[..] else { unreachable!() };
+        let [ground, wall] = decode_cells(&[0, 1])[..] else {
+            unreachable!()
+        };
 
         for y in 232..=234 {
             for x in 161..=163 {
