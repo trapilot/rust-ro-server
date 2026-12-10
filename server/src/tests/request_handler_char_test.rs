@@ -93,34 +93,43 @@ fn city(name: &str, x: u16, y: u16) -> CityConfig {
 }
 
 fn configured_starting_maps() -> Vec<CityConfig> {
-    vec![city("tanthu", 32, 32), city("new_1-1", 53, 111), city("prontera", 156, 191)]
+    vec![city("tanthu", 162, 233), city("new_1-1", 53, 111), city("prontera", 156, 191)]
 }
 
 #[test]
 fn starting_map_falls_back_to_tanthu_when_none_configured() {
-    assert_eq!(pick_starting_map(&[], None), ("tanthu".to_string(), 32, 32));
-    assert_eq!(pick_starting_map(&[], Some(3)), ("tanthu".to_string(), 32, 32));
+    assert_eq!(pick_starting_map(&[], None), ("tanthu".to_string(), 162, 233));
+    assert_eq!(pick_starting_map(&[], Some(3)), ("tanthu".to_string(), 162, 233));
 }
 
 #[test]
 fn starting_map_defaults_to_first_entry_without_or_with_out_of_range_selection() {
     let maps = configured_starting_maps();
 
-    assert_eq!(pick_starting_map(&maps, None), ("tanthu".to_string(), 32, 32));
-    assert_eq!(pick_starting_map(&maps, Some(99)), ("tanthu".to_string(), 32, 32));
+    assert_eq!(pick_starting_map(&maps, None), ("tanthu".to_string(), 162, 233));
+    assert_eq!(pick_starting_map(&maps, Some(99)), ("tanthu".to_string(), 162, 233));
 }
 
 #[test]
 fn starting_map_honours_a_valid_selected_index() {
     let maps = configured_starting_maps();
 
-    assert_eq!(pick_starting_map(&maps, Some(0)), ("tanthu".to_string(), 32, 32));
+    assert_eq!(pick_starting_map(&maps, Some(0)), ("tanthu".to_string(), 162, 233));
     assert_eq!(pick_starting_map(&maps, Some(1)), ("new_1-1".to_string(), 53, 111));
     assert_eq!(pick_starting_map(&maps, Some(2)), ("prontera".to_string(), 156, 191));
 }
 
 fn template_config_json() -> serde_json::Value {
     serde_json::from_str(&std::fs::read_to_string("../config.template.json").unwrap()).unwrap()
+}
+
+#[test]
+fn config_template_starts_new_characters_on_the_tanthu_square() {
+    let config: Config = serde_json::from_value(template_config_json()).unwrap();
+
+    let first = &config.maps.starting_maps[0];
+
+    assert_eq!((first.name.as_str(), first.x, first.y), ("tanthu", 162, 233));
 }
 
 #[test]

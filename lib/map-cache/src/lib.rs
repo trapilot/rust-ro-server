@@ -412,24 +412,32 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    #[test]
-    fn committed_tanthu_map_is_a_walkable_64x64_field_with_a_blocked_border() {
+    fn committed_pre_re_map(name: &str) -> MapCells {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/maps/pre-re");
+        read_mcache(&dir, name).unwrap()
+    }
 
-        let map = read_mcache(&dir, "tanthu").unwrap();
+    #[test]
+    fn committed_tanthu_map_matches_payon_terrain() {
+        let tanthu = committed_pre_re_map("tanthu");
+        let payon = committed_pre_re_map("payon");
 
-        assert_eq!((map.xs, map.ys), (64, 64));
-        for (x, y) in [(32, 32), (1, 1), (62, 62), (1, 62), (62, 1)] {
-            assert!(map.is_walkable(x, y), "({x},{y}) must be walkable");
+        assert_eq!((tanthu.xs, tanthu.ys), (300, 360));
+        assert!(tanthu.cells == payon.cells, "tanthu cells differ from payon cells");
+    }
+
+    #[test]
+    fn tanthu_spawn_cell_is_walkable() {
+        let tanthu = committed_pre_re_map("tanthu");
+
+        let [ground, wall] = decode_cells(&[0, 1])[..] else { unreachable!() };
+
+        for y in 232..=234 {
+            for x in 161..=163 {
+                assert_eq!(tanthu.cell(x, y), ground, "({x},{y}) must be plain ground");
+            }
         }
-        for (x, y) in [(0, 0), (63, 10), (10, 63), (0, 32), (63, 63), (32, 0)] {
-            assert!(!map.is_walkable(x, y), "({x},{y}) must be blocked");
-        }
-        let walkable = (0..64u16)
-            .flat_map(|y| (0..64u16).map(move |x| (x, y)))
-            .filter(|(x, y)| map.is_walkable(*x, *y))
-            .count();
-        assert_eq!(walkable, 62 * 62);
+        assert_eq!(tanthu.cell(32, 32), wall, "the old flat-map spawn is blocked terrain");
     }
 
     /// The payloads come from different GAT revisions, so a small drift per map
