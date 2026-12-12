@@ -103,6 +103,14 @@ fn resolve_starting_map(server: &Server, selected_index: Option<usize>) -> (Stri
     pick_starting_map(&server.configuration.maps.starting_maps, selected_index)
 }
 
+pub(crate) const DEFAULT_START_MAP: &str = "tanthu";
+pub(crate) const DEFAULT_START_X: i16 = 162;
+pub(crate) const DEFAULT_START_Y: i16 = 233;
+
+pub(crate) fn resolve_last_position(last_map: &str, last_x: u16, last_y: u16, starting_maps: &[CityConfig]) -> (String, u16, u16) {
+    todo!()
+}
+
 pub(crate) fn pick_starting_map(maps: &[CityConfig], selected_index: Option<usize>) -> (String, i16, i16) {
     maps.get(selected_index.unwrap_or(0))
         .or_else(|| maps.first())

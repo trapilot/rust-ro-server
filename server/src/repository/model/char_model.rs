@@ -6,6 +6,10 @@ pub struct CharacterInfoNeoUnionWrapped {
     pub data: CharacterInfoNeoUnion,
 }
 
+pub(crate) fn char_list_map_name(last_map: &str) -> String {
+    todo!()
+}
+
 impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
     fn from_row(row: &'r PgRow) -> Result<Self, Error> {
         let mut character_info_neo_union = CharacterInfoNeoUnion::new(0);
