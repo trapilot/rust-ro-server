@@ -88,3 +88,25 @@ fn off_loop_warp_atcommand_go_queues_event() {
     assert_eq!(message, "Warping at prontera 156,191");
     assert_only_warp_queued(&context, "prontera", 156, 191);
 }
+
+#[test]
+fn off_loop_warp_atcommand_go_tanthu() {
+    let context = before_each();
+
+    let message = handle_go(&context.server, session(), vec!["tanthu"]);
+
+    assert_eq!(message, "Warping at tanthu 162,233");
+    assert_only_warp_queued(&context, "tanthu", 162, 233);
+}
+
+#[test]
+fn go_default_and_aliases_point_to_tanthu() {
+    for argument in ["0", "startpoint", "beginning", "tanthuthon"] {
+        let context = before_each();
+
+        let message = handle_go(&context.server, session(), vec![argument]);
+
+        assert_eq!(message, "Warping at tanthu 162,233", "@go {argument}");
+        assert_only_warp_queued(&context, "tanthu", 162, 233);
+    }
+}

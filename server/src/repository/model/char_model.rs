@@ -2,8 +2,15 @@ use packets::packets::CharacterInfoNeoUnion;
 use sqlx::postgres::PgRow;
 use sqlx::{Error, FromRow, Row};
 
+use crate::server::request_handler::char::DEFAULT_START_MAP;
+
 pub struct CharacterInfoNeoUnionWrapped {
     pub data: CharacterInfoNeoUnion,
+}
+
+pub(crate) fn char_list_map_name(last_map: &str) -> String {
+    let map = if last_map.is_empty() { DEFAULT_START_MAP } else { last_map };
+    format!("{map}.gat")
 }
 
 impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
@@ -59,11 +66,7 @@ impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
         character_info_neo_union.set_luk(row.get::<i16, _>("luk") as u8);
         character_info_neo_union.set_char_num(row.get::<i16, _>("char_num") as i8);
         character_info_neo_union.set_b_is_changed_char_name(row.get::<i16, _>("rename") as u16);
-        let mut last_map: String = row.get("last_map");
-        if last_map.is_empty() {
-            last_map = "prontera".to_string();
-        }
-        last_map += ".gat";
+        let last_map = char_list_map_name(&row.get::<String, _>("last_map"));
         let mut last_map_as_array = [0 as char; 16];
         for (i, c) in last_map.chars().enumerate() {
             last_map_as_array[i] = c;

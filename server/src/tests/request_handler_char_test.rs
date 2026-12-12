@@ -4,11 +4,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use configuration::configuration::{CityConfig, Config};
 
+use crate::repository::model::char_model::char_list_map_name;
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::request_handler::char::{
     DELETE_RESERVE_RESULT_DISABLED, DeleteCancelAck, DeleteCharReplies, DeleteReserveAck, can_select_character, delete_cancel_ack,
     delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot, leave_game_events, pick_starting_map,
-    refuse_unconfirmed_reserve_ack,
+    refuse_unconfirmed_reserve_ack, resolve_last_position,
 };
 
 const CHAR_ID: u32 = 150000;
@@ -929,5 +930,68 @@ mod enter_server {
             entered,
             "a character already taken by the game loop was reported as not entered"
         );
+    }
+}
+
+fn template_cities() -> Vec<CityConfig> {
+    let config: Config = serde_json::from_value(template_config_json()).unwrap();
+    config.maps.starting_maps
+}
+
+#[test]
+fn empty_last_map_resolves_to_first_starting_map() {
+    let resolved = resolve_last_position("", 0, 0, &template_cities());
+
+    assert_eq!(resolved, ("tanthu".to_string(), 162, 233));
+}
+
+#[test]
+fn empty_last_map_without_config_falls_back_to_tanthu() {
+    let resolved = resolve_last_position("  ", 5, 6, &[]);
+
+    assert_eq!(resolved, ("tanthu".to_string(), 162, 233));
+}
+
+#[test]
+fn non_empty_last_map_is_kept() {
+    let resolved = resolve_last_position("payon", 10, 20, &template_cities());
+
+    assert_eq!(resolved, ("payon".to_string(), 10, 20));
+}
+
+#[test]
+fn char_list_shows_tanthu_for_empty_last_map() {
+    assert_eq!(char_list_map_name(""), "tanthu.gat");
+    assert_eq!(char_list_map_name("payon"), "payon.gat");
+}
+
+#[test]
+fn config_template_starting_maps_have_no_prontera() {
+    let names: Vec<String> = template_cities().into_iter().map(|city| city.name).collect();
+
+    assert_eq!(names, vec!["tanthu", "new_1-1"]);
+}
+
+#[test]
+fn config_template_first_city_is_tanthu() {
+    let config: Config = serde_json::from_value(template_config_json()).unwrap();
+    let cities = &config.maps.cities;
+
+    assert_eq!((cities[0].name.as_str(), cities[0].x, cities[0].y), ("tanthu", 162, 233));
+    let prontera = cities.iter().find(|city| city.name == "prontera").unwrap();
+    assert_eq!((prontera.x, prontera.y), (156, 191));
+}
+
+#[test]
+fn account_setup_characters_start_on_tanthu() {
+    let characters: Vec<serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string("../tools/account-setup/characters.json").unwrap()).unwrap();
+
+    assert_eq!(characters.len(), 17);
+    for character in &characters {
+        for (map, x, y) in [("last_map", "last_x", "last_y"), ("save_map", "save_x", "save_y")] {
+            assert_eq!(character[map], "tanthu");
+            assert_eq!((character[x].as_i64(), character[y].as_i64()), (Some(162), Some(233)));
+        }
     }
 }

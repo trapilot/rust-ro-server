@@ -103,11 +103,23 @@ fn resolve_starting_map(server: &Server, selected_index: Option<usize>) -> (Stri
     pick_starting_map(&server.configuration.maps.starting_maps, selected_index)
 }
 
+pub(crate) const DEFAULT_START_MAP: &str = "tanthu";
+pub(crate) const DEFAULT_START_X: i16 = 162;
+pub(crate) const DEFAULT_START_Y: i16 = 233;
+
+pub(crate) fn resolve_last_position(last_map: &str, last_x: u16, last_y: u16, starting_maps: &[CityConfig]) -> (String, u16, u16) {
+    if last_map.trim().is_empty() {
+        let (map, x, y) = pick_starting_map(starting_maps, None);
+        return (map, x as u16, y as u16);
+    }
+    (last_map.to_string(), last_x, last_y)
+}
+
 pub(crate) fn pick_starting_map(maps: &[CityConfig], selected_index: Option<usize>) -> (String, i16, i16) {
     maps.get(selected_index.unwrap_or(0))
         .or_else(|| maps.first())
         .map(|city| (city.name.clone(), city.x as i16, city.y as i16))
-        .unwrap_or_else(|| ("tanthu".to_string(), 162, 233))
+        .unwrap_or_else(|| (DEFAULT_START_MAP.to_string(), DEFAULT_START_X, DEFAULT_START_Y))
 }
 
 pub fn handle_char_enter(server: &Server, context: Request) {
@@ -559,12 +571,12 @@ pub fn handle_select_char(server: &Server, context: Request) {
             .block_on(async { server.repository.load_hotkeys(char_model.char_id as u32).await.unwrap() });
 
         let char_id: u32 = char_model.char_id as u32;
-        let last_x: u16 = char_model.last_x as u16;
-        let last_y: u16 = char_model.last_y as u16;
-        let mut last_map: String = char_model.last_map.clone();
-        if last_map.is_empty() {
-            last_map = "prontera".to_string();
-        }
+        let (last_map, last_x, last_y) = resolve_last_position(
+            &char_model.last_map,
+            char_model.last_x as u16,
+            char_model.last_y as u16,
+            &server.configuration.maps.starting_maps,
+        );
         selected = Some((char_id, last_map.clone()));
         NewCharacter {
             name: char_model.name.clone(),
