@@ -894,3 +894,79 @@ fn s6_gate_other_chars_unaffected() {
     assert_eq!(env.zeny(CHAR_A), 500);
     assert_eq!(env.bag(CHAR_A).len(), 1);
 }
+
+// ---- INV-3: zeny is memory-first and the persisted value follows ----
+
+#[test]
+fn s6_add_buy_debits_memory_first() {
+    // Given a buyer with 1000 zeny and a database that needs time
+    let potion_price = price_buy("Red_Potion");
+    let env = Env::with_characters(&[(CHAR_A, 1000)]);
+    env.repository.slow_down(CHAR_A, 150);
+    // When buying two potions
+    env.send(add_items_event(CHAR_A, true, vec![item_named("Red_Potion", 2)]));
+    env.tick();
+    // Then the memory zeny is debited before the database answered and the bag is
+    // still empty
+    let expected_zeny = 1000 - 2 * potion_price;
+    assert_eq!(env.zeny(CHAR_A), expected_zeny);
+    assert!(env.bag(CHAR_A).is_empty());
+    assert!(env.purchase_results(CHAR_A).is_empty());
+    // And once confirmed the items arrive and the database was given the same zeny
+    env.settle();
+    assert_eq!(env.bag(CHAR_A)[0].amount, 2);
+    assert_eq!(env.zeny(CHAR_A), expected_zeny);
+    assert_eq!(
+        env.repository.add_calls.lock().unwrap()[0].1,
+        Some((expected_zeny, CHAR_A as i32))
+    );
+    assert_eq!(env.purchase_results(CHAR_A), vec![0]);
+    assert_eq!(env.zeny_packets(CHAR_A).last(), Some(&(expected_zeny as i32)));
+}
+
+#[test]
+fn s6_remove_sell_credits_memory_first() {
+    // Given a seller with 100 zeny and five jellopies
+    let env = Env::with_characters(&[(CHAR_A, 100)]);
+    env.give(CHAR_A, "Jellopy", 5);
+    env.repository.slow_down(CHAR_A, 150);
+    // When selling two for 30 each
+    env.send(sell_event(CHAR_A, 0, 2, 30));
+    env.tick();
+    // Then the credit is in memory right away while the bag is untouched
+    assert_eq!(env.zeny(CHAR_A), 160);
+    assert_eq!(env.bag(CHAR_A)[0].amount, 5);
+    // And once confirmed the bag shrinks and the database got the same zeny
+    env.settle();
+    assert_eq!(env.bag(CHAR_A)[0].amount, 3);
+    assert_eq!(env.zeny(CHAR_A), 160);
+    assert_eq!(env.repository.remove_calls.lock().unwrap()[0].1, Some((160, CHAR_A as i32)));
+    assert_eq!(env.purchase_results(CHAR_A), vec![0]);
+    assert_eq!(env.zeny_packets(CHAR_A).last(), Some(&160));
+}
+
+#[test]
+fn s6_persist_snapshot_sees_post_tx_zeny() {
+    // Given a buy in flight and an autosave due right after it
+    let potion_price = price_buy("Red_Potion");
+    let env = Env::with_characters(&[(CHAR_A, 1000)]);
+    env.server
+        .state_mut()
+        .characters_mut()
+        .get_mut(&CHAR_A)
+        .unwrap()
+        .loaded_from_client_side = true;
+    env.repository.slow_down(CHAR_A, 100);
+    env.send(add_items_event(CHAR_A, true, vec![item_named("Red_Potion", 1)]));
+    env.tick();
+    // When the autosave snapshot is taken while the transaction is still running
+    env.server.autosave_characters(0);
+    env.settle();
+    // Then the snapshot carries the debited zeny and the database ends with the
+    // same value
+    let expected_zeny = 1000 - potion_price;
+    let saved = env.repository.saved_zeny.lock().unwrap().clone();
+    assert_eq!(saved, vec![(CHAR_A as i32, expected_zeny)]);
+    assert_eq!(env.repository.db_zeny.lock().unwrap()[&CHAR_A], expected_zeny);
+    assert_eq!(env.zeny(CHAR_A), expected_zeny);
+}
