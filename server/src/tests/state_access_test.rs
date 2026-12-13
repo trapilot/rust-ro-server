@@ -1,7 +1,8 @@
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::Duration;
+use std::thread::{self, JoinHandle, ThreadId};
+use std::time::{Duration, Instant};
 
 use packets::packets::{Packet, PacketCzPlayerChat};
 
@@ -14,7 +15,7 @@ use crate::server::state::character::Character;
 use crate::server::state::character_directory::CharacterDirectory;
 use crate::server::{PLAYER_FOV, Server};
 use crate::tests::common::character_helper::create_character;
-use crate::tests::world_loop_test::saving_server;
+use crate::tests::world_loop_test::{SavingServer, saving_server};
 use crate::util::packet::PacketsBuffer;
 
 const MAP: &str = "prontera";
@@ -75,6 +76,54 @@ fn with_request<R>(server: &Server, packet: &dyn Packet, char_id: u32, handler: 
     );
     request.set_session(session_of(char_id));
     handler(request)
+}
+
+struct RunningLoop {
+    server: Arc<Server>,
+    handle: Option<JoinHandle<()>>,
+    thread_id: ThreadId,
+}
+
+impl RunningLoop {
+    fn start(context: &SavingServer) -> Self {
+        let server = context.server.clone();
+        let (loop_server, notifications, persistence) = (
+            context.server.clone(),
+            context.notification_sender.clone(),
+            context.persistence_sender.clone(),
+        );
+        let handle = thread::Builder::new()
+            .name("test_world_loop".to_string())
+            .spawn(move || Server::world_loop(loop_server, notifications, persistence))
+            .unwrap();
+        let started = Instant::now();
+        while !server.state_owner_claimed() {
+            assert!(started.elapsed() < Duration::from_secs(5), "world loop never claimed the state");
+            thread::sleep(Duration::from_millis(1));
+        }
+        let thread_id = handle.thread().id();
+        Self {
+            server,
+            handle: Some(handle),
+            thread_id,
+        }
+    }
+
+    fn stop(&mut self) {
+        self.server.mark_shutting_down();
+        if let Some(handle) = self.handle.take() {
+            handle.join().expect("the world loop panicked");
+        }
+    }
+}
+
+impl Drop for RunningLoop {
+    fn drop(&mut self) {
+        self.server.mark_shutting_down();
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
 }
 
 mod directory {
@@ -233,6 +282,21 @@ mod query {
         let found = context.server.query_state(Duration::from_millis(200), |_| 42);
 
         assert_eq!(found, Some(42));
+    }
+}
+
+mod invariants {
+    use super::*;
+    use crate::server::STATE_QUERY_TIMEOUT;
+
+    #[test]
+    fn s4_query_runs_on_owner_thread() {
+        let context = saving_server();
+        let running = RunningLoop::start(&context);
+
+        let queried = context.server.query_state(STATE_QUERY_TIMEOUT, |_| thread::current().id());
+
+        assert_eq!(queried, Some(running.thread_id));
     }
 }
 

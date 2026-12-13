@@ -132,6 +132,10 @@ impl Server {
         todo!()
     }
 
+    pub(crate) fn state_owner_claimed(&self) -> bool {
+        self.state_owner.get().is_some()
+    }
+
     pub(crate) fn claim_state_owner(&self) {
         let current = thread::current().id();
         let owner = *self.state_owner.get_or_init(|| current);
