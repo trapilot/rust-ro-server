@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::session::Session;
+use crate::server::request_handler::char::disconnect_events;
 
 #[derive(Default)]
 struct LimiterState {
@@ -83,19 +85,27 @@ pub enum CloseAction {
 }
 
 pub(crate) fn on_connection_closed(connection_id: u64, session: Option<&Session>) -> CloseAction {
-    let _ = (connection_id, session);
-    todo!()
+    let Some(session) = session else {
+        return CloseAction::Nothing;
+    };
+    match (session.map_connection_id == Some(connection_id), session.char_id) {
+        (true, Some(char_id)) => CloseAction::LeaveGame {
+            account_id: session.account_id,
+            char_id,
+        },
+        _ => CloseAction::Nothing,
+    }
 }
 
-pub(crate) fn close_events(
-    action: &CloseAction,
-    current_map_of: impl FnOnce(u32) -> Option<(String, u8)>,
-) -> Vec<(GameEvent, usize)> {
-    let _ = (action, current_map_of);
-    todo!()
+pub(crate) fn close_events(action: &CloseAction, current_map_of: impl FnOnce(u32) -> Option<(String, u8)>) -> Vec<(GameEvent, usize)> {
+    match action {
+        CloseAction::LeaveGame { char_id, .. } => disconnect_events(Some(*char_id), current_map_of),
+        CloseAction::RemoveSession(_) | CloseAction::Nothing => Vec::new(),
+    }
 }
 
 pub(crate) fn run_critical<F: FnOnce()>(name: &str, on_panic: &dyn Fn(&str), f: F) {
-    let _ = (name, on_panic, f);
-    todo!()
+    if panic::catch_unwind(AssertUnwindSafe(f)).is_err() {
+        on_panic(name);
+    }
 }
