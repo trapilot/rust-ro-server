@@ -590,3 +590,63 @@ mod close_after_send {
         assert!(!server.outbound().contains(5));
     }
 }
+
+mod stress {
+    use super::*;
+    use crate::server::model::session::Session;
+    use crate::tests::common::server_helper::create_empty_server_state;
+    use std::sync::Barrier;
+
+    const ROUNDS: u32 = 200;
+    const FIRST_ACCOUNT: u32 = 2_000_000;
+
+    #[test]
+    fn s5_stress_handoff_vs_enter_game() {
+        let state = create_empty_server_state();
+        let (socket, _client) = socket_pair();
+        let version = packetver();
+        let mut expired_rounds = 0;
+        let mut entered_rounds = 0;
+
+        for round in 0..ROUNDS {
+            let account_id = FIRST_ACCOUNT + round;
+            let connection_id = 1000 + round as u64;
+            let session = Session::create_empty(account_id, 1, 0, 0, version).recreate_with_character(150_000 + round);
+            state.add_session(account_id, Arc::new(session));
+            let barrier = Barrier::new(2);
+
+            let (expired, entered) = thread::scope(|scope| {
+                let expiring = scope.spawn(|| {
+                    barrier.wait();
+                    state.take_expired_handoffs(Instant::now(), Duration::ZERO)
+                });
+                let entering = scope.spawn(|| {
+                    barrier.wait();
+                    let mut sessions = state.sessions().write().unwrap();
+                    let Some(existing) = sessions.get(&account_id) else {
+                        return false;
+                    };
+                    let bound = Arc::new(existing.recreate_with_map_socket(socket.clone(), connection_id));
+                    sessions.insert(account_id, bound);
+                    state.bind_connection(connection_id, account_id);
+                    true
+                });
+                (expiring.join().unwrap(), entering.join().unwrap())
+            });
+
+            let sessions = state.sessions().read().unwrap();
+            if entered {
+                entered_rounds += 1;
+                assert!(expired.is_empty(), "round {round}: a session that entered the game was also expired");
+                assert_eq!(sessions.get(&account_id).and_then(|session| session.map_connection_id), Some(connection_id));
+                assert_eq!(state.session_id_for_connection(connection_id), Some(account_id));
+            } else {
+                expired_rounds += 1;
+                assert_eq!(expired.len(), 1, "round {round}: nobody owned the session");
+                assert!(sessions.get(&account_id).is_none(), "round {round}: expired session still registered");
+                assert_eq!(state.session_id_for_connection(connection_id), None, "round {round}: ghost connection binding");
+            }
+        }
+        assert_eq!(expired_rounds + entered_rounds, ROUNDS);
+    }
+}
