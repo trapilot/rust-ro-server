@@ -94,7 +94,7 @@ fn default_max_character_slots() -> u8 {
 }
 
 fn default_gm_min_group_id() -> i16 {
-    0
+    10
 }
 
 fn default_public_ip() -> String {

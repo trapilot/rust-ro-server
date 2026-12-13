@@ -21,8 +21,8 @@ use crate::server::service::global_config_service::GlobalConfigService;
 lazy_static! {
     static ref COMMAND_REGEX: Regex = Regex::new(r"^([@#!])([^\s]*)\s?(.*)?").unwrap();
 }
-pub(crate) fn can_use_atcommand(_group_id: i16, _min_group_id: i16) -> bool {
-    todo!()
+pub(crate) fn can_use_atcommand(group_id: i16, min_group_id: i16) -> bool {
+    group_id >= min_group_id
 }
 
 pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlayerChat) {
