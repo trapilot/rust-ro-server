@@ -236,7 +236,13 @@ impl Server {
 
     pub fn map_target_for_char(&self, char_id: u32) -> Option<MapTarget> {
         let account_id = self.character_directory().get(char_id)?.account_id;
-        let session = self.state().sessions().read().ok()?.get(&account_id).cloned()?;
+        let session = self
+            .state()
+            .sessions()
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&account_id)
+            .cloned()?;
         if let Some(connection_id) = session.map_connection_id {
             return Some(MapTarget::Connection(connection_id));
         }
@@ -688,14 +694,14 @@ impl Server {
                                     continue;
                                 }
                                 debug!("Received new connection from {peer}");
-                                let server_shared_ref = server_shared_ref.clone();
+                                let connection_server = server_shared_ref.clone();
                                 let response_sender_clone = response_sender.clone();
                                 let client_notification_sender_clone = client_notification_sender_clone.clone();
                                 let spawned = thread::Builder::new().name(format!("client_{peer}_thread")).spawn_scoped(
                                     server_thread_scope,
                                     move || {
                                         serve_connection(
-                                            server_shared_ref,
+                                            connection_server,
                                             tcp_stream,
                                             writer,
                                             connection_id,
@@ -707,6 +713,7 @@ impl Server {
                                 );
                                 if let Err(error) = spawned {
                                     error!("Unable to spawn connection thread for {peer}: {error}");
+                                    server_shared_ref.outbound().close(connection_id);
                                     pause_after_resource_exhaustion();
                                 }
                             }
