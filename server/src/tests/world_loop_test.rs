@@ -237,7 +237,7 @@ fn movement_senders() -> (
     (notification_sender, notifications, persistence_sender, persistence_events)
 }
 
-fn character_move(char_id: u32) -> GameEvent {
+pub(crate) fn character_move(char_id: u32) -> GameEvent {
     GameEvent::CharacterMove(CharacterMovement {
         char_id,
         start_at: 0,

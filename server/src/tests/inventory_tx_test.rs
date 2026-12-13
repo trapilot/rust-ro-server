@@ -3,10 +3,11 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle, ThreadId};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use models::status::{Status, StatusSnapshot};
+use movement::Movable;
 use packets::packets::{PacketZcAckItemComposition, PacketZcLongParChange, PacketZcPcPurchaseResult};
 use packets::packets_parser::parse;
 use sqlx::Error;
@@ -20,7 +21,7 @@ use crate::server::Server;
 use crate::server::game_loop::WorldClock;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{
-    CharacterAddItems, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, GameEvent,
+    CharacterAddItems, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny, GameEvent,
 };
 use crate::server::model::events::inventory_tx::{InsertedInventoryRow, InventoryTx, InventoryTxDone, InventoryTxOutcome};
 use crate::server::model::events::map_event::MapEvent;
@@ -33,7 +34,7 @@ use crate::server::state::character::Character;
 use crate::tests::common;
 use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
 use crate::tests::common::map_instance_helper::create_empty_map_instance;
-use crate::tests::world_loop_test::server_with_repository;
+use crate::tests::world_loop_test::{character_move, server_with_repository};
 
 const CHAR_A: u32 = 150000;
 const CHAR_B: u32 = 150001;
@@ -111,6 +112,11 @@ impl CharacterRepository for TxRepository {
             saved.push((char_id, status.zeny));
             db_zeny.insert(char_id as u32, status.zeny);
         }
+        Ok(())
+    }
+
+    async fn character_update_status(&self, _char_id: u32, _db_column: String, _value: u32) -> Result<(), Error> {
+        self.enter(None);
         Ok(())
     }
 
@@ -285,7 +291,7 @@ impl Env {
 
     /// Drains the persistence FIFO, then lets the loop apply what came back.
     fn settle(&self) {
-        for _ in 0..3 {
+        for _ in 0..12 {
             self.flush();
             self.tick();
         }
@@ -762,9 +768,65 @@ fn s6_done_for_missing_character_is_ignored() {
     assert!(!env.is_gated(CHAR_B));
 }
 
-// ---- keep helpers used by the INV sections ----
+// ---- INV-1: no repository call on the world loop ----
 
-#[allow(dead_code)]
-fn unused_helpers(env: &Env) {
-    env.world_iteration(0);
+#[test]
+fn s6_loop_no_repository_call_on_owner() {
+    // Given a character with a bag, a card and an equipment
+    let env = Env::with_characters(&[(CHAR_A, 1000)]);
+    env.give(CHAR_A, "Jellopy", 5);
+    env.give(CHAR_A, "Knife", 1);
+    env.give(CHAR_A, "Wilow_Card", 1);
+    env.give(CHAR_A, "Sunglasses_", 1);
+    // When every kind of inventory operation runs through the loop
+    env.send(add_items_event(CHAR_A, true, vec![item_named("Red_Potion", 1)]));
+    env.send(sell_event(CHAR_A, 0, 1, 5));
+    env.send(drop_event(CHAR_A, 1, 1));
+    env.send(slot_card_event(CHAR_A, 2, 3));
+    env.send(GameEvent::CharacterInitInventory(CHAR_A));
+    env.send(GameEvent::CharacterUpdateZeny(CharacterZeny {
+        char_id: CHAR_A,
+        zeny: 777,
+    }));
+    env.settle();
+    // Then the world loop thread never touched the repository
+    assert_eq!(env.repository.calls_from_loop_thread.load(Ordering::SeqCst), 0);
+    assert!(!env.is_gated(CHAR_A));
+    assert_eq!(env.zeny(CHAR_A), 777);
+    assert!(!env.repository.add_calls.lock().unwrap().is_empty());
+    assert!(!env.repository.remove_calls.lock().unwrap().is_empty());
+    assert!(!env.repository.slot_card_calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn s6_loop_slow_db_does_not_stall_others() {
+    // Given a database that needs 500 ms for character A and a second character B
+    let env = Env::with_characters(&[(CHAR_A, 0), (CHAR_B, 0)]);
+    env.repository.slow_down(CHAR_A, 500);
+    env.send(add_items_event(CHAR_A, false, vec![item_named("Red_Potion", 1)]));
+    // When the loop dispatches A's transaction and B starts walking
+    let mut slowest = Duration::ZERO;
+    let mut timed_iteration = |tick: u128| {
+        let started = Instant::now();
+        env.world_iteration(tick);
+        slowest = slowest.max(started.elapsed());
+    };
+    timed_iteration(0);
+    env.server.add_to_next_movement_tick(character_move(CHAR_B));
+    let mut iterations_until_moving = 0;
+    for tick in [40, 80, 120] {
+        timed_iteration(tick);
+        iterations_until_moving += 1;
+        if env.with_character(CHAR_B, |character| character.is_moving()) {
+            break;
+        }
+    }
+    // Then B moved within 3 iterations, no iteration took more than 100 ms, A is
+    // still waiting
+    assert!(env.with_character(CHAR_B, |character| character.is_moving()));
+    assert!(iterations_until_moving <= 3);
+    assert!(slowest <= Duration::from_millis(100), "slowest iteration {slowest:?}");
+    assert!(env.is_gated(CHAR_A));
+    env.settle();
+    assert_eq!(env.bag(CHAR_A).len(), 1);
 }
