@@ -329,6 +329,24 @@ async fn s6_db_slot_card_atomic() {
             untouched.iter().find(|item| item.item_id == item_id("Wilow_Card")).unwrap().amount,
             1
         );
+
+        // Given an equipment row that does not exist
+        let third = seed_character(0).await;
+        let (card, mut wrong_equipment) = seed_card_and_equipment(third, [0, 0, 0, 0], 1).await;
+        wrong_equipment.id = -1;
+        // When slotting into it
+        let result = repository.character_slot_card(third, &card, &wrong_equipment).await;
+        // Then the card is not consumed and the real equipment is untouched
+        assert!(result.is_err());
+        let untouched = bag(third).await;
+        assert_eq!(
+            untouched.iter().find(|item| item.item_id == item_id("Wilow_Card")).unwrap().amount,
+            1
+        );
+        assert_eq!(
+            untouched.iter().find(|item| item.item_id == item_id("Sunglasses_")).unwrap().card0,
+            0
+        );
     })
     .await;
 }
