@@ -62,6 +62,19 @@ impl ConnectionLimiter {
     }
 }
 
+impl Drop for ConnectionGuard {
+    fn drop(&mut self) {
+        let mut state = self.limiter.inner.lock();
+        state.total = state.total.saturating_sub(1);
+        if let Some(count) = state.per_ip.get_mut(&self.ip) {
+            *count -= 1;
+            if *count == 0 {
+                state.per_ip.remove(&self.ip);
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CloseAction {
     LeaveGame { account_id: u32, char_id: u32 },
