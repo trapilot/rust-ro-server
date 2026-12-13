@@ -703,6 +703,28 @@ mod enter_server {
     }
 
     #[test]
+    fn select_char_refused_when_flush_times_out() {
+        // Given a persistence thread that never acknowledges
+        let (context, _unread_persistence_events) = saving_server_observing_persistence();
+        let loads = Arc::new(AtomicUsize::new(0));
+        // When
+        let selection = {
+            let (server, loads) = (context.server.clone(), loads.clone());
+            thread::spawn(move || {
+                enter_server_after_pending_leave(&server, Duration::from_millis(300), || {
+                    loads.fetch_add(1, Ordering::SeqCst);
+                    selected_character(42)
+                })
+            })
+        };
+        run_game_loop_until_finished(&context.server, &selection, || {});
+        // Then
+        assert!(!selection.join().unwrap());
+        assert_eq!(loads.load(Ordering::SeqCst), 0, "the database must not be read before pending saves are written");
+        assert!(context.server.state().get_character(CHAR_ID).is_none());
+    }
+
+    #[test]
     fn select_char_barrier_timeout_skips_load() {
         // Given nobody runs the game loop
         let context = before_each();
