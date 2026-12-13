@@ -77,6 +77,36 @@ pub(crate) fn group_snapshots_by_map_instance<'a>(
 }
 
 impl Server {
+    /// An account re-entering with a character it still has in state would
+    /// otherwise load a stale copy from the database.
+    fn remove_characters_of_account(&self, account_id: u32, tick: u128) {
+        let char_ids: Vec<u32> = self
+            .state()
+            .characters()
+            .values()
+            .filter(|character| character.account_id == account_id)
+            .map(|character| character.char_id)
+            .collect();
+        let mut snapshots = Vec::new();
+        for char_id in &char_ids {
+            let character = self.state().get_character_unsafe(*char_id);
+            if let Some(instance) = self.state().get_map_instance_from_character(character) {
+                instance.add_to_next_tick(MapEvent::RemoveCharFromMap(*char_id));
+            }
+            if character.loaded_from_client_side {
+                snapshots.push(self.character_service().save_snapshot(character, tick));
+            }
+        }
+        if !snapshots.is_empty() {
+            self.persistence_event_sender
+                .send(PersistenceEvent::SaveCharacters(snapshots))
+                .unwrap_or_else(|_| error!("Failed to queue save of the characters of account {account_id}"));
+        }
+        for char_id in char_ids {
+            self.state_mut().remove_character(char_id);
+        }
+    }
+
     pub(crate) fn loaded_character_snapshots(&self, tick: u128) -> Vec<CharacterSaveSnapshot> {
         self.state()
             .characters()
@@ -659,7 +689,10 @@ impl Server {
                     }
                     GameEvent::LoopBarrier(barrier) => barrier.acknowledge(),
                     GameEvent::StateQuery(query) => query.run(server_ref.state()),
-                    GameEvent::PrepareEnter { .. } => {}
+                    GameEvent::PrepareEnter { account_id, barrier } => {
+                        server_ref.remove_characters_of_account(account_id, tick);
+                        barrier.acknowledge();
+                    }
                     GameEvent::CharacterWarp(event) => server_ref.server_service.schedule_warp_to_walkable_cell(
                         server_state_mut.as_mut(),
                         &event.map_name,

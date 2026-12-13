@@ -136,6 +136,11 @@ impl ServerState {
         self.characters.insert(character.char_id, character);
     }
 
+    pub fn remove_character(&mut self, char_id: u32) -> Option<Character> {
+        self.map_items.remove(char_id);
+        self.characters.remove(&char_id)
+    }
+
     pub fn get_map_socket_for_char_id(&self, char_id: u32) -> Option<Arc<RwLock<TcpStream>>> {
         if let Some(character) = self.get_character(char_id) {
             let account_id = character.account_id;

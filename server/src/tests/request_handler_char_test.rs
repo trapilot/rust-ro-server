@@ -794,7 +794,13 @@ mod enter_server {
             queue.add_to_index(event, tick);
         }
         let (barrier, _passed) = LoopBarrier::new();
-        queue.add_to_index(GameEvent::LoopBarrier(barrier), ENTER_SERVER_TICK_INDEX);
+        queue.add_to_index(
+            GameEvent::PrepareEnter {
+                account_id: 2000000,
+                barrier,
+            },
+            ENTER_SERVER_TICK_INDEX,
+        );
         // When
         let ticks: Vec<Vec<GameEvent>> = std::iter::from_fn(|| queue.pop()).collect();
         // Then
@@ -805,7 +811,7 @@ mod enter_server {
                 .expect("event should be queued")
         };
         let leave_tick = tick_of(|event| matches!(event, GameEvent::CharacterLeaveGame(_)));
-        let barrier_tick = tick_of(|event| matches!(event, GameEvent::LoopBarrier(_)));
+        let barrier_tick = tick_of(|event| matches!(event, GameEvent::PrepareEnter { .. }));
         assert!(
             leave_tick < barrier_tick,
             "leave tick {leave_tick}, barrier tick {barrier_tick}"
@@ -882,7 +888,7 @@ mod enter_server {
         // The loop must not run before the selection queued its first event,
         // otherwise a premature load could still happen after the leave.
         let deadline = Instant::now() + Duration::from_secs(10);
-        while !["LoopBarrier", "CharacterEnterServer"]
+        while !["PrepareEnter", "CharacterEnterServer"]
             .iter()
             .any(|event| context.tasks_queue.content_as_str().contains(event))
         {

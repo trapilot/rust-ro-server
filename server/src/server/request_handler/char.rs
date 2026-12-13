@@ -64,12 +64,12 @@ pub(crate) fn wait_enter_server(ack: &Receiver<()>, cancel: &EnterServerCancel, 
 /// same character has saved it.
 pub(crate) fn enter_server_after_pending_leave(
     server: &Server,
-    _account_id: u32,
+    account_id: u32,
     timeout: Duration,
     load: impl FnOnce() -> NewCharacter,
 ) -> bool {
     let (barrier, passed) = LoopBarrier::new();
-    server.add_to_tick(GameEvent::LoopBarrier(barrier), ENTER_SERVER_TICK_INDEX);
+    server.add_to_tick(GameEvent::PrepareEnter { account_id, barrier }, ENTER_SERVER_TICK_INDEX);
     if !wait_enter_server_ack(&passed, timeout) {
         return false;
     }
