@@ -8,7 +8,12 @@
     "log_level": "info",
     "trace_packet": false,
     "packetver": 20120229,
-    "port": 6901
+    "port": 6901,
+    "max_connections": 2000,
+    "max_connections_per_ip": 16,
+    "idle_timeout_secs": 120,
+    "write_timeout_ms": 500,
+    "max_recv_buffer": 65536
   },
   "database": {
     "db": "ragnarok",
