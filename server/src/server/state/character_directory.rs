@@ -4,6 +4,9 @@ use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::map_item::{MapItem, ToMapItem};
 use crate::server::state::character::Character;
 
+type MapKey = (String, u8);
+type PlacedItem = (MapItem, u16, u16);
+
 fn without_map_ext(map_name: &str) -> &str {
     map_name.strip_suffix(".gat").unwrap_or(map_name)
 }
@@ -22,13 +25,13 @@ pub struct CharacterView {
 #[derive(Default)]
 pub struct CharacterDirectory {
     by_char: HashMap<u32, CharacterView>,
-    grids: HashMap<(String, u8), FovGrid>,
+    grids: HashMap<MapKey, FovGrid>,
 }
 
 impl CharacterDirectory {
     pub fn build<'a>(characters: impl IntoIterator<Item = &'a Character>) -> Self {
         let mut by_char = HashMap::new();
-        let mut items_by_map: HashMap<(String, u8), Vec<(MapItem, u16, u16)>> = HashMap::new();
+        let mut items_by_map: HashMap<MapKey, Vec<PlacedItem>> = HashMap::new();
         for character in characters {
             let view = CharacterView {
                 char_id: character.char_id,
