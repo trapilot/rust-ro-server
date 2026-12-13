@@ -197,3 +197,52 @@ async fn s6_db_add_returns_rows_and_sets_zeny() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn s6_db_relogin_after_sell_consistent() {
+    before_all().await;
+    on_server_runtime(async move {
+        // Given five potions and a knife bought and then partly sold
+        let repository = pg_repository();
+        let char_id = seed_character(1000).await;
+        let rows = repository
+            .character_inventory_update_add(
+                &[stackable(char_id, "Red_Potion", 5), unique(char_id, "Knife", 99_001)],
+                Some((900, char_id)),
+            )
+            .await
+            .unwrap();
+        let potion_row = row_of(&rows, "Red_Potion");
+        let current_bag = bag(char_id).await;
+        let potions = current_bag.iter().find(|item| item.item_id == item_id("Red_Potion")).unwrap();
+        let knife = current_bag.iter().find(|item| item.item_id == item_id("Knife")).unwrap();
+        repository
+            .character_inventory_update_remove(
+                &vec![removal(char_id, potions, 2, 3, 30), removal(char_id, knife, 1, 0, 40)],
+                Some((1000, char_id)),
+            )
+            .await
+            .unwrap();
+        // When the character logs in again, the bag read from the database
+        let after_relogin = bag(char_id).await;
+        // Then it matches what the server held in memory
+        assert_eq!(after_relogin.len(), 1);
+        assert_eq!(after_relogin[0].item_id, item_id("Red_Potion"));
+        assert_eq!(after_relogin[0].amount, 3);
+        assert_eq!(after_relogin[0].id, potion_row.id);
+        assert_eq!(zeny_of(char_id).await, 1000);
+        // And adding potions again merges into the same row, even twice in one batch
+        let rows = repository
+            .character_inventory_update_add(
+                &[stackable(char_id, "Red_Potion", 1), stackable(char_id, "Red_Potion", 1)],
+                None,
+            )
+            .await
+            .unwrap();
+        assert!(rows.iter().all(|row| row.id == potion_row.id));
+        let merged = bag(char_id).await;
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].amount, 5);
+    })
+    .await;
+}
