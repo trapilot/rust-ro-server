@@ -205,3 +205,19 @@ fn persistence_writes_queued_saves_after_shutdown_flag() {
         vec![Write::Characters(vec![(1, 10)]), Write::Characters(vec![(2, 20)])]
     );
 }
+
+#[test]
+fn persistence_loop_exits_on_shutdown_event() {
+    // Given only a Shutdown event, with the sender still alive
+    let (sender, receiver) = sync_channel(64);
+    sender.send(PersistenceEvent::Shutdown).unwrap();
+    let (exited_sender, exited) = sync_channel(1);
+    thread::spawn(move || {
+        let runtime = Runtime::new().unwrap();
+        run_persistence_loop(&runtime, &receiver, &RecordingRepository::default(), || true);
+        exited_sender.send(()).unwrap();
+    });
+    // When / Then
+    assert_eq!(exited.recv_timeout(Duration::from_secs(5)), Ok(()));
+    drop(sender);
+}
