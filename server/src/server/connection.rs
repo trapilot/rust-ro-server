@@ -88,11 +88,15 @@ pub(crate) fn on_connection_closed(connection_id: u64, session: Option<&Session>
     let Some(session) = session else {
         return CloseAction::Nothing;
     };
-    match (session.map_connection_id == Some(connection_id), session.char_id) {
-        (true, Some(char_id)) => CloseAction::LeaveGame {
+    let closed_map = session.map_connection_id == Some(connection_id);
+    let closed_char = session.char_connection_id == Some(connection_id);
+    match session.char_id {
+        Some(char_id) if closed_map => CloseAction::LeaveGame {
             account_id: session.account_id,
             char_id,
         },
+        // A selected character is mid-handoff to the map socket: the client drops the char socket first.
+        None if closed_char && session.map_connection_id.is_none() => CloseAction::RemoveSession(session.account_id),
         _ => CloseAction::Nothing,
     }
 }

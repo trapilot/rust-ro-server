@@ -150,6 +150,12 @@ mod close {
     }
 
     #[test]
+    fn close_char_connection_during_map_handoff_keeps_session() {
+        let session = session(Some(1), None, Some(CHAR_ID));
+        assert_eq!(on_connection_closed(1, Some(&session)), CloseAction::Nothing);
+    }
+
+    #[test]
     fn close_char_connection_after_map_keeps_session() {
         let session = session(Some(1), Some(2), Some(CHAR_ID));
         assert_eq!(on_connection_closed(1, Some(&session)), CloseAction::Nothing);
