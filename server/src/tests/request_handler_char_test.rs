@@ -525,20 +525,25 @@ mod characters_info_integration {
 
 #[cfg(not(feature = "integration_tests"))]
 mod enter_server {
-    use std::sync::Arc;
+    use std::net::{TcpListener, TcpStream};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::{Arc, RwLock};
     use std::sync::mpsc::{TryRecvError, sync_channel};
     use std::thread::{self, JoinHandle};
     use std::time::{Duration, Instant};
 
     use rand::rngs::StdRng;
+    use packets::packets::{Packet, PacketChEnter, PacketHcRefuseEnter};
     use rand::{Rng, SeedableRng};
 
     use crate::server::Server;
+    use crate::server::model::request::Request;
+    use crate::server::service::global_config_service::GlobalConfigService;
     use crate::server::model::events::game_event::{CharacterEnterServer, GameEvent, LoopBarrier, NewCharacter};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::request_handler::char::{
-        ENTER_SERVER_TICK_INDEX, enter_server_after_pending_leave, leave_game_events, wait_enter_server, wait_enter_server_ack,
+        ENTER_SERVER_TICK_INDEX, enter_server_after_pending_leave, handle_char_enter_with_flush_timeout, leave_game_events, wait_enter_server,
+        wait_enter_server_ack,
     };
     use crate::tests::common::character_helper::create_character;
     use crate::tests::server_service_test::before_each;
@@ -561,6 +566,40 @@ mod enter_server {
             sex: 1,
             hotkeys: vec![],
         }
+    }
+
+    #[test]
+    fn char_enter_refused_when_flush_times_out() {
+        // Given a persistence thread that never acknowledges the flush
+        let (context, _persistence_events) = saving_server_observing_persistence();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let _client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (socket, _) = listener.accept().unwrap();
+        let packetver = GlobalConfigService::instance().packetver();
+        let mut packet = PacketChEnter::new(packetver);
+        packet.set_aid(2000000);
+        let (response_sender, responses) = sync_channel(4);
+        let (notification_sender, _notifications) = sync_channel(4);
+        let request = Request::new(
+            context.server.configuration,
+            None,
+            1,
+            packetver,
+            Arc::new(RwLock::new(socket)),
+            &packet,
+            response_sender,
+            notification_sender,
+        );
+        let mut refuse = PacketHcRefuseEnter::new(packetver);
+        refuse.set_error_code(0);
+        refuse.fill_raw();
+        // When
+        handle_char_enter_with_flush_timeout(&context.server, request, Duration::from_millis(50));
+        // Then
+        let response = responses.try_recv().expect("the enter must be refused");
+        assert_eq!(response.serialized_packet(), &refuse.raw);
+        assert!(responses.try_recv().is_err());
+        assert!(context.server.state().sessions().read().unwrap().is_empty());
     }
 
     #[test]

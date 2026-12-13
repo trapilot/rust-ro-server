@@ -174,12 +174,16 @@ fn record_auth_failure(server: &Server, context: &Request) {
 }
 
 pub fn handle_char_enter(server: &Server, context: Request) {
+    handle_char_enter_with_flush_timeout(server, context, ENTER_SERVER_ACK_TIMEOUT);
+}
+
+pub(crate) fn handle_char_enter_with_flush_timeout(server: &Server, context: Request, flush_timeout: Duration) {
     let packet_char_enter = cast!(context.packet(), PacketChEnter);
     if is_login_throttled(server, &context) {
         close_socket(&context);
         return;
     }
-    if !server.flush_persistence(ENTER_SERVER_ACK_TIMEOUT) {
+    if !server.flush_persistence(flush_timeout) {
         error!(
             "Pending character saves were not written in time, refusing the character list of {}",
             packet_char_enter.aid
