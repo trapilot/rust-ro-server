@@ -6,7 +6,7 @@ use packets::packets::{
     Packet, PacketZcAckReqNameAll, PacketZcAckReqNameAllWithTitle, PacketZcNotifyAct, PacketZcNotifyActShortDamage,
     PacketZcNotifyActSpDamage, PacketZcNotifyMapProperty, PacketZcNotifyMapPropertyWithFlags,
 };
-use packets::packets_parser::parse;
+use packets::packets_parser::{is_variable_length, packet_len, parse};
 
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::tick::get_tick;
@@ -471,4 +471,25 @@ mod tests {
             .expect("PacketZcNotifyMapPropertyWithFlags");
         assert_eq!((packet.atype, packet.flags), (MAP_PROPERTY_NOTHING, 0b101));
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameLen {
+    Complete(usize),
+    Incomplete,
+    Unknown,
+    Invalid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameError;
+
+pub fn frame_len(data: &[u8], packetver: u32, max_frame: usize) -> FrameLen {
+    let _ = (data, packetver, max_frame, is_variable_length, packet_len);
+    todo!()
+}
+
+pub fn drain_frames(buffer: &mut Vec<u8>, packetver: u32, max_frame: usize) -> Result<Vec<Vec<u8>>, FrameError> {
+    let _ = (buffer, packetver, max_frame);
+    todo!()
 }

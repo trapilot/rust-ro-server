@@ -53,6 +53,16 @@ pub struct ServerConfig {
     pub gm_min_group_id: i16,
     #[serde(default = "default_public_ip")]
     pub public_ip: String,
+    #[serde(default)]
+    pub max_connections: usize,
+    #[serde(default)]
+    pub max_connections_per_ip: usize,
+    #[serde(default)]
+    pub idle_timeout_secs: u64,
+    #[serde(default)]
+    pub write_timeout_ms: u64,
+    #[serde(default)]
+    pub max_recv_buffer: usize,
 }
 
 #[derive(Deserialize, Debug, SettersAll, Clone)]

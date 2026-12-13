@@ -135,10 +135,11 @@ pub(crate) fn apply_char_enter(
     auth_code: i32,
     user_level: u32,
     socket: impl FnOnce() -> Arc<RwLock<TcpStream>>,
+    connection_id: u64,
 ) -> Option<Session> {
     let session = existing?;
     char_enter_auth_ok(Some((session.auth_code, session.user_level)), auth_code, user_level)
-        .then(|| session.recreate_with_char_socket(socket()))
+        .then(|| session.recreate_with_char_socket(socket(), connection_id))
 }
 
 fn reject_and_close(context: &Request, packet: &mut impl Packet) {
@@ -183,6 +184,7 @@ pub fn handle_char_enter(server: &Server, context: Request) {
         packet_char_enter.auth_code,
         packet_char_enter.user_level,
         || context.socket(),
+        context.connection_id(),
     );
     if let Some(session) = accepted {
         let session = Arc::new(session);
@@ -708,7 +710,7 @@ pub fn handle_enter_game(server: &Server, context: Request) {
     let is_not_simulated = !session.is_simulated;
     let char_id = session.char_id();
     if is_not_simulated {
-        let session = Arc::new(session.recreate_with_map_socket(context.socket()));
+        let session = Arc::new(session.recreate_with_map_socket(context.socket(), context.connection_id()));
         sessions_guard.insert(aid, session.clone());
     }
     let mut packet_map_connection = PacketZcAid::new(GlobalConfigService::instance().packetver());

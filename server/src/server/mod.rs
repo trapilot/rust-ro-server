@@ -42,6 +42,7 @@ use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec
 use crate::util::tick::{delayed_tick, get_tick};
 
 pub mod boot;
+pub(crate) mod connection;
 pub(crate) mod game_loop;
 pub mod map_instance_loop;
 pub mod model;
@@ -458,6 +459,7 @@ impl Server {
                                                     let context = Request::new(
                                                         server_shared_ref.configuration,
                                                         None,
+                                                        0,
                                                         packetver,
                                                         tcp_stream_arc.clone(),
                                                         packet.as_ref(),
