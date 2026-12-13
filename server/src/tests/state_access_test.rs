@@ -321,6 +321,69 @@ mod ordering {
     }
 }
 
+mod liveness {
+    use std::sync::mpsc::{channel, sync_channel};
+
+    use super::*;
+    use crate::server::STATE_QUERY_TIMEOUT;
+
+    const PROMPT: Duration = Duration::from_millis(100);
+
+    #[test]
+    fn s4_query_returns_none_after_loop_stop() {
+        let context = saving_server();
+        let mut running = RunningLoop::start(&context);
+        running.stop();
+
+        let started = Instant::now();
+        let result = context.server.query_state(STATE_QUERY_TIMEOUT, |_| 1);
+
+        assert_eq!(result, None);
+        assert!(started.elapsed() < PROMPT, "took {:?}", started.elapsed());
+    }
+
+    #[test]
+    fn s4_query_pending_dropped_on_loop_stop() {
+        let context = saving_server();
+        let mut running = RunningLoop::start(&context);
+        let (entered_sender, entered) = sync_channel(1);
+        let (release_sender, release) = channel::<()>();
+        let blocker = {
+            let server = context.server.clone();
+            thread::spawn(move || {
+                server.query_state(STATE_QUERY_TIMEOUT, move |_| {
+                    entered_sender.send(()).unwrap();
+                    let _ = release.recv_timeout(Duration::from_secs(5));
+                })
+            })
+        };
+        entered
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the loop never ran the blocking query");
+        let (result_sender, result) = sync_channel(1);
+        let waiter = {
+            let server = context.server.clone();
+            thread::spawn(move || {
+                let started = Instant::now();
+                let found = server.query_state(Duration::from_secs(5), |_| 1);
+                result_sender.send((found, started.elapsed())).unwrap();
+            })
+        };
+        thread::sleep(Duration::from_millis(100));
+
+        context.server.mark_shutting_down();
+        release_sender.send(()).unwrap();
+        let (found, _) = result
+            .recv_timeout(Duration::from_secs(1))
+            .expect("the pending query was never released");
+        running.stop();
+
+        assert_eq!(found, None);
+        blocker.join().unwrap();
+        waiter.join().unwrap();
+    }
+}
+
 mod handler {
     use super::*;
 
