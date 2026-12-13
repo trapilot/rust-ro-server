@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::AtomicI8;
 use std::sync::{Arc, OnceLock, RwLock};
 use std::thread::ThreadId;
@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use models::status::StatusSnapshot;
 use movement::position::Position;
 
+use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_instance_view::MapInstanceView;
@@ -28,6 +29,7 @@ pub struct ServerState {
     pub mentorships: Mentorships,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
                                                    * meanwhile. */
+    inventory_gate: HashMap<u32, VecDeque<GameEvent>, NoopHasherU32>,
     /// Game loop thread only.
     pub status_rng: fastrand::Rng,
     #[cfg_attr(not(test), allow(dead_code))]
@@ -48,6 +50,7 @@ impl ServerState {
             characters: Default::default(),
             mentorships: Mentorships::default(),
             locked_map_item: Default::default(),
+            inventory_gate: Default::default(),
             status_rng: fastrand::Rng::new(),
             owner: Default::default(),
         }
@@ -161,7 +164,42 @@ impl ServerState {
 
     pub fn remove_character(&mut self, char_id: u32) -> Option<Character> {
         self.map_items.remove(char_id);
+        self.discard_inventory_gate(char_id);
         self.characters.remove(&char_id)
+    }
+
+    pub fn is_inventory_gated(&self, char_id: u32) -> bool {
+        self.assert_read_owner();
+        self.inventory_gate.contains_key(&char_id)
+    }
+
+    pub fn open_inventory_gate(&mut self, char_id: u32) {
+        self.assert_read_owner();
+        self.inventory_gate.entry(char_id).or_default();
+    }
+
+    /// Hands the event back when the character has no transaction in flight.
+    pub fn defer_if_inventory_gated(&mut self, char_id: u32, event: GameEvent) -> Option<GameEvent> {
+        self.assert_read_owner();
+        match self.inventory_gate.get_mut(&char_id) {
+            Some(deferred) => {
+                deferred.push_back(event);
+                None
+            }
+            None => Some(event),
+        }
+    }
+
+    pub fn close_inventory_gate(&mut self, char_id: u32) -> VecDeque<GameEvent> {
+        self.assert_read_owner();
+        self.inventory_gate.remove(&char_id).unwrap_or_default()
+    }
+
+    pub fn discard_inventory_gate(&mut self, char_id: u32) {
+        let dropped = self.close_inventory_gate(char_id).len();
+        if dropped > 0 {
+            warn!("Dropped {dropped} inventory events deferred for character {char_id} who left");
+        }
     }
 
     pub fn insert_map_item(&mut self, id: u32, map_item: MapItem) {

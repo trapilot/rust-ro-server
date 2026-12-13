@@ -4,6 +4,7 @@ use std::sync::mpsc::Receiver;
 use tokio::runtime::Runtime;
 
 use crate::server::Server;
+use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::events::persistence_event::CharacterSaveSnapshot;
 use crate::{Map, PersistenceEvent, Repository};
 
@@ -13,7 +14,12 @@ impl Server {
         persistence_event_receiver: Receiver<PersistenceEvent>,
         repository: Arc<dyn Repository>,
     ) {
-        run_persistence_loop(server_ref.runtime.as_ref(), &persistence_event_receiver, repository.as_ref());
+        run_persistence_loop(
+            server_ref.runtime.as_ref(),
+            &persistence_event_receiver,
+            repository.as_ref(),
+            &|event| server_ref.add_to_next_tick(event),
+        );
     }
 }
 
@@ -21,17 +27,18 @@ pub(crate) fn run_persistence_loop(
     runtime: &Runtime,
     persistence_event_receiver: &Receiver<PersistenceEvent>,
     repository: &dyn Repository,
+    completions: &dyn Fn(GameEvent),
 ) {
     while let Ok(event) = persistence_event_receiver.recv() {
         let shutdown = matches!(event, PersistenceEvent::Shutdown);
-        runtime.block_on(handle_persistence_event(repository, event));
+        runtime.block_on(handle_persistence_event(repository, completions, event));
         if shutdown {
             break;
         }
     }
 }
 
-async fn handle_persistence_event(repository: &dyn Repository, event: PersistenceEvent) {
+async fn handle_persistence_event(repository: &dyn Repository, _completions: &dyn Fn(GameEvent), event: PersistenceEvent) {
     match event {
         PersistenceEvent::SaveCharacterPosition(save_character_position) => {
             repository
@@ -55,6 +62,7 @@ async fn handle_persistence_event(repository: &dyn Repository, event: Persistenc
                 error!("Failed to delete inventory items: {e}");
             }
         }
+        PersistenceEvent::InventoryTx(_tx) => todo!("inventory tx"),
         PersistenceEvent::UpdateEquippedItems(items) => {
             if let Err(e) = repository.character_inventory_wearable_item_update(items).await {
                 error!("Failed to update equipped items: {e}");

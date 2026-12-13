@@ -295,18 +295,14 @@ impl Server {
                     warn!("CharacterUpdateZeny for unknown char {}", zeny_update.char_id);
                     return;
                 };
-                server_ref
-                    .character_service()
-                    .update_zeny(server_ref.runtime.as_ref(), zeny_update, character);
+                server_ref.character_service().update_zeny(zeny_update, character);
             }
             GameEvent::CharacterAddItems(add_items) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&add_items.char_id) else {
                     warn!("CharacterAddItems for unknown char {}", add_items.char_id);
                     return;
                 };
-                server_ref
-                    .inventory_service()
-                    .add_items_in_inventory(server_ref.runtime.as_ref(), add_items, character);
+                server_ref.inventory_service().add_items_in_inventory(add_items, character);
             }
             GameEvent::CharacterInitInventory(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
@@ -459,7 +455,6 @@ impl Server {
                     character,
                     character_pickup_item.map_item_id,
                     map_instance.as_ref(),
-                    server_ref.runtime.as_ref(),
                 );
             }
             GameEvent::MapNotifyItemRemoved(map_item_id) => {
@@ -488,22 +483,15 @@ impl Server {
                     warn!("CharacterDropItem for unknown char {}", character_drop_item.char_id);
                     return;
                 };
-                let map_instance = server_ref
-                    .state()
-                    .get_map_instance(character.current_map_name(), character.current_map_instance())
-                    .unwrap();
                 let character_remove_items = CharacterRemoveItems {
                     char_id: character.char_id,
                     sell: false,
                     items: vec![character_drop_item],
                     notify_client: true,
                 };
-                server_ref.inventory_service().character_drop_items(
-                    server_ref.runtime.as_ref(),
-                    character,
-                    character_remove_items,
-                    map_instance.as_ref(),
-                );
+                server_ref
+                    .inventory_service()
+                    .character_drop_items(character, character_remove_items);
             }
             GameEvent::CharacterSellItems(character_remove_items) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_items.char_id) else {
@@ -512,7 +500,7 @@ impl Server {
                 };
                 server_ref
                     .inventory_service()
-                    .character_sell_items(server_ref.runtime.as_ref(), character, character_remove_items);
+                    .character_sell_items(character, character_remove_items);
             }
             GameEvent::CharacterResetSkills(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
@@ -653,9 +641,7 @@ impl Server {
                     warn!("CharacterSlotCard for unknown char {}", character_slot_card.char_id);
                     return;
                 };
-                server_ref
-                    .inventory_service()
-                    .slot_card(server_ref.runtime(), character, character_slot_card);
+                server_ref.inventory_service().slot_card(character, character_slot_card);
             }
             GameEvent::CharacterEnterServer(event) => {
                 let Some(new) = event.take() else {
@@ -678,6 +664,7 @@ impl Server {
                 ));
                 event.acknowledge();
             }
+            GameEvent::InventoryTxDone(_done) => todo!("inventory tx done"),
             GameEvent::LoopBarrier(barrier) => barrier.acknowledge(),
             GameEvent::StateQuery(query) => query.run(server_ref.state()),
             GameEvent::PrepareEnter { account_id, barrier } => {

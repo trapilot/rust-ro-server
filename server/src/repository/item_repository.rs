@@ -42,6 +42,10 @@ impl ItemRepository for PgRepository {
             .map(|row| row.get::<String, _>(0))
     }
 
+    async fn get_all_item_scripts(&self) -> Result<Vec<(i32, String)>, Error> {
+        todo!("get_all_item_scripts")
+    }
+
     async fn get_weight(&self, ids: Vec<i32>) -> Result<Vec<(i32, i32)>, Error> {
         sqlx::query_as("SELECT id, weight FROM item_db WHERE id IN (SELECT * FROM UNNEST($1::int4[]))")
             .bind(ids)

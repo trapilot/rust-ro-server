@@ -251,24 +251,15 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification send_area_notification_around_characters to client"));
     }
 
-    pub fn update_zeny(&self, runtime: &Runtime, zeny_update: CharacterZeny, character: &mut Character) {
-        let zeny = if let Some(zeny) = zeny_update.zeny {
-            self.persistence_event_sender
-                .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
-                    char_id: zeny_update.char_id,
-                    value: zeny,
-                    db_column: "zeny".to_string(),
-                }))
-                .expect("Fail to send persistence notification");
-            zeny
-        } else {
-            runtime.block_on(async {
-                self.repository
-                    .character_zeny_fetch(zeny_update.char_id)
-                    .await
-                    .expect("failed to fetch zeny") as u32
-            })
-        };
+    pub fn update_zeny(&self, zeny_update: CharacterZeny, character: &mut Character) {
+        let zeny = zeny_update.zeny;
+        self.persistence_event_sender
+            .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
+                char_id: zeny_update.char_id,
+                value: zeny,
+                db_column: "zeny".to_string(),
+            }))
+            .expect("Fail to send persistence notification");
         character.change_zeny(zeny);
 
         let mut packet_zc_longpar_change = PacketZcLongParChange::new(self.configuration_service.packetver());

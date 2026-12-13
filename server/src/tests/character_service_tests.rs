@@ -353,12 +353,10 @@ mod tests {
         let mut character = create_character();
         let character_zeny = CharacterZeny {
             char_id: character.char_id,
-            zeny: Some(100),
+            zeny: 100,
         };
         // When
-        context
-            .character_service
-            .update_zeny(context.runtime(), character_zeny, &mut character);
+        context.character_service.update_zeny(character_zeny, &mut character);
         // Then
         context
             .test_context
@@ -407,41 +405,6 @@ mod tests {
                 )]
             )
         );
-    }
-
-    #[test]
-    fn test_update_zeny_should_fetch_zeny_when_zeny_amount_is_not_specified() {
-        // Given
-        struct MockedCharacterRepository {
-            called_fetch_zeny: AtomicBool,
-        }
-        #[async_trait]
-        impl CharacterRepository for MockedCharacterRepository {
-            async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {
-                self.called_fetch_zeny.store(true, Relaxed);
-                Ok(50)
-            }
-        }
-        let mocked_character_repository = Arc::new(MockedCharacterRepository {
-            called_fetch_zeny: AtomicBool::new(false),
-        });
-        let context = before_each(mocked_character_repository.clone());
-        let mut character = create_character();
-        let character_zeny = CharacterZeny {
-            char_id: character.char_id,
-            zeny: None,
-        };
-        // When
-        context
-            .character_service
-            .update_zeny(context.runtime(), character_zeny, &mut character);
-        // Then
-        context
-            .test_context
-            .increment_latch()
-            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
-        assert_eq!(character.status.zeny, 50);
-        assert!(mocked_character_repository.called_fetch_zeny.load(Relaxed));
     }
 
     #[test]

@@ -21,7 +21,7 @@ use crate::server::model::events::game_event::GameEvent::{CharacterUpdateWeight,
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny, GameEvent,
 };
-use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
+use crate::server::model::events::inventory_tx::{InventoryTxDone, TxDispatched};
 use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -54,198 +54,36 @@ impl InventoryService {
         }
     }
 
-    pub fn add_items_in_inventory(&self, runtime: &Runtime, add_items: CharacterAddItems, character: &mut Character) {
-        let mut rng = rand::thread_rng();
-        let inventory_item_updates: Vec<InventoryItemUpdate> = add_items
-            .items
-            .iter()
-            .map(|item| {
-                if item.item_type().is_stackable() {
-                    InventoryItemUpdate {
-                        char_id: add_items.char_id as i32,
-                        item_id: item.item_id,
-                        amount: item.amount,
-                        stackable: true,
-                        identified: item.is_identified,
-                        unique_id: 0,
-                    }
-                } else {
-                    InventoryItemUpdate {
-                        char_id: add_items.char_id as i32,
-                        item_id: item.item_id,
-                        amount: item.amount,
-                        stackable: false,
-                        identified: item.is_identified,
-                        unique_id: rng.next_u32() as i64,
-                    }
-                }
-            })
-            .collect();
-
-        let result = runtime.block_on(async {
-            self.repository
-                .character_inventory_update_add(&inventory_item_updates, add_items.buy)
-                .await
-        });
-        if result.is_ok() {
-            let mut packets = vec![];
-            character.add_items(add_items.items).iter().for_each(|(index, item)| {
-                let item_info = self.configuration_service.get_item(item.item_id);
-                let mut packet_zc_item_pickup_ack3 = PacketZcItemPickupAck::new(self.configuration_service.packetver());
-                packet_zc_item_pickup_ack3.set_itid(item.item_id as u16);
-                packet_zc_item_pickup_ack3.set_count(item.amount as u16);
-                packet_zc_item_pickup_ack3.set_index(*index as u16);
-                packet_zc_item_pickup_ack3.set_is_identified(item.is_identified);
-                packet_zc_item_pickup_ack3.set_atype(item.item_type().to_client_type() as u8);
-                packet_zc_item_pickup_ack3.set_location(item_info.location as u16);
-                packet_zc_item_pickup_ack3.fill_raw();
-                packets.push(packet_zc_item_pickup_ack3)
-            });
-            let mut packets_raws_by_value = chain_packets_raws_by_value(packets.iter().map(|packet| packet.raw.clone()).collect());
-            if add_items.buy {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new(self.configuration_service.packetver());
-                packet_zc_pc_purchase_result.set_result(0);
-                packet_zc_pc_purchase_result.fill_raw();
-                packets_raws_by_value.extend(packet_zc_pc_purchase_result.raw);
-                // Zeny amount have been updated in database in a single transaction with
-                // inventory update, so we need to fetch db value, then update in memory and
-                // send notification to client
-                self.server_task_queue.add_to_first_index(CharacterUpdateZeny(CharacterZeny {
-                    char_id: character.char_id,
-                    zeny: None,
-                }));
-            }
-            self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packets_raws_by_value,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
-        } else {
-            if add_items.buy {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new(self.configuration_service.packetver());
-                packet_zc_pc_purchase_result.set_result(1);
-                packet_zc_pc_purchase_result.fill_raw();
-                self.client_notification_sender
-                    .send(Notification::Char(CharNotification::new(
-                        character.char_id,
-                        packet_zc_pc_purchase_result.raw,
-                    )))
-                    .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
-            }
-            error!("{:?}", result.err());
-        }
+    pub fn add_items_in_inventory(&self, _add_items: CharacterAddItems, _character: &mut Character) -> TxDispatched {
+        todo!("add_items_in_inventory")
     }
 
-    pub fn character_sell_items(&self, runtime: &Runtime, character: &mut Character, remove_items: CharacterRemoveItems) {
-        self.remove_item_from_inventory(runtime, remove_items, character).unwrap();
+    pub fn character_sell_items(&self, _character: &mut Character, _remove_items: CharacterRemoveItems) -> TxDispatched {
+        todo!("character_sell_items")
     }
 
-    pub fn character_drop_items(
-        &self,
-        runtime: &Runtime,
-        character: &mut Character,
-        remove_items: CharacterRemoveItems,
-        map_instance: &MapInstance,
-    ) {
-        if let Ok(inventory_items) = self.remove_item_from_inventory(runtime, remove_items, character) {
-            map_instance.add_to_next_tick(MapEvent::CharDropItems(CharacterDropItems {
-                owner_id: character.char_id,
-                char_x: character.x,
-                char_y: character.y,
-                item_removal_info: inventory_items,
-            }));
-        }
+    pub fn character_drop_items(&self, _character: &mut Character, _remove_items: CharacterRemoveItems) -> TxDispatched {
+        todo!("character_drop_items")
     }
 
-    pub fn remove_single_item_from_inventory(
-        &self,
-        runtime: &Runtime,
-        item_index: usize,
-        character: &mut Character,
-        notify_client: bool,
-    ) -> Result<(InventoryItemModel, CharacterRemoveItem), String> {
-        let result = self.remove_item_from_inventory(
-            runtime,
-            CharacterRemoveItems {
-                char_id: character.char_id,
-                sell: false,
-                items: vec![CharacterRemoveItem {
-                    char_id: character.char_id,
-                    index: item_index,
-                    amount: 1,
-                    price: 0,
-                }],
-                notify_client,
-            },
-            character,
-        );
-        result.map(|r| r[0].clone())
+    pub fn remove_single_item_from_inventory(&self, _item_index: usize, _character: &mut Character, _notify_client: bool) -> TxDispatched {
+        todo!("remove_single_item_from_inventory")
     }
 
-    pub fn remove_item_from_inventory(
-        &self,
-        runtime: &Runtime,
-        remove_items: CharacterRemoveItems,
-        character: &mut Character,
-    ) -> Result<Vec<(InventoryItemModel, CharacterRemoveItem)>, String> {
-        let mut items = Vec::with_capacity(remove_items.items.len());
-        for remove_item in remove_items.items.iter() {
-            if let Some(item) = character.get_item_from_inventory(remove_item.index) {
-                let mut item = item.clone();
-                item.amount -= remove_item.amount;
-                items.push((item, *remove_item));
-            }
-        }
-        let result = runtime.block_on(async { self.repository.character_inventory_update_remove(&items, remove_items.sell).await });
+    pub fn remove_item_from_inventory(&self, _remove_items: CharacterRemoveItems, _character: &mut Character) -> TxDispatched {
+        todo!("remove_item_from_inventory")
+    }
 
-        if result.is_ok() {
-            let mut packets = vec![];
-            for remove_item in remove_items.items.iter() {
-                character.del_item_from_inventory(remove_item.index, remove_item.amount);
-                if remove_items.notify_client {
-                    let mut packet_zc_item_throw_ack = PacketZcItemThrowAck::new(self.configuration_service.packetver());
-                    packet_zc_item_throw_ack.set_index(remove_item.index as u16);
-                    packet_zc_item_throw_ack.set_count(remove_item.amount);
-                    packet_zc_item_throw_ack.fill_raw();
-                    packets.push(packet_zc_item_throw_ack.raw);
-                }
-            }
-            self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
-            if remove_items.sell {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new(self.configuration_service.packetver());
-                packet_zc_pc_purchase_result.set_result(0);
-                packet_zc_pc_purchase_result.fill_raw();
-                packets.push(packet_zc_pc_purchase_result.raw);
-                self.server_task_queue.add_to_first_index(CharacterUpdateZeny(CharacterZeny {
-                    char_id: character.char_id,
-                    zeny: None,
-                }));
-            }
-            if !packets.is_empty() {
-                self.client_notification_sender
-                    .send(Notification::Char(CharNotification::new(
-                        character.char_id,
-                        chain_packets_raws_by_value(packets),
-                    )))
-                    .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
-            }
-            Ok(items)
-        } else if remove_items.sell {
-            let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new(self.configuration_service.packetver());
-            packet_zc_pc_purchase_result.set_result(1);
-            packet_zc_pc_purchase_result.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packet_zc_pc_purchase_result.raw,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
-            Err("Cannot sell items".to_string())
-        } else {
-            Err("Cannot drop item".to_string())
-        }
+    pub fn on_tx_done(&self, _done: InventoryTxDone, _character: &mut Character, _drop_instance: Option<&MapInstance>) {
+        todo!("on_tx_done")
+    }
+
+    pub fn send_inventory(&self, _character: &mut Character) {
+        todo!("send_inventory")
+    }
+
+    pub fn restore_inventory(&self, _character: &mut Character, _items: Vec<InventoryItemModel>) {
+        todo!("restore_inventory")
     }
 
     pub fn reload_inventory(&self, runtime: &Runtime, char_id: u32, character: &mut Character) {
@@ -684,92 +522,7 @@ impl InventoryService {
             .unwrap_or_else(|_| error!("Failed to send PacketZcItemCompositionList to client"));
     }
 
-    pub fn slot_card(&self, runtime: &Runtime, character: &mut Character, slot_card_args: CharacterSlotCard) {
-        // Get card and equipment items from character inventory
-        let mut card_inventory_item = None;
-        let mut equipment_inventory_item = None;
-        if let Some(Some(card)) = character.inventory.get(slot_card_args.card_index) {
-            card_inventory_item = Some(card.clone());
-        };
-        if card_inventory_item.is_none() {
-            error!("Card item not found at index {}", slot_card_args.card_index);
-            // Send negative ACK to client
-            let mut packet_zc_ack_item_composition = PacketZcAckItemComposition::new(self.configuration_service.packetver());
-            packet_zc_ack_item_composition.set_result(1);
-            packet_zc_ack_item_composition.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packet_zc_ack_item_composition.raw,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
-            return;
-        }
-
-        if let Some(Some(equipment)) = character.inventory.get(slot_card_args.equip_index) {
-            equipment_inventory_item = Some(equipment.clone());
-        }
-        if equipment_inventory_item.is_none() {
-            error!("Equipment item not found at index {}", slot_card_args.equip_index);
-            let mut packet_zc_ack_item_composition = PacketZcAckItemComposition::new(self.configuration_service.packetver());
-            packet_zc_ack_item_composition.set_result(1);
-            packet_zc_ack_item_composition.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packet_zc_ack_item_composition.raw,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
-            return;
-        }
-
-        let equipment_inventory_item = equipment_inventory_item.unwrap();
-        let item_info = self.configuration_service.get_item(equipment_inventory_item.item_id);
-        if !equipment_inventory_item.has_free_slot(item_info) {
-            error!("Equipment item has no free slot {}", slot_card_args.equip_index);
-            let mut packet_zc_ack_item_composition = PacketZcAckItemComposition::new(self.configuration_service.packetver());
-            packet_zc_ack_item_composition.set_result(1);
-            packet_zc_ack_item_composition.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packet_zc_ack_item_composition.raw,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
-            return;
-        }
-
-        let card = card_inventory_item.unwrap();
-        let result = runtime.block_on(async {
-            self.repository
-                .character_slot_card(slot_card_args.char_id as i32, &card, &equipment_inventory_item)
-                .await
-        });
-
-        let mut packet_zc_ack_item_composition = PacketZcAckItemComposition::new(self.configuration_service.packetver());
-        packet_zc_ack_item_composition.set_card_index(slot_card_args.card_index as i16);
-        packet_zc_ack_item_composition.set_equip_index(slot_card_args.equip_index as i16);
-        match result {
-            Ok(slot_index) => {
-                // Result ignored on purpose: the card is already slotted in the database
-                let _ = self.remove_single_item_from_inventory(runtime, slot_card_args.card_index, character, false);
-                if let Some(Some(equipment)) = character.inventory.get_mut(slot_card_args.equip_index) {
-                    equipment.set_card_at(slot_index as usize, card.item_id as i16);
-                }
-                packet_zc_ack_item_composition.set_result(0);
-            }
-            Err(err) => {
-                error!("failed to slotted card: {}", err);
-                packet_zc_ack_item_composition.set_result(1);
-            }
-        }
-
-        packet_zc_ack_item_composition.fill_raw();
-        self.client_notification_sender
-            .send(Notification::Char(CharNotification::new(
-                character.char_id,
-                packet_zc_ack_item_composition.raw,
-            )))
-            .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
+    pub fn slot_card(&self, _character: &mut Character, _slot_card_args: CharacterSlotCard) -> TxDispatched {
+        todo!("slot_card")
     }
 }

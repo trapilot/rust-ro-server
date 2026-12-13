@@ -604,7 +604,9 @@ impl Server {
                 .send(PersistenceEvent::SaveCharacters(vec![snapshot]))
                 .unwrap_or_else(|_| error!("Failed to queue save of character {char_id}"));
         }
-        self.state_mut().characters_mut().remove(&char_id);
+        let mut state = self.state_mut();
+        state.discard_inventory_gate(char_id);
+        state.characters_mut().remove(&char_id);
     }
 
     #[allow(unused_lifetimes)]

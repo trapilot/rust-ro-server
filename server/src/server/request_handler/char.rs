@@ -6,6 +6,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use byteorder::{LittleEndian, WriteBytesExt};
 use configuration::configuration::CityConfig;
 use models::status::KnownSkill;
+use models::status_bonus::TemporaryStatusBonuses;
 use movement::position::Position;
 use packets::packets::{
     AccessibleMapnameInfo, CharacterInfoNeoUnion, Packet, PacketChDeleteChar, PacketChDeleteCharCancel, PacketChDeleteCharReserved,
@@ -18,6 +19,7 @@ use packets::packets::{
 };
 
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
+use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
 use crate::server::model::events::game_event::{
     CharacterEnterServer, CharacterRemoveFromMap, EnterServerCancel, GameEvent, LoopBarrier, NewCharacter,
@@ -639,6 +641,16 @@ pub fn handle_select_char(server: &Server, context: Request) {
             .block_on(async { server.repository.load_hotkeys(char_model.char_id as u32).await.unwrap() });
 
         let char_id: u32 = char_model.char_id as u32;
+        let inventory: Vec<InventoryItemModel> = server
+            .runtime()
+            .block_on(async { server.repository.character_inventory_fetch(char_model.char_id).await.unwrap() });
+        let temporary_bonuses = server
+            .runtime()
+            .block_on(async { server.repository.character_load_temporary_bonus(char_id, session_id).await })
+            .unwrap_or_else(|e| {
+                error!("Failed to load temporary bonuses for character {char_id}: {e:?}");
+                TemporaryStatusBonuses::empty()
+            });
         let (last_map, last_x, last_y) = resolve_last_position(
             &char_model.last_map,
             char_model.last_x as u16,
@@ -657,6 +669,8 @@ pub fn handle_select_char(server: &Server, context: Request) {
             map_name: last_map,
             sex: if char_model.sex == "M" { 1 } else { 0 },
             hotkeys,
+            inventory,
+            temporary_bonuses,
         }
     });
     let Some((char_id, last_map)) = selected.filter(|_| entered) else {
