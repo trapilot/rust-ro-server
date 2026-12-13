@@ -625,8 +625,8 @@ impl Server {
                 .spawn_scoped(server_thread_scope, move || {
                     server_ref_clone.runtime.block_on(async {
                         tokio::signal::ctrl_c().await.unwrap();
-                        persistence_event_sender.send(PersistenceEvent::Shutdown).unwrap();
                         server_ref_clone.shutdown().await;
+                        persistence_event_sender.send(PersistenceEvent::Shutdown).unwrap();
                         info!("Hello ctrl+c");
                         TcpStream::connect(format!("127.0.0.1:{port}"))
                             .map(|mut stream| stream.flush())
