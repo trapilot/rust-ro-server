@@ -606,3 +606,16 @@ fn group_snapshots_matches_filter() {
         assert_eq!(snapshots, &expected, "{map} {instance}");
     }
 }
+
+#[test]
+fn world_loop_skips_event_for_missing_char() {
+    // Given an event for a character that left, then a valid one in the same batch
+    let context = saving_server();
+    insert_idle_character(&context.server, 156);
+    context.server.add_to_next_tick(GameEvent::CharacterUpdateSpeed(MISSING_CHAR_ID, 200));
+    context.server.add_to_next_tick(GameEvent::CharacterUpdateSpeed(CHAR_ID, 77));
+    // When
+    run_game_tick(&context.server);
+    // Then
+    assert_eq!(context.server.state().get_character(CHAR_ID).unwrap().status.speed(), 77);
+}
