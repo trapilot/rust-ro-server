@@ -246,3 +246,90 @@ async fn s6_db_relogin_after_sell_consistent() {
     })
     .await;
 }
+
+async fn seed_card_and_equipment(char_id: i32, equipment_cards: [i32; 4], card_amount: i16) -> (InventoryItemModel, InventoryItemModel) {
+    pg_repository()
+        .pool
+        .execute(
+            sqlx::query(
+                "INSERT INTO inventory (char_id, nameid, amount, identified, unique_id, card0, card1, card2, card3) VALUES ($1, $2, $3, \
+                 true, 0, 0, 0, 0, 0), ($1, $4, 1, true, 777, $5, $6, $7, $8)",
+            )
+            .bind(char_id)
+            .bind(item_id("Wilow_Card"))
+            .bind(card_amount)
+            .bind(item_id("Sunglasses_"))
+            .bind(equipment_cards[0])
+            .bind(equipment_cards[1])
+            .bind(equipment_cards[2])
+            .bind(equipment_cards[3]),
+        )
+        .await
+        .unwrap();
+    let current_bag = bag(char_id).await;
+    let card = current_bag
+        .iter()
+        .find(|item| item.item_id == item_id("Wilow_Card"))
+        .unwrap()
+        .clone();
+    let equipment = current_bag
+        .iter()
+        .find(|item| item.item_id == item_id("Sunglasses_"))
+        .unwrap()
+        .clone();
+    (card, equipment)
+}
+
+#[tokio::test]
+async fn s6_db_slot_card_atomic() {
+    before_all().await;
+    on_server_runtime(async move {
+        let repository = pg_repository();
+        // Given an equipment with a free slot and two cards
+        let char_id = seed_character(0).await;
+        let (card, equipment) = seed_card_and_equipment(char_id, [0, 0, 0, 0], 2).await;
+        // When slotting
+        let slot = repository.character_slot_card(char_id, &card, &equipment).await.unwrap();
+        // Then the slot is filled and one card is consumed, in the same transaction
+        assert_eq!(slot, 0);
+        let after = bag(char_id).await;
+        let slotted = after.iter().find(|item| item.item_id == item_id("Sunglasses_")).unwrap();
+        assert_eq!(slotted.card0 as i32, item_id("Wilow_Card"));
+        assert_eq!(
+            after.iter().find(|item| item.item_id == item_id("Wilow_Card")).unwrap().amount,
+            1
+        );
+        // And the last card disappears with the slotting
+        let (last_card, _) = (
+            after.iter().find(|item| item.item_id == item_id("Wilow_Card")).unwrap().clone(),
+            (),
+        );
+        repository.character_slot_card(char_id, &last_card, slotted).await.unwrap();
+        let after_last = bag(char_id).await;
+        assert!(after_last.iter().all(|item| item.item_id != item_id("Wilow_Card")));
+        assert_eq!(
+            after_last.iter().find(|item| item.item_id == item_id("Sunglasses_")).unwrap().card1 as i32,
+            item_id("Wilow_Card")
+        );
+
+        // Given a card row that no longer exists
+        let other = seed_character(0).await;
+        let (mut ghost_card, equipment) = seed_card_and_equipment(other, [0, 0, 0, 0], 1).await;
+        ghost_card.id = -1;
+        // When slotting it
+        let result = repository.character_slot_card(other, &ghost_card, &equipment).await;
+        // Then nothing is slotted: the slot update is rolled back with the failed
+        // decrement
+        assert!(result.is_err());
+        let untouched = bag(other).await;
+        assert_eq!(
+            untouched.iter().find(|item| item.item_id == item_id("Sunglasses_")).unwrap().card0,
+            0
+        );
+        assert_eq!(
+            untouched.iter().find(|item| item.item_id == item_id("Wilow_Card")).unwrap().amount,
+            1
+        );
+    })
+    .await;
+}
