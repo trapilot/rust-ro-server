@@ -63,9 +63,9 @@ pub struct ServerConfig {
     pub write_timeout_ms: u64,
     #[serde(default = "default_max_recv_buffer")]
     pub max_recv_buffer: usize,
-    #[serde(default)]
+    #[serde(default = "default_outbound_queue_capacity")]
     pub outbound_queue_capacity: usize,
-    #[serde(default)]
+    #[serde(default = "default_handoff_timeout_secs")]
     pub handoff_timeout_secs: u64,
 }
 
@@ -131,6 +131,14 @@ fn default_idle_timeout_secs() -> u64 {
 
 fn default_write_timeout_ms() -> u64 {
     500
+}
+
+fn default_outbound_queue_capacity() -> usize {
+    1024
+}
+
+fn default_handoff_timeout_secs() -> u64 {
+    60
 }
 
 fn default_max_recv_buffer() -> usize {
