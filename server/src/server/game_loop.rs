@@ -63,9 +63,16 @@ impl WorldClock {
 }
 
 pub(crate) fn group_snapshots_by_map_instance<'a>(
-    _characters: impl IntoIterator<Item = &'a Character>,
+    characters: impl IntoIterator<Item = &'a Character>,
 ) -> HashMap<(String, u8), Vec<MapItemSnapshot>> {
-    todo!()
+    let mut grouped: HashMap<(String, u8), Vec<MapItemSnapshot>> = HashMap::new();
+    for character in characters {
+        grouped
+            .entry((character.current_map_name().clone(), character.current_map_instance()))
+            .or_default()
+            .push(character.to_map_item_snapshot());
+    }
+    grouped
 }
 
 impl Server {
@@ -667,20 +674,11 @@ impl Server {
             server_ref.character_service().regen_stamina(character, tick);
         }
         server_ref.character_service().update_transfers(server_state_mut.as_mut(), tick);
+        let mut snapshots_by_instance = group_snapshots_by_map_instance(server_state_mut.characters().values());
         for (_, map) in server_ref.state().map_instances().iter() {
             for instance in map.iter() {
-                let map_name = instance.key().map_name();
-                let instance_id = instance.key().map_instance();
-                instance.add_to_next_tick(MapEvent::UpdateMobsFov(
-                    server_state_mut
-                        .characters_mut()
-                        .iter()
-                        .filter(|(_, character)| {
-                            character.current_map_name() == map_name && character.current_map_instance() == instance_id
-                        })
-                        .map(|(_, character)| character.to_map_item_snapshot())
-                        .collect(),
-                ));
+                let key = (instance.key().map_name().clone(), instance.key().map_instance());
+                instance.add_to_next_tick(MapEvent::UpdateMobsFov(snapshots_by_instance.remove(&key).unwrap_or_default()));
             }
         }
     }
