@@ -79,8 +79,27 @@ impl ServerState {
         self.unbind_account_connections(session_id);
     }
 
-    pub fn take_expired_handoffs(&self, _now: Instant, _timeout: Duration) -> Vec<Arc<Session>> {
-        todo!()
+    pub fn take_expired_handoffs(&self, now: Instant, timeout: Duration) -> Vec<Arc<Session>> {
+        let mut sessions = self.sessions.write().unwrap();
+        let expired_ids: Vec<u32> = sessions
+            .iter()
+            .filter(|(_, session)| {
+                !session.is_simulated
+                    && session.map_connection_id.is_none()
+                    && session
+                        .handoff_started_at
+                        .is_some_and(|started_at| now.saturating_duration_since(started_at) >= timeout)
+            })
+            .map(|(account_id, _)| *account_id)
+            .collect();
+        expired_ids
+            .into_iter()
+            .filter_map(|account_id| {
+                let session = sessions.remove(&account_id)?;
+                self.unbind_account_connections(account_id);
+                Some(session)
+            })
+            .collect()
     }
 
     pub fn bind_connection(&self, connection_id: u64, account_id: u32) {

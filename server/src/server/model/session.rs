@@ -259,7 +259,7 @@ impl Session {
             packetver,
             is_simulated: false,
             start_map_index: None,
-            handoff_started_at: None,
+            handoff_started_at: Some(Instant::now()),
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -340,7 +340,7 @@ impl Session {
             packetver: self.packetver,
             is_simulated: self.is_simulated,
             start_map_index: self.start_map_index,
-            handoff_started_at: None,
+            handoff_started_at: Some(Instant::now()),
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -378,7 +378,7 @@ impl Session {
             packetver: self.packetver,
             is_simulated: self.is_simulated,
             start_map_index: Some(index),
-            handoff_started_at: None,
+            handoff_started_at: self.handoff_started_at,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -397,7 +397,7 @@ impl Session {
             packetver: self.packetver,
             is_simulated: self.is_simulated,
             start_map_index: self.start_map_index,
-            handoff_started_at: None,
+            handoff_started_at: self.handoff_started_at,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
