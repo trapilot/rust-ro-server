@@ -300,6 +300,27 @@ mod invariants {
     }
 }
 
+mod ordering {
+    use super::*;
+    use crate::server::STATE_QUERY_TIMEOUT;
+    use crate::server::model::events::game_event::GameEvent;
+
+    #[test]
+    fn s4_query_sees_prior_events() {
+        let context = saving_server();
+        context.server.state_mut().insert_character(char_at(9, MAP, 0, 1, 1));
+        let running = RunningLoop::start(&context);
+
+        context.server.add_to_next_tick(GameEvent::CharacterUpdateSpeed(9, 77));
+        let speed = context.server.query_state(STATE_QUERY_TIMEOUT, |state| {
+            state.get_character(9).map(|character| character.status.speed())
+        });
+
+        assert_eq!(speed, Some(Some(77)));
+        drop(running);
+    }
+}
+
 mod handler {
     use super::*;
 
