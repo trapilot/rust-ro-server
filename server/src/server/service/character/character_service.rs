@@ -87,16 +87,28 @@ impl CharacterService {
     }
 
     pub fn max_weight(&self, character: &Character) -> u32 {
-        let base_weight = self.configuration_service.get_job_config(character.status.job).base_weight();
+        Self::max_weight_with(self.configuration_service, character)
+    }
+
+    fn max_weight_with(configuration_service: &GlobalConfigService, character: &Character) -> u32 {
+        let base_weight = configuration_service.get_job_config(character.status.job).base_weight();
         base_weight + (character.status.str * 300) as u32
     }
 
     pub fn can_carry_weight(&self, character: &Character, additional_weight: u32) -> bool {
-        (self.max_weight(character) as f32 * 0.9) as u32 > (character.weight() + additional_weight)
+        Self::can_carry_weight_with(self.configuration_service, character, additional_weight)
+    }
+
+    pub fn can_carry_weight_with(configuration_service: &GlobalConfigService, character: &Character, additional_weight: u32) -> bool {
+        (Self::max_weight_with(configuration_service, character) as f32 * 0.9) as u32 > (character.weight() + additional_weight)
     }
 
     pub fn print(&self, character: &Character) {
-        let status_snapshot = self.status_service.to_snapshot(&character.status);
+        Self::print_character(self.status_service, self.configuration_service, character);
+    }
+
+    pub fn print_character(status_service: &StatusService, configuration_service: &GlobalConfigService, character: &Character) {
+        let status_snapshot = status_service.to_snapshot(&character.status);
         let mut stdout = io::stdout();
         writeln!(
             stdout,
@@ -115,7 +127,13 @@ impl CharacterService {
         writeln!(stdout, "  hp: {}/{}", status_snapshot.hp(), status_snapshot.max_hp()).unwrap();
         writeln!(stdout, "  sp: {}/{}", status_snapshot.sp(), status_snapshot.max_sp()).unwrap();
         writeln!(stdout, "  zeny: {}", status_snapshot.zeny()).unwrap();
-        writeln!(stdout, "  weight: {}/{}", character.weight(), self.max_weight(character)).unwrap();
+        writeln!(
+            stdout,
+            "  weight: {}/{}",
+            character.weight(),
+            Self::max_weight_with(configuration_service, character)
+        )
+        .unwrap();
         writeln!(stdout, "Inventory:").unwrap();
         type PredicateClosure = Box<dyn Fn(&(usize, &InventoryItemModel)) -> bool>;
         let mut inventory_print = |predicate: PredicateClosure| {

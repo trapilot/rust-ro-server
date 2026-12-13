@@ -100,10 +100,7 @@ fn with_request_reply(server: &Server, packet: &dyn Packet, char_id: u32, handle
     );
     request.set_session(session_of(char_id));
     handler(request);
-    responses
-        .try_iter()
-        .map(|response| response.serialized_packet().clone())
-        .collect()
+    responses.try_iter().map(|response| response.serialized_packet().clone()).collect()
 }
 
 struct RunningLoop {

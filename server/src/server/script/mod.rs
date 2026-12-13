@@ -287,15 +287,17 @@ impl NativeMethodHandler for PlayerScriptHandler {
             }
         } else if native.name.eq("getlook") {
             let look_type = params[0].number_value().unwrap();
-            let char = if params.len() == 2 {
+            if params.len() == 2 {
                 // TODO
                 panic!("getlook with char_id not yet supported")
-            } else {
-                self.server
-                    .state()
-                    .get_character_unsafe(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID))
-            };
-            let look_value = char.get_look(LookType::from_value(look_type as usize));
+            }
+            let look_value = self
+                .server
+                .with_character(
+                    execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
+                    move |character| character.get_look(LookType::from_value(look_type as usize)),
+                )
+                .unwrap_or(0);
             execution_thread.push_constant_on_stack(value::Value::new_number(look_value as i32));
         } else if native.name.eq("setlook") {
             let look_type = params[0].number_value().unwrap();
@@ -313,19 +315,21 @@ impl NativeMethodHandler for PlayerScriptHandler {
             }));
         } else if native.name.eq("strcharinfo") {
             let info_type = params[0].number_value().unwrap() as usize;
-            let char = if params.len() == 2 {
+            if params.len() == 2 {
                 // TODO
                 panic!("setlook with char_id not yet supported")
-            } else {
-                self.server
-                    .state()
-                    .get_character_unsafe(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID))
-            };
+            }
+            let (name, map_name) = self
+                .server
+                .with_character(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID), |character| {
+                    (character.name.clone(), character.current_map_name().clone())
+                })
+                .unwrap_or_default();
             let char_info = match info_type {
-                0 => value::Value::new_string(char.name.clone()),
+                0 => value::Value::new_string(name),
                 1 => value::Value::new_string("TODO PARTY NAME".to_string()),
                 2 => value::Value::new_string("TODO GUILD NAME".to_string()),
-                3 => value::Value::new_string(char.current_map_name().clone()),
+                3 => value::Value::new_string(map_name),
                 _ => value::Value::new_string(format!("Unknown char info type {info_type}")),
             };
             execution_thread.push_constant_on_stack(char_info);
@@ -395,10 +399,10 @@ impl NativeMethodHandler for PlayerScriptHandler {
                 params[0].number_value().expect("Expected eaclass argument 0 to be a number")
             } else {
                 self.server
-                    .state()
-                    .get_character_unsafe(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID))
-                    .status
-                    .job as i32
+                    .with_character(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID), |character| {
+                        character.status.job as i32
+                    })
+                    .unwrap_or(0)
             };
             execution_thread.push_constant_on_stack(value::Value::new_number(JobName::from_value(job_number as usize).mask() as i32));
         } else if native.name.eq("roclass") {
@@ -420,10 +424,10 @@ impl NativeMethodHandler for PlayerScriptHandler {
                 (
                     true,
                     self.server
-                        .state()
-                        .get_character_unsafe(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID))
-                        .status
-                        .job as i32,
+                        .with_character(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID), |character| {
+                            character.status.job as i32
+                        })
+                        .unwrap_or(0),
                 )
             };
             execution_thread.push_constant_on_stack(value::Value::new_number(

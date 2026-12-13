@@ -2,10 +2,10 @@ use models::enums::EnumWithMaskValueU64;
 use models::enums::map::MapPropertyFlags;
 use packets::packets::{Packet, PacketCzReqName, PacketZcHatEffect};
 
-use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::request::Request;
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::{STATE_QUERY_TIMEOUT, Server};
 use crate::util::packet::{MAP_PROPERTY_NOTHING, build_ack_req_name_all, build_notify_map_property, chain_packets_raws_by_value};
 use crate::util::string::StringUtil;
 
@@ -27,29 +27,28 @@ pub fn handle_map_item_name(server: &Server, context: Request) {
     } else {
         0
     };
-    let character = server.state().get_character_from_context_unsafe(&context);
-    let lookup_id = name_request_lookup_id(gid, context.session().account_id, character.char_id);
-    let maybe_map_item = server
-        .state()
-        .map_item(lookup_id, character.current_map_name(), character.current_map_instance());
-    if maybe_map_item.is_none() {
+    let account_id = context.session().account_id;
+    let session_char_id = context.session().char_id();
+    let Some(Some((map_item_id, map_item_name))) = server.query_state(STATE_QUERY_TIMEOUT, move |state| {
+        let character = state.get_character(session_char_id)?;
+        let lookup_id = name_request_lookup_id(gid, account_id, character.char_id);
+        let map_item = state.map_item(lookup_id, character.current_map_name(), character.current_map_instance())?;
+        let name = state
+            .map_item_name(&map_item, character.current_map_name(), character.current_map_instance())
+            .unwrap_or_else(|| "unknown".to_string());
+        Some((map_item.id(), name))
+    }) else {
         debug!("Can't find map item with id: {}", gid);
         return;
-    }
-    let map_item = maybe_map_item.unwrap();
+    };
     let mut name: [char; 24] = [0 as char; 24];
-    // let aaaaa = format!("{} {}", map_item.x(), map_item.y());
-    // aaaaa.fill_char_array(name.as_mut());
     #[cfg(feature = "debug_mob_movement")]
     {
-        map_item.id().to_string().fill_char_array(name.as_mut());
+        map_item_id.to_string().fill_char_array(name.as_mut());
     }
     #[cfg(not(feature = "debug_mob_movement"))]
     {
-        let map_item_name = server
-            .state()
-            .map_item_name(&map_item, character.current_map_name(), character.current_map_instance())
-            .unwrap_or_else(|| "unknown".to_string());
+        let _ = map_item_id;
         map_item_name.fill_char_array(name.as_mut());
     }
     // TODO handle guild name, guild title

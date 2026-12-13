@@ -3,7 +3,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use movement::position::Position;
 use packets::packets::{PacketCzJxMount, PacketCzJxPkMode, PacketCzPosture, PacketCzRequestMove};
 
-use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::CharacterMove;
 use crate::server::model::events::game_event::{CharacterMovement, CharacterSetMount, CharacterSetPkMode, CharacterSetPosture, GameEvent};
 use crate::server::model::move_mode::Posture;
@@ -11,32 +10,37 @@ use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{get_cell_index_of, path_search_client_side_algorithm};
 use crate::server::model::position::PositionPacket;
 use crate::server::model::request::Request;
+use crate::server::{STATE_QUERY_TIMEOUT, Server};
 
 pub fn handle_char_move(server: &Server, context: Request) {
     let move_packet = cast!(context.packet(), PacketCzRequestMove);
     let destination = Position::from_move_packet(move_packet);
     debug!("Request move to {}", destination);
-    let character = server.state().get_character_from_context_unsafe(&context);
-    let map_instance = server
-        .state()
-        .get_map_instance_from_character(character)
-        .unwrap_or_else(|| panic!("Expected to find map instance for character but didn't succeed"));
-    // server.add_to_next_movement_tick(CharacterClearMove(character.char_id));
-    let mut current_position = Position {
-        x: character.x(),
-        y: character.y(),
-        dir: 0,
+    let char_id = context.session().char_id();
+    let Some((map_instance, current_position, is_moving, canmove_tick)) = server
+        .query_state(STATE_QUERY_TIMEOUT, move |state| {
+            let character = state.get_character(char_id)?;
+            let map_instance = state.get_map_instance_from_character(character)?;
+            let mut current_position = Position {
+                x: character.x(),
+                y: character.y(),
+                dir: 0,
+            };
+            if let Some(previous_movement) = character.peek_movement() {
+                current_position = *previous_movement.position();
+            }
+            Some((
+                map_instance,
+                current_position,
+                character.is_moving(),
+                character.get_canmove_tick(),
+            ))
+        })
+        .flatten()
+    else {
+        warn!("Ignoring move request of unknown char {char_id}");
+        return;
     };
-    if character.is_moving() {
-        if let Some(previous_movement) = character.peek_movement() {
-            // if get_current_time() > previous_movement.move_at() && ((get_current_time() -
-            // previous_movement.move_at()) < (character.status.speed/2) as u128) {
-            current_position = *previous_movement.position()
-            // }
-        }
-    }
-    // let maybe_previous_movement = character.peek_movement().cloned();
-
     let path = path_search_client_side_algorithm(
         map_instance.x_size(),
         map_instance.y_size(),
@@ -55,7 +59,7 @@ pub fn handle_char_move(server: &Server, context: Request) {
         };
         warn!(
             "No path for char {} on {} ({}x{}) from {},{} (walkable: {}) to {},{} (walkable: {}), moving: {}",
-            character.char_id,
+            char_id,
             map_instance.name(),
             map_instance.x_size(),
             map_instance.y_size(),
@@ -65,11 +69,10 @@ pub fn handle_char_move(server: &Server, context: Request) {
             destination.x,
             destination.y,
             is_walkable(destination.x, destination.y),
-            character.is_moving()
+            is_moving
         );
     }
     let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
-    let canmove_tick = character.get_canmove_tick();
     let start_at = if tick < canmove_tick {
         debug!("Character movement delayed until canmove_tick: {}ms", canmove_tick - tick);
         canmove_tick
@@ -81,7 +84,7 @@ pub fn handle_char_move(server: &Server, context: Request) {
     //     path.push(previous_movement);
     // }
     server.add_to_next_movement_tick(CharacterMove(CharacterMovement {
-        char_id: character.char_id,
+        char_id,
         destination,
         path,
         start_at,

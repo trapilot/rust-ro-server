@@ -26,6 +26,7 @@ use crate::server::model::map_item::MapItems;
 use crate::server::model::response::Response;
 use crate::server::model::session::{SessionRecord, SessionsIter};
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
 use crate::server::service::character::inventory_service::InventoryService;
@@ -107,7 +108,7 @@ pub struct Server {
     shutdown: AtomicBool,
     runtime: Arc<Runtime>,
     persistence_event_sender: SyncSender<PersistenceEvent>,
-    recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
+    recording_sessions: Mutex<Vec<SessionRecord>>,
     login_throttle: Mutex<LoginThrottle>,
     character_directory: RwLock<Arc<CharacterDirectory>>,
     loop_stopped: LoopStopped,
@@ -134,8 +135,13 @@ impl Server {
         self.state.borrow_mut()
     }
 
+    pub fn script_variable_store(&self, char_id: u32) -> Option<Arc<Mutex<ScriptGlobalVariableStore>>> {
+        self.with_character(char_id, |character| character.script_variable_store.clone())
+    }
+
     pub fn with_character<R: Send + 'static>(&self, char_id: u32, read: impl FnOnce(&Character) -> R + Send + 'static) -> Option<R> {
-        todo!("with_character")
+        self.query_state(STATE_QUERY_TIMEOUT, move |state| state.get_character(char_id).map(read))
+            .flatten()
     }
 
     /// Never call it while holding a lock the world loop may take, nor from the
@@ -351,7 +357,7 @@ impl Server {
             server_service,
             state_owner: state_owner.clone(),
             shutdown: AtomicBool::new(false),
-            recording_sessions: MyUnsafeCell::new(vec![]),
+            recording_sessions: Mutex::new(vec![]),
             login_throttle: Mutex::new(LoginThrottle::new(
                 configuration.login.max_failed_attempts,
                 configuration.login.window_secs,
@@ -383,7 +389,7 @@ impl Server {
             server_service,
             state_owner: state_owner.clone(),
             shutdown: AtomicBool::new(false),
-            recording_sessions: MyUnsafeCell::new(vec![]),
+            recording_sessions: Mutex::new(vec![]),
             login_throttle: Mutex::new(LoginThrottle::new(
                 configuration.login.max_failed_attempts,
                 configuration.login.window_secs,
@@ -475,39 +481,47 @@ impl Server {
     }
 
     pub fn start_recording_session(&self, char_id: u32) {
-        let character = self.state().characters().get(&char_id).unwrap();
-        if !self.is_recording_session(char_id) {
-            self.recording_sessions
-                .borrow_mut()
-                .push(SessionRecord::new(character, self.packetver()));
+        if self.is_recording_session(char_id) {
+            return;
+        }
+        let packetver = self.packetver();
+        let record = self
+            .query_state(STATE_QUERY_TIMEOUT, move |state| {
+                state
+                    .get_character(char_id)
+                    .map(|character| SessionRecord::new(character, packetver))
+            })
+            .flatten();
+        if let Some(record) = record {
+            self.recording_sessions.lock().unwrap_or_else(PoisonError::into_inner).push(record);
         }
     }
 
     pub fn stop_recording_session(&self, char_id: u32) {
-        let session_id = self.state().characters().get(&char_id).unwrap().account_id;
-        if let Some(recording) = self.get_recording_session(session_id) {
+        let Some(session_id) = self.character_directory().get(char_id).map(|view| view.account_id) else {
+            return;
+        };
+        let mut recordings = self.recording_sessions.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(recording) = recordings.iter().find(|recording| recording.session_id == session_id) {
             recording.finish();
         }
-        self.recording_sessions
-            .borrow_mut()
-            .retain(|recording_session_id| recording_session_id.session_id != session_id);
+        recordings.retain(|recording| recording.session_id != session_id);
     }
 
     pub fn is_recording_session(&self, char_id: u32) -> bool {
-        let session_id = self.state().characters().get(&char_id).unwrap().account_id;
+        let Some(session_id) = self.character_directory().get(char_id).map(|view| view.account_id) else {
+            return false;
+        };
         self.recording_sessions
-            .borrow()
-            .as_ref()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
             .iter()
-            .any(|recording_session_id| recording_session_id.session_id == session_id)
+            .any(|recording| recording.session_id == session_id)
     }
 
-    pub fn get_recording_session(&self, session_id: u32) -> Option<&SessionRecord> {
-        self.recording_sessions
-            .borrow()
-            .as_ref()
-            .iter()
-            .find(|recording_session_id| recording_session_id.session_id == session_id)
+    pub fn with_recording_session<R>(&self, session_id: u32, read: impl FnOnce(&SessionRecord) -> R) -> Option<R> {
+        let recordings = self.recording_sessions.lock().unwrap_or_else(PoisonError::into_inner);
+        recordings.iter().find(|recording| recording.session_id == session_id).map(read)
     }
 
     pub(crate) fn flush_persistence(&self, timeout: Duration) -> bool {

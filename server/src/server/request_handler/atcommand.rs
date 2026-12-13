@@ -16,7 +16,9 @@ use crate::server::model::map::RANDOM_CELL;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::script::Value;
+use crate::server::service::character::character_service::CharacterService;
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::status_service::StatusService;
 
 lazy_static! {
     static ref COMMAND_REGEX: Regex = Regex::new(r"^([@#!])([^\s]*)\s?(.*)?").unwrap();
@@ -211,8 +213,12 @@ pub fn handle_item(server: &Server, session: Arc<Session>, args: Vec<&str>) -> S
 
 pub fn handle_inspect(server: &Server, session: Arc<Session>, _args: Vec<&str>) -> String {
     let char_id = session.char_id();
-    let character = server.state().get_character_unsafe(char_id);
-    server.character_service().print(character);
+    let printed = server.with_character(char_id, |character| {
+        CharacterService::print_character(StatusService::instance(), GlobalConfigService::instance(), character)
+    });
+    if printed.is_none() {
+        return format!("Character {char_id} is not available");
+    }
     String::new()
 }
 
