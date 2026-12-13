@@ -335,19 +335,19 @@ pub struct DatabaseConfig {
 }
 
 fn default_db_max_connections() -> u32 {
-    0
+    20
 }
 
 fn default_db_min_connections() -> u32 {
-    0
+    5
 }
 
 fn default_db_acquire_timeout_ms() -> u64 {
-    0
+    5000
 }
 
 fn default_autosave_interval_secs() -> u64 {
-    0
+    300
 }
 
 #[derive(Deserialize, Debug, Clone)]

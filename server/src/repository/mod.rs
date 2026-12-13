@@ -34,13 +34,13 @@ pub struct PgRepository {
 }
 
 impl PgRepository {
-    fn pool_options() -> PgPoolOptions {
+    fn pool_options(configuration: &DatabaseConfig) -> PgPoolOptions {
         PgPoolOptions::new()
-            .min_connections(10)
-            .max_connections(10)
+            .min_connections(configuration.min_connections.min(configuration.max_connections))
+            .max_connections(configuration.max_connections)
             .idle_timeout(Some(Duration::from_secs(60 * 60)))
             .max_lifetime(Some(Duration::from_secs(120 * 60)))
-            .acquire_timeout(Duration::from_secs(5))
+            .acquire_timeout(Duration::from_millis(configuration.acquire_timeout_ms))
     }
 
     pub async fn new_pg(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
@@ -52,7 +52,7 @@ impl PgRepository {
             configuration.port,
             configuration.db
         );
-        let pool = Self::pool_options().connect(&connection_url).await.unwrap();
+        let pool = Self::pool_options(configuration).connect(&connection_url).await.unwrap();
         PgRepository { runtime, pool }
     }
 
@@ -66,7 +66,7 @@ impl PgRepository {
             configuration.port,
             configuration.db
         );
-        let pool = Self::pool_options().connect_lazy(&connection_url).unwrap();
+        let pool = Self::pool_options(configuration).connect_lazy(&connection_url).unwrap();
         PgRepository { runtime, pool }
     }
 }

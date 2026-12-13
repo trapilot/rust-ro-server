@@ -19,7 +19,10 @@
     "db": "ragnarok",
     "host": "localhost",
     "port": 5433,
-    "username": "ragnarok"
+    "username": "ragnarok",
+    "max_connections": 20,
+    "min_connections": 5,
+    "acquire_timeout_ms": 5000
   },
   "game": {
     "default_char_speed": 150,
@@ -29,6 +32,7 @@
     "max_base_level": 99,
     "max_inventory": 100,
     "max_character_slots": 20,
+    "autosave_interval_secs": 300,
     "mob_density": 1.0,
     "mob_move_frequency_when_player_around": 0.8,
     "mob_move_frequency_when_no_player_around": 0.1,
