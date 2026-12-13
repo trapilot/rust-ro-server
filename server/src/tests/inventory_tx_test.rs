@@ -970,3 +970,53 @@ fn s6_persist_snapshot_sees_post_tx_zeny() {
     assert_eq!(env.repository.db_zeny.lock().unwrap()[&CHAR_A], expected_zeny);
     assert_eq!(env.zeny(CHAR_A), expected_zeny);
 }
+
+// ---- INV-4: new items carry the database ids ----
+
+#[test]
+fn s6_add_assigns_db_ids() {
+    // Given a character that receives a stack and two knives
+    let env = Env::with_characters(&[(CHAR_A, 0)]);
+    env.send(add_items_event(
+        CHAR_A,
+        false,
+        vec![item_named("Red_Potion", 3), item_named("Knife", 1), item_named("Knife", 1)],
+    ));
+    // When the database confirmed the insert
+    env.settle();
+    // Then every item in the bag carries the row id returned by the database and
+    // each knife its own unique id
+    let adds = env.repository.add_calls.lock().unwrap().clone();
+    let sent_unique_ids: Vec<i64> = adds[0].0.iter().filter(|item| !item.stackable).map(|item| item.unique_id).collect();
+    assert_eq!(sent_unique_ids.len(), 2);
+    assert!(sent_unique_ids.iter().all(|unique_id| *unique_id != 0));
+    assert_ne!(sent_unique_ids[0], sent_unique_ids[1]);
+    let bag = env.bag(CHAR_A);
+    assert_eq!(bag.len(), 3);
+    assert!(bag.iter().all(|item| item.id > 0));
+    let mut knife_unique_ids: Vec<i64> = bag
+        .iter()
+        .filter(|item| item.item_id == item_named("Knife", 1).item_id)
+        .map(|item| item.unique_id)
+        .collect();
+    knife_unique_ids.sort_unstable();
+    let mut expected = sent_unique_ids.clone();
+    expected.sort_unstable();
+    assert_eq!(knife_unique_ids, expected);
+    let ids: std::collections::BTreeSet<i32> = bag.iter().map(|item| item.id).collect();
+    assert_eq!(ids.len(), 3);
+    // And selling one of them reaches the database with that row id, not 0
+    let knife_index = env.with_character(CHAR_A, |character| {
+        character
+            .inventory
+            .iter()
+            .position(|slot| slot.as_ref().is_some_and(|item| item.item_id == item_named("Knife", 1).item_id))
+            .unwrap()
+    });
+    let knife_row_id = env.with_character(CHAR_A, |character| character.inventory[knife_index].as_ref().unwrap().id);
+    env.send(sell_event(CHAR_A, knife_index, 1, 10));
+    env.settle();
+    let removals = env.repository.remove_calls.lock().unwrap().clone();
+    assert_eq!(removals[0].0[0].0.id, knife_row_id);
+    assert_ne!(knife_row_id, 0);
+}

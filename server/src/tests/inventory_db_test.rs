@@ -114,6 +114,39 @@ fn removal(
 }
 
 #[tokio::test]
+async fn s6_db_sell_new_item_no_dupe() {
+    before_all().await;
+    on_server_runtime(async move {
+        // Given a knife that was just added: its row id only exists in the database
+        let repository = pg_repository();
+        let char_id = seed_character(100).await;
+        let rows = repository
+            .character_inventory_update_add(&[unique(char_id, "Knife", 424_242)], None)
+            .await
+            .unwrap();
+        let knife_row = row_of(&rows, "Knife");
+        assert!(knife_row.id > 0);
+        assert_eq!(knife_row.unique_id, 424_242);
+        // When it is sold using the row id returned by the add
+        let mut knife = bag(char_id)
+            .await
+            .into_iter()
+            .find(|item| item.item_id == item_id("Knife"))
+            .unwrap();
+        assert_eq!(knife.id, knife_row.id);
+        knife.id = knife_row.id;
+        repository
+            .character_inventory_update_remove(&vec![removal(char_id, &knife, 1, 0, 10)], Some((110, char_id)))
+            .await
+            .unwrap();
+        // Then the row is gone from the database and the zeny is the one handed over
+        assert!(bag(char_id).await.is_empty());
+        assert_eq!(zeny_of(char_id).await, 110);
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn s6_db_add_returns_rows_and_sets_zeny() {
     before_all().await;
     on_server_runtime(async move {
