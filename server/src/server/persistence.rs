@@ -23,7 +23,11 @@ pub(crate) fn run_persistence_loop(
     repository: &dyn Repository,
 ) {
     while let Ok(event) = persistence_event_receiver.recv() {
+        let shutdown = matches!(event, PersistenceEvent::Shutdown);
         runtime.block_on(handle_persistence_event(repository, event));
+        if shutdown {
+            break;
+        }
     }
 }
 
