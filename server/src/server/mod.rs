@@ -11,7 +11,7 @@ use std::thread;
 use configuration::configuration::Config;
 use model::events::client_notification::{AreaNotificationRangeType, Notification};
 use model::events::game_event::GameEvent;
-use model::events::persistence_event::PersistenceEvent;
+use model::events::persistence_event::{PersistenceEvent, PersistenceFlush};
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use script::skill::ScriptSkillService;
 use tokio::runtime::Runtime;
@@ -363,6 +363,11 @@ impl Server {
             .as_ref()
             .iter()
             .find(|recording_session_id| recording_session_id.session_id == session_id)
+    }
+
+    pub(crate) fn flush_persistence(&self, timeout: Duration) -> bool {
+        let (flush, acknowledged) = PersistenceFlush::new();
+        self.persistence_event_sender.send(PersistenceEvent::Flush(flush)).is_ok() && acknowledged.recv_timeout(timeout).is_ok()
     }
 
     pub fn disconnect_character(&self, char_id: u32) {
