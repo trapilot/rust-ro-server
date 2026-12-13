@@ -48,10 +48,10 @@ const CHAR_ID: u32 = 150000;
 /// `MockedRepository` panics on the saves done when a character leaves or the
 /// server shuts down.
 #[derive(Default)]
-struct SavingRepository {
+pub(crate) struct SavingRepository {
     calls: AtomicUsize,
-    characters_update_delay_ms: AtomicU64,
-    saved_in_completion_order: Mutex<Vec<i32>>,
+    pub(crate) characters_update_delay_ms: AtomicU64,
+    pub(crate) saved_in_completion_order: Mutex<Vec<i32>>,
 }
 
 impl Repository for SavingRepository {}
@@ -101,8 +101,10 @@ impl HotKeyRepository for SavingRepository {
 /// A server shareable between threads, whose character saves succeed.
 pub(crate) struct SavingServer {
     pub(crate) server: Arc<Server>,
-    repository: Arc<SavingRepository>,
+    pub(crate) repository: Arc<SavingRepository>,
     pub(crate) tasks_queue: Arc<TasksQueue<GameEvent>>,
+    pub(crate) notification_sender: SyncSender<Notification>,
+    pub(crate) persistence_sender: SyncSender<PersistenceEvent>,
     _notifications: Receiver<Notification>,
     _persistence_events: Receiver<PersistenceEvent>,
 }
@@ -116,7 +118,7 @@ pub(crate) fn saving_server_observing_persistence() -> (SavingServer, Receiver<P
     (saving_server_with(sender), receiver)
 }
 
-fn saving_server_with(server_persistence_sender: SyncSender<PersistenceEvent>) -> SavingServer {
+pub(crate) fn saving_server_with(server_persistence_sender: SyncSender<PersistenceEvent>) -> SavingServer {
     common::before_all();
     let (notification_sender, notifications) = sync_channel::<Notification>(1024);
     let (persistence_sender, persistence_events) = sync_channel::<PersistenceEvent>(1024);
@@ -195,6 +197,8 @@ fn saving_server_with(server_persistence_sender: SyncSender<PersistenceEvent>) -
         server: Arc::new(server),
         repository,
         tasks_queue,
+        notification_sender,
+        persistence_sender,
         _notifications: notifications,
         _persistence_events: persistence_events,
     }

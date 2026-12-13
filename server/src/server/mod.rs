@@ -3,13 +3,13 @@ use std::io::Write;
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, Mutex, OnceLock, RwLock, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock, mpsc};
+use std::thread;
 use std::thread::{Scope, ThreadId};
 use std::time::Duration;
-use std::thread;
 
 use configuration::configuration::Config;
-use model::events::client_notification::{AreaNotificationRangeType, Notification};
+use model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
 use model::events::game_event::GameEvent;
 use model::events::persistence_event::{PersistenceEvent, PersistenceFlush};
 use rathena_script_lang_interpreter::lang::vm::Vm;
@@ -38,6 +38,7 @@ use crate::server::service::script_service::ScriptService;
 use crate::server::service::server_service::ServerService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
+use crate::server::state::character_directory::CharacterDirectory;
 use crate::server::state::server::ServerState;
 use crate::util::cell::{MyRefMut, MyUnsafeCell};
 use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec};
@@ -59,6 +60,14 @@ thread_local!(pub static PACKETVER: RefCell<u32> = const { RefCell::new(0) });
 pub const PLAYER_FOV: u16 = 20;
 pub const MOB_FOV: u16 = 14;
 const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(30);
+pub const STATE_QUERY_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Set once the world loop has exited and will not process events again.
+#[derive(Default)]
+pub(crate) struct LoopStopped {
+    stopped: Mutex<bool>,
+    changed: std::sync::Condvar,
+}
 
 pub struct Server {
     pub configuration: &'static Config,
@@ -74,6 +83,8 @@ pub struct Server {
     persistence_event_sender: SyncSender<PersistenceEvent>,
     recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
     login_throttle: Mutex<LoginThrottle>,
+    character_directory: RwLock<Arc<CharacterDirectory>>,
+    loop_stopped: LoopStopped,
 }
 
 unsafe impl Sync for Server {}
@@ -95,6 +106,30 @@ impl Server {
             "ServerState mutated off its owner thread"
         );
         self.state.borrow_mut()
+    }
+
+    pub fn query_state<R: Send + 'static>(&self, _timeout: Duration, _query: impl FnOnce(&ServerState) -> R + Send + 'static) -> Option<R> {
+        todo!()
+    }
+
+    pub fn character_directory(&self) -> Arc<CharacterDirectory> {
+        self.character_directory.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub(crate) fn publish_character_directory(&self) {}
+
+    pub(crate) fn mark_loop_stopped(&self) {}
+
+    pub(crate) fn buffer_area_notification(
+        _directory: &CharacterDirectory,
+        _area: &AreaNotification,
+        _packets_by_session: &mut Vec<PacketsBuffer>,
+    ) {
+        todo!()
+    }
+
+    pub async fn shutdown_with_timeout(&self, _timeout: Duration) {
+        todo!()
     }
 
     pub(crate) fn claim_state_owner(&self) {
@@ -210,6 +245,8 @@ impl Server {
             )),
             runtime,
             persistence_event_sender,
+            character_directory: RwLock::new(Arc::default()),
+            loop_stopped: LoopStopped::default(),
         }
     }
 
@@ -239,6 +276,8 @@ impl Server {
             )),
             runtime,
             persistence_event_sender,
+            character_directory: RwLock::new(Arc::default()),
+            loop_stopped: LoopStopped::default(),
         }
     }
 

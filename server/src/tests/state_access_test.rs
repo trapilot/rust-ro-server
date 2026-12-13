@@ -1,0 +1,303 @@
+use std::net::{TcpListener, TcpStream};
+use std::sync::mpsc::sync_channel;
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Duration;
+
+use packets::packets::{Packet, PacketCzPlayerChat};
+
+use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType};
+use crate::server::model::request::Request;
+use crate::server::model::session::Session;
+use crate::server::request_handler::chat::handle_chat;
+use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::state::character::Character;
+use crate::server::state::character_directory::CharacterDirectory;
+use crate::server::{PLAYER_FOV, Server};
+use crate::tests::common::character_helper::create_character;
+use crate::tests::world_loop_test::saving_server;
+use crate::util::packet::PacketsBuffer;
+
+const MAP: &str = "prontera";
+
+fn char_at(char_id: u32, map: &str, instance: u8, x: u16, y: u16) -> Character {
+    let mut character = create_character();
+    character.char_id = char_id;
+    character.account_id = char_id + 1_000_000;
+    character.name = format!("char{char_id}");
+    character.set_current_map(map.to_string(), instance);
+    character.x = x;
+    character.y = y;
+    character
+}
+
+fn sorted(mut ids: Vec<u32>) -> Vec<u32> {
+    ids.sort_unstable();
+    ids
+}
+
+fn session_of(char_id: u32) -> Arc<Session> {
+    Arc::new(Session {
+        char_server_socket: None,
+        map_server_socket: None,
+        char_connection_id: None,
+        map_connection_id: None,
+        account_id: char_id + 1_000_000,
+        auth_code: 0,
+        user_level: 0,
+        group_id: 0,
+        char_id: Some(char_id),
+        packetver: GlobalConfigService::instance().packetver(),
+        is_simulated: false,
+        start_map_index: None,
+        script_handler_channel_sender: Mutex::new(None),
+    })
+}
+
+fn loopback_socket() -> Arc<RwLock<TcpStream>> {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    std::mem::forget(listener.accept().unwrap());
+    Arc::new(RwLock::new(client))
+}
+
+fn with_request<R>(server: &Server, packet: &dyn Packet, char_id: u32, handler: impl FnOnce(Request) -> R) -> R {
+    let (response_sender, _responses) = sync_channel(16);
+    let (notification_sender, _notifications) = sync_channel(16);
+    let mut request = Request::new(
+        server.configuration,
+        None,
+        1,
+        GlobalConfigService::instance().packetver(),
+        loopback_socket(),
+        packet,
+        response_sender,
+        notification_sender,
+    );
+    request.set_session(session_of(char_id));
+    handler(request)
+}
+
+mod directory {
+    use super::*;
+
+    #[test]
+    fn s4_dir_fov_filters_map_instance() {
+        let characters = [
+            char_at(1, MAP, 0, 100, 100),
+            char_at(2, MAP, 0, 105, 100),
+            char_at(3, MAP, 1, 105, 100),
+        ];
+        let directory = CharacterDirectory::build(characters.iter());
+
+        let found = directory.players_in_fov(MAP, 0, 100, 100, PLAYER_FOV, None);
+
+        assert_eq!(sorted(found), vec![1, 2]);
+    }
+
+    #[test]
+    fn s4_dir_fov_radius_boundary_across_cells() {
+        let characters = [
+            char_at(1, MAP, 0, 119 + PLAYER_FOV, 100),
+            char_at(2, MAP, 0, 119 + PLAYER_FOV + 1, 100),
+        ];
+        let directory = CharacterDirectory::build(characters.iter());
+
+        let found = directory.players_in_fov(MAP, 0, 119, 100, PLAYER_FOV, None);
+
+        assert_eq!(found, vec![1]);
+    }
+
+    #[test]
+    fn s4_dir_fov_excludes_source() {
+        let characters = [char_at(1, MAP, 0, 100, 100), char_at(2, MAP, 0, 101, 100)];
+        let directory = CharacterDirectory::build(characters.iter());
+
+        let found = directory.players_in_fov(MAP, 0, 100, 100, PLAYER_FOV, Some(1));
+
+        assert_eq!(found, vec![2]);
+    }
+
+    #[test]
+    fn s4_dir_players_on_map() {
+        let characters = [
+            char_at(1, MAP, 0, 10, 10),
+            char_at(2, MAP, 0, 200, 200),
+            char_at(3, "geffen", 0, 10, 10),
+        ];
+        let directory = CharacterDirectory::build(characters.iter());
+
+        assert_eq!(sorted(directory.players_on_map(MAP, 0)), vec![1, 2]);
+        assert_eq!(directory.players_on_map(MAP, 1), Vec::<u32>::new());
+    }
+
+    #[test]
+    fn s4_dir_unknown_char_is_none() {
+        let directory = CharacterDirectory::default();
+
+        assert_eq!(directory.get(404), None);
+        assert!(directory.players_in_fov(MAP, 0, 1, 1, PLAYER_FOV, None).is_empty());
+        assert!(directory.players_on_map(MAP, 0).is_empty());
+    }
+
+    #[test]
+    fn s4_dir_published_after_iteration() {
+        let context = saving_server();
+        context.server.state_mut().insert_character(char_at(7, MAP, 0, 100, 100));
+        context.server.state_mut().characters_mut().get_mut(&7).unwrap().x = 130;
+        let (notification_sender, _notifications) = sync_channel(16);
+        let (persistence_sender, _persistence_events) = sync_channel(16);
+
+        Server::world_loop_iteration(
+            &context.server,
+            0,
+            &mut crate::server::game_loop::WorldClock::default(),
+            &notification_sender,
+            &persistence_sender,
+        );
+
+        let view = context.server.character_directory().get(7).cloned().expect("published");
+        assert_eq!((view.x, view.y, view.map_name.as_str()), (130, 100, MAP));
+    }
+}
+
+mod notify {
+    use super::*;
+
+    fn area(range_type: AreaNotificationRangeType) -> AreaNotification {
+        AreaNotification::new(MAP.to_string(), 0, range_type, vec![0x7F, 0x00, 1, 2])
+    }
+
+    fn buffered_sessions(buffers: &[PacketsBuffer]) -> Vec<u32> {
+        sorted(buffers.iter().map(PacketsBuffer::session_id).collect())
+    }
+
+    #[test]
+    fn s4_notify_fov_fanout_uses_directory() {
+        let characters = [
+            char_at(1, MAP, 0, 100, 100),
+            char_at(2, MAP, 0, 110, 100),
+            char_at(3, MAP, 0, 100 + PLAYER_FOV + 5, 100),
+        ];
+        let directory = CharacterDirectory::build(characters.iter());
+        let mut buffers = Vec::new();
+
+        Server::buffer_area_notification(
+            &directory,
+            &area(AreaNotificationRangeType::Fov {
+                x: 100,
+                y: 100,
+                exclude_id: None,
+            }),
+            &mut buffers,
+        );
+
+        assert_eq!(buffered_sessions(&buffers), vec![1, 2]);
+    }
+
+    #[test]
+    fn s4_notify_map_fanout() {
+        let characters = [
+            char_at(1, MAP, 0, 10, 10),
+            char_at(2, MAP, 0, 250, 250),
+            char_at(3, MAP, 1, 10, 10),
+            char_at(4, "geffen", 0, 10, 10),
+        ];
+        let directory = CharacterDirectory::build(characters.iter());
+        let mut buffers = Vec::new();
+
+        Server::buffer_area_notification(&directory, &area(AreaNotificationRangeType::Map), &mut buffers);
+
+        assert_eq!(buffered_sessions(&buffers), vec![1, 2]);
+    }
+}
+
+mod query {
+    use super::*;
+    use crate::server::STATE_QUERY_TIMEOUT;
+
+    #[test]
+    fn s4_query_inline_when_unclaimed() {
+        let context = saving_server();
+        context.server.state_mut().insert_character(char_at(5, MAP, 0, 1, 1));
+
+        let found = context.server.query_state(STATE_QUERY_TIMEOUT, |state| state.characters().len());
+
+        assert_eq!(found, Some(1));
+    }
+
+    #[test]
+    fn s4_query_inline_on_owner() {
+        let context = saving_server();
+        context.server.claim_state_owner();
+
+        let found = context.server.query_state(Duration::from_millis(200), |_| 42);
+
+        assert_eq!(found, Some(42));
+    }
+}
+
+mod handler {
+    use super::*;
+
+    #[test]
+    fn s4_handler_chat_unknown_char_noop() {
+        let context = saving_server();
+        let mut packet = PacketCzPlayerChat::new(GlobalConfigService::instance().packetver());
+        packet.msg = "ghost : @inspect".to_string();
+
+        with_request(&context.server, &packet, 404, |request| handle_chat(&context.server, request));
+    }
+
+    #[test]
+    fn s4_handler_recording_unknown_char_noop() {
+        let context = saving_server();
+
+        context.server.start_recording_session(404);
+        context.server.stop_recording_session(404);
+
+        assert!(!context.server.is_recording_session(404));
+    }
+}
+
+mod shutdown {
+    use super::*;
+
+    #[test]
+    fn s4_shutdown_loop_stuck_times_out() {
+        let context = saving_server();
+        context.server.state_mut().insert_character(char_at(1, MAP, 0, 1, 1));
+
+        context
+            .server
+            .runtime()
+            .block_on(context.server.shutdown_with_timeout(Duration::from_millis(200)));
+
+        assert!(!context.server.is_alive());
+    }
+}
+
+mod close {
+    use super::*;
+    use crate::server::connection::handle_connection_closed;
+
+    #[test]
+    fn s4_close_after_loop_stop() {
+        let context = saving_server();
+        context.server.state_mut().insert_character(char_at(7, MAP, 0, 1, 1));
+        context.server.mark_loop_stopped();
+        context.server.state().add_session(1_000_007, session_with_map_connection(7, 99));
+        context.server.state().bind_connection(99, 1_000_007);
+
+        handle_connection_closed(&context.server, 99);
+
+        assert!(context.server.state().sessions().read().unwrap().is_empty());
+        assert_eq!(context.tasks_queue.pop(), None);
+    }
+
+    fn session_with_map_connection(char_id: u32, connection_id: u64) -> Arc<Session> {
+        Arc::new(Session {
+            map_connection_id: Some(connection_id),
+            ..Arc::try_unwrap(session_of(char_id)).ok().expect("unique session")
+        })
+    }
+}
