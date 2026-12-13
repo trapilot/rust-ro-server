@@ -26,6 +26,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_effect_notification::{confused_destination, walkable_in};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
+use crate::util::tick::get_tick;
 
 const MOVEMENT_TICK_RATE: u128 = 20;
 pub const GAME_TICK_RATE: u128 = 40;
@@ -76,17 +77,20 @@ pub(crate) fn group_snapshots_by_map_instance<'a>(
 }
 
 impl Server {
-    pub(crate) fn autosave_characters(&self, tick: u128) {
-        if !self.is_alive() {
-            return;
-        }
-        let snapshots: Vec<CharacterSaveSnapshot> = self
-            .state()
+    pub(crate) fn loaded_character_snapshots(&self, tick: u128) -> Vec<CharacterSaveSnapshot> {
+        self.state()
             .characters()
             .values()
             .filter(|character| character.loaded_from_client_side)
             .map(|character| self.character_service().save_snapshot(character, tick))
-            .collect();
+            .collect()
+    }
+
+    pub(crate) fn autosave_characters(&self, tick: u128) {
+        if !self.is_alive() {
+            return;
+        }
+        let snapshots = self.loaded_character_snapshots(tick);
         if snapshots.is_empty() {
             return;
         }
@@ -110,7 +114,7 @@ impl Server {
         let mut clock = WorldClock::default();
         loop {
             if !server_ref.is_alive() {
-                Self::world_loop_shutdown(&server_ref);
+                Self::world_loop_shutdown(&server_ref, &persistence_event_sender);
                 break;
             }
             let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
@@ -133,7 +137,19 @@ impl Server {
         }
     }
 
-    pub(crate) fn world_loop_shutdown(server_ref: &Server) {
+    pub(crate) fn world_loop_shutdown(server_ref: &Server, persistence_event_sender: &SyncSender<PersistenceEvent>) {
+        server_ref
+            .state()
+            .map_instances()
+            .values()
+            .for_each(|instances| instances.iter().for_each(|instance| instance.shutdown()));
+        let snapshots = server_ref.loaded_character_snapshots(get_tick());
+        if !snapshots.is_empty() {
+            let saved = snapshots.len();
+            persistence_event_sender
+                .send(PersistenceEvent::SaveCharacters(snapshots))
+                .unwrap_or_else(|_| error!("Shutdown save of {saved} characters lost, the persistence thread is gone"));
+        }
         server_ref.drop_pending_events();
         server_ref.mark_loop_stopped();
     }

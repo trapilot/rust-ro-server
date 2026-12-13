@@ -1,7 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use std::net::TcpStream;
 use std::sync::atomic::AtomicI8;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
+use std::thread::ThreadId;
 
 use models::status::StatusSnapshot;
 use movement::position::Position;
@@ -29,6 +30,8 @@ pub struct ServerState {
                                                    * meanwhile. */
     /// Game loop thread only.
     pub status_rng: fastrand::Rng,
+    #[cfg_attr(not(test), allow(dead_code))]
+    owner: Arc<OnceLock<ThreadId>>,
 }
 
 unsafe impl Sync for ServerState {}
@@ -46,8 +49,24 @@ impl ServerState {
             mentorships: Mentorships::default(),
             locked_map_item: Default::default(),
             status_rng: fastrand::Rng::new(),
+            owner: Default::default(),
         }
     }
+
+    pub(crate) fn share_owner(&mut self, owner: Arc<OnceLock<ThreadId>>) {
+        self.owner = owner;
+    }
+
+    #[cfg(test)]
+    fn assert_read_owner(&self) {
+        if let Some(owner) = self.owner.get() {
+            assert!(*owner == std::thread::current().id(), "ServerState read off its owner thread");
+        }
+    }
+
+    #[cfg(not(test))]
+    #[inline(always)]
+    fn assert_read_owner(&self) {}
 
     pub fn character_and_status_rng_mut(&mut self, char_id: u32) -> Option<(&mut Character, &mut fastrand::Rng)> {
         let character = self.characters.get_mut(&char_id)?;
@@ -97,14 +116,17 @@ impl ServerState {
     }
 
     pub fn get_character_unsafe(&self, char_id: u32) -> &Character {
+        self.assert_read_owner();
         self.characters.get(&char_id).unwrap()
     }
 
     pub fn get_character(&self, char_id: u32) -> Option<&Character> {
+        self.assert_read_owner();
         self.characters.get(&char_id)
     }
 
     pub fn get_character_from_context_unsafe(&self, context: &Request) -> &Character {
+        self.assert_read_owner();
         let char_id = context.session().char_id.unwrap();
         self.characters.get(&char_id).unwrap()
     }
@@ -135,6 +157,7 @@ impl ServerState {
     }
 
     pub fn characters(&self) -> &HashMap<u32, Character, NoopHasherU32> {
+        self.assert_read_owner();
         &self.characters
     }
 
@@ -143,6 +166,7 @@ impl ServerState {
     }
 
     pub fn map_instances(&self) -> &HashMap<String, Vec<Arc<MapInstance>>> {
+        self.assert_read_owner();
         &self.map_instances
     }
 
@@ -178,6 +202,7 @@ impl ServerState {
     #[inline]
     #[allow(clippy::ptr_arg)] // a different type would change this public signature
     pub fn get_map_instance(&self, map_name: &String, map_instance_id: u8) -> Option<Arc<MapInstance>> {
+        self.assert_read_owner();
         let map_name = if map_name.ends_with(MAP_EXT) {
             &map_name[..(map_name.len() - 4)]
         } else {
@@ -196,6 +221,7 @@ impl ServerState {
 
     #[inline]
     pub fn map_item_x_y(&self, map_item: &MapItem, map_name: &String, map_instance_id: u8) -> Option<Position> {
+        self.assert_read_owner();
         match map_item.object_type() {
             MapItemType::Character => self.character_position(map_item.id()),
             MapItemType::Unknown => None,
@@ -207,6 +233,7 @@ impl ServerState {
     }
 
     pub fn map_item_x_y_in_view(&self, map_item: &MapItem, map_instance: &MapInstance, view: &MapInstanceView) -> Option<Position> {
+        self.assert_read_owner();
         match map_item.object_type() {
             MapItemType::Character => self.character_position(map_item.id()),
             MapItemType::Mob | MapItemType::DroppedItem => view.position_of(map_item),
@@ -234,6 +261,7 @@ impl ServerState {
 
     #[inline]
     pub fn map_item_name(&self, map_item: &MapItem, map_name: &String, map_instance_id: u8) -> Option<String> {
+        self.assert_read_owner();
         match map_item.object_type() {
             MapItemType::Character => {
                 let characters = self.characters();
@@ -280,6 +308,7 @@ impl ServerState {
 
     #[inline]
     pub fn map_item(&self, map_item_id: u32, map_name: &String, map_instance_id: u8) -> Option<MapItem> {
+        self.assert_read_owner();
         if let Some(character) = self.characters().get(&map_item_id) {
             return Some(character.to_map_item());
         }
@@ -288,6 +317,7 @@ impl ServerState {
     }
 
     pub fn map_item_in_view(&self, map_item_id: u32, map_instance: &MapInstance, view: &MapInstanceView) -> Option<MapItem> {
+        self.assert_read_owner();
         if let Some(character) = self.characters().get(&map_item_id) {
             return Some(character.to_map_item());
         }
@@ -301,6 +331,7 @@ impl ServerState {
     }
 
     pub fn map_item_script(&self, map_item: &MapItem, map_name: &String, map_instance_id: u8) -> Option<Arc<Script>> {
+        self.assert_read_owner();
         match map_item.object_type() {
             MapItemType::Npc => {
                 if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
@@ -315,6 +346,7 @@ impl ServerState {
     }
 
     pub fn map_item_character(&self, map_item: &MapItem) -> Option<&Character> {
+        self.assert_read_owner();
         match map_item.object_type() {
             MapItemType::Character => Some(self.get_character_unsafe(map_item.id())),
             _ => None,
@@ -322,11 +354,13 @@ impl ServerState {
     }
 
     pub fn map_item_mob_status(&self, map_item: &MapItem, map_name: &String, map_instance_id: u8) -> Option<StatusSnapshot> {
+        self.assert_read_owner();
         let map_instance = self.get_map_instance(map_name, map_instance_id)?;
         self.map_item_mob_status_in_view(map_item, &map_instance.view())
     }
 
     pub fn map_item_mob_status_in_view(&self, map_item: &MapItem, view: &MapInstanceView) -> Option<StatusSnapshot> {
+        self.assert_read_owner();
         match map_item.object_type() {
             MapItemType::Mob => view.get_mob(map_item.id()).map(|mob| mob.status.clone()),
             _ => None,
@@ -334,6 +368,7 @@ impl ServerState {
     }
 
     pub fn map_item_snapshot(&self, map_item_id: u32, map_name: &String, map_instance_id: u8) -> Option<MapItemSnapshot> {
+        self.assert_read_owner();
         if let Some(character) = self.characters().get(&map_item_id) {
             return Some(character.to_map_item_snapshot());
         }
@@ -343,6 +378,7 @@ impl ServerState {
 
     /// Warps and scripts have no snapshot.
     pub fn map_item_snapshot_in_view(&self, map_item_id: u32, view: &MapInstanceView) -> Option<MapItemSnapshot> {
+        self.assert_read_owner();
         if let Some(character) = self.characters().get(&map_item_id) {
             return Some(character.to_map_item_snapshot());
         }

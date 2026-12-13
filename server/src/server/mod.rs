@@ -75,9 +75,24 @@ impl LoopStopped {
         self.changed.notify_all();
     }
 
+    fn wait(&self, timeout: Duration) -> bool {
+        let stopped = self.stopped.lock().unwrap_or_else(PoisonError::into_inner);
+        let (stopped, _) = self
+            .changed
+            .wait_timeout_while(stopped, timeout, |stopped| !*stopped)
+            .unwrap_or_else(PoisonError::into_inner);
+        *stopped
+    }
+
     fn is_stopped(&self) -> bool {
         *self.stopped.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+fn shared_owner_state(map_items: MapItems, owner: &Arc<OnceLock<ThreadId>>) -> ServerState {
+    let mut state = ServerState::new(map_items);
+    state.share_owner(owner.clone());
+    state
 }
 
 pub struct Server {
@@ -85,7 +100,7 @@ pub struct Server {
     pub repository: Arc<dyn Repository>,
     state: MyUnsafeCell<ServerState>,
     /// The only thread allowed to mutate `state`, once claimed.
-    state_owner: OnceLock<ThreadId>,
+    state_owner: Arc<OnceLock<ThreadId>>,
     tasks_queue: Arc<TasksQueue<GameEvent>>,
     movement_tasks_queue: Arc<TasksQueue<GameEvent>>,
     server_service: ServerService,
@@ -163,8 +178,25 @@ impl Server {
         todo!()
     }
 
-    pub async fn shutdown_with_timeout(&self, _timeout: Duration) {
-        todo!()
+    pub async fn shutdown_with_timeout(&self, timeout: Duration) {
+        self.mark_shutting_down();
+        if self.loop_stopped.wait(timeout) {
+            if !self.flush_persistence(timeout) {
+                error!("Queued character saves were not written before shutdown");
+            }
+        } else {
+            error!("The world loop did not stop within {timeout:?}, characters are not saved");
+        }
+        self.disconnect_all_sessions();
+    }
+
+    fn disconnect_all_sessions(&self) {
+        self.state()
+            .sessions()
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .for_each(|(_, session)| session.disconnect());
     }
 
     pub(crate) fn state_owner_claimed(&self) -> bool {
@@ -267,14 +299,15 @@ impl Server {
                 GlobalConfigService::instance(),
             ),
         );
+        let state_owner = Arc::new(OnceLock::new());
         Server {
             configuration,
             repository,
             tasks_queue,
-            state: MyUnsafeCell::new(ServerState::new(map_items)),
+            state: MyUnsafeCell::new(shared_owner_state(map_items, &state_owner)),
             movement_tasks_queue,
             server_service,
-            state_owner: OnceLock::new(),
+            state_owner: state_owner.clone(),
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             login_throttle: Mutex::new(LoginThrottle::new(
@@ -298,14 +331,15 @@ impl Server {
         runtime: Arc<Runtime>,
         persistence_event_sender: SyncSender<PersistenceEvent>,
     ) -> Server {
+        let state_owner = Arc::new(OnceLock::new());
         Server {
             configuration,
             repository,
-            state: MyUnsafeCell::new(ServerState::new(map_items)),
+            state: MyUnsafeCell::new(shared_owner_state(map_items, &state_owner)),
             tasks_queue,
             movement_tasks_queue: Arc::new(Default::default()),
             server_service,
-            state_owner: OnceLock::new(),
+            state_owner: state_owner.clone(),
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             login_throttle: Mutex::new(LoginThrottle::new(
