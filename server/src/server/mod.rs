@@ -69,6 +69,17 @@ pub(crate) struct LoopStopped {
     changed: std::sync::Condvar,
 }
 
+impl LoopStopped {
+    fn mark(&self) {
+        *self.stopped.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.changed.notify_all();
+    }
+
+    fn is_stopped(&self) -> bool {
+        *self.stopped.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 pub struct Server {
     pub configuration: &'static Config,
     pub repository: Arc<dyn Repository>,
@@ -114,10 +125,17 @@ impl Server {
         if self.state_owner.get().is_none_or(|owner| *owner == thread::current().id()) {
             return Some(query(self.state()));
         }
+        if self.loop_stopped.is_stopped() {
+            return None;
+        }
         let (result_sender, result) = sync_channel(1);
         self.add_to_next_tick(GameEvent::StateQuery(StateQuery::new(move |state| {
             let _ = result_sender.try_send(query(state));
         })));
+        // The loop may have stopped between the check and the enqueue.
+        if self.loop_stopped.is_stopped() {
+            self.drop_pending_events();
+        }
         result.recv_timeout(timeout).ok()
     }
 
@@ -127,7 +145,15 @@ impl Server {
 
     pub(crate) fn publish_character_directory(&self) {}
 
-    pub(crate) fn mark_loop_stopped(&self) {}
+    pub(crate) fn mark_loop_stopped(&self) {
+        self.loop_stopped.mark();
+    }
+
+    /// Dropping a queued `StateQuery` releases its waiter with `None`.
+    pub(crate) fn drop_pending_events(&self) {
+        while self.tasks_queue.pop().is_some() {}
+        while self.movement_tasks_queue.pop().is_some() {}
+    }
 
     pub(crate) fn buffer_area_notification(
         _directory: &CharacterDirectory,

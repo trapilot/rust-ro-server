@@ -110,6 +110,7 @@ impl Server {
         let mut clock = WorldClock::default();
         loop {
             if !server_ref.is_alive() {
+                Self::world_loop_shutdown(&server_ref);
                 break;
             }
             let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
@@ -130,6 +131,11 @@ impl Server {
             }
             sleep(Duration::from_millis(sleep_duration));
         }
+    }
+
+    pub(crate) fn world_loop_shutdown(server_ref: &Server) {
+        server_ref.drop_pending_events();
+        server_ref.mark_loop_stopped();
     }
 
     pub(crate) fn world_loop_iteration(
