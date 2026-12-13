@@ -1,7 +1,8 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use models::status::{Status, StatusSnapshot};
@@ -25,6 +26,7 @@ use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_item::{MapItemSnapshot, ToMapItemSnapshot};
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::persistence::run_persistence_loop;
 use crate::server::script::skill::ScriptSkillService;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
@@ -48,6 +50,8 @@ const CHAR_ID: u32 = 150000;
 #[derive(Default)]
 struct SavingRepository {
     calls: AtomicUsize,
+    characters_update_delay_ms: AtomicU64,
+    saved_in_completion_order: Mutex<Vec<i32>>,
 }
 
 impl Repository for SavingRepository {}
@@ -64,11 +68,13 @@ impl CharacterRepository for SavingRepository {
         &self,
         _character_statuses: Vec<&Status>,
         _statuses: Vec<StatusSnapshot>,
-        _char_ids: Vec<i32>,
+        char_ids: Vec<i32>,
         _x: Vec<i16>,
         _y: Vec<i16>,
         _maps: Vec<String>,
     ) -> Result<(), Error> {
+        thread::sleep(Duration::from_millis(self.characters_update_delay_ms.load(Ordering::SeqCst)));
+        self.saved_in_completion_order.lock().unwrap().extend(char_ids);
         self.calls.fetch_add(1, Ordering::SeqCst);
         Ok(())
     }
@@ -470,6 +476,28 @@ fn claim_state_owner_twice_from_other_thread_panics() {
 
     let message = panic_message(result);
     assert!(message.contains("ServerState owner already claimed"), "{message}");
+}
+
+#[test]
+fn shutdown_flushes_queue_before_sync_save() {
+    // Given two disconnect saves still queued and a character still in state
+    let (persistence_sender, persistence_events) = sync_channel(1024);
+    let context = saving_server_with(persistence_sender);
+    context.repository.characters_update_delay_ms.store(100, Ordering::SeqCst);
+    let repository = context.repository.clone();
+    thread::spawn(move || {
+        let runtime = Runtime::new().unwrap();
+        run_persistence_loop(&runtime, &persistence_events, repository.as_ref(), || true);
+    });
+    for char_id in [1, 2, 3] {
+        insert_loaded_character(&context.server, char_id);
+    }
+    context.server.disconnect_character(1);
+    context.server.disconnect_character(3);
+    // When
+    context.server.runtime().block_on(context.server.shutdown());
+    // Then the queued saves are written before the synchronous one
+    assert_eq!(*context.repository.saved_in_completion_order.lock().unwrap(), vec![1, 3, 2]);
 }
 
 #[test]
