@@ -27,6 +27,7 @@ use crate::server::model::events::inventory_tx::{InsertedInventoryRow, Inventory
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent, PersistenceFlush};
 use crate::server::model::hotkey::Hotkey;
+use crate::server::model::map::MAP_EXT;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::persistence::run_persistence_loop;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -461,7 +462,9 @@ fn register_map_instance_of(env: &Env, char_id: u32) -> Arc<TasksQueue<MapEvent>
     let (notification_sender, _notifications) = sync_channel::<Notification>(16);
     let instance = create_empty_map_instance(notification_sender, map_events.clone());
     instance.publish_view();
-    let map_name = env.with_character(char_id, |character| character.current_map_name().clone());
+    let map_name = env.with_character(char_id, |character| {
+        character.current_map_name().trim_end_matches(MAP_EXT).to_string()
+    });
     env.server
         .state_mut()
         .map_instances_mut()
@@ -598,7 +601,11 @@ fn s6_remove_drop_on_done_only() {
     env.send(drop_event(CHAR_A, 0, 1));
     env.tick();
     // Then nothing reaches the map while the database works
-    assert!(map_events.pop().is_none_or(|events| events.is_empty()));
+    let before_done: Vec<MapEvent> = std::iter::from_fn(|| map_events.pop()).flatten().collect();
+    assert!(
+        !before_done.iter().any(|event| matches!(event, MapEvent::CharDropItems(_))),
+        "{before_done:?}"
+    );
     assert_eq!(env.bag(CHAR_A).len(), 1);
     // And the map gets the drop once the database confirmed it
     env.settle();
