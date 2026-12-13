@@ -70,6 +70,7 @@ pub struct Server {
     server_service: ServerService,
     shutdown: AtomicBool,
     runtime: Arc<Runtime>,
+    persistence_event_sender: SyncSender<PersistenceEvent>,
     recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
     login_throttle: Mutex<LoginThrottle>,
 }
@@ -207,6 +208,7 @@ impl Server {
                 configuration.login.lockout_secs,
             )),
             runtime,
+            persistence_event_sender,
         }
     }
 
@@ -217,6 +219,7 @@ impl Server {
         tasks_queue: Arc<TasksQueue<GameEvent>>,
         server_service: ServerService,
         runtime: Arc<Runtime>,
+        persistence_event_sender: SyncSender<PersistenceEvent>,
     ) -> Server {
         Server {
             configuration,
@@ -234,6 +237,7 @@ impl Server {
                 configuration.login.lockout_secs,
             )),
             runtime,
+            persistence_event_sender,
         }
     }
 
