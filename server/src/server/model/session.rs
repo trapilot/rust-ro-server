@@ -20,6 +20,7 @@ pub struct Session {
     pub auth_code: i32,
     // random value, known as login_id2 in hercules
     pub user_level: u32,
+    pub group_id: i16,
     pub char_id: Option<u32>,
     pub packetver: u32,
     pub is_simulated: bool,
@@ -237,13 +238,14 @@ impl SessionsIter for HashMap<u32, Arc<Session>> {
 }
 
 impl Session {
-    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32, packetver: u32) -> Session {
+    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32, group_id: i16, packetver: u32) -> Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
             account_id,
             auth_code,
             user_level,
+            group_id,
             char_id: None,
             packetver,
             is_simulated: false,
@@ -259,6 +261,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: self.char_id,
             packetver: self.packetver,
             is_simulated: self.is_simulated,
@@ -274,6 +277,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: self.char_id,
             packetver: self.packetver,
             is_simulated: false,
@@ -294,6 +298,7 @@ impl Session {
             account_id,
             auth_code: 0,
             user_level: 99,
+            group_id: 0,
             char_id: Some(char_id),
             packetver,
             is_simulated: true,
@@ -309,6 +314,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: Some(char_id),
             packetver: self.packetver,
             is_simulated: self.is_simulated,
@@ -324,6 +330,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: None,
             packetver: self.packetver,
             is_simulated: self.is_simulated,
@@ -339,6 +346,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: self.char_id,
             packetver: self.packetver,
             is_simulated: self.is_simulated,
@@ -354,6 +362,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: self.char_id,
             packetver: self.packetver,
             is_simulated: self.is_simulated,

@@ -21,6 +21,10 @@ use crate::server::service::global_config_service::GlobalConfigService;
 lazy_static! {
     static ref COMMAND_REGEX: Regex = Regex::new(r"^([@#!])([^\s]*)\s?(.*)?").unwrap();
 }
+pub(crate) fn can_use_atcommand(group_id: i16, min_group_id: i16) -> bool {
+    group_id >= min_group_id
+}
+
 pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlayerChat) {
     let index_of_colon = packet.msg.find(':').unwrap();
     let command_txt = &packet.msg[index_of_colon + 1..packet.msg.len()].trim();

@@ -18,6 +18,7 @@ sqlx-macros-core = {workspace = true}
 tracing = {workspace = true}
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 rand = {workspace = true}
+bcrypt = "0.19"
 fastrand = {workspace = true}
 flate2 = {workspace = true}
 md5 = {workspace = true}

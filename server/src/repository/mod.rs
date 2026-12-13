@@ -106,9 +106,21 @@ pub trait MentorshipRepository {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct LoginRow {
+    pub account_id: u32,
+    pub user_pass: String,
+    pub group_id: i16,
+    pub state: i32,
+    pub unban_time: i32,
+}
+
 #[async_trait]
 pub trait LoginRepository {
-    async fn login(&self, _username: String, _password: String) -> Result<u32, Error> {
+    async fn find_login(&self, _username: String) -> Result<Option<LoginRow>, Error> {
+        todo!()
+    }
+    async fn update_password_hash(&self, _account_id: u32, _hash: String) -> Result<(), Error> {
         todo!()
     }
     async fn verify_password(&self, _account_id: u32, _password: String) -> Result<bool, Error> {

@@ -9,6 +9,8 @@ mod inventory_service_test;
 #[cfg(test)]
 mod item_service_test;
 #[cfg(test)]
+mod login_repository_test;
+#[cfg(test)]
 mod map_instance_loop_integration_test;
 #[cfg(test)]
 mod map_instance_service_test;
@@ -26,6 +28,8 @@ mod packet_parser_test;
 mod request_handler_atcommand_test;
 #[cfg(test)]
 mod request_handler_char_test;
+#[cfg(test)]
+mod request_handler_login_test;
 #[cfg(test)]
 mod request_handler_map_test;
 #[cfg(test)]
