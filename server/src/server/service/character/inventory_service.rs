@@ -4,12 +4,14 @@ use std::sync::mpsc::SyncSender;
 use models::enums::class::{EquipClassFlag, JobName};
 use models::enums::item::{EquipmentLocation, ItemType};
 use models::enums::look::LookType;
+use models::enums::status::StatusTypes;
 use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue};
 use models::item::{EquippedItem, Wearable};
 use packets::packets::{
     EQUIPSLOTINFO, EquipmentitemExtrainfo301, NormalitemExtrainfo3, Packet, PacketZcAckItemComposition, PacketZcAttackRange,
     PacketZcEquipArrow, PacketZcEquipmentItemList, PacketZcItemCompositionList, PacketZcItemPickupAck, PacketZcItemThrowAck,
-    PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcReqTakeoffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
+    PacketZcLongParChange, PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcReqTakeoffEquipAck, PacketZcReqWearEquipAck,
+    PacketZcSpriteChange,
 };
 use rand::RngCore;
 use tokio::runtime::Runtime;
@@ -21,7 +23,7 @@ use crate::server::model::events::game_event::GameEvent::{CharacterUpdateWeight,
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny, GameEvent,
 };
-use crate::server::model::events::inventory_tx::{InventoryTxDone, TxDispatched};
+use crate::server::model::events::inventory_tx::{InsertedInventoryRow, InventoryTx, InventoryTxDone, InventoryTxOutcome, TxDispatched};
 use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -54,8 +56,113 @@ impl InventoryService {
         }
     }
 
-    pub fn add_items_in_inventory(&self, _add_items: CharacterAddItems, _character: &mut Character) -> TxDispatched {
-        todo!("add_items_in_inventory")
+    pub fn add_items_in_inventory(&self, add_items: CharacterAddItems, character: &mut Character) -> TxDispatched {
+        let items = Self::merge_stackables_and_assign_unique_ids(add_items.items);
+        if items.is_empty() {
+            return TxDispatched::No;
+        }
+        let zeny_before = character.get_zeny();
+        let mut zeny_after = None;
+        if add_items.buy {
+            match self
+                .purchase_cost(&items)
+                .and_then(|cost| u32::try_from(cost).ok())
+                .and_then(|cost| zeny_before.checked_sub(cost))
+            {
+                Some(remaining) => zeny_after = Some(remaining),
+                None => {
+                    self.send_purchase_result(character.char_id, 1);
+                    return TxDispatched::No;
+                }
+            }
+        }
+        if let Some(remaining) = zeny_after {
+            character.change_zeny(remaining);
+            self.send_zeny(character);
+        }
+        let tx = InventoryTx::Add {
+            char_id: character.char_id,
+            items,
+            buy: add_items.buy,
+            zeny_before,
+            zeny_after,
+        };
+        self.dispatch_tx(tx, character)
+    }
+
+    fn merge_stackables_and_assign_unique_ids(items: Vec<InventoryItemModel>) -> Vec<InventoryItemModel> {
+        let mut rng = rand::thread_rng();
+        let mut merged: Vec<InventoryItemModel> = Vec::with_capacity(items.len());
+        for mut item in items {
+            if item.item_type().is_stackable() {
+                let existing = merged
+                    .iter_mut()
+                    .find(|other| other.item_type().is_stackable() && other.item_id == item.item_id);
+                if let Some(existing) = existing {
+                    if let Some(total) = existing.amount.checked_add(item.amount) {
+                        existing.amount = total;
+                        continue;
+                    }
+                }
+                item.unique_id = 0;
+            } else {
+                item.unique_id = rng.next_u32() as i64;
+            }
+            merged.push(item);
+        }
+        merged
+    }
+
+    fn purchase_cost(&self, items: &[InventoryItemModel]) -> Option<i64> {
+        items.iter().try_fold(0i64, |total, item| {
+            let price = self.configuration_service.get_item(item.item_id).price_buy.unwrap_or(0) as i64;
+            total.checked_add(price.checked_mul(item.amount as i64)?)
+        })
+    }
+
+    fn dispatch_tx(&self, tx: InventoryTx, character: &mut Character) -> TxDispatched {
+        let char_id = tx.char_id();
+        let rollback = match &tx {
+            InventoryTx::Add {
+                zeny_before,
+                zeny_after: Some(_),
+                ..
+            }
+            | InventoryTx::Remove {
+                zeny_before,
+                zeny_after: Some(_),
+                ..
+            } => Some(*zeny_before),
+            _ => None,
+        };
+        if let Err(error) = self.persistence_event_sender.send(PersistenceEvent::InventoryTx(tx)) {
+            error!("Failed to send inventory transaction of character {char_id}: {error}");
+            if let Some(zeny_before) = rollback {
+                character.change_zeny(zeny_before);
+                self.send_zeny(character);
+            }
+            return TxDispatched::No;
+        }
+        TxDispatched::Yes
+    }
+
+    fn send_purchase_result(&self, char_id: u32, result: u8) {
+        let mut packet = PacketZcPcPurchaseResult::new(self.configuration_service.packetver());
+        packet.set_result(result);
+        packet.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(char_id, packet.raw)))
+            .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
+    }
+
+    fn send_zeny(&self, character: &Character) {
+        let mut packet = PacketZcLongParChange::new(self.configuration_service.packetver());
+        packet.set_amount(character.get_zeny() as i32);
+        packet.set_var_id(StatusTypes::Zeny.value() as u16);
+        packet.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(character.char_id, packet.raw)))
+            .unwrap_or_else(|_| error!("Failed to send notification packet_zc_longpar_change(zeny) to client"));
     }
 
     pub fn character_sell_items(&self, _character: &mut Character, _remove_items: CharacterRemoveItems) -> TxDispatched {
@@ -74,8 +181,57 @@ impl InventoryService {
         todo!("remove_item_from_inventory")
     }
 
-    pub fn on_tx_done(&self, _done: InventoryTxDone, _character: &mut Character, _drop_instance: Option<&MapInstance>) {
-        todo!("on_tx_done")
+    pub fn on_tx_done(&self, done: InventoryTxDone, character: &mut Character, drop_instance: Option<&MapInstance>) {
+        let InventoryTxDone { tx, result } = done;
+        match (tx, result) {
+            (InventoryTx::Add { items, buy, .. }, Ok(InventoryTxOutcome::Added(rows))) => self.on_add_done(items, buy, &rows, character),
+            (InventoryTx::Add { buy, zeny_before, .. }, Err(_)) => {
+                if buy {
+                    character.change_zeny(zeny_before);
+                    self.send_zeny(character);
+                    self.send_purchase_result(character.char_id, 1);
+                }
+            }
+            _ => {
+                let _ = drop_instance;
+                todo!("on_tx_done remove and slot card")
+            }
+        }
+    }
+
+    fn on_add_done(&self, mut items: Vec<InventoryItemModel>, buy: bool, rows: &[InsertedInventoryRow], character: &mut Character) {
+        for item in items.iter_mut() {
+            let row = rows
+                .iter()
+                .find(|row| row.item_id == item.item_id && (item.item_type().is_stackable() || row.unique_id == item.unique_id));
+            if let Some(row) = row {
+                item.id = row.id;
+            }
+        }
+        let mut packets = vec![];
+        for (index, item) in character.add_items(items) {
+            let item_info = self.configuration_service.get_item(item.item_id);
+            let mut packet = PacketZcItemPickupAck::new(self.configuration_service.packetver());
+            packet.set_itid(item.item_id as u16);
+            packet.set_count(item.amount as u16);
+            packet.set_index(index as u16);
+            packet.set_is_identified(item.is_identified);
+            packet.set_atype(item.item_type().to_client_type() as u8);
+            packet.set_location(item_info.location as u16);
+            packet.fill_raw();
+            packets.push(packet.raw);
+        }
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(
+                character.char_id,
+                chain_packets_raws_by_value(packets),
+            )))
+            .unwrap_or_else(|_| error!("Failed to send notification inventory add to client"));
+        if buy {
+            self.send_purchase_result(character.char_id, 0);
+            self.send_zeny(character);
+        }
+        self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
     }
 
     pub fn send_inventory(&self, _character: &mut Character) {

@@ -5,6 +5,7 @@ use tokio::runtime::Runtime;
 
 use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent;
+use crate::server::model::events::inventory_tx::{InventoryTx, InventoryTxDone, InventoryTxOutcome};
 use crate::server::model::events::persistence_event::CharacterSaveSnapshot;
 use crate::{Map, PersistenceEvent, Repository};
 
@@ -38,7 +39,7 @@ pub(crate) fn run_persistence_loop(
     }
 }
 
-async fn handle_persistence_event(repository: &dyn Repository, _completions: &dyn Fn(GameEvent), event: PersistenceEvent) {
+async fn handle_persistence_event(repository: &dyn Repository, completions: &dyn Fn(GameEvent), event: PersistenceEvent) {
     match event {
         PersistenceEvent::SaveCharacterPosition(save_character_position) => {
             repository
@@ -62,7 +63,13 @@ async fn handle_persistence_event(repository: &dyn Repository, _completions: &dy
                 error!("Failed to delete inventory items: {e}");
             }
         }
-        PersistenceEvent::InventoryTx(_tx) => todo!("inventory tx"),
+        PersistenceEvent::InventoryTx(tx) => {
+            let result = execute_inventory_tx(repository, &tx).await.map_err(|e| e.to_string());
+            if let Err(error) = &result {
+                error!("Inventory transaction of character {} failed: {error}", tx.char_id());
+            }
+            completions(GameEvent::InventoryTxDone(InventoryTxDone { tx, result }));
+        }
         PersistenceEvent::UpdateEquippedItems(items) => {
             if let Err(e) = repository.character_inventory_wearable_item_update(items).await {
                 error!("Failed to update equipped items: {e}");
@@ -110,6 +117,40 @@ async fn handle_persistence_event(repository: &dyn Repository, _completions: &dy
         PersistenceEvent::SaveCharacters(snapshots) => save_character_snapshots(repository, snapshots).await,
         PersistenceEvent::Flush(flush) => flush.acknowledge(),
         PersistenceEvent::Shutdown => {}
+    }
+}
+
+async fn execute_inventory_tx(repository: &dyn Repository, tx: &InventoryTx) -> Result<InventoryTxOutcome, sqlx::Error> {
+    match tx {
+        InventoryTx::Add {
+            char_id,
+            items,
+            zeny_after,
+            ..
+        } => {
+            let updates = InventoryTx::inventory_item_updates(items, *char_id);
+            let rows = repository
+                .character_inventory_update_add(&updates, zeny_after.map(|zeny| (zeny, *char_id as i32)))
+                .await?;
+            Ok(InventoryTxOutcome::Added(rows))
+        }
+        InventoryTx::Remove {
+            char_id,
+            removals,
+            zeny_after,
+            ..
+        } => {
+            repository
+                .character_inventory_update_remove(removals, zeny_after.map(|zeny| (zeny, *char_id as i32)))
+                .await?;
+            Ok(InventoryTxOutcome::Removed)
+        }
+        InventoryTx::SlotCard {
+            char_id, card, equipment, ..
+        } => {
+            let slot_index = repository.character_slot_card(*char_id as i32, card, equipment).await?;
+            Ok(InventoryTxOutcome::CardSlotted { slot_index })
+        }
     }
 }
 

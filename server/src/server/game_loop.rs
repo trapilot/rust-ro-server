@@ -14,6 +14,7 @@ use crate::PersistenceEvent::SaveCharacterPosition;
 use crate::server::Server;
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, GameEvent};
+use crate::server::model::events::inventory_tx::{InventoryTx, InventoryTxDone, TxDispatched};
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::events::persistence_event::{CharacterSaveSnapshot, SavePositionUpdate};
 use crate::server::model::fov_grid::FovGrid;
@@ -206,6 +207,180 @@ impl Server {
     }
 
     fn process_game_event(server_ref: &Server, server_state_mut: &mut MyRefMut<'_, ServerState>, task: GameEvent, tick: u128) {
+        let Some(char_id) = task.inventory_gated_char_id() else {
+            Self::dispatch_game_event(server_ref, server_state_mut, task, tick);
+            return;
+        };
+        let Some(task) = server_state_mut.defer_if_inventory_gated(char_id, task) else {
+            return;
+        };
+        if Self::dispatch_inventory_event(server_ref, server_state_mut, task).is_yes() {
+            server_state_mut.open_inventory_gate(char_id);
+        }
+    }
+
+    fn apply_inventory_tx_done(server_ref: &Server, server_state_mut: &mut MyRefMut<'_, ServerState>, done: InventoryTxDone, tick: u128) {
+        let char_id = done.tx.char_id();
+        if !server_state_mut.is_inventory_gated(char_id) {
+            debug!("Ignoring inventory transaction result of character {char_id} who is not waiting for one");
+            return;
+        }
+        let drop_instance = match &done.tx {
+            InventoryTx::Remove { drop: Some(target), .. } => {
+                let instance = server_ref.state().get_map_instance(&target.map_name, target.map_instance);
+                if instance.is_none() {
+                    warn!(
+                        "Map instance {}:{} is gone, dropped items of character {char_id} are lost",
+                        target.map_name, target.map_instance
+                    );
+                }
+                instance
+            }
+            _ => None,
+        };
+        if let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) {
+            server_ref.inventory_service().on_tx_done(done, character, drop_instance.as_deref());
+        }
+        let pending = server_state_mut.close_inventory_gate(char_id);
+        for event in pending {
+            Self::process_game_event(server_ref, server_state_mut, event, tick);
+        }
+    }
+
+    fn dispatch_inventory_event(server_ref: &Server, server_state_mut: &mut MyRefMut<'_, ServerState>, task: GameEvent) -> TxDispatched {
+        match task {
+            GameEvent::CharacterUpdateZeny(zeny_update) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&zeny_update.char_id) else {
+                    warn!("CharacterUpdateZeny for unknown char {}", zeny_update.char_id);
+                    return TxDispatched::No;
+                };
+                server_ref.character_service().update_zeny(zeny_update, character);
+                TxDispatched::No
+            }
+            GameEvent::CharacterAddItems(add_items) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&add_items.char_id) else {
+                    warn!("CharacterAddItems for unknown char {}", add_items.char_id);
+                    return TxDispatched::No;
+                };
+                server_ref.inventory_service().add_items_in_inventory(add_items, character)
+            }
+            GameEvent::CharacterInitInventory(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    warn!("CharacterInitInventory for unknown char {}", char_id);
+                    return TxDispatched::No;
+                };
+                server_ref.inventory_service().send_inventory(character);
+                server_ref.inventory_service().reload_equipped_item_sprites(character);
+                server_ref.character_service().reload_client_side_status(character);
+                server_ref.character_service().reload_client_side_hotkeys(character);
+                TxDispatched::No
+            }
+            GameEvent::CharacterUseItem(character_user_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_user_item.char_id) else {
+                    warn!("CharacterUseItem for unknown char {}", character_user_item.char_id);
+                    return TxDispatched::No;
+                };
+                server_ref.item_service().use_item(server_ref, character_user_item, character);
+                TxDispatched::No
+            }
+            GameEvent::CharacterEquipItem(character_equip_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_equip_item.char_id) else {
+                    warn!("CharacterEquipItem for unknown char {}", character_equip_item.char_id);
+                    return TxDispatched::No;
+                };
+                let equipped_item = server_ref.inventory_service().equip_item(character, character_equip_item);
+                equipped_item.map(|item| {
+                    server_ref
+                        .inventory_service()
+                        .sprite_change_packet_for_item(character, &item, false)
+                        .map(|packet| {
+                            server_ref
+                                .character_service()
+                                .send_area_notification_around_characters(character, packet)
+                        })
+                });
+                TxDispatched::No
+            }
+            GameEvent::CharacterTakeoffEquipItem(character_takeoff_equip_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_takeoff_equip_item.char_id) else {
+                    warn!(
+                        "CharacterTakeoffEquipItem for unknown char {}",
+                        character_takeoff_equip_item.char_id
+                    );
+                    return TxDispatched::No;
+                };
+                let index = character_takeoff_equip_item.index;
+                server_ref.inventory_service().takeoff_equip_item(character, index).map(|item| {
+                    server_ref
+                        .inventory_service()
+                        .sprite_change_packet_for_item(character, &item, true)
+                        .map(|packet| {
+                            server_ref
+                                .character_service()
+                                .send_area_notification_around_characters(character, packet)
+                        })
+                });
+                TxDispatched::No
+            }
+            GameEvent::CharacterPickUpItem(character_pickup_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_pickup_item.char_id) else {
+                    warn!("CharacterPickUpItem for unknown char {}", character_pickup_item.char_id);
+                    return TxDispatched::No;
+                };
+                let Some(map_instance) = server_ref
+                    .state()
+                    .get_map_instance(character.current_map_name(), character.current_map_instance())
+                else {
+                    warn!(
+                        "CharacterPickUpItem: map instance of char {} is gone",
+                        character_pickup_item.char_id
+                    );
+                    return TxDispatched::No;
+                };
+                server_ref.character_service().end_posture(character);
+                server_ref.server_service.character_pickup_item(
+                    server_ref.state_mut().as_mut(),
+                    character,
+                    character_pickup_item.map_item_id,
+                    map_instance.as_ref(),
+                )
+            }
+            GameEvent::CharacterDropItem(character_drop_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_drop_item.char_id) else {
+                    warn!("CharacterDropItem for unknown char {}", character_drop_item.char_id);
+                    return TxDispatched::No;
+                };
+                let character_remove_items = CharacterRemoveItems {
+                    char_id: character.char_id,
+                    sell: false,
+                    items: vec![character_drop_item],
+                    notify_client: true,
+                };
+                server_ref
+                    .inventory_service()
+                    .character_drop_items(character, character_remove_items)
+            }
+            GameEvent::CharacterSellItems(character_remove_items) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_items.char_id) else {
+                    warn!("CharacterSellItems for unknown char {}", character_remove_items.char_id);
+                    return TxDispatched::No;
+                };
+                server_ref
+                    .inventory_service()
+                    .character_sell_items(character, character_remove_items)
+            }
+            GameEvent::CharacterSlotCard(character_slot_card) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_slot_card.char_id) else {
+                    warn!("CharacterSlotCard for unknown char {}", character_slot_card.char_id);
+                    return TxDispatched::No;
+                };
+                server_ref.inventory_service().slot_card(character, character_slot_card)
+            }
+            other => unreachable!("{other:?} is not an inventory event"),
+        }
+    }
+
+    fn dispatch_game_event(server_ref: &Server, server_state_mut: &mut MyRefMut<'_, ServerState>, task: GameEvent, tick: u128) {
         match task {
             GameEvent::CharacterLeaveGame((char_id, _atype)) => {
                 server_ref.disconnect_character(char_id);
@@ -216,9 +391,6 @@ impl Server {
                     return;
                 };
                 server_ref.skill_tree_service().send_skill_tree(character);
-                server_ref
-                    .character_service()
-                    .load_temporary_bonuses_from_db(server_ref.runtime.as_ref(), character);
             }
             GameEvent::CharacterChangeMap(event) => {
                 if !server_state_mut.characters().contains_key(&event.char_id) {
@@ -290,47 +462,12 @@ impl Server {
                 };
                 server_ref.character_service().change_look(character_look, character)
             }
-            GameEvent::CharacterUpdateZeny(zeny_update) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&zeny_update.char_id) else {
-                    warn!("CharacterUpdateZeny for unknown char {}", zeny_update.char_id);
-                    return;
-                };
-                server_ref.character_service().update_zeny(zeny_update, character);
-            }
-            GameEvent::CharacterAddItems(add_items) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&add_items.char_id) else {
-                    warn!("CharacterAddItems for unknown char {}", add_items.char_id);
-                    return;
-                };
-                server_ref.inventory_service().add_items_in_inventory(add_items, character);
-            }
-            GameEvent::CharacterInitInventory(char_id) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                    warn!("CharacterInitInventory for unknown char {}", char_id);
-                    return;
-                };
-                server_ref
-                    .inventory_service()
-                    .reload_inventory(server_ref.runtime.as_ref(), char_id, character);
-                server_ref.inventory_service().reload_equipped_item_sprites(character);
-                server_ref.character_service().reload_client_side_status(character);
-                server_ref.character_service().reload_client_side_hotkeys(character);
-            }
             GameEvent::CharacterUpdateWeight(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
                     warn!("CharacterUpdateWeight for unknown char {}", char_id);
                     return;
                 };
                 server_ref.character_service().notify_weight(character);
-            }
-            GameEvent::CharacterUseItem(character_user_item) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&character_user_item.char_id) else {
-                    warn!("CharacterUseItem for unknown char {}", character_user_item.char_id);
-                    return;
-                };
-                server_ref
-                    .item_service()
-                    .use_item(server_ref, character_user_item, character);
             }
             GameEvent::CharacterAttack(character_attack) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&character_attack.char_id) else {
@@ -343,43 +480,6 @@ impl Server {
                     server_ref.character_service().end_posture(character);
                     character.set_attack(character_attack.target_id, character_attack.repeat, 0);
                 }
-            }
-            GameEvent::CharacterEquipItem(character_equip_item) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&character_equip_item.char_id) else {
-                    warn!("CharacterEquipItem for unknown char {}", character_equip_item.char_id);
-                    return;
-                };
-                let equipped_item = server_ref.inventory_service().equip_item(character, character_equip_item);
-                equipped_item.map(|item| {
-                    server_ref
-                        .inventory_service()
-                        .sprite_change_packet_for_item(character, &item, false)
-                        .map(|packet| {
-                            server_ref
-                                .character_service()
-                                .send_area_notification_around_characters(character, packet)
-                        })
-                });
-            }
-            GameEvent::CharacterTakeoffEquipItem(character_takeoff_equip_item) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&character_takeoff_equip_item.char_id) else {
-                    warn!(
-                        "CharacterTakeoffEquipItem for unknown char {}",
-                        character_takeoff_equip_item.char_id
-                    );
-                    return;
-                };
-                let index = character_takeoff_equip_item.index;
-                server_ref.inventory_service().takeoff_equip_item(character, index).map(|item| {
-                    server_ref
-                        .inventory_service()
-                        .sprite_change_packet_for_item(character, &item, true)
-                        .map(|packet| {
-                            server_ref
-                                .character_service()
-                                .send_area_notification_around_characters(character, packet)
-                        })
-                });
             }
             GameEvent::CharacterUpdateClientSideStats(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
@@ -440,23 +540,6 @@ impl Server {
                         .character_kill_monster(character, character_kill_monster, map_instance.as_ref());
                 }
             }
-            GameEvent::CharacterPickUpItem(character_pickup_item) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&character_pickup_item.char_id) else {
-                    warn!("CharacterPickUpItem for unknown char {}", character_pickup_item.char_id);
-                    return;
-                };
-                let map_instance = server_ref
-                    .state()
-                    .get_map_instance(character.current_map_name(), character.current_map_instance())
-                    .unwrap();
-                server_ref.character_service().end_posture(character);
-                server_ref.server_service.character_pickup_item(
-                    server_ref.state_mut().as_mut(),
-                    character,
-                    character_pickup_item.map_item_id,
-                    map_instance.as_ref(),
-                );
-            }
             GameEvent::MapNotifyItemRemoved(map_item_id) => {
                 server_state_mut.remove_locked_map_item(map_item_id);
             }
@@ -477,30 +560,6 @@ impl Server {
                 server_ref
                     .character_service()
                     .allocate_skill_point(character, SkillEnum::from_id(character_skill_upgrade.skill_id as u32));
-            }
-            GameEvent::CharacterDropItem(character_drop_item) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&character_drop_item.char_id) else {
-                    warn!("CharacterDropItem for unknown char {}", character_drop_item.char_id);
-                    return;
-                };
-                let character_remove_items = CharacterRemoveItems {
-                    char_id: character.char_id,
-                    sell: false,
-                    items: vec![character_drop_item],
-                    notify_client: true,
-                };
-                server_ref
-                    .inventory_service()
-                    .character_drop_items(character, character_remove_items);
-            }
-            GameEvent::CharacterSellItems(character_remove_items) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_items.char_id) else {
-                    warn!("CharacterSellItems for unknown char {}", character_remove_items.char_id);
-                    return;
-                };
-                server_ref
-                    .inventory_service()
-                    .character_sell_items(character, character_remove_items);
             }
             GameEvent::CharacterResetSkills(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
@@ -636,13 +695,6 @@ impl Server {
                     .inventory_service()
                     .send_card_composition_list(character, character_request_card_composition_list);
             }
-            GameEvent::CharacterSlotCard(character_slot_card) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&character_slot_card.char_id) else {
-                    warn!("CharacterSlotCard for unknown char {}", character_slot_card.char_id);
-                    return;
-                };
-                server_ref.inventory_service().slot_card(character, character_slot_card);
-            }
             GameEvent::CharacterEnterServer(event) => {
                 let Some(new) = event.take() else {
                     return;
@@ -664,7 +716,17 @@ impl Server {
                 ));
                 event.acknowledge();
             }
-            GameEvent::InventoryTxDone(_done) => todo!("inventory tx done"),
+            GameEvent::InventoryTxDone(done) => Self::apply_inventory_tx_done(server_ref, server_state_mut, done, tick),
+            gated @ (GameEvent::CharacterUpdateZeny(_)
+            | GameEvent::CharacterAddItems(_)
+            | GameEvent::CharacterInitInventory(_)
+            | GameEvent::CharacterUseItem(_)
+            | GameEvent::CharacterEquipItem(_)
+            | GameEvent::CharacterTakeoffEquipItem(_)
+            | GameEvent::CharacterPickUpItem(_)
+            | GameEvent::CharacterDropItem(_)
+            | GameEvent::CharacterSellItems(_)
+            | GameEvent::CharacterSlotCard(_)) => unreachable!("inventory event {gated:?} bypassed dispatch_inventory_event"),
             GameEvent::LoopBarrier(barrier) => barrier.acknowledge(),
             GameEvent::StateQuery(query) => query.run(server_ref.state()),
             GameEvent::PrepareEnter { account_id, barrier } => {

@@ -388,6 +388,24 @@ pub struct CharacterSlotCard {
     pub equip_index: usize,
 }
 
+impl GameEvent {
+    pub fn inventory_gated_char_id(&self) -> Option<u32> {
+        match self {
+            GameEvent::CharacterAddItems(event) => Some(event.char_id),
+            GameEvent::CharacterPickUpItem(event) => Some(event.char_id),
+            GameEvent::CharacterDropItem(event) => Some(event.char_id),
+            GameEvent::CharacterSellItems(event) => Some(event.char_id),
+            GameEvent::CharacterSlotCard(event) => Some(event.char_id),
+            GameEvent::CharacterUseItem(event) => Some(event.char_id),
+            GameEvent::CharacterEquipItem(event) => Some(event.char_id),
+            GameEvent::CharacterTakeoffEquipItem(event) => Some(event.char_id),
+            GameEvent::CharacterInitInventory(char_id) => Some(*char_id),
+            GameEvent::CharacterUpdateZeny(event) => Some(event.char_id),
+            _ => None,
+        }
+    }
+}
+
 type StateQueryFn = Box<dyn FnOnce(&ServerState) + Send>;
 
 /// Runs on the world loop against its own `ServerState`.
