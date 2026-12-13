@@ -16,6 +16,7 @@ use crate::tests::common;
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
 
 fn socket_pair() -> (Arc<RwLock<TcpStream>>, TcpStream) {
+    common::before_all();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
     let (server_side, _) = listener.accept().unwrap();
