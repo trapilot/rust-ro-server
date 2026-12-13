@@ -4,6 +4,7 @@ use std::sync::mpsc::Receiver;
 use tokio::runtime::Runtime;
 
 use crate::server::Server;
+use crate::server::model::events::persistence_event::CharacterSaveSnapshot;
 use crate::{Map, PersistenceEvent, Repository};
 
 impl Server {
@@ -103,8 +104,34 @@ async fn handle_persistence_event(repository: &dyn Repository, event: Persistenc
                 .await
                 .unwrap_or_else(|e| error!("Failed to save mentorship usage {usage:?}: {e}"));
         }
-        PersistenceEvent::SaveCharacters(_) => todo!(),
+        PersistenceEvent::SaveCharacters(snapshots) => save_character_snapshots(repository, snapshots).await,
         PersistenceEvent::Flush(_) => todo!(),
         PersistenceEvent::Shutdown => {}
+    }
+}
+
+async fn save_character_snapshots(repository: &dyn Repository, snapshots: Vec<CharacterSaveSnapshot>) {
+    if let Err(e) = repository
+        .characters_update(
+            snapshots.iter().map(|s| &s.status).collect(),
+            snapshots.iter().map(|s| s.status_snapshot.clone()).collect(),
+            snapshots.iter().map(|s| s.char_id as i32).collect(),
+            snapshots.iter().map(|s| s.x).collect(),
+            snapshots.iter().map(|s| s.y).collect(),
+            snapshots.iter().map(|s| s.map_name.clone()).collect(),
+        )
+        .await
+    {
+        error!("Failed to save {} characters: {e}", snapshots.len());
+    }
+    for snapshot in &snapshots {
+        repository
+            .character_save_temporary_bonus(snapshot.char_id, snapshot.account_id, &snapshot.temporary_bonuses)
+            .await
+            .unwrap_or_else(|e| error!("Failed to save temporary bonuses of character {}: {e}", snapshot.char_id));
+        repository
+            .save_hotkeys(snapshot.char_id, &snapshot.hotkeys)
+            .await
+            .unwrap_or_else(|e| error!("Failed to save hotkeys of character {}: {e}", snapshot.char_id));
     }
 }
