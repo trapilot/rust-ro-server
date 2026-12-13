@@ -1,8 +1,8 @@
 #![allow(dead_code)]
 
 use std::net::TcpStream;
-use std::sync::mpsc::SyncSender;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, RwLock};
 
 use configuration::configuration::Config;
@@ -93,7 +93,10 @@ impl<'server: 'request, 'request> Request<'server, 'request> {
 
     pub fn close_after_send(&self) {
         if self.response_channel.send(Response::close(self.connection_id)).is_err() {
-            warn!("Response channel closed, connection {} will close on its own", self.connection_id);
+            warn!(
+                "Response channel closed, connection {} will close on its own",
+                self.connection_id
+            );
         }
         self.close_requested.store(true, Ordering::SeqCst);
     }

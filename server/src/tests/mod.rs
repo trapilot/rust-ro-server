@@ -29,6 +29,9 @@ mod mob_service_test;
 #[cfg(test)]
 mod move_mode_test;
 #[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod outbound_test;
+#[cfg(test)]
 mod packet_parser_test;
 #[cfg(test)]
 mod persistence_test;
@@ -49,9 +52,6 @@ mod skill_tree_service_test;
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod state_access_test;
-#[cfg(test)]
-#[cfg(not(feature = "integration_tests"))]
-mod outbound_test;
 #[cfg(test)]
 mod status_effect_client_test;
 #[cfg(test)]

@@ -146,6 +146,12 @@ fn log_write_failure(connection_id: u64, error: &io::Error) {
 
 fn trace_outgoing(data: &Vec<u8>) {
     if GlobalConfigService::instance().config().server.trace_packet {
-        debug_packets_from_vec(None, PacketDirection::Backward, GlobalConfigService::instance().packetver(), data, &None);
+        debug_packets_from_vec(
+            None,
+            PacketDirection::Backward,
+            GlobalConfigService::instance().packetver(),
+            data,
+            &None,
+        );
     }
 }

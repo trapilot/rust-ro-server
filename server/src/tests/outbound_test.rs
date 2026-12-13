@@ -11,8 +11,8 @@ use crate::server::model::request::Request;
 use crate::server::model::response::Response;
 use crate::server::outbound::{Outbound, SendOutcome};
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::util::packet::{FrameLen, frame_len};
 use crate::tests::common;
+use crate::util::packet::{FrameLen, frame_len};
 
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -124,7 +124,7 @@ mod outbound {
 
 mod response {
     use super::*;
-    use crate::server::connection::{FrameOutcome, ConnectionLimiter, handle_frame, serve_connection};
+    use crate::server::connection::{ConnectionLimiter, FrameOutcome, handle_frame, serve_connection};
     use crate::tests::world_loop_test::saving_server;
 
     fn zc_aid(packetver: u32) -> PacketZcAid {
@@ -279,7 +279,9 @@ mod notify {
         );
         assert!(matches!(server.map_target_for_char(char_id), Some(MapTarget::Connection(7))));
 
-        in_map(Session::create_with_map_socket_and_char_id(account_id, char_id, version, socket));
+        in_map(Session::create_with_map_socket_and_char_id(
+            account_id, char_id, version, socket,
+        ));
         assert!(matches!(server.map_target_for_char(char_id), Some(MapTarget::Simulated(_))));
 
         assert!(server.map_target_for_char(char_id + 1).is_none());
@@ -288,10 +290,10 @@ mod notify {
 
 mod handoff {
     use super::*;
+    use crate::server::Server;
     use crate::server::game_loop::GAME_TICK_RATE;
     use crate::server::model::events::persistence_event::PersistenceEvent;
     use crate::server::model::session::Session;
-    use crate::server::Server;
     use crate::tests::common::server_helper::create_empty_server_state;
     use crate::tests::server_service_test::before_each;
     use crate::tests::world_loop_test::{insert_idle_character, saving_server_observing_persistence};
@@ -316,7 +318,10 @@ mod handoff {
 
         let expired = state.take_expired_handoffs(started_at(&session) + TIMEOUT, TIMEOUT);
 
-        assert_eq!(expired.iter().map(|session| session.account_id).collect::<Vec<_>>(), vec![ACCOUNT_ID]);
+        assert_eq!(
+            expired.iter().map(|session| session.account_id).collect::<Vec<_>>(),
+            vec![ACCOUNT_ID]
+        );
         assert!(state.sessions().read().unwrap().is_empty());
         assert_eq!(state.session_id_for_connection(5), None);
     }
@@ -329,7 +334,8 @@ mod handoff {
         let character = server.state().characters().values().next().unwrap();
         let (char_id, account_id) = (character.char_id, character.account_id);
         let session = Session::create_empty(account_id, 1, 0, 0, packetver()).recreate_with_character(char_id);
-        let deadline = started_at(&session) + Duration::from_secs(server.configuration.server.handoff_timeout_secs) + Duration::from_secs(1);
+        let deadline =
+            started_at(&session) + Duration::from_secs(server.configuration.server.handoff_timeout_secs) + Duration::from_secs(1);
         server.state().add_session(account_id, Arc::new(session));
 
         server.sweep_expired_handoffs(deadline);
@@ -338,7 +344,10 @@ mod handoff {
         for round in 0..4u128 {
             Server::game_loop_iteration(server, round * GAME_TICK_RATE as u128);
         }
-        assert!(server.state().get_character(char_id).is_none(), "the character must leave the state");
+        assert!(
+            server.state().get_character(char_id).is_none(),
+            "the character must leave the state"
+        );
         assert!(
             persistence_events
                 .try_iter()
@@ -385,7 +394,11 @@ mod handoff {
         state.add_session(ACCOUNT_ID, session.clone());
         let created = started_at(&session);
 
-        assert!(state.take_expired_handoffs(created + TIMEOUT - Duration::from_millis(1), TIMEOUT).is_empty());
+        assert!(
+            state
+                .take_expired_handoffs(created + TIMEOUT - Duration::from_millis(1), TIMEOUT)
+                .is_empty()
+        );
         assert_eq!(state.sessions().read().unwrap().len(), 1);
         assert_eq!(state.take_expired_handoffs(created + TIMEOUT, TIMEOUT).len(), 1);
         assert!(state.sessions().read().unwrap().is_empty());
@@ -396,13 +409,21 @@ mod handoff {
         let context = before_each();
         let server = &context.server;
         let start = Instant::now() + TIMEOUT * 2;
-        server.state().add_session(1, Arc::new(Session::create_empty(1, 1, 0, 0, packetver())));
+        server
+            .state()
+            .add_session(1, Arc::new(Session::create_empty(1, 1, 0, 0, packetver())));
         server.sweep_expired_handoffs(start);
         assert!(server.state().sessions().read().unwrap().is_empty());
 
-        server.state().add_session(2, Arc::new(Session::create_empty(2, 1, 0, 0, packetver())));
+        server
+            .state()
+            .add_session(2, Arc::new(Session::create_empty(2, 1, 0, 0, packetver())));
         server.sweep_expired_handoffs(start + Duration::from_millis(500));
-        assert_eq!(server.state().sessions().read().unwrap().len(), 1, "a second sweep within the interval must not scan");
+        assert_eq!(
+            server.state().sessions().read().unwrap().len(),
+            1,
+            "a second sweep within the interval must not scan"
+        );
 
         server.sweep_expired_handoffs(start + Duration::from_secs(1));
         assert!(server.state().sessions().read().unwrap().is_empty());
@@ -419,7 +440,10 @@ mod handoff {
         assert!(with_char_socket.handoff_started_at.is_none());
 
         let with_character = with_char_socket.recreate_with_character(150000);
-        assert!(with_character.handoff_started_at.is_some(), "a selected character waits for the map socket");
+        assert!(
+            with_character.handoff_started_at.is_some(),
+            "a selected character waits for the map socket"
+        );
 
         let with_map_socket = with_character.recreate_with_map_socket(socket.clone(), 2);
         assert!(with_map_socket.handoff_started_at.is_none());
@@ -488,7 +512,11 @@ mod writer {
             assert_eq!(seq, next_seq[source as usize], "source {source} delivered out of order");
             next_seq[source as usize] += 1;
             let expected = frame(source, seq);
-            assert_eq!(&received[offset..offset + expected.len()], expected.as_slice(), "frame {source}/{seq} interleaved");
+            assert_eq!(
+                &received[offset..offset + expected.len()],
+                expected.as_slice(),
+                "frame {source}/{seq} interleaved"
+            );
             offset += expected.len();
         }
         assert_eq!(next_seq, [FRAMES_PER_SOURCE; SOURCES as usize]);
@@ -525,7 +553,10 @@ mod slow_client {
         assert_eq!(outbound.send(1, vec![1]), SendOutcome::Unknown);
         let mut sink = Vec::new();
         client.read_to_end(&mut sink).unwrap_or_else(|_| 0);
-        assert!(sink.len() < 2000 * BIG_PACKET, "the connection must be cut, not fully delivered");
+        assert!(
+            sink.len() < 2000 * BIG_PACKET,
+            "the connection must be cut, not fully delivered"
+        );
     }
 
     #[test]
@@ -543,15 +574,19 @@ mod slow_client {
         assert_eq!(outbound.send(2, vec![7; 100]), SendOutcome::Queued);
 
         assert_eq!(read_exactly(&mut fast_client, 100), vec![7; 100]);
-        assert!(started.elapsed() < Duration::from_millis(200), "a stuck writer of A must not delay B");
+        assert!(
+            started.elapsed() < Duration::from_millis(200),
+            "a stuck writer of A must not delay B"
+        );
     }
 }
 
 mod close_after_send {
+    use packets::packets::{PacketChEnter, PacketHcRefuseEnter};
+
     use super::*;
     use crate::server::request_handler::char::handle_char_enter_with_flush_timeout;
     use crate::tests::server_service_test::before_each;
-    use packets::packets::{PacketChEnter, PacketHcRefuseEnter};
 
     #[test]
     fn s5_outbound_close_flushes_then_eof() {
@@ -598,10 +633,11 @@ mod close_after_send {
 }
 
 mod stress {
+    use std::sync::Barrier;
+
     use super::*;
     use crate::server::model::session::Session;
     use crate::tests::common::server_helper::create_empty_server_state;
-    use std::sync::Barrier;
 
     const ROUNDS: u32 = 200;
     const FIRST_ACCOUNT: u32 = 2_000_000;
@@ -643,14 +679,27 @@ mod stress {
             let sessions = state.sessions().read().unwrap();
             if entered {
                 entered_rounds += 1;
-                assert!(expired.is_empty(), "round {round}: a session that entered the game was also expired");
-                assert_eq!(sessions.get(&account_id).and_then(|session| session.map_connection_id), Some(connection_id));
+                assert!(
+                    expired.is_empty(),
+                    "round {round}: a session that entered the game was also expired"
+                );
+                assert_eq!(
+                    sessions.get(&account_id).and_then(|session| session.map_connection_id),
+                    Some(connection_id)
+                );
                 assert_eq!(state.session_id_for_connection(connection_id), Some(account_id));
             } else {
                 expired_rounds += 1;
                 assert_eq!(expired.len(), 1, "round {round}: nobody owned the session");
-                assert!(sessions.get(&account_id).is_none(), "round {round}: expired session still registered");
-                assert_eq!(state.session_id_for_connection(connection_id), None, "round {round}: ghost connection binding");
+                assert!(
+                    sessions.get(&account_id).is_none(),
+                    "round {round}: expired session still registered"
+                );
+                assert_eq!(
+                    state.session_id_for_connection(connection_id),
+                    None,
+                    "round {round}: ghost connection binding"
+                );
             }
         }
         assert_eq!(expired_rounds + entered_rounds, ROUNDS);
@@ -713,7 +762,11 @@ mod stress {
                     let mut rng = sender + 1;
                     while !stop.load(Ordering::Relaxed) {
                         let pick = next_pick(&mut rng);
-                        let id = if pick % 2 == 0 { pick / 2 % SLOW_CONNECTIONS } else { pick / 2 % CONNECTIONS };
+                        let id = if pick % 2 == 0 {
+                            pick / 2 % SLOW_CONNECTIONS
+                        } else {
+                            pick / 2 % CONNECTIONS
+                        };
                         let mut seq = queued[id as usize].lock().unwrap();
                         let before_send = Instant::now();
                         let outcome = outbound.send(id, mixed_packet(*seq));
@@ -721,7 +774,10 @@ mod stress {
                         match outcome {
                             SendOutcome::Queued => *seq += 1,
                             SendOutcome::Overflow | SendOutcome::Unknown => {
-                                assert!(id < SLOW_CONNECTIONS, "connection {id} reads continuously and must never be cut");
+                                assert!(
+                                    id < SLOW_CONNECTIONS,
+                                    "connection {id} reads continuously and must never be cut"
+                                );
                             }
                         }
                         drop(seq);
@@ -742,7 +798,10 @@ mod stress {
             sender.join().unwrap();
         }
 
-        assert!((0..SLOW_CONNECTIONS).all(|id| !outbound.contains(id)), "every client that never reads must have been cut");
+        assert!(
+            (0..SLOW_CONNECTIONS).all(|id| !outbound.contains(id)),
+            "every client that never reads must have been cut"
+        );
         assert!(
             slowest_send_micros.load(Ordering::Relaxed) < 50_000,
             "a send blocked for {} us",
@@ -751,7 +810,11 @@ mod stress {
         for (id, reader) in readers {
             outbound.close(id);
             let received = reader.join().unwrap();
-            assert_eq!(received, *queued[id as usize].lock().unwrap(), "connection {id} must receive every queued packet");
+            assert_eq!(
+                received,
+                *queued[id as usize].lock().unwrap(),
+                "connection {id} must receive every queued packet"
+            );
         }
         assert!(started.elapsed() < Duration::from_secs(10));
         drop(slow_clients);
