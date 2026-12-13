@@ -132,7 +132,7 @@ fn drain(repository: &RecordingRepository, events: Vec<PersistenceEvent>) {
         sender.send(event).unwrap();
     }
     drop(sender);
-    run_persistence_loop(&runtime, &receiver, repository, || true);
+    run_persistence_loop(&runtime, &receiver, repository);
 }
 
 #[test]
@@ -173,7 +173,7 @@ fn flush_acks_after_prior_writes() {
         let repository = repository.clone();
         thread::spawn(move || {
             let runtime = Runtime::new().unwrap();
-            run_persistence_loop(&runtime, &receiver, repository.as_ref(), || true);
+            run_persistence_loop(&runtime, &receiver, repository.as_ref());
         })
     };
     let (flush, acked) = PersistenceFlush::new();
@@ -198,7 +198,7 @@ fn persistence_writes_queued_saves_after_shutdown_flag() {
     sender.send(save_event(2, 20)).unwrap();
     drop(sender);
     // When
-    run_persistence_loop(&runtime, &receiver, &repository, || false);
+    run_persistence_loop(&runtime, &receiver, &repository);
     // Then
     assert_eq!(
         repository.writes(),
@@ -214,7 +214,7 @@ fn persistence_loop_exits_on_shutdown_event() {
     let (exited_sender, exited) = sync_channel(1);
     thread::spawn(move || {
         let runtime = Runtime::new().unwrap();
-        run_persistence_loop(&runtime, &receiver, &RecordingRepository::default(), || true);
+        run_persistence_loop(&runtime, &receiver, &RecordingRepository::default());
         exited_sender.send(()).unwrap();
     });
     // When / Then

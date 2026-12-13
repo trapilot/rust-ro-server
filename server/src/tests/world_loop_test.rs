@@ -487,7 +487,7 @@ fn shutdown_flushes_queue_before_sync_save() {
     let repository = context.repository.clone();
     thread::spawn(move || {
         let runtime = Runtime::new().unwrap();
-        run_persistence_loop(&runtime, &persistence_events, repository.as_ref(), || true);
+        run_persistence_loop(&runtime, &persistence_events, repository.as_ref());
     });
     for char_id in [1, 2, 3] {
         insert_loaded_character(&context.server, char_id);

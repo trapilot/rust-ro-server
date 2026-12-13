@@ -13,12 +13,7 @@ impl Server {
         persistence_event_receiver: Receiver<PersistenceEvent>,
         repository: Arc<dyn Repository>,
     ) {
-        run_persistence_loop(
-            server_ref.runtime.as_ref(),
-            &persistence_event_receiver,
-            repository.as_ref(),
-            || server_ref.is_alive(),
-        );
+        run_persistence_loop(server_ref.runtime.as_ref(), &persistence_event_receiver, repository.as_ref());
     }
 }
 
@@ -26,13 +21,9 @@ pub(crate) fn run_persistence_loop(
     runtime: &Runtime,
     persistence_event_receiver: &Receiver<PersistenceEvent>,
     repository: &dyn Repository,
-    is_alive: impl Fn() -> bool,
 ) {
     while let Ok(event) = persistence_event_receiver.recv() {
         runtime.block_on(handle_persistence_event(repository, event));
-        if !is_alive() {
-            break;
-        }
     }
 }
 
