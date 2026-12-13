@@ -148,3 +148,15 @@ fn persistence_continues_after_db_error() {
     assert_eq!(repository.writes(), vec![Write::Position(2)]);
 }
 
+#[test]
+fn persistence_later_save_wins() {
+    // Given an autosave then the save of the disconnect
+    let repository = RecordingRepository::default();
+    // When
+    drain(&repository, vec![save_event(150000, 10), save_event(150000, 20)]);
+    // Then
+    assert_eq!(
+        repository.writes(),
+        vec![Write::Characters(vec![(150000, 10)]), Write::Characters(vec![(150000, 20)])]
+    );
+}
