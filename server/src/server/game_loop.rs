@@ -77,6 +77,9 @@ pub(crate) fn group_snapshots_by_map_instance<'a>(
 
 impl Server {
     pub(crate) fn autosave_characters(&self, tick: u128) {
+        if !self.is_alive() {
+            return;
+        }
         let snapshots: Vec<CharacterSaveSnapshot> = self
             .state()
             .characters()
