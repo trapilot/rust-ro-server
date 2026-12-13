@@ -527,24 +527,24 @@ mod characters_info_integration {
 mod enter_server {
     use std::net::{TcpListener, TcpStream};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    use std::sync::{Arc, RwLock};
     use std::sync::mpsc::{TryRecvError, sync_channel};
+    use std::sync::{Arc, RwLock};
     use std::thread::{self, JoinHandle};
     use std::time::{Duration, Instant};
 
-    use rand::rngs::StdRng;
     use packets::packets::{Packet, PacketChEnter, PacketHcRefuseEnter};
+    use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
     use crate::server::Server;
-    use crate::server::model::request::Request;
-    use crate::server::service::global_config_service::GlobalConfigService;
     use crate::server::model::events::game_event::{CharacterEnterServer, GameEvent, LoopBarrier, NewCharacter};
+    use crate::server::model::request::Request;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::request_handler::char::{
-        ENTER_SERVER_TICK_INDEX, enter_server_after_pending_leave, handle_char_enter_with_flush_timeout, leave_game_events, wait_enter_server,
-        wait_enter_server_ack,
+        ENTER_SERVER_TICK_INDEX, enter_server_after_pending_leave, handle_char_enter_with_flush_timeout, leave_game_events,
+        wait_enter_server, wait_enter_server_ack,
     };
+    use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common::character_helper::create_character;
     use crate::tests::server_service_test::before_each;
     use crate::tests::world_loop_test::{insert_idle_character, saving_server, saving_server_observing_persistence};
