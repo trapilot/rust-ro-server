@@ -7,10 +7,11 @@ use std::time::{Duration, Instant};
 use packets::packets::{Packet, PacketCzPlayerChat, PacketCzRestart};
 
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType};
+use crate::server::model::events::game_event::{GameEvent, LoopBarrier, NewCharacter};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
-use crate::server::request_handler::char::handle_restart;
+use crate::server::request_handler::char::{enter_server_after_pending_leave, handle_restart};
 use crate::server::request_handler::chat::handle_chat;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
@@ -444,6 +445,77 @@ mod handler {
         context.server.stop_recording_session(404);
 
         assert!(!context.server.is_recording_session(404));
+    }
+}
+
+fn new_character(char_id: u32) -> NewCharacter {
+    NewCharacter {
+        name: format!("char{char_id}"),
+        char_id,
+        account_id: char_id + 1_000_000,
+        status: create_character().status,
+        x: 10,
+        y: 10,
+        dir: 0,
+        map_name: MAP.to_string(),
+        sex: 1,
+        hotkeys: vec![],
+    }
+}
+
+mod ghost {
+    use super::*;
+    use crate::server::STATE_QUERY_TIMEOUT;
+
+    #[test]
+    fn s4_ghost_prepare_enter_saves_old_char_first() {
+        let (sender, log) = recording_persistence();
+        let context = saving_server_with(sender.clone());
+        context.server.state_mut().insert_character(loaded_char(10));
+        let _running = RunningLoop::start_with(&context, sender);
+        let seen_by_load = Arc::new(Mutex::new(None));
+
+        let entered = {
+            let (log, seen_by_load) = (log.clone(), seen_by_load.clone());
+            enter_server_after_pending_leave(&context.server, 1_000_010, Duration::from_secs(5), move || {
+                *seen_by_load.lock().unwrap() = Some(log.lock().unwrap().clone());
+                new_character(11)
+            })
+        };
+
+        assert!(entered);
+        assert_eq!(
+            *seen_by_load.lock().unwrap(),
+            Some(vec![Persisted::Save(vec![10]), Persisted::Flush]),
+            "the old character was not saved and flushed before the new one was loaded"
+        );
+        let remaining = context.server.query_state(STATE_QUERY_TIMEOUT, |state| {
+            sorted(state.characters().keys().copied().collect())
+        });
+        assert_eq!(remaining, Some(vec![11]));
+    }
+
+    #[test]
+    fn s4_ghost_prepare_enter_noop() {
+        let (sender, log) = recording_persistence();
+        let context = saving_server_with(sender.clone());
+        context.server.state_mut().insert_character(loaded_char(10));
+        let (barrier, passed) = LoopBarrier::new();
+        context.server.add_to_next_tick(GameEvent::PrepareEnter {
+            account_id: 4_000_000,
+            barrier,
+        });
+
+        crate::server::Server::game_loop_iteration(&context.server, 0);
+
+        assert!(
+            passed.recv_timeout(Duration::from_millis(500)).is_ok(),
+            "the barrier was never released"
+        );
+        assert!(context.server.state().get_character(10).is_some());
+        thread::sleep(Duration::from_millis(50));
+        drop(sender);
+        assert!(log.lock().unwrap().is_empty());
     }
 }
 

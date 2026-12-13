@@ -728,7 +728,7 @@ mod enter_server {
         let selection = {
             let (server, loads) = (context.server.clone(), loads.clone());
             thread::spawn(move || {
-                enter_server_after_pending_leave(&server, Duration::from_secs(5), || {
+                enter_server_after_pending_leave(&server, 2000000, Duration::from_secs(5), || {
                     loads.fetch_add(1, Ordering::SeqCst);
                     selected_character(42)
                 })
@@ -750,7 +750,7 @@ mod enter_server {
         let selection = {
             let (server, loads) = (context.server.clone(), loads.clone());
             thread::spawn(move || {
-                enter_server_after_pending_leave(&server, Duration::from_millis(300), || {
+                enter_server_after_pending_leave(&server, 2000000, Duration::from_millis(300), || {
                     loads.fetch_add(1, Ordering::SeqCst);
                     selected_character(42)
                 })
@@ -773,7 +773,7 @@ mod enter_server {
         let context = before_each();
         let mut loaded = false;
         // When
-        let entered = enter_server_after_pending_leave(&context.server, Duration::from_millis(20), || {
+        let entered = enter_server_after_pending_leave(&context.server, 2000000, Duration::from_millis(20), || {
             loaded = true;
             selected_character(42)
         });
@@ -873,7 +873,7 @@ mod enter_server {
             let server = context.server.clone();
             let (leave_done, loaded_after_leave) = (leave_done.clone(), loaded_after_leave.clone());
             thread::spawn(move || {
-                enter_server_after_pending_leave(&server, Duration::from_secs(5), || {
+                enter_server_after_pending_leave(&server, 2000000, Duration::from_secs(5), || {
                     loaded_after_leave.store(leave_done.load(Ordering::SeqCst), Ordering::SeqCst);
                     selected_character(42)
                 })
@@ -935,7 +935,7 @@ mod enter_server {
             let selection = {
                 let (server, loaded) = (context.server.clone(), loaded.clone());
                 thread::spawn(move || {
-                    enter_server_after_pending_leave(&server, timeout, || {
+                    enter_server_after_pending_leave(&server, 2000000, timeout, || {
                         loaded.store(true, Ordering::SeqCst);
                         selected_character(42)
                     })

@@ -62,7 +62,12 @@ pub(crate) fn wait_enter_server(ack: &Receiver<()>, cancel: &EnterServerCancel, 
 
 /// `load` reads the database, so it must only run once a pending leave of the
 /// same character has saved it.
-pub(crate) fn enter_server_after_pending_leave(server: &Server, timeout: Duration, load: impl FnOnce() -> NewCharacter) -> bool {
+pub(crate) fn enter_server_after_pending_leave(
+    server: &Server,
+    _account_id: u32,
+    timeout: Duration,
+    load: impl FnOnce() -> NewCharacter,
+) -> bool {
     let (barrier, passed) = LoopBarrier::new();
     server.add_to_tick(GameEvent::LoopBarrier(barrier), ENTER_SERVER_TICK_INDEX);
     if !wait_enter_server_ack(&passed, timeout) {
@@ -631,7 +636,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
     let mut selected: Option<(u32, String)> = None;
     // The client enters the map right after our answer, the character must be in
     // state by then.
-    let entered = enter_server_after_pending_leave(server, ENTER_SERVER_ACK_TIMEOUT, || {
+    let entered = enter_server_after_pending_leave(server, session_id, ENTER_SERVER_ACK_TIMEOUT, || {
         let char_model: CharSelectModel = fetch_char_to_select(server, session_char_id, session_id, packet_select_char.char_num).unwrap();
         let skills: Vec<KnownSkill> = server
             .runtime()

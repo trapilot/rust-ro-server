@@ -9,6 +9,8 @@ mod connection_test;
 #[cfg(test)]
 mod fov_grid_test;
 #[cfg(test)]
+mod ghost_integration_test;
+#[cfg(test)]
 mod inventory_service_test;
 #[cfg(test)]
 mod item_service_test;
