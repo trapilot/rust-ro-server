@@ -36,6 +36,16 @@ mod limiter {
         assert!(limiter.try_acquire(ip(4)).is_none());
     }
 
+    #[test]
+    fn limiter_guard_drop_releases_slot() {
+        let limiter = ConnectionLimiter::new(1, 1);
+        let guard = limiter.try_acquire(ip(1)).unwrap();
+        assert!(limiter.try_acquire(ip(1)).is_none());
+        drop(guard);
+        assert_eq!(limiter.active(), 0);
+        assert!(limiter.try_acquire(ip(1)).is_some());
+    }
+
 }
 
 mod close {
