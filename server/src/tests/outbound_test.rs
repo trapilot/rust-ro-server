@@ -488,3 +488,55 @@ mod writer {
         assert_eq!(next_seq, [FRAMES_PER_SOURCE; SOURCES as usize]);
     }
 }
+
+mod slow_client {
+    use super::*;
+
+    const BIG_PACKET: usize = 64 * 1024;
+
+    #[test]
+    fn s5_outbound_overflow_closes_slow_client() {
+        let (stream, mut client) = socket_pair();
+        let outbound = Outbound::new(4);
+        outbound.register(1, stream).unwrap();
+
+        let started = Instant::now();
+        let mut overflowed = false;
+        for _ in 0..2000 {
+            let before_send = Instant::now();
+            let outcome = outbound.send(1, vec![0xAB; BIG_PACKET]);
+            assert!(before_send.elapsed() < Duration::from_millis(50), "send must never block");
+            if outcome == SendOutcome::Overflow {
+                overflowed = true;
+                break;
+            }
+            assert_eq!(outcome, SendOutcome::Queued);
+        }
+
+        assert!(overflowed, "a client that never reads must overflow its queue");
+        assert!(started.elapsed() < Duration::from_secs(2));
+        assert!(!outbound.contains(1));
+        assert_eq!(outbound.send(1, vec![1]), SendOutcome::Unknown);
+        let mut sink = Vec::new();
+        client.read_to_end(&mut sink).unwrap_or_else(|_| 0);
+        assert!(sink.len() < 2000 * BIG_PACKET, "the connection must be cut, not fully delivered");
+    }
+
+    #[test]
+    fn s5_outbound_slow_client_does_not_block_others() {
+        let (slow_stream, _slow_client) = socket_pair();
+        let (fast_stream, mut fast_client) = socket_pair();
+        let outbound = Outbound::new(4096);
+        outbound.register(1, slow_stream).unwrap();
+        outbound.register(2, fast_stream).unwrap();
+
+        for _ in 0..200 {
+            outbound.send(1, vec![0xCD; BIG_PACKET]);
+        }
+        let started = Instant::now();
+        assert_eq!(outbound.send(2, vec![7; 100]), SendOutcome::Queued);
+
+        assert_eq!(read_exactly(&mut fast_client, 100), vec![7; 100]);
+        assert!(started.elapsed() < Duration::from_millis(200), "a stuck writer of A must not delay B");
+    }
+}
