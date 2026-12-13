@@ -248,6 +248,28 @@ mod response {
         assert_eq!(closes, 1);
         assert!(!still_registered);
     }
+
+    #[test]
+    fn s5_response_close_requested_keeps_pending() {
+        let mut enter = PacketCzEnter::new(packetver());
+        enter.fill_raw();
+        let padded = enter.raw().clone();
+        let FrameLen::Complete(frame_size) = frame_len(&padded, packetver(), 65536) else {
+            panic!("CzEnter must be a complete frame");
+        };
+        let pending = vec![7u8; 300];
+
+        let (received, closes, still_registered) = serve_with_pending_response(&padded[..frame_size], &pending);
+
+        assert!(
+            received.starts_with(&pending),
+            "the response queued before the close request must reach the client, got {} of {} bytes",
+            received.len(),
+            pending.len()
+        );
+        assert_eq!(closes, 1);
+        assert!(!still_registered);
+    }
 }
 
 mod notify {
