@@ -1,15 +1,16 @@
 use std::net::{TcpListener, TcpStream};
-use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::mpsc::{SyncSender, channel, sync_channel};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
 
-use packets::packets::{Packet, PacketCzPlayerChat};
+use packets::packets::{Packet, PacketCzPlayerChat, PacketCzRestart};
 
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
+use crate::server::request_handler::char::handle_restart;
 use crate::server::request_handler::chat::handle_chat;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
@@ -443,6 +444,54 @@ mod handler {
         context.server.stop_recording_session(404);
 
         assert!(!context.server.is_recording_session(404));
+    }
+}
+
+mod locks {
+    use super::*;
+    use crate::server::STATE_QUERY_TIMEOUT;
+
+    #[test]
+    fn s4_handler_restart_no_lock_held_during_query() {
+        let context = saving_server();
+        context.server.state_mut().insert_character(char_at(7, MAP, 0, 1, 1));
+        context.server.state().add_session(1_000_007, session_of(7));
+        let _running = RunningLoop::start(&context);
+        let (entered_sender, entered) = sync_channel(1);
+        let (release_sender, release) = channel::<()>();
+        let blocker = {
+            let server = context.server.clone();
+            thread::spawn(move || {
+                server.query_state(STATE_QUERY_TIMEOUT, move |_| {
+                    entered_sender.send(()).unwrap();
+                    let _ = release.recv_timeout(Duration::from_secs(5));
+                })
+            })
+        };
+        entered
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the loop never ran the blocking query");
+
+        let (done_sender, done) = sync_channel(1);
+        let restart = {
+            let server = context.server.clone();
+            thread::spawn(move || {
+                let packet = PacketCzRestart::new(GlobalConfigService::instance().packetver());
+                with_request(&server, &packet, 7, |request| handle_restart(&server, request));
+                done_sender.send(()).unwrap();
+            })
+        };
+        thread::sleep(Duration::from_millis(100));
+
+        assert!(done.try_recv().is_err(), "restart finished without querying the loop");
+        assert!(
+            context.server.state().sessions().try_write().is_ok(),
+            "restart holds the sessions lock while waiting for the loop"
+        );
+        release_sender.send(()).unwrap();
+        done.recv_timeout(Duration::from_secs(3)).expect("restart never completed");
+        restart.join().unwrap();
+        blocker.join().unwrap();
     }
 }
 
