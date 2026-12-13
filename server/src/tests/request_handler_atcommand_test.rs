@@ -110,7 +110,9 @@ fn go_default_and_aliases_point_to_tanthu() {
         assert_eq!(message, "Warping at tanthu 162,233", "@go {argument}");
         assert_only_warp_queued(&context, "tanthu", 162, 233);
     }
+}
 
+#[test]
 fn atcommand_denied_for_player_group() {
     assert!(!can_use_atcommand(0, 10));
 }

@@ -8,14 +8,9 @@ use crate::repository::model::char_model::char_list_map_name;
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::model::session::Session;
 use crate::server::request_handler::char::{
-    apply_char_enter, char_enter_auth_ok,
-    DELETE_RESERVE_RESULT_DISABLED, DeleteCancelAck, DeleteCharReplies, DeleteReserveAck, can_select_character, delete_cancel_ack,
-    delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot, leave_game_events, pick_starting_map,
-    refuse_unconfirmed_reserve_ack, resolve_last_position,
-
     DELETE_RESERVE_RESULT_DISABLED, DeleteCancelAck, DeleteCharReplies, DeleteReserveAck, apply_char_enter, can_select_character,
     char_enter_auth_ok, delete_cancel_ack, delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot, leave_game_events,
-    pick_starting_map, refuse_unconfirmed_reserve_ack,
+    pick_starting_map, refuse_unconfirmed_reserve_ack, resolve_last_position,
 };
 
 const CHAR_ID: u32 = 150000;
@@ -1000,6 +995,7 @@ fn account_setup_characters_start_on_tanthu() {
             assert_eq!((character[x].as_i64(), character[y].as_i64()), (Some(162), Some(233)));
         }
     }
+}
 
 #[test]
 fn char_enter_refused_without_session() {
