@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
@@ -23,7 +24,10 @@ use crate::server::model::events::game_event::GameEvent::{CharacterUpdateWeight,
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny, GameEvent,
 };
-use crate::server::model::events::inventory_tx::{InsertedInventoryRow, InventoryTx, InventoryTxDone, InventoryTxOutcome, TxDispatched};
+use crate::server::model::events::inventory_tx::{
+    DropTarget, InsertedInventoryRow, InventoryTx, InventoryTxDone, InventoryTxOutcome, TxDispatched,
+};
+use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
 use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -165,20 +169,90 @@ impl InventoryService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_longpar_change(zeny) to client"));
     }
 
-    pub fn character_sell_items(&self, _character: &mut Character, _remove_items: CharacterRemoveItems) -> TxDispatched {
-        todo!("character_sell_items")
+    pub fn character_sell_items(&self, character: &mut Character, remove_items: CharacterRemoveItems) -> TxDispatched {
+        if remove_items.items.is_empty() {
+            self.send_purchase_result(character.char_id, 0);
+            return TxDispatched::No;
+        }
+        self.start_removal(remove_items, character, None)
     }
 
-    pub fn character_drop_items(&self, _character: &mut Character, _remove_items: CharacterRemoveItems) -> TxDispatched {
-        todo!("character_drop_items")
+    pub fn character_drop_items(&self, character: &mut Character, remove_items: CharacterRemoveItems) -> TxDispatched {
+        let target = DropTarget {
+            map_name: character.current_map_name().clone(),
+            map_instance: character.current_map_instance(),
+            x: character.x,
+            y: character.y,
+        };
+        self.start_removal(remove_items, character, Some(target))
     }
 
-    pub fn remove_single_item_from_inventory(&self, _item_index: usize, _character: &mut Character, _notify_client: bool) -> TxDispatched {
-        todo!("remove_single_item_from_inventory")
+    pub fn remove_single_item_from_inventory(&self, item_index: usize, character: &mut Character, notify_client: bool) -> TxDispatched {
+        let remove_items = CharacterRemoveItems {
+            char_id: character.char_id,
+            sell: false,
+            items: vec![CharacterRemoveItem {
+                char_id: character.char_id,
+                index: item_index,
+                amount: 1,
+                price: 0,
+            }],
+            notify_client,
+        };
+        self.start_removal(remove_items, character, None)
     }
 
-    pub fn remove_item_from_inventory(&self, _remove_items: CharacterRemoveItems, _character: &mut Character) -> TxDispatched {
-        todo!("remove_item_from_inventory")
+    pub fn remove_item_from_inventory(&self, remove_items: CharacterRemoveItems, character: &mut Character) -> TxDispatched {
+        self.start_removal(remove_items, character, None)
+    }
+
+    fn start_removal(&self, remove_items: CharacterRemoveItems, character: &mut Character, drop: Option<DropTarget>) -> TxDispatched {
+        let mut removed_per_index: HashMap<usize, i16> = HashMap::new();
+        let mut removals = Vec::with_capacity(remove_items.items.len());
+        let mut gain: i64 = 0;
+        for remove_item in remove_items.items.iter() {
+            let Some(item) = character.get_item_from_inventory(remove_item.index) else {
+                continue;
+            };
+            let already_removed = removed_per_index.get(&remove_item.index).copied().unwrap_or(0);
+            let remaining = item.amount as i32 - already_removed as i32 - remove_item.amount as i32;
+            if remove_item.amount <= 0 || remaining < 0 {
+                continue;
+            }
+            removed_per_index.insert(remove_item.index, already_removed + remove_item.amount);
+            let mut item = item.clone();
+            item.amount = remaining as i16;
+            removals.push((item, *remove_item));
+            gain += remove_item.price as i64 * remove_item.amount as i64;
+        }
+        let zeny_before = character.get_zeny();
+        let mut zeny_after = None;
+        if remove_items.sell {
+            match u32::try_from(zeny_before as i64 + gain) {
+                Ok(zeny) if !removals.is_empty() => zeny_after = Some(zeny),
+                _ => {
+                    self.send_purchase_result(character.char_id, 1);
+                    return TxDispatched::No;
+                }
+            }
+        }
+        if removals.is_empty() {
+            return TxDispatched::No;
+        }
+        if let Some(zeny) = zeny_after {
+            character.change_zeny(zeny);
+            self.send_zeny(character);
+        }
+        let tx = InventoryTx::Remove {
+            char_id: character.char_id,
+            removals,
+            sell: remove_items.sell,
+            notify_client: remove_items.notify_client,
+            zeny_before,
+            zeny_after,
+            drop,
+        };
+        self.dispatch_tx(tx, character)
     }
 
     pub fn on_tx_done(&self, done: InventoryTxDone, character: &mut Character, drop_instance: Option<&MapInstance>) {
@@ -192,11 +266,88 @@ impl InventoryService {
                     self.send_purchase_result(character.char_id, 1);
                 }
             }
-            _ => {
-                let _ = drop_instance;
-                todo!("on_tx_done remove and slot card")
+            (
+                InventoryTx::Remove {
+                    removals,
+                    sell,
+                    notify_client,
+                    drop,
+                    ..
+                },
+                Ok(InventoryTxOutcome::Removed),
+            ) => self.on_remove_done(removals, sell, notify_client, drop, drop_instance, character),
+            (InventoryTx::Remove { sell, zeny_before, .. }, Err(_)) => {
+                if sell {
+                    character.change_zeny(zeny_before);
+                    self.send_zeny(character);
+                    self.send_purchase_result(character.char_id, 1);
+                }
+            }
+            (InventoryTx::SlotCard { args, card, .. }, Ok(InventoryTxOutcome::CardSlotted { slot_index })) => {
+                character.del_item_from_inventory(args.card_index, 1);
+                if let Some(Some(equipment)) = character.inventory.get_mut(args.equip_index) {
+                    equipment.set_card_at(slot_index as usize, card.item_id as i16);
+                }
+                self.send_card_composition_result(character.char_id, &args, 0);
+                self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
+            }
+            (InventoryTx::SlotCard { args, .. }, Err(_)) => self.send_card_composition_result(character.char_id, &args, 1),
+            (tx, result) => error!("Unexpected inventory transaction result for {tx:?}: {result:?}"),
+        }
+    }
+
+    fn on_remove_done(
+        &self,
+        removals: Vec<(InventoryItemModel, CharacterRemoveItem)>,
+        sell: bool,
+        notify_client: bool,
+        drop: Option<DropTarget>,
+        drop_instance: Option<&MapInstance>,
+        character: &mut Character,
+    ) {
+        let mut packets = vec![];
+        for (_, removal) in removals.iter() {
+            character.del_item_from_inventory(removal.index, removal.amount);
+            if notify_client {
+                let mut packet = PacketZcItemThrowAck::new(self.configuration_service.packetver());
+                packet.set_index(removal.index as u16);
+                packet.set_count(removal.amount);
+                packet.fill_raw();
+                packets.push(packet.raw);
             }
         }
+        if !packets.is_empty() {
+            self.client_notification_sender
+                .send(Notification::Char(CharNotification::new(
+                    character.char_id,
+                    chain_packets_raws_by_value(packets),
+                )))
+                .unwrap_or_else(|_| error!("Failed to send notification item throw ack to client"));
+        }
+        self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
+        if sell {
+            self.send_purchase_result(character.char_id, 0);
+            self.send_zeny(character);
+        }
+        if let (Some(target), Some(instance)) = (drop, drop_instance) {
+            instance.add_to_next_tick(MapEvent::CharDropItems(CharacterDropItems {
+                owner_id: character.char_id,
+                char_x: target.x,
+                char_y: target.y,
+                item_removal_info: removals,
+            }));
+        }
+    }
+
+    fn send_card_composition_result(&self, char_id: u32, args: &CharacterSlotCard, result: u8) {
+        let mut packet = PacketZcAckItemComposition::new(self.configuration_service.packetver());
+        packet.set_card_index(args.card_index as i16);
+        packet.set_equip_index(args.equip_index as i16);
+        packet.set_result(result);
+        packet.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(char_id, packet.raw)))
+            .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
     }
 
     fn on_add_done(&self, mut items: Vec<InventoryItemModel>, buy: bool, rows: &[InsertedInventoryRow], character: &mut Character) {
@@ -678,7 +829,28 @@ impl InventoryService {
             .unwrap_or_else(|_| error!("Failed to send PacketZcItemCompositionList to client"));
     }
 
-    pub fn slot_card(&self, _character: &mut Character, _slot_card_args: CharacterSlotCard) -> TxDispatched {
-        todo!("slot_card")
+    pub fn slot_card(&self, character: &mut Character, slot_card_args: CharacterSlotCard) -> TxDispatched {
+        let card = character.get_item_from_inventory(slot_card_args.card_index).cloned();
+        let equipment = character.get_item_from_inventory(slot_card_args.equip_index).cloned();
+        let (Some(card), Some(equipment)) = (card, equipment) else {
+            error!(
+                "Card or equipment not found at indexes {}, {}",
+                slot_card_args.card_index, slot_card_args.equip_index
+            );
+            self.send_card_composition_result(character.char_id, &slot_card_args, 1);
+            return TxDispatched::No;
+        };
+        if !equipment.has_free_slot(self.configuration_service.get_item(equipment.item_id)) {
+            error!("Equipment item has no free slot {}", slot_card_args.equip_index);
+            self.send_card_composition_result(character.char_id, &slot_card_args, 1);
+            return TxDispatched::No;
+        }
+        let tx = InventoryTx::SlotCard {
+            char_id: character.char_id,
+            args: slot_card_args,
+            card,
+            equipment,
+        };
+        self.dispatch_tx(tx, character)
     }
 }
