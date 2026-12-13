@@ -58,6 +58,7 @@ thread_local!(pub static PACKETVER: RefCell<u32> = const { RefCell::new(0) });
 // Todo make this configurable
 pub const PLAYER_FOV: u16 = 20;
 pub const MOB_FOV: u16 = 14;
+const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct Server {
     pub configuration: &'static Config,
@@ -247,6 +248,9 @@ impl Server {
 
     pub async fn shutdown(&self) {
         self.mark_shutting_down();
+        if !self.flush_persistence(SHUTDOWN_FLUSH_TIMEOUT) {
+            error!("Queued character saves were not written before shutdown, saving the loaded characters anyway");
+        }
         self.state
             .borrow()
             .map_instances()
