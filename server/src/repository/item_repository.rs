@@ -43,7 +43,9 @@ impl ItemRepository for PgRepository {
     }
 
     async fn get_all_item_scripts(&self) -> Result<Vec<(i32, String)>, Error> {
-        todo!("get_all_item_scripts")
+        sqlx::query_as("SELECT id, script FROM item_db WHERE script IS NOT NULL")
+            .fetch_all(&self.pool)
+            .await
     }
 
     async fn get_weight(&self, ids: Vec<i32>) -> Result<Vec<(i32, i32)>, Error> {

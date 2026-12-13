@@ -52,8 +52,38 @@ impl ItemService {
         }
     }
 
-    pub fn preload_item_scripts(&self, _runtime: &Runtime) {
-        todo!("preload_item_scripts")
+    pub fn preload_item_scripts(&self, runtime: &Runtime) {
+        let scripts = match runtime.block_on(self.repository.get_all_item_scripts()) {
+            Ok(scripts) => scripts,
+            Err(e) => {
+                error!("Failed to load item scripts: {e}");
+                return;
+            }
+        };
+        let native_functions_path = if std::path::Path::new("native_functions_list.txt").exists() {
+            "native_functions_list.txt"
+        } else {
+            "../native_functions_list.txt"
+        };
+        let mut cache = self.item_script_cache.borrow_mut();
+        for (item_id, script) in scripts {
+            match Compiler::compile_script(
+                format!("item_script_{item_id}"),
+                script.as_str(),
+                native_functions_path,
+                DebugFlag::None.value(),
+            ) {
+                Ok(mut compiled) => {
+                    if let Some(class_file) = compiled.pop() {
+                        cache.insert(item_id as u32, class_file);
+                    }
+                }
+                Err(errors) => {
+                    error!("Failed to compile item script for item id: {}", item_id);
+                    errors.iter().for_each(|e| error!("{}", e));
+                }
+            }
+        }
     }
 
     pub fn get_item_script(&self, item_id: i32) -> Option<MyRef<'_, ClassFile>> {

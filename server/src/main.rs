@@ -160,6 +160,7 @@ pub async fn main() {
         (Ok(relations), Ok(usages)) => server.state_mut().mentorships.load(relations, usages),
         (Err(e), _) | (_, Err(e)) => error!("Mentorship is disabled, did you run db/add_mentorship_tables.sql? {e}"),
     }
+    tokio::task::block_in_place(|| server.item_service().preload_item_scripts(server.runtime()));
     let server_ref = Arc::new(server);
     PlayerScriptHandler::init(GlobalConfigService::instance(), server_ref.clone());
     let server_ref_clone = server_ref;
