@@ -540,3 +540,53 @@ mod slow_client {
         assert!(started.elapsed() < Duration::from_millis(200), "a stuck writer of A must not delay B");
     }
 }
+
+mod close_after_send {
+    use super::*;
+    use crate::server::request_handler::char::handle_char_enter_with_flush_timeout;
+    use crate::tests::server_service_test::before_each;
+    use packets::packets::{PacketChEnter, PacketHcRefuseEnter};
+
+    #[test]
+    fn s5_outbound_close_flushes_then_eof() {
+        let (stream, mut client) = socket_pair();
+        let outbound = Outbound::new(64);
+        outbound.register(1, stream).unwrap();
+        let packets: Vec<Vec<u8>> = (0..20u8).map(|index| vec![index; 3000]).collect();
+        for packet in &packets {
+            assert_eq!(outbound.send(1, packet.clone()), SendOutcome::Queued);
+        }
+
+        outbound.close(1);
+
+        assert!(!outbound.contains(1));
+        assert_eq!(read_until_eof(&mut client), packets.concat());
+    }
+
+    #[test]
+    fn s5_response_reject_delivered_before_close() {
+        let context = before_each();
+        let server = &context.server;
+        let (stream, mut client) = socket_pair();
+        server.outbound().register(5, stream.clone()).unwrap();
+        let (responses, forwarded) = sync_channel(64);
+        let enter = PacketChEnter::new(packetver());
+        let request = request_with(5, &enter, responses, stream);
+        let mut refuse = PacketHcRefuseEnter::new(packetver());
+        refuse.set_error_code(0);
+        refuse.fill_raw();
+
+        thread::scope(|scope| {
+            let outbound = server.outbound();
+            scope.spawn(move || {
+                while let Ok(response) = forwarded.recv() {
+                    outbound.dispatch(response);
+                }
+            });
+            handle_char_enter_with_flush_timeout(server, request, Duration::from_secs(1));
+        });
+
+        assert_eq!(read_until_eof(&mut client), *refuse.raw());
+        assert!(!server.outbound().contains(5));
+    }
+}
