@@ -13,6 +13,8 @@ mod ghost_integration_test;
 #[cfg(test)]
 mod inventory_service_test;
 #[cfg(test)]
+mod inventory_tx_test;
+#[cfg(test)]
 mod item_service_test;
 #[cfg(test)]
 mod login_repository_test;

@@ -1,0 +1,770 @@
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle, ThreadId};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use models::status::{Status, StatusSnapshot};
+use packets::packets::{PacketZcAckItemComposition, PacketZcLongParChange, PacketZcPcPurchaseResult};
+use packets::packets_parser::parse;
+use sqlx::Error;
+
+use crate::repository::model::item_model::InventoryItemModel;
+use crate::repository::{
+    CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MentorshipRepository, MobRepository,
+    Repository, ScriptVariableRepository,
+};
+use crate::server::Server;
+use crate::server::game_loop::WorldClock;
+use crate::server::model::events::client_notification::Notification;
+use crate::server::model::events::game_event::{
+    CharacterAddItems, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, GameEvent,
+};
+use crate::server::model::events::inventory_tx::{InsertedInventoryRow, InventoryTx, InventoryTxDone, InventoryTxOutcome};
+use crate::server::model::events::map_event::MapEvent;
+use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent, PersistenceFlush};
+use crate::server::model::hotkey::Hotkey;
+use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::persistence::run_persistence_loop;
+use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::state::character::Character;
+use crate::tests::common;
+use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
+use crate::tests::common::map_instance_helper::create_empty_map_instance;
+use crate::tests::world_loop_test::server_with_repository;
+
+const CHAR_A: u32 = 150000;
+const CHAR_B: u32 = 150001;
+const WAIT: Duration = Duration::from_secs(10);
+
+#[derive(Default)]
+struct TxRepository {
+    loop_thread: Mutex<Option<ThreadId>>,
+    calls_from_loop_thread: AtomicUsize,
+    delay_ms_by_char: Mutex<HashMap<u32, u64>>,
+    fail: AtomicBool,
+    next_row_id: AtomicI32,
+    add_calls: Mutex<Vec<(Vec<InventoryItemUpdate>, Option<(u32, i32)>)>>,
+    remove_calls: Mutex<Vec<(Vec<(InventoryItemModel, CharacterRemoveItem)>, Option<(u32, i32)>)>>,
+    slot_card_calls: Mutex<Vec<(i32, InventoryItemModel, InventoryItemModel)>>,
+    saved_zeny: Mutex<Vec<(i32, u32)>>,
+    db_zeny: Mutex<HashMap<u32, u32>>,
+    scripts: Mutex<Vec<(i32, String)>>,
+    script_queries: AtomicUsize,
+    single_script_queries: AtomicUsize,
+}
+
+impl TxRepository {
+    fn enter(&self, char_id: Option<u32>) {
+        if *self.loop_thread.lock().unwrap() == Some(thread::current().id()) {
+            self.calls_from_loop_thread.fetch_add(1, Ordering::SeqCst);
+        }
+        let delay = char_id
+            .and_then(|id| self.delay_ms_by_char.lock().unwrap().get(&id).copied())
+            .unwrap_or(0);
+        if delay > 0 {
+            thread::sleep(Duration::from_millis(delay));
+        }
+    }
+
+    fn failure(&self) -> Result<(), Error> {
+        if self.fail.load(Ordering::SeqCst) {
+            return Err(Error::Protocol("mocked failure".to_string()));
+        }
+        Ok(())
+    }
+
+    fn slow_down(&self, char_id: u32, delay_ms: u64) {
+        self.delay_ms_by_char.lock().unwrap().insert(char_id, delay_ms);
+    }
+}
+
+impl Repository for TxRepository {}
+impl MentorshipRepository for TxRepository {}
+impl LoginRepository for TxRepository {}
+impl MobRepository for TxRepository {}
+impl ScriptVariableRepository for TxRepository {}
+
+#[async_trait]
+impl HotKeyRepository for TxRepository {
+    async fn save_hotkeys(&self, _char_id: u32, _hotkeys: &Vec<Hotkey>) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl CharacterRepository for TxRepository {
+    async fn characters_update(
+        &self,
+        character_statuses: Vec<&Status>,
+        _statuses: Vec<StatusSnapshot>,
+        char_ids: Vec<i32>,
+        _x: Vec<i16>,
+        _y: Vec<i16>,
+        _maps: Vec<String>,
+    ) -> Result<(), Error> {
+        let mut saved = self.saved_zeny.lock().unwrap();
+        let mut db_zeny = self.db_zeny.lock().unwrap();
+        for (status, char_id) in character_statuses.iter().zip(char_ids) {
+            saved.push((char_id, status.zeny));
+            db_zeny.insert(char_id as u32, status.zeny);
+        }
+        Ok(())
+    }
+
+    async fn character_save_temporary_bonus(
+        &self,
+        _char_id: u32,
+        _account_id: u32,
+        _temporary_bonuses: &models::status_bonus::TemporaryStatusBonuses,
+    ) -> Result<(), Error> {
+        Ok(())
+    }
+
+    async fn character_load_temporary_bonus(
+        &self,
+        _char_id: u32,
+        _account_id: u32,
+    ) -> Result<models::status_bonus::TemporaryStatusBonuses, Error> {
+        self.enter(None);
+        Ok(models::status_bonus::TemporaryStatusBonuses::empty())
+    }
+}
+
+#[async_trait]
+impl ItemRepository for TxRepository {
+    async fn get_all_item_scripts(&self) -> Result<Vec<(i32, String)>, Error> {
+        self.script_queries.fetch_add(1, Ordering::SeqCst);
+        Ok(self.scripts.lock().unwrap().clone())
+    }
+
+    async fn get_item_script(&self, _item_id: i32) -> Result<String, Error> {
+        self.single_script_queries.fetch_add(1, Ordering::SeqCst);
+        Err(Error::RowNotFound)
+    }
+}
+
+#[async_trait]
+impl InventoryRepository for TxRepository {
+    async fn character_inventory_update_add(
+        &self,
+        inventory_update_items: &[InventoryItemUpdate],
+        zeny: Option<(u32, i32)>,
+    ) -> Result<Vec<InsertedInventoryRow>, Error> {
+        let char_id = inventory_update_items.first().map(|item| item.char_id as u32);
+        self.enter(char_id);
+        self.failure()?;
+        self.add_calls.lock().unwrap().push((inventory_update_items.to_vec(), zeny));
+        if let Some((zeny_after, zeny_char_id)) = zeny {
+            self.db_zeny.lock().unwrap().insert(zeny_char_id as u32, zeny_after);
+        }
+        Ok(inventory_update_items
+            .iter()
+            .map(|item| InsertedInventoryRow {
+                id: self.next_row_id.fetch_add(1, Ordering::SeqCst) + 1,
+                item_id: item.item_id,
+                unique_id: if item.stackable { 0 } else { item.unique_id },
+            })
+            .collect())
+    }
+
+    async fn character_inventory_update_remove(
+        &self,
+        inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
+        zeny: Option<(u32, i32)>,
+    ) -> Result<(), Error> {
+        let char_id = inventory_update_items.first().map(|(_, removal)| removal.char_id);
+        self.enter(char_id);
+        self.failure()?;
+        self.remove_calls.lock().unwrap().push((inventory_update_items.clone(), zeny));
+        if let Some((zeny_after, zeny_char_id)) = zeny {
+            self.db_zeny.lock().unwrap().insert(zeny_char_id as u32, zeny_after);
+        }
+        Ok(())
+    }
+
+    async fn character_slot_card(
+        &self,
+        char_id: i32,
+        card_inventory_item: &InventoryItemModel,
+        equipment_inventory_item: &InventoryItemModel,
+    ) -> Result<i32, Error> {
+        self.enter(Some(char_id as u32));
+        self.failure()?;
+        self.slot_card_calls
+            .lock()
+            .unwrap()
+            .push((char_id, card_inventory_item.clone(), equipment_inventory_item.clone()));
+        Ok(0)
+    }
+
+    async fn character_inventory_fetch(&self, _char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
+        self.enter(None);
+        Ok(vec![])
+    }
+}
+
+struct Env {
+    server: Arc<Server>,
+    repository: Arc<TxRepository>,
+    persistence_sender: SyncSender<PersistenceEvent>,
+    notifications: Receiver<Notification>,
+    received: Mutex<Vec<(u32, Vec<u8>)>>,
+    worker: Option<JoinHandle<()>>,
+    clock: Mutex<WorldClock>,
+}
+
+impl Env {
+    fn new() -> Self {
+        let repository = Arc::new(TxRepository::default());
+        *repository.loop_thread.lock().unwrap() = Some(thread::current().id());
+        let (persistence_sender, persistence_events) = sync_channel::<PersistenceEvent>(2048);
+        let (server, _tasks_queue, _notification_sender, notifications) =
+            server_with_repository(repository.clone(), persistence_sender.clone(), persistence_sender.clone());
+        let worker = {
+            let server = server.clone();
+            let repository = repository.clone();
+            thread::spawn(move || {
+                run_persistence_loop(server.runtime(), &persistence_events, repository.as_ref(), &|event| {
+                    server.add_to_next_tick(event)
+                })
+            })
+        };
+        Env {
+            server,
+            repository,
+            persistence_sender,
+            notifications,
+            received: Default::default(),
+            worker: Some(worker),
+            clock: Default::default(),
+        }
+    }
+
+    fn with_characters(characters: &[(u32, u32)]) -> Self {
+        let env = Self::new();
+        for (char_id, zeny) in characters {
+            env.add_character(*char_id, *zeny);
+        }
+        env
+    }
+
+    fn add_character(&self, char_id: u32, zeny: u32) {
+        let mut character = create_character();
+        character.char_id = char_id;
+        character.account_id = char_id + 1_000_000;
+        character.loaded_from_client_side = false;
+        character.change_zeny(zeny);
+        self.server.state_mut().insert_character(character);
+    }
+
+    fn give(&self, char_id: u32, aegis_name: &str, amount: i16) -> usize {
+        let mut state = self.server.state_mut();
+        let character = state.characters_mut().get_mut(&char_id).unwrap();
+        let index = add_items_in_inventory(character, aegis_name, amount);
+        let id = 700 + index as i32;
+        character.inventory[index].as_mut().unwrap().id = id;
+        index
+    }
+
+    fn send(&self, event: GameEvent) {
+        self.server.add_to_next_tick(event);
+    }
+
+    fn tick(&self) {
+        Server::game_loop_iteration(&self.server, 0);
+    }
+
+    fn flush(&self) {
+        let (flush, ack) = PersistenceFlush::new();
+        self.persistence_sender.send(PersistenceEvent::Flush(flush)).unwrap();
+        ack.recv_timeout(WAIT).expect("persistence thread did not drain its queue");
+    }
+
+    /// Drains the persistence FIFO, then lets the loop apply what came back.
+    fn settle(&self) {
+        for _ in 0..3 {
+            self.flush();
+            self.tick();
+        }
+    }
+
+    fn world_iteration(&self, tick: u128) {
+        let (notification_sender, _notifications) = sync_channel::<Notification>(16);
+        let (persistence_sender, _persistence_events) = sync_channel::<PersistenceEvent>(16);
+        Server::world_loop_iteration(
+            &self.server,
+            tick,
+            &mut self.clock.lock().unwrap(),
+            &notification_sender,
+            &persistence_sender,
+        );
+    }
+
+    fn with_character<R>(&self, char_id: u32, read: impl FnOnce(&Character) -> R) -> R {
+        let state = self.server.state();
+        read(state.get_character(char_id).unwrap())
+    }
+
+    fn zeny(&self, char_id: u32) -> u32 {
+        self.with_character(char_id, |character| character.get_zeny())
+    }
+
+    fn bag(&self, char_id: u32) -> Vec<InventoryItemModel> {
+        self.with_character(char_id, |character| character.inventory.iter().flatten().cloned().collect())
+    }
+
+    fn is_gated(&self, char_id: u32) -> bool {
+        self.server.state().is_inventory_gated(char_id)
+    }
+
+    fn collect_packets(&self) {
+        let mut received = self.received.lock().unwrap();
+        for notification in self.notifications.try_iter() {
+            if let Notification::Char(notification) = notification {
+                received.push((notification.char_id(), notification.serialized_packet().clone()));
+            }
+        }
+    }
+
+    fn purchase_results(&self, char_id: u32) -> Vec<u8> {
+        self.collect_packets();
+        let packetver = self.server.packetver();
+        self.received
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(id, _)| *id == char_id)
+            .filter_map(|(_, raw)| {
+                parse(raw, packetver)
+                    .as_any()
+                    .downcast_ref::<PacketZcPcPurchaseResult>()
+                    .map(|packet| packet.result)
+            })
+            .collect()
+    }
+
+    fn zeny_packets(&self, char_id: u32) -> Vec<i32> {
+        self.collect_packets();
+        let packetver = self.server.packetver();
+        self.received
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(id, _)| *id == char_id)
+            .filter_map(|(_, raw)| {
+                parse(raw, packetver)
+                    .as_any()
+                    .downcast_ref::<PacketZcLongParChange>()
+                    .map(|packet| packet.amount)
+            })
+            .collect()
+    }
+
+    fn composition_acks(&self, char_id: u32) -> Vec<u8> {
+        self.collect_packets();
+        let packetver = self.server.packetver();
+        self.received
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(id, _)| *id == char_id)
+            .filter_map(|(_, raw)| {
+                parse(raw, packetver)
+                    .as_any()
+                    .downcast_ref::<PacketZcAckItemComposition>()
+                    .map(|packet| packet.result)
+            })
+            .collect()
+    }
+}
+
+impl Drop for Env {
+    fn drop(&mut self) {
+        self.persistence_sender.send(PersistenceEvent::Shutdown).ok();
+        if let Some(worker) = self.worker.take() {
+            worker.join().ok();
+        }
+    }
+}
+
+fn item_named(aegis_name: &str, amount: i16) -> InventoryItemModel {
+    common::before_all();
+    let item = GlobalConfigService::instance().get_item_by_name(aegis_name);
+    InventoryItemModel::from_item_model(item, amount, true)
+}
+
+fn price_buy(aegis_name: &str) -> u32 {
+    common::before_all();
+    GlobalConfigService::instance().get_item_by_name(aegis_name).price_buy.unwrap() as u32
+}
+
+fn add_items_event(char_id: u32, buy: bool, items: Vec<InventoryItemModel>) -> GameEvent {
+    GameEvent::CharacterAddItems(CharacterAddItems {
+        char_id,
+        should_perform_check: true,
+        buy,
+        items,
+    })
+}
+
+fn sell_event(char_id: u32, index: usize, amount: i16, price: i32) -> GameEvent {
+    GameEvent::CharacterSellItems(CharacterRemoveItems {
+        char_id,
+        sell: true,
+        items: vec![CharacterRemoveItem {
+            char_id,
+            index,
+            amount,
+            price,
+        }],
+        notify_client: true,
+    })
+}
+
+fn drop_event(char_id: u32, index: usize, amount: i16) -> GameEvent {
+    GameEvent::CharacterDropItem(CharacterRemoveItem {
+        char_id,
+        index,
+        amount,
+        price: 0,
+    })
+}
+
+fn slot_card_event(char_id: u32, card_index: usize, equip_index: usize) -> GameEvent {
+    GameEvent::CharacterSlotCard(CharacterSlotCard {
+        char_id,
+        card_index,
+        equip_index,
+    })
+}
+
+fn register_map_instance_of(env: &Env, char_id: u32) -> Arc<TasksQueue<MapEvent>> {
+    let map_events = Arc::new(TasksQueue::new());
+    let (notification_sender, _notifications) = sync_channel::<Notification>(16);
+    let instance = create_empty_map_instance(notification_sender, map_events.clone());
+    instance.publish_view();
+    let map_name = env.with_character(char_id, |character| character.current_map_name().clone());
+    env.server
+        .state_mut()
+        .map_instances_mut()
+        .insert(map_name, vec![Arc::new(instance)]);
+    map_events
+}
+
+// ---- G: gate ----
+
+#[test]
+fn s6_gate_released_after_done() {
+    // Given a character whose first add is still in the database
+    let env = Env::with_characters(&[(CHAR_A, 0)]);
+    env.repository.slow_down(CHAR_A, 100);
+    env.send(add_items_event(CHAR_A, false, vec![item_named("Red_Potion", 1)]));
+    env.tick();
+    assert!(env.is_gated(CHAR_A));
+    // When the database answers
+    env.settle();
+    // Then the gate is open again and the next add dispatches at once
+    assert!(!env.is_gated(CHAR_A));
+    env.send(add_items_event(CHAR_A, false, vec![item_named("Red_Potion", 1)]));
+    env.tick();
+    assert!(env.is_gated(CHAR_A));
+    env.settle();
+    assert_eq!(env.bag(CHAR_A).iter().map(|item| item.amount).sum::<i16>(), 2);
+}
+
+#[test]
+fn s6_gate_cleared_on_leave() {
+    // Given a character with a tx in flight and an event waiting behind it
+    let env = Env::with_characters(&[(CHAR_A, 0)]);
+    env.repository.slow_down(CHAR_A, 200);
+    env.send(add_items_event(CHAR_A, false, vec![item_named("Red_Potion", 1)]));
+    env.tick();
+    env.send(add_items_event(CHAR_A, false, vec![item_named("Red_Potion", 1)]));
+    env.tick();
+    assert!(env.is_gated(CHAR_A));
+    // When the character leaves
+    env.server.disconnect_character(CHAR_A);
+    // Then no gate is left behind for a later session of the same character
+    assert!(!env.is_gated(CHAR_A));
+    env.add_character(CHAR_A, 0);
+    env.settle();
+    assert!(env.bag(CHAR_A).is_empty());
+    assert!(!env.is_gated(CHAR_A));
+}
+
+// ---- A: add ----
+
+#[test]
+fn s6_add_merges_stackables() {
+    // Given a stack already in the bag
+    let env = Env::with_characters(&[(CHAR_A, 0)]);
+    let index = env.give(CHAR_A, "Red_Potion", 4);
+    // When one event adds the same stackable twice and the bag already holds it
+    env.send(add_items_event(
+        CHAR_A,
+        false,
+        vec![item_named("Red_Potion", 2), item_named("Red_Potion", 3)],
+    ));
+    env.settle();
+    // Then the database gets one increment of 5 and the bag one stack of 9 that
+    // kept its row id
+    let adds = env.repository.add_calls.lock().unwrap();
+    assert_eq!(adds.len(), 1);
+    assert_eq!(adds[0].0.len(), 1);
+    assert_eq!(adds[0].0[0].amount, 5);
+    drop(adds);
+    let bag = env.bag(CHAR_A);
+    assert_eq!(bag.len(), 1);
+    assert_eq!(bag[0].amount, 9);
+    assert_eq!(bag[0].id, 700 + index as i32);
+}
+
+#[test]
+fn s6_add_buy_insufficient_zeny() {
+    // Given less zeny than the price
+    let potion_price = price_buy("Red_Potion");
+    let env = Env::with_characters(&[(CHAR_A, potion_price * 2 - 1)]);
+    // When buying two
+    env.send(add_items_event(CHAR_A, true, vec![item_named("Red_Potion", 2)]));
+    env.settle();
+    // Then the client is refused, nothing is written and nothing is gated
+    assert_eq!(env.purchase_results(CHAR_A), vec![1]);
+    assert_eq!(env.zeny(CHAR_A), potion_price * 2 - 1);
+    assert!(env.bag(CHAR_A).is_empty());
+    assert!(env.repository.add_calls.lock().unwrap().is_empty());
+    assert!(!env.is_gated(CHAR_A));
+}
+
+#[test]
+fn s6_add_buy_failure_restores_zeny() {
+    // Given a database that rejects the transaction
+    let env = Env::with_characters(&[(CHAR_A, 1000)]);
+    env.repository.fail.store(true, Ordering::SeqCst);
+    // When buying two
+    env.send(add_items_event(CHAR_A, true, vec![item_named("Red_Potion", 2)]));
+    env.settle();
+    // Then the zeny is given back, the item is not delivered and the client is told
+    assert_eq!(env.zeny(CHAR_A), 1000);
+    assert!(env.bag(CHAR_A).is_empty());
+    assert_eq!(env.purchase_results(CHAR_A), vec![1]);
+    assert_eq!(env.zeny_packets(CHAR_A).last(), Some(&1000));
+    assert!(!env.is_gated(CHAR_A));
+}
+
+// ---- R: remove ----
+
+#[test]
+fn s6_remove_sell_failure_restores() {
+    // Given a database that rejects the transaction
+    let env = Env::with_characters(&[(CHAR_A, 100)]);
+    env.give(CHAR_A, "Jellopy", 5);
+    env.repository.fail.store(true, Ordering::SeqCst);
+    // When selling two
+    env.send(sell_event(CHAR_A, 0, 2, 50));
+    env.settle();
+    // Then the credit is taken back and the bag is untouched
+    assert_eq!(env.zeny(CHAR_A), 100);
+    assert_eq!(env.bag(CHAR_A)[0].amount, 5);
+    assert_eq!(env.purchase_results(CHAR_A), vec![1]);
+    assert_eq!(env.zeny_packets(CHAR_A).last(), Some(&100));
+}
+
+#[test]
+fn s6_remove_drop_on_done_only() {
+    // Given a knife in the bag and an instance to drop it in
+    let env = Env::with_characters(&[(CHAR_A, 0)]);
+    env.give(CHAR_A, "Knife", 1);
+    let map_events = register_map_instance_of(&env, CHAR_A);
+    env.repository.slow_down(CHAR_A, 150);
+    // When dropping it
+    env.send(drop_event(CHAR_A, 0, 1));
+    env.tick();
+    // Then nothing reaches the map while the database works
+    assert!(map_events.pop().is_none_or(|events| events.is_empty()));
+    assert_eq!(env.bag(CHAR_A).len(), 1);
+    // And the map gets the drop once the database confirmed it
+    env.settle();
+    assert!(env.bag(CHAR_A).is_empty());
+    let dropped: Vec<MapEvent> = std::iter::from_fn(|| map_events.pop()).flatten().collect();
+    assert!(
+        dropped
+            .iter()
+            .any(|event| matches!(event, MapEvent::CharDropItems(drop) if drop.owner_id == CHAR_A)),
+        "{dropped:?}"
+    );
+}
+
+// ---- C: card ----
+
+#[test]
+fn s6_card_applied_on_done() {
+    // Given a card and an equipment with a free slot
+    let env = Env::with_characters(&[(CHAR_A, 0)]);
+    env.give(CHAR_A, "Wilow_Card", 1);
+    env.give(CHAR_A, "Sunglasses_", 1);
+    env.repository.slow_down(CHAR_A, 150);
+    // When slotting
+    env.send(slot_card_event(CHAR_A, 0, 1));
+    env.tick();
+    // Then the card is still in the bag and the client has no answer yet
+    assert_eq!(env.bag(CHAR_A).len(), 2);
+    assert!(env.composition_acks(CHAR_A).is_empty());
+    // And the database confirmation applies it: card consumed, slot filled, success
+    // sent
+    env.settle();
+    let bag = env.bag(CHAR_A);
+    assert_eq!(bag.len(), 1);
+    assert_ne!(bag[0].card0, 0);
+    assert_eq!(env.composition_acks(CHAR_A), vec![0]);
+    assert_eq!(env.repository.slot_card_calls.lock().unwrap().len(), 1);
+}
+
+// ---- P: persistence ----
+
+#[test]
+fn s6_persist_done_on_error() {
+    // Given a failing database behind the persistence loop
+    let repository = Arc::new(TxRepository::default());
+    repository.fail.store(true, Ordering::SeqCst);
+    let (sender, events) = sync_channel::<PersistenceEvent>(8);
+    let completed: Arc<Mutex<Vec<GameEvent>>> = Default::default();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let tx = InventoryTx::Add {
+        char_id: CHAR_A,
+        items: vec![item_named("Red_Potion", 1)],
+        buy: false,
+        zeny_before: 0,
+        zeny_after: None,
+    };
+    sender.send(PersistenceEvent::InventoryTx(tx.clone())).unwrap();
+    sender.send(PersistenceEvent::Shutdown).unwrap();
+    // When the loop handles it
+    let sink = completed.clone();
+    run_persistence_loop(&runtime, &events, repository.as_ref(), &move |event| {
+        sink.lock().unwrap().push(event)
+    });
+    // Then the loop still gets its Done, carrying the error
+    let completed = completed.lock().unwrap();
+    assert_eq!(completed.len(), 1);
+    match &completed[0] {
+        GameEvent::InventoryTxDone(InventoryTxDone { tx: done_tx, result }) => {
+            assert_eq!(done_tx, &tx);
+            assert!(
+                matches!(result, Err(message) if message.contains("mocked failure")),
+                "{result:?}"
+            );
+        }
+        other => panic!("unexpected event {other:?}"),
+    }
+}
+
+// ---- E: enter ----
+
+fn new_character_with_bag() -> crate::server::model::events::game_event::NewCharacter {
+    let mut status = create_character().status;
+    status.zeny = 10;
+    let mut knife = item_named("Knife", 1);
+    knife.id = 41;
+    knife.unique_id = 99;
+    let mut potions = item_named("Red_Potion", 3);
+    potions.id = 42;
+    crate::server::model::events::game_event::NewCharacter {
+        name: "Entering".to_string(),
+        char_id: CHAR_B,
+        account_id: CHAR_B + 1_000_000,
+        status,
+        x: 150,
+        y: 150,
+        dir: 0,
+        map_name: "prontera".to_string(),
+        sex: 1,
+        hotkeys: vec![],
+        inventory: vec![knife, potions],
+        temporary_bonuses: Default::default(),
+    }
+}
+
+#[test]
+fn s6_enter_loads_off_loop() {
+    // Given a selected character that arrives with its bag
+    let env = Env::new();
+    let (enter, entered) = crate::server::model::events::game_event::CharacterEnterServer::new(new_character_with_bag());
+    // When the loop enters it and runs the join
+    env.send(GameEvent::CharacterEnterServer(enter));
+    env.tick();
+    env.send(GameEvent::CharacterJoinGame(CHAR_B));
+    env.send(GameEvent::CharacterInitInventory(CHAR_B));
+    env.tick();
+    // Then the bag is there and the loop never called the repository
+    entered.recv_timeout(WAIT).unwrap();
+    let bag = env.bag(CHAR_B);
+    assert_eq!(bag.len(), 2);
+    assert!(bag.iter().any(|item| item.id == 42 && item.amount == 3));
+    assert_eq!(env.repository.calls_from_loop_thread.load(Ordering::SeqCst), 0);
+    assert!(!env.is_gated(CHAR_B));
+}
+
+#[test]
+fn s6_enter_map_change_sends_from_memory() {
+    // Given a character in the world with a bag that exists only in memory
+    let env = Env::with_characters(&[(CHAR_A, 0)]);
+    env.give(CHAR_A, "Red_Potion", 3);
+    // When the client asks for its inventory again (map change)
+    env.send(GameEvent::CharacterInitInventory(CHAR_A));
+    env.tick();
+    // Then the bag is neither re-read from the database nor lost
+    assert_eq!(env.repository.calls_from_loop_thread.load(Ordering::SeqCst), 0);
+    let bag = env.bag(CHAR_A);
+    assert_eq!(bag.len(), 1);
+    assert_eq!(bag[0].amount, 3);
+    assert!(!env.is_gated(CHAR_A));
+}
+
+// ---- S: scripts ----
+
+#[test]
+fn s6_script_preloaded_no_db() {
+    // Given an item script stored in the database
+    let env = Env::new();
+    env.repository.scripts.lock().unwrap().push((501, "bonus bStr, 10;".to_string()));
+    // When the server preloads at boot and the script is then looked up
+    env.server.item_service().preload_item_scripts(env.server.runtime());
+    let first = env.server.item_service().get_item_script(501).is_some();
+    let second = env.server.item_service().get_item_script(501).is_some();
+    let unknown = env.server.item_service().get_item_script(502).is_none();
+    // Then it is served from memory: one bulk query, none per lookup
+    assert!(first && second && unknown);
+    assert_eq!(env.repository.script_queries.load(Ordering::SeqCst), 1);
+    assert_eq!(env.repository.single_script_queries.load(Ordering::SeqCst), 0);
+    assert_eq!(env.repository.calls_from_loop_thread.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn s6_done_for_missing_character_is_ignored() {
+    // Given a Done arriving after its character left
+    let env = Env::new();
+    env.send(GameEvent::InventoryTxDone(InventoryTxDone {
+        tx: InventoryTx::Add {
+            char_id: CHAR_B,
+            items: vec![item_named("Red_Potion", 1)],
+            buy: false,
+            zeny_before: 0,
+            zeny_after: None,
+        },
+        result: Ok(InventoryTxOutcome::Added(vec![])),
+    }));
+    // When the loop runs
+    env.tick();
+    // Then nothing panics and no gate appears
+    assert!(!env.is_gated(CHAR_B));
+}
+
+// ---- keep helpers used by the INV sections ----
+
+#[allow(dead_code)]
+fn unused_helpers(env: &Env) {
+    env.world_iteration(0);
+}
