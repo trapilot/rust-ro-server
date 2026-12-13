@@ -51,6 +51,7 @@ struct TxRepository {
     remove_calls: Mutex<Vec<(Vec<(InventoryItemModel, CharacterRemoveItem)>, Option<(u32, i32)>)>>,
     slot_card_calls: Mutex<Vec<(i32, InventoryItemModel, InventoryItemModel)>>,
     saved_zeny: Mutex<Vec<(i32, u32)>>,
+    zeny_trail: Mutex<Vec<(u32, u32)>>,
     db_zeny: Mutex<HashMap<u32, u32>>,
     scripts: Mutex<Vec<(i32, String)>>,
     script_queries: AtomicUsize,
@@ -165,6 +166,7 @@ impl InventoryRepository for TxRepository {
         self.add_calls.lock().unwrap().push((inventory_update_items.to_vec(), zeny));
         if let Some((zeny_after, zeny_char_id)) = zeny {
             self.db_zeny.lock().unwrap().insert(zeny_char_id as u32, zeny_after);
+            self.zeny_trail.lock().unwrap().push((zeny_char_id as u32, zeny_after));
         }
         Ok(inventory_update_items
             .iter()
@@ -187,6 +189,7 @@ impl InventoryRepository for TxRepository {
         self.remove_calls.lock().unwrap().push((inventory_update_items.clone(), zeny));
         if let Some((zeny_after, zeny_char_id)) = zeny {
             self.db_zeny.lock().unwrap().insert(zeny_char_id as u32, zeny_after);
+            self.zeny_trail.lock().unwrap().push((zeny_char_id as u32, zeny_after));
         }
         Ok(())
     }
@@ -216,7 +219,7 @@ struct Env {
     server: Arc<Server>,
     repository: Arc<TxRepository>,
     persistence_sender: SyncSender<PersistenceEvent>,
-    notifications: Receiver<Notification>,
+    notifications: Option<Receiver<Notification>>,
     received: Mutex<Vec<(u32, Vec<u8>)>>,
     worker: Option<JoinHandle<()>>,
     clock: Mutex<WorldClock>,
@@ -242,11 +245,16 @@ impl Env {
             server,
             repository,
             persistence_sender,
-            notifications,
+            notifications: Some(notifications),
             received: Default::default(),
             worker: Some(worker),
             clock: Default::default(),
         }
+    }
+
+    fn discard_notifications_in_background(&mut self) {
+        let notifications = self.notifications.take().unwrap();
+        thread::spawn(move || while notifications.recv().is_ok() {});
     }
 
     fn with_characters(characters: &[(u32, u32)]) -> Self {
@@ -328,7 +336,8 @@ impl Env {
 
     fn collect_packets(&self) {
         let mut received = self.received.lock().unwrap();
-        for notification in self.notifications.try_iter() {
+        let Some(notifications) = &self.notifications else { return };
+        for notification in notifications.try_iter() {
             if let Notification::Char(notification) = notification {
                 received.push((notification.char_id(), notification.serialized_packet().clone()));
             }
@@ -1019,4 +1028,126 @@ fn s6_add_assigns_db_ids() {
     let removals = env.repository.remove_calls.lock().unwrap().clone();
     assert_eq!(removals[0].0[0].0.id, knife_row_id);
     assert_ne!(knife_row_id, 0);
+}
+
+// ---- X1: stress ----
+
+struct StressModel {
+    zeny: u32,
+    potions: i16,
+    knives: usize,
+    trail: Vec<u32>,
+}
+
+fn stress_events(char_id: u32, seed: u64) -> (Vec<GameEvent>, StressModel) {
+    let mut model = StressModel {
+        zeny: 1_000_000,
+        potions: 5,
+        knives: 0,
+        trail: vec![],
+    };
+    let mut state = seed;
+    let mut events = vec![];
+    for _ in 0..100 {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        match (state >> 33) % 4 {
+            0 => {
+                model.zeny -= price_buy("Red_Potion");
+                model.potions += 1;
+                model.trail.push(model.zeny);
+                events.push(add_items_event(char_id, true, vec![item_named("Red_Potion", 1)]));
+            }
+            1 if model.potions >= 2 => {
+                model.zeny += 7;
+                model.potions -= 1;
+                model.trail.push(model.zeny);
+                events.push(sell_event(char_id, 0, 1, 7));
+            }
+            1 | 2 => {
+                model.knives += 1;
+                events.push(add_items_event(char_id, false, vec![item_named("Knife", 1)]));
+            }
+            _ => {
+                model.zeny -= 2 * price_buy("Red_Potion");
+                model.potions += 2;
+                model.trail.push(model.zeny);
+                events.push(add_items_event(char_id, true, vec![item_named("Red_Potion", 2)]));
+            }
+        }
+    }
+    (events, model)
+}
+
+#[test]
+fn s6_stress_inventory_ops_consistent() {
+    // Given 20 characters, each with a potion stack, and a database taking 0 to 5
+    // ms per transaction
+    let started = Instant::now();
+    let char_ids: Vec<u32> = (0..20).map(|index| CHAR_A + index).collect();
+    let mut env = Env::new();
+    env.discard_notifications_in_background();
+    let mut per_thread: Vec<Vec<GameEvent>> = vec![vec![]; 8];
+    let mut models = HashMap::new();
+    for (index, char_id) in char_ids.iter().enumerate() {
+        env.add_character(*char_id, 1_000_000);
+        env.give(*char_id, "Red_Potion", 5);
+        env.repository.slow_down(*char_id, (index % 6) as u64);
+        let (events, model) = stress_events(*char_id, 7919 * (index as u64 + 1));
+        per_thread[index % 8].extend(events);
+        models.insert(*char_id, model);
+    }
+    // When 8 threads post 2000 operations while the world loop runs
+    let producers: Vec<JoinHandle<()>> = per_thread
+        .into_iter()
+        .map(|events| {
+            let server = env.server.clone();
+            thread::spawn(move || {
+                for event in events {
+                    server.add_to_next_tick(event);
+                    thread::yield_now();
+                }
+            })
+        })
+        .collect();
+    let deadline = Instant::now() + Duration::from_secs(18);
+    loop {
+        env.tick();
+        thread::sleep(Duration::from_millis(1));
+        let producing = producers.iter().any(|producer| !producer.is_finished());
+        if !producing && char_ids.iter().all(|char_id| !env.is_gated(*char_id)) {
+            env.settle();
+            if char_ids.iter().all(|char_id| !env.is_gated(*char_id)) {
+                break;
+            }
+        }
+        assert!(Instant::now() < deadline, "operations did not drain in time");
+    }
+    for producer in producers {
+        producer.join().unwrap();
+    }
+    // Then every character ended with the zeny and items its own ordered operations
+    // produce, and the database saw the same zeny trail
+    let trail = env.repository.zeny_trail.lock().unwrap().clone();
+    for char_id in &char_ids {
+        let model = &models[char_id];
+        assert_eq!(env.zeny(*char_id), model.zeny, "zeny of {char_id}");
+        let bag = env.bag(*char_id);
+        let potions: i16 = bag
+            .iter()
+            .filter(|item| item.item_id == item_named("Red_Potion", 1).item_id)
+            .map(|item| item.amount)
+            .sum();
+        let knives = bag.iter().filter(|item| item.item_id == item_named("Knife", 1).item_id).count();
+        assert_eq!(potions, model.potions, "potions of {char_id}");
+        assert_eq!(knives, model.knives, "knives of {char_id}");
+        assert!(bag.iter().all(|item| item.id > 0), "row ids of {char_id}");
+        let db_trail: Vec<u32> = trail.iter().filter(|(id, _)| id == char_id).map(|(_, zeny)| *zeny).collect();
+        assert_eq!(db_trail, model.trail, "zeny trail of {char_id}");
+        assert_eq!(
+            env.repository.db_zeny.lock().unwrap().get(char_id).copied().unwrap_or(model.zeny),
+            model.zeny
+        );
+        assert!(!env.is_gated(*char_id));
+    }
+    assert!(started.elapsed() < Duration::from_secs(20), "took {:?}", started.elapsed());
 }
