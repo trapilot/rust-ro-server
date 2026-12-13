@@ -46,25 +46,29 @@ async fn handle_persistence_event(repository: &dyn Repository, event: Persistenc
                     save_character_position.y,
                 )
                 .await
-                .unwrap();
+                .unwrap_or_else(|e| error!("Failed to save position of character {}: {e}", save_character_position.char_id));
         }
         PersistenceEvent::UpdateCharacterStatusU32(status_update) => {
             repository
                 .character_update_status(status_update.char_id, status_update.db_column, status_update.value)
                 .await
-                .unwrap();
+                .unwrap_or_else(|e| error!("Failed to update status of character {}: {e}", status_update.char_id));
         }
         PersistenceEvent::DeleteItemsFromInventory(delete_items) => {
-            repository.character_inventory_delete(delete_items).await.unwrap();
+            if let Err(e) = repository.character_inventory_delete(delete_items).await {
+                error!("Failed to delete inventory items: {e}");
+            }
         }
         PersistenceEvent::UpdateEquippedItems(items) => {
-            repository.character_inventory_wearable_item_update(items).await.unwrap();
+            if let Err(e) = repository.character_inventory_wearable_item_update(items).await {
+                error!("Failed to update equipped items: {e}");
+            }
         }
         PersistenceEvent::ResetSkills(reset_skills) => {
             repository
                 .character_reset_skills(reset_skills.char_id, reset_skills.skills)
                 .await
-                .unwrap();
+                .unwrap_or_else(|e| error!("Failed to reset skills of character {}: {e}", reset_skills.char_id));
         }
         PersistenceEvent::IncreaseSkillLevel(increase_skill_level) => {
             repository
@@ -74,7 +78,12 @@ async fn handle_persistence_event(repository: &dyn Repository, event: Persistenc
                     increase_skill_level.increment,
                 )
                 .await
-                .unwrap();
+                .unwrap_or_else(|e| {
+                    error!(
+                        "Failed to increase skill level of character {}: {e}",
+                        increase_skill_level.char_id
+                    )
+                });
         }
         PersistenceEvent::SaveMentorship(relation) => {
             repository
