@@ -316,7 +316,13 @@ pub struct ServerBuilder {
 
 pub fn acking_persistence_sender() -> SyncSender<PersistenceEvent> {
     let (sender, receiver) = sync_channel::<PersistenceEvent>(1024);
-    thread::spawn(move || while receiver.recv().is_ok() {});
+    thread::spawn(move || {
+        while let Ok(event) = receiver.recv() {
+            if let PersistenceEvent::Flush(flush) = event {
+                flush.acknowledge();
+            }
+        }
+    });
     sender
 }
 

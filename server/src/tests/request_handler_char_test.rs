@@ -542,7 +542,7 @@ mod enter_server {
     };
     use crate::tests::common::character_helper::create_character;
     use crate::tests::server_service_test::before_each;
-    use crate::tests::world_loop_test::{insert_idle_character, saving_server};
+    use crate::tests::world_loop_test::{insert_idle_character, saving_server, saving_server_observing_persistence};
 
     const CHAR_ID: u32 = 150000;
 

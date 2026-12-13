@@ -112,6 +112,9 @@ pub async fn before_all() -> Arc<Server> {
                 port: node.get_host_port_ipv4(5432),
                 username: "ragnarok".to_string(),
                 password: Some("ragnarok".to_string()),
+                max_connections: 10,
+                min_connections: 10,
+                acquire_timeout_ms: 5000,
             }
         };
         let repository: PgRepository = {

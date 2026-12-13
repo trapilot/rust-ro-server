@@ -24,6 +24,7 @@ mod unit {
         CharacterSetMount, CharacterSetPosture, CharacterUseSkill, GameEvent,
     };
     use crate::server::model::events::persistence_event::{PersistenceEvent, SaveMentorship, SaveMentorshipUsage};
+    use crate::server::model::fov_grid::FovGrid;
     use crate::server::model::map_instance::MapInstanceKey;
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::mentorship::{DailyUsage, Mentorship, MentorshipAction, Mentorships, Transfer};
@@ -1130,7 +1131,13 @@ mod unit {
         insert(&world, THIRD, "Third", 20, 52);
         let view = world.map_instance.view();
         on(&world, THIRD, |server, c| {
-            server.character_service().load_units_in_fov(server.state(), c, view.as_ref(), T)
+            server.character_service().load_units_in_fov(
+                server.state(),
+                c,
+                view.as_ref(),
+                &FovGrid::of_instance(server.state(), &world.map_instance, view.as_ref()),
+                T,
+            )
         });
         let seen = to(&messages(&world), THIRD);
         for aid in [MENTOR, PUPIL] {

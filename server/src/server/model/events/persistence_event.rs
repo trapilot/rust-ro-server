@@ -1,8 +1,13 @@
 use std::fmt::Debug;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 use models::enums::skill_enums::SkillEnum;
+use models::status::{Status, StatusSnapshot};
+use models::status_bonus::TemporaryStatusBonuses;
 
 use crate::repository::model::item_model::InventoryItemModel;
+use crate::server::model::hotkey::Hotkey;
 
 #[derive(Debug, PartialEq)]
 pub enum PersistenceEvent {
@@ -15,7 +20,56 @@ pub enum PersistenceEvent {
     UpdateEquippedItems(Vec<InventoryItemModel>),
     ResetSkills(ResetSkills),
     IncreaseSkillLevel(IncreaseSkillLevel),
+    SaveCharacters(Vec<CharacterSaveSnapshot>),
+    Flush(PersistenceFlush),
     Shutdown,
+}
+
+#[derive(Debug, Clone)]
+pub struct CharacterSaveSnapshot {
+    pub char_id: u32,
+    pub account_id: u32,
+    pub status: Status,
+    pub status_snapshot: StatusSnapshot,
+    pub x: i16,
+    pub y: i16,
+    pub map_name: String,
+    pub temporary_bonuses: TemporaryStatusBonuses,
+    pub hotkeys: Vec<Hotkey>,
+}
+
+impl PartialEq for CharacterSaveSnapshot {
+    fn eq(&self, other: &Self) -> bool {
+        self.char_id == other.char_id
+            && self.account_id == other.account_id
+            && self.status_snapshot.hp() == other.status_snapshot.hp()
+            && (self.x, self.y, &self.map_name) == (other.x, other.y, &other.map_name)
+            && self.temporary_bonuses == other.temporary_bonuses
+            && self.hotkeys == other.hotkeys
+    }
+}
+
+#[derive(Debug)]
+pub struct PersistenceFlush {
+    ack: SyncSender<()>,
+    token: Arc<()>,
+}
+
+impl PersistenceFlush {
+    pub fn new() -> (Self, Receiver<()>) {
+        let (ack, ack_receiver) = sync_channel(1);
+        (Self { ack, token: Arc::new(()) }, ack_receiver)
+    }
+
+    pub(crate) fn acknowledge(&self) {
+        self.ack.try_send(()).ok();
+    }
+}
+
+impl PartialEq for PersistenceFlush {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.token, &other.token)
+    }
 }
 #[derive(Debug, PartialEq)]
 pub struct SaveMentorship {

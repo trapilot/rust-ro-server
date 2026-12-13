@@ -19,6 +19,7 @@ use packets::packets::{
 use crate::server::Server;
 use crate::server::map_instance_loop::MapInstanceLoop;
 use crate::server::model::action::Damage;
+use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::events::client_notification::{AreaNotificationRangeType, Notification};
 use crate::server::model::events::game_event::{CharacterChangeMap, CharacterMovement, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobApplyStatusEffect};
@@ -588,7 +589,13 @@ pub(crate) fn load_fov(world: &World) -> Vec<(To, Seen)> {
         server
             .server_service()
             .character_service()
-            .load_units_in_fov(server.state(), character, view.as_ref(), T)
+            .load_units_in_fov(
+                server.state(),
+                character,
+                view.as_ref(),
+                &FovGrid::of_instance(server.state(), &world.map_instance, view.as_ref()),
+                T,
+            )
     });
     sent(world)
 }

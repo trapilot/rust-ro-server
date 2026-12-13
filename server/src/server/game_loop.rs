@@ -3,6 +3,7 @@ use std::sync::mpsc::SyncSender;
 use std::thread::sleep;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use hashbrown::HashMap;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusEffect;
 use movement::position::Position;
@@ -15,8 +16,9 @@ use crate::server::model::events::client_notification::{AreaNotification, CharNo
 use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, GameEvent};
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::events::persistence_event::SavePositionUpdate;
+use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::map_instance::MapInstance;
-use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
+use crate::server::model::map_item::{MapItemSnapshot, ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::path_search_client_side_algorithm;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -43,7 +45,23 @@ impl WorldClock {
     }
 }
 
+impl WorldClock {
+    pub(crate) fn autosave_due(&mut self, _tick: u128, _interval_secs: u64) -> bool {
+        todo!()
+    }
+}
+
+pub(crate) fn group_snapshots_by_map_instance<'a>(
+    _characters: impl IntoIterator<Item = &'a Character>,
+) -> HashMap<(String, u8), Vec<MapItemSnapshot>> {
+    todo!()
+}
+
 impl Server {
+    pub(crate) fn autosave_characters(&self, _tick: u128) {
+        todo!()
+    }
+
     /// The single thread mutating `ServerState`.
     pub(crate) fn world_loop(
         server_ref: Arc<Server>,
@@ -499,7 +517,7 @@ impl Server {
             if let Some(map_instance) = map_instance {
                 server_ref
                     .character_service()
-                    .load_units_in_fov(server_ref.state(), character, map_instance.view().as_ref(), tick);
+                    .load_units_in_fov(server_ref.state(), character, map_instance.view().as_ref(), &FovGrid::default(), tick);
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
             server_ref

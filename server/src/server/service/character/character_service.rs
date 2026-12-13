@@ -29,6 +29,7 @@ use crate::server::PLAYER_FOV;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
+use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::events::persistence_event::PersistenceEvent::SaveCharacterPosition;
 use crate::server::model::events::persistence_event::{
     IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
@@ -1483,7 +1484,14 @@ impl CharacterService {
 
     /// Mobs and dropped items are only read from `view`: the loop may publish a
     /// newer one, without them, while this runs.
-    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, view: &MapInstanceView, tick: u128) {
+    pub fn load_units_in_fov(
+        &self,
+        server_state: &ServerState,
+        character: &mut Character,
+        view: &MapInstanceView,
+        _fov_grid: &FovGrid,
+        tick: u128,
+    ) {
         let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
         for (_, item) in view.map_items().iter() {
             if let Some(position) = Self::position_in_view(server_state, character, view, item) {
