@@ -1,11 +1,185 @@
 use std::collections::HashMap;
-use std::net::IpAddr;
+use std::io::{self, Read, Write};
+use std::net::{IpAddr, Shutdown, TcpStream};
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, Mutex, MutexGuard, RwLock};
+use std::time::Duration;
 
+use configuration::configuration::ServerConfig;
+use packets::packets_parser::parse;
+
+use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent;
+use crate::server::model::request::Request;
+use crate::server::model::response::Response;
 use crate::server::model::session::Session;
 use crate::server::request_handler::char::disconnect_events;
+use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::{PACKETVER, Server, request_handler};
+use crate::util::packet::{PacketDirection, drain_frames, print_packet};
+
+const READ_CHUNK: usize = 4096;
+const RESOURCE_EXHAUSTION_PAUSE: Duration = Duration::from_millis(100);
+const ENOMEM: i32 = 12;
+const ENFILE: i32 = 23;
+const EMFILE: i32 = 24;
+
+static NEXT_CONNECTION_ID: AtomicU64 = AtomicU64::new(1);
+
+pub(crate) fn next_connection_id() -> u64 {
+    NEXT_CONNECTION_ID.fetch_add(1, Ordering::Relaxed)
+}
+
+pub(crate) fn is_resource_exhaustion(error: &io::Error) -> bool {
+    matches!(error.raw_os_error(), Some(ENOMEM | ENFILE | EMFILE))
+}
+
+pub(crate) fn pause_after_resource_exhaustion() {
+    std::thread::sleep(RESOURCE_EXHAUSTION_PAUSE);
+}
+
+pub(crate) fn configure_socket(stream: &TcpStream, config: &ServerConfig) -> io::Result<()> {
+    stream.set_nodelay(true)?;
+    let idle = (config.idle_timeout_secs > 0).then(|| Duration::from_secs(config.idle_timeout_secs));
+    stream.set_read_timeout(idle)?;
+    let write = (config.write_timeout_ms > 0).then(|| Duration::from_millis(config.write_timeout_ms));
+    stream.set_write_timeout(write)
+}
+
+pub(crate) fn exit_on_critical_panic(name: &str) {
+    error!("critical thread {name} panicked, exiting");
+    std::process::exit(1);
+}
+
+pub(crate) fn write_to_client(socket: &RwLock<TcpStream>, data: &[u8]) -> bool {
+    let mut stream = socket.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    match stream.write_all(data).and_then(|_| stream.flush()) {
+        Ok(()) => true,
+        Err(error) => {
+            if matches!(
+                error.kind(),
+                io::ErrorKind::BrokenPipe | io::ErrorKind::NotConnected | io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted
+            ) {
+                debug!("Write to closed client socket: {error}");
+            } else {
+                warn!("Write to client failed, closing its connection: {error}");
+            }
+            let _ = stream.shutdown(Shutdown::Both);
+            false
+        }
+    }
+}
+
+pub(crate) fn serve_connection(
+    server: Arc<Server>,
+    mut reader: TcpStream,
+    writer: Arc<RwLock<TcpStream>>,
+    connection_id: u64,
+    response_sender: SyncSender<Response>,
+    client_notification_sender: SyncSender<Notification>,
+    _guard: ConnectionGuard,
+) {
+    PACKETVER.with(|ver| *ver.borrow_mut() = server.packetver());
+    let packetver = server.packetver();
+    let max_buffer = server.configuration.server.max_recv_buffer;
+    let mut pending: Vec<u8> = Vec::new();
+    let mut chunk = [0u8; READ_CHUNK];
+    let reason = 'serve: loop {
+        if !server.is_alive() {
+            break "server shutting down".to_string();
+        }
+        let bytes_read = match reader.read(&mut chunk) {
+            Ok(0) => break "closed by peer".to_string(),
+            Ok(bytes_read) => bytes_read,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => break format!("read failed: {error}"),
+        };
+        pending.extend_from_slice(&chunk[..bytes_read]);
+        let Ok(frames) = drain_frames(&mut pending, packetver, max_buffer) else {
+            break "invalid packet length".to_string();
+        };
+        if pending.len() > max_buffer {
+            break "receive buffer overflow".to_string();
+        }
+        for frame in frames {
+            let handled = handle_frame(
+                &server,
+                &frame,
+                connection_id,
+                &writer,
+                &response_sender,
+                &client_notification_sender,
+            );
+            if !handled {
+                break 'serve "request handler panicked".to_string();
+            }
+        }
+    };
+    debug!("Connection {connection_id} closed: {reason}");
+    let _ = reader.shutdown(Shutdown::Both);
+    handle_connection_closed(&server, connection_id);
+}
+
+fn handle_frame(
+    server: &Arc<Server>,
+    frame: &[u8],
+    connection_id: u64,
+    writer: &Arc<RwLock<TcpStream>>,
+    response_sender: &SyncSender<Response>,
+    client_notification_sender: &SyncSender<Notification>,
+) -> bool {
+    let packetver = server.packetver();
+    let Ok(packet) = panic::catch_unwind(|| parse(frame, packetver)) else {
+        error!("Unable to parse packet {:02X?}", frame);
+        return true;
+    };
+    if GlobalConfigService::instance().config().server.trace_packet {
+        print_packet(&None, None, PacketDirection::Forward, &packet);
+    }
+    let context = Request::new(
+        server.configuration,
+        None,
+        connection_id,
+        packetver,
+        writer.clone(),
+        packet.as_ref(),
+        response_sender.clone(),
+        client_notification_sender.clone(),
+    );
+    let handled = panic::catch_unwind(AssertUnwindSafe(|| request_handler::handle(server.clone(), context))).is_ok();
+    if !handled {
+        error!("Request handler panicked on packet {:02X?}", frame);
+    }
+    handled
+}
+
+pub(crate) fn handle_connection_closed(server: &Server, connection_id: u64) {
+    let state = server.state();
+    let Some(account_id) = state.session_id_for_connection(connection_id) else {
+        return;
+    };
+    let session = state.sessions().read().ok().and_then(|sessions| sessions.get(&account_id).cloned());
+    state.unbind_connection(connection_id);
+    let action = on_connection_closed(connection_id, session.as_deref());
+    match &action {
+        CloseAction::LeaveGame { account_id, .. } => {
+            let events = close_events(&action, |char_id| {
+                server
+                    .state()
+                    .get_character(char_id)
+                    .map(|character| (character.current_map_name().clone(), character.current_map_instance()))
+            });
+            for (event, tick) in events {
+                server.add_to_tick(event, tick);
+            }
+            server.state().remove_session(*account_id);
+        }
+        CloseAction::RemoveSession(account_id) => server.state().remove_session(*account_id),
+        CloseAction::Nothing => {}
+    }
+}
 
 #[derive(Default)]
 struct LimiterState {
@@ -53,10 +227,7 @@ impl ConnectionLimiter {
         }
         state.total += 1;
         *state.per_ip.entry(ip).or_insert(0) += 1;
-        Some(ConnectionGuard {
-            limiter: self.clone(),
-            ip,
-        })
+        Some(ConnectionGuard { limiter: self.clone(), ip })
     }
 
     pub fn active(&self) -> usize {

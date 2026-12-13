@@ -143,6 +143,7 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
     let user_level = rng.gen::<u32>();
     // TODO: packetver find solution to allow client to set packetver
     let new_user_session = Session::create_empty(row.account_id, auth_code, user_level, row.group_id, packet_ca_login.version);
+    server.state().unbind_account_connections(row.account_id);
     server.state().add_session(row.account_id, Arc::new(new_user_session));
     let mut res = accept_login_packet(&server, row.account_id, auth_code, user_level);
     socket_send!(context, res);

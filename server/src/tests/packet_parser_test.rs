@@ -131,7 +131,10 @@ mod framing {
 
     #[test]
     fn frame_len_variable_header_incomplete() {
-        assert_eq!(frame_len(&[CHAT_ID[0], CHAT_ID[1], 0x08], PACKETVER, MAX_FRAME), FrameLen::Incomplete);
+        assert_eq!(
+            frame_len(&[CHAT_ID[0], CHAT_ID[1], 0x08], PACKETVER, MAX_FRAME),
+            FrameLen::Incomplete
+        );
     }
 
     #[test]

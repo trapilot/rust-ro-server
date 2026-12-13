@@ -87,7 +87,6 @@ mod limiter {
         assert_eq!(peak_violation.load(Ordering::Relaxed), 0);
         assert_eq!(limiter.active(), 0);
     }
-
 }
 
 mod close {
@@ -165,7 +164,6 @@ mod close {
     fn close_after_explicit_disconnect_is_noop() {
         assert_eq!(on_connection_closed(2, None), CloseAction::Nothing);
     }
-
 }
 
 mod index {
@@ -205,7 +203,6 @@ mod index {
         assert_eq!(state.session_id_for_connection(1), None);
         assert_eq!(state.session_id_for_connection(2), Some(ACCOUNT_ID));
     }
-
 }
 
 mod critical {

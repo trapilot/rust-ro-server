@@ -81,7 +81,7 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     /*
      *  Having a session is required for any packets below
      */
-    let session_id = server.ensure_session_exists(&context.socket());
+    let session_id = server.ensure_session_exists(context.connection_id(), &context.socket());
     if session_id.is_none() {
         return;
     }

@@ -189,6 +189,7 @@ pub fn handle_char_enter(server: &Server, context: Request) {
     if let Some(session) = accepted {
         let session = Arc::new(session);
         sessions_guard.insert(packet_char_enter.aid, session.clone());
+        server_state.rebind_account(context.connection_id(), packet_char_enter.aid);
         let packet_hc_accept_enter_neo_union: Box<dyn Packet> = server.runtime().block_on(async {
             let mut hc_accept_enter_neo_union = load_chars_info(session.account_id, server).await;
             if GlobalConfigService::instance().packetver() >= 20130000 {
@@ -712,6 +713,7 @@ pub fn handle_enter_game(server: &Server, context: Request) {
     if is_not_simulated {
         let session = Arc::new(session.recreate_with_map_socket(context.socket(), context.connection_id()));
         sessions_guard.insert(aid, session.clone());
+        server.state().bind_connection(context.connection_id(), aid);
     }
     let mut packet_map_connection = PacketZcAid::new(GlobalConfigService::instance().packetver());
     packet_map_connection.set_aid(aid);

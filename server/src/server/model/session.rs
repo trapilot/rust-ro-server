@@ -208,12 +208,15 @@ impl SessionRecordEntry {
 }
 
 pub trait SessionsIter {
-    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32>;
+    fn find_simulated_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32>;
 }
 
 impl SessionsIter for HashMap<u32, Arc<Session>> {
-    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32> {
+    fn find_simulated_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32> {
         let map_entry_option = self.iter().find(|(_, session)| {
+            if !session.is_simulated {
+                return false;
+            }
             if let Some(socket) = session.map_server_socket.as_ref() {
                 let map_server_socket = read_lock!(socket);
                 let is_map_stream = if session.is_simulated {

@@ -3,9 +3,9 @@ mod battle_service_test;
 #[cfg(test)]
 mod character_service_tests;
 #[cfg(test)]
-mod connection_test;
-#[cfg(test)]
 pub mod common;
+#[cfg(test)]
+mod connection_test;
 #[cfg(test)]
 mod inventory_service_test;
 #[cfg(test)]
