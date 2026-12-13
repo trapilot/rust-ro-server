@@ -15,7 +15,7 @@ use crate::server::Server;
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, GameEvent};
 use crate::server::model::events::map_event::MapEvent;
-use crate::server::model::events::persistence_event::SavePositionUpdate;
+use crate::server::model::events::persistence_event::{CharacterSaveSnapshot, SavePositionUpdate};
 use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{MapItemSnapshot, ToMapItem, ToMapItemSnapshot};
@@ -32,6 +32,7 @@ pub const GAME_TICK_RATE: u128 = 40;
 #[derive(Default)]
 pub(crate) struct WorldClock {
     next_game_tick: Option<u128>,
+    next_autosave: Option<u128>,
 }
 
 impl WorldClock {
@@ -46,8 +47,17 @@ impl WorldClock {
 }
 
 impl WorldClock {
-    pub(crate) fn autosave_due(&mut self, _tick: u128, _interval_secs: u64) -> bool {
-        todo!()
+    pub(crate) fn autosave_due(&mut self, tick: u128, interval_secs: u64) -> bool {
+        if interval_secs == 0 {
+            return false;
+        }
+        let interval = u128::from(interval_secs) * 1000;
+        let next_autosave = *self.next_autosave.get_or_insert(tick + interval);
+        if tick < next_autosave {
+            return false;
+        }
+        self.next_autosave = Some(tick + interval);
+        true
     }
 }
 
@@ -58,8 +68,25 @@ pub(crate) fn group_snapshots_by_map_instance<'a>(
 }
 
 impl Server {
-    pub(crate) fn autosave_characters(&self, _tick: u128) {
-        todo!()
+    pub(crate) fn autosave_characters(&self, tick: u128) {
+        let snapshots: Vec<CharacterSaveSnapshot> = self
+            .state()
+            .characters()
+            .values()
+            .filter(|character| character.loaded_from_client_side)
+            .map(|character| self.character_service().save_snapshot(character, tick))
+            .collect();
+        if snapshots.is_empty() {
+            return;
+        }
+        let saved = snapshots.len();
+        if self
+            .persistence_event_sender
+            .try_send(PersistenceEvent::SaveCharacters(snapshots))
+            .is_err()
+        {
+            error!("Autosave of {saved} characters skipped, the persistence queue is full");
+        }
     }
 
     /// The single thread mutating `ServerState`.
@@ -104,6 +131,9 @@ impl Server {
         Self::character_movement_iteration(server_ref, tick, client_notification_sender, persistence_event_sender);
         if clock.game_tick_due(tick) {
             Self::game_loop_iteration(server_ref, tick);
+        }
+        if clock.autosave_due(tick, server_ref.configuration.game.autosave_interval_secs) {
+            server_ref.autosave_characters(tick);
         }
     }
 
