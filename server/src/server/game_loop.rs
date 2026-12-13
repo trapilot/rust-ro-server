@@ -636,7 +636,8 @@ impl Server {
                         event.acknowledge();
                     }
                     GameEvent::LoopBarrier(barrier) => barrier.acknowledge(),
-                    GameEvent::StateQuery(_) | GameEvent::PrepareEnter { .. } => {}
+                    GameEvent::StateQuery(query) => query.run(server_ref.state()),
+                    GameEvent::PrepareEnter { .. } => {}
                     GameEvent::CharacterWarp(event) => server_ref.server_service.schedule_warp_to_walkable_cell(
                         server_state_mut.as_mut(),
                         &event.map_name,

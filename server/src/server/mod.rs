@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock, mpsc};
 use std::thread;
 use std::thread::{Scope, ThreadId};
@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use configuration::configuration::Config;
 use model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
-use model::events::game_event::GameEvent;
+use model::events::game_event::{GameEvent, StateQuery};
 use model::events::persistence_event::{PersistenceEvent, PersistenceFlush};
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use script::skill::ScriptSkillService;
@@ -108,8 +108,17 @@ impl Server {
         self.state.borrow_mut()
     }
 
-    pub fn query_state<R: Send + 'static>(&self, _timeout: Duration, _query: impl FnOnce(&ServerState) -> R + Send + 'static) -> Option<R> {
-        todo!()
+    /// Never call it while holding a lock the world loop may take, nor from the
+    /// notification, response, persistence or map instance threads.
+    pub fn query_state<R: Send + 'static>(&self, timeout: Duration, query: impl FnOnce(&ServerState) -> R + Send + 'static) -> Option<R> {
+        if self.state_owner.get().is_none_or(|owner| *owner == thread::current().id()) {
+            return Some(query(self.state()));
+        }
+        let (result_sender, result) = sync_channel(1);
+        self.add_to_next_tick(GameEvent::StateQuery(StateQuery::new(move |state| {
+            let _ = result_sender.try_send(query(state));
+        })));
+        result.recv_timeout(timeout).ok()
     }
 
     pub fn character_directory(&self) -> Arc<CharacterDirectory> {
@@ -448,6 +457,21 @@ impl Server {
         thread::scope(|server_thread_scope: &Scope| {
             let listener = TcpListener::bind(format!("0.0.0.0:{port}")).unwrap();
             // listener.set_nonblocking(true);
+            let server_ref_clone = server_ref.clone();
+            let world_loop_notifications = client_notification_sender.clone();
+            let persistence_event_sender_clone = persistence_event_sender.clone();
+            thread::Builder::new()
+                .name("world_loop_thread".to_string())
+                .spawn_scoped(server_thread_scope, move || {
+                    run_critical("world_loop_thread", &exit_on_critical_panic, || {
+                        Self::world_loop(server_ref_clone, world_loop_notifications, persistence_event_sender_clone)
+                    });
+                    info!("Shutdown world_loop_thread");
+                })
+                .unwrap();
+            while !server_ref.state_owner_claimed() && server_ref.is_alive() {
+                thread::sleep(Duration::from_millis(1));
+            }
             let server_shared_ref = server_ref.clone();
             if enable_client_interfaces {
                 info!("Server listen on 0.0.0.0:{}", port);
@@ -632,22 +656,6 @@ impl Server {
             } else {
                 info!("Server does not listen client requests");
             }
-            let server_ref_clone = server_ref.clone();
-            let client_notification_sender_clone = client_notification_sender.clone();
-            let persistence_event_sender_clone = persistence_event_sender.clone();
-            thread::Builder::new()
-                .name("world_loop_thread".to_string())
-                .spawn_scoped(server_thread_scope, move || {
-                    run_critical("world_loop_thread", &exit_on_critical_panic, || {
-                        Self::world_loop(
-                            server_ref_clone,
-                            client_notification_sender_clone,
-                            persistence_event_sender_clone,
-                        )
-                    });
-                    info!("Shutdown world_loop_thread");
-                })
-                .unwrap();
             let server_ref_clone = server_ref.clone();
             thread::Builder::new()
                 .name("persistence_thread".to_string())
