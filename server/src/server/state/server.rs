@@ -1,5 +1,4 @@
 use std::collections::{HashMap, HashSet};
-use std::net::TcpStream;
 use std::sync::atomic::AtomicI8;
 use std::sync::{Arc, OnceLock, RwLock};
 use std::thread::ThreadId;
@@ -139,18 +138,6 @@ impl ServerState {
     pub fn remove_character(&mut self, char_id: u32) -> Option<Character> {
         self.map_items.remove(char_id);
         self.characters.remove(&char_id)
-    }
-
-    pub fn get_map_socket_for_char_id(&self, char_id: u32) -> Option<Arc<RwLock<TcpStream>>> {
-        if let Some(character) = self.get_character(char_id) {
-            let account_id = character.account_id;
-            let sessions = self.sessions.read().unwrap();
-            let maybe_session = sessions.get(&account_id);
-            if let Some(session) = maybe_session {
-                return session.map_server_socket.clone();
-            }
-        }
-        None
     }
 
     pub fn insert_map_item(&mut self, id: u32, map_item: MapItem) {

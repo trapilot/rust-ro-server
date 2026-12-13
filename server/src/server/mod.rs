@@ -23,7 +23,6 @@ use crate::server::connection::{
 };
 use crate::server::game_loop::GAME_TICK_RATE;
 use crate::server::model::map_item::MapItems;
-use crate::server::model::path::manhattan_distance;
 use crate::server::model::response::Response;
 use crate::server::model::session::{SessionRecord, SessionsIter};
 use crate::server::model::tasks_queue::TasksQueue;
@@ -158,7 +157,18 @@ impl Server {
         self.character_directory.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    pub(crate) fn publish_character_directory(&self) {}
+    pub(crate) fn publish_character_directory(&self) {
+        debug_assert!(
+            self.state_owner.get().is_none_or(|owner| *owner == thread::current().id()),
+            "character directory published off the state owner thread"
+        );
+        let directory = Arc::new(CharacterDirectory::build(self.state().characters().values()));
+        *self.character_directory.write().unwrap_or_else(PoisonError::into_inner) = directory;
+    }
+
+    pub(crate) fn publish_empty_character_directory(&self) {
+        *self.character_directory.write().unwrap_or_else(PoisonError::into_inner) = Arc::default();
+    }
 
     pub(crate) fn mark_loop_stopped(&self) {
         self.loop_stopped.mark();
@@ -171,11 +181,38 @@ impl Server {
     }
 
     pub(crate) fn buffer_area_notification(
-        _directory: &CharacterDirectory,
-        _area: &AreaNotification,
-        _packets_by_session: &mut Vec<PacketsBuffer>,
+        directory: &CharacterDirectory,
+        area: &AreaNotification,
+        packets_by_session: &mut Vec<PacketsBuffer>,
     ) {
-        todo!()
+        let recipients = match area.range_type {
+            AreaNotificationRangeType::Map => directory.players_on_map(&area.map_name, area.map_instance_id),
+            AreaNotificationRangeType::Fov { x, y, exclude_id } => {
+                directory.players_in_fov(&area.map_name, area.map_instance_id, x, y, PLAYER_FOV, exclude_id)
+            }
+        };
+        for char_id in recipients {
+            if GlobalConfigService::instance().config().server.trace_packet {
+                debug_packets_from_vec(
+                    None,
+                    PacketDirection::Backward,
+                    GlobalConfigService::instance().packetver(),
+                    area.serialized_packet(),
+                    &Some(String::from("Enqueu in buffer")),
+                );
+            }
+            Self::buffer_packets(packets_by_session, char_id, area.serialized_packet().as_slice());
+        }
+    }
+
+    pub fn map_socket_for_char(&self, char_id: u32) -> Option<Arc<RwLock<TcpStream>>> {
+        let account_id = self.character_directory().get(char_id)?.account_id;
+        self.state()
+            .sessions()
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&account_id)
+            .and_then(|session| session.map_server_socket.clone())
     }
 
     pub async fn shutdown_with_timeout(&self, timeout: Duration) {
@@ -627,7 +664,7 @@ impl Server {
                                 }
                                 packets_by_session.retain(|buffer| {
                                     if buffer.should_flush() {
-                                        if let Some(tcp_stream) = server_ref.state().get_map_socket_for_char_id(buffer.session_id()) {
+                                        if let Some(tcp_stream) = server_ref.map_socket_for_char(buffer.session_id()) {
                                             if GlobalConfigService::instance().config().server.trace_packet {
                                                 let peer = read_lock!(tcp_stream).peer_addr().ok();
                                                 debug_packets_from_vec(
@@ -653,37 +690,13 @@ impl Server {
                                                 char_notification.serialized_packet().as_slice(),
                                             );
                                         }
-                                        Notification::Area(area_notification) => match area_notification.range_type {
-                                            AreaNotificationRangeType::Map => {}
-                                            AreaNotificationRangeType::Fov { x, y, exclude_id } => {
-                                                server_ref
-                                                    .state()
-                                                    .characters()
-                                                    .iter()
-                                                    .filter(|(_, character)| {
-                                                        character.current_map_name() == &area_notification.map_name
-                                                            && character.current_map_instance() == area_notification.map_instance_id
-                                                            && manhattan_distance(character.x(), character.y(), x, y) <= PLAYER_FOV
-                                                            && (exclude_id.is_none() || exclude_id.unwrap() != character.char_id)
-                                                    })
-                                                    .for_each(|(_, character)| {
-                                                        if GlobalConfigService::instance().config().server.trace_packet {
-                                                            debug_packets_from_vec(
-                                                                None,
-                                                                PacketDirection::Backward,
-                                                                GlobalConfigService::instance().packetver(),
-                                                                area_notification.serialized_packet(),
-                                                                &Some(String::from("Enqueu in buffer")),
-                                                            );
-                                                        }
-                                                        Self::buffer_packets(
-                                                            &mut packets_by_session,
-                                                            character.char_id,
-                                                            area_notification.serialized_packet().as_slice(),
-                                                        );
-                                                    });
-                                            }
-                                        },
+                                        Notification::Area(area_notification) => {
+                                            Self::buffer_area_notification(
+                                                &server_ref.character_directory(),
+                                                &area_notification,
+                                                &mut packets_by_session,
+                                            );
+                                        }
                                     },
                                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                                     _ => {}

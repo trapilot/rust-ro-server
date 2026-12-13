@@ -181,6 +181,7 @@ impl Server {
                 .unwrap_or_else(|_| error!("Shutdown save of {saved} characters lost, the persistence thread is gone"));
         }
         server_ref.drop_pending_events();
+        server_ref.publish_empty_character_directory();
         server_ref.mark_loop_stopped();
     }
 
@@ -198,6 +199,7 @@ impl Server {
         if clock.autosave_due(tick, server_ref.configuration.game.autosave_interval_secs) {
             server_ref.autosave_characters(tick);
         }
+        server_ref.publish_character_directory();
     }
 
     pub(crate) fn game_loop_iteration(server_ref: &Server, tick: u128) {
