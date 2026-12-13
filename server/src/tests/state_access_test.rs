@@ -1,5 +1,5 @@
 use std::net::{TcpListener, TcpStream};
-use std::sync::mpsc::sync_channel;
+use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use packets::packets::{Packet, PacketCzPlayerChat};
 
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType};
+use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::request_handler::chat::handle_chat;
@@ -15,7 +16,7 @@ use crate::server::state::character::Character;
 use crate::server::state::character_directory::CharacterDirectory;
 use crate::server::{PLAYER_FOV, Server};
 use crate::tests::common::character_helper::create_character;
-use crate::tests::world_loop_test::{SavingServer, saving_server};
+use crate::tests::world_loop_test::{SavingServer, saving_server, saving_server_with};
 use crate::util::packet::PacketsBuffer;
 
 const MAP: &str = "prontera";
@@ -86,12 +87,12 @@ struct RunningLoop {
 
 impl RunningLoop {
     fn start(context: &SavingServer) -> Self {
+        Self::start_with(context, context.persistence_sender.clone())
+    }
+
+    fn start_with(context: &SavingServer, persistence: SyncSender<PersistenceEvent>) -> Self {
         let server = context.server.clone();
-        let (loop_server, notifications, persistence) = (
-            context.server.clone(),
-            context.notification_sender.clone(),
-            context.persistence_sender.clone(),
-        );
+        let (loop_server, notifications) = (context.server.clone(), context.notification_sender.clone());
         let handle = thread::Builder::new()
             .name("test_world_loop".to_string())
             .spawn(move || Server::world_loop(loop_server, notifications, persistence))
@@ -124,6 +125,44 @@ impl Drop for RunningLoop {
             let _ = handle.join();
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Persisted {
+    Save(Vec<u32>),
+    Flush,
+    Shutdown,
+}
+
+fn recording_persistence() -> (SyncSender<PersistenceEvent>, Arc<Mutex<Vec<Persisted>>>) {
+    let (sender, receiver) = sync_channel::<PersistenceEvent>(1024);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let recorded = log.clone();
+    thread::spawn(move || {
+        while let Ok(event) = receiver.recv() {
+            let seen = match event {
+                PersistenceEvent::SaveCharacters(snapshots) => Some(Persisted::Save(sorted(
+                    snapshots.iter().map(|snapshot| snapshot.char_id).collect(),
+                ))),
+                PersistenceEvent::Flush(flush) => {
+                    flush.acknowledge();
+                    Some(Persisted::Flush)
+                }
+                PersistenceEvent::Shutdown => Some(Persisted::Shutdown),
+                _ => None,
+            };
+            if let Some(seen) = seen {
+                recorded.lock().unwrap().push(seen);
+            }
+        }
+    });
+    (sender, log)
+}
+
+fn loaded_char(char_id: u32) -> Character {
+    let mut character = char_at(char_id, MAP, 0, 1, 1);
+    character.loaded_from_client_side = true;
+    character
 }
 
 mod directory {
@@ -407,8 +446,60 @@ mod handler {
     }
 }
 
+mod guard {
+    use super::*;
+
+    #[test]
+    fn s4_guard_off_loop_character_read_panics() {
+        let context = saving_server();
+        context.server.state_mut().insert_character(char_at(1, MAP, 0, 1, 1));
+        let _running = RunningLoop::start(&context);
+
+        let server = context.server.clone();
+        let result = thread::spawn(move || {
+            server.state().get_character(1).map(|character| character.char_id);
+        })
+        .join();
+
+        let payload = result.expect_err("the off-loop read did not panic");
+        let message = payload
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| payload.downcast_ref::<&str>().map(|message| message.to_string()))
+            .expect("panic payload should be a message");
+        assert!(message.contains("off its owner thread"), "{message}");
+    }
+}
+
 mod shutdown {
     use super::*;
+
+    #[test]
+    fn s4_shutdown_reads_no_state_off_loop() {
+        let (sender, log) = recording_persistence();
+        let context = saving_server_with(sender.clone());
+        for char_id in [1, 2, 3] {
+            context.server.state_mut().insert_character(loaded_char(char_id));
+        }
+        let _running = RunningLoop::start_with(&context, sender);
+
+        let server = context.server.clone();
+        let result = thread::spawn(move || {
+            server.runtime().block_on(server.shutdown_with_timeout(Duration::from_secs(5)));
+        })
+        .join();
+
+        assert!(result.is_ok(), "shutdown read state off the loop thread");
+        assert!(!context.server.is_alive());
+        let saves: Vec<_> = log
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|seen| matches!(seen, Persisted::Save(_)))
+            .cloned()
+            .collect();
+        assert_eq!(saves, vec![Persisted::Save(vec![1, 2, 3])]);
+    }
 
     #[test]
     fn s4_shutdown_loop_stuck_times_out() {
