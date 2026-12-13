@@ -60,6 +60,34 @@ mod limiter {
         assert!(limiter.try_acquire(ip(1)).is_some());
     }
 
+    #[test]
+    fn limiter_concurrent_acquire_release_stress() {
+        const MAX_TOTAL: usize = 4;
+        let limiter = ConnectionLimiter::new(MAX_TOTAL, 3);
+        let peak_violation = Arc::new(AtomicUsize::new(0));
+        let workers: Vec<_> = (0..8u8)
+            .map(|worker| {
+                let limiter = limiter.clone();
+                let peak_violation = peak_violation.clone();
+                thread::spawn(move || {
+                    for _ in 0..10_000 {
+                        if let Some(guard) = limiter.try_acquire(ip(worker % 3)) {
+                            if limiter.active() > MAX_TOTAL {
+                                peak_violation.fetch_add(1, Ordering::Relaxed);
+                            }
+                            drop(guard);
+                        }
+                    }
+                })
+            })
+            .collect();
+        for worker in workers {
+            worker.join().unwrap();
+        }
+        assert_eq!(peak_violation.load(Ordering::Relaxed), 0);
+        assert_eq!(limiter.active(), 0);
+    }
+
 }
 
 mod close {
