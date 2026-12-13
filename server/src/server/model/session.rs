@@ -4,6 +4,7 @@ use std::hash::Hash;
 use std::io::Write;
 use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, RwLock};
+use std::time::Instant;
 
 use packets::packets::{Packet, PacketUnknown};
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,7 @@ pub struct Session {
     /// Index in `config.maps.starting_maps` chosen by the client during
     /// character creation. Used as the new character's spawn point.
     pub start_map_index: Option<usize>,
+    pub handoff_started_at: Option<Instant>,
     pub script_handler_channel_sender: Mutex<Option<Sender<Vec<u8>>>>, /* TODO keep track on creation. Abort script thread after X
                                                                         * minutes + abort on new script interaction */
 }
@@ -257,6 +259,7 @@ impl Session {
             packetver,
             is_simulated: false,
             start_map_index: None,
+            handoff_started_at: Some(Instant::now()),
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -275,6 +278,7 @@ impl Session {
             packetver: self.packetver,
             is_simulated: self.is_simulated,
             start_map_index: self.start_map_index,
+            handoff_started_at: None,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -293,6 +297,7 @@ impl Session {
             packetver: self.packetver,
             is_simulated: false,
             start_map_index: self.start_map_index,
+            handoff_started_at: None,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -316,6 +321,7 @@ impl Session {
             packetver,
             is_simulated: true,
             start_map_index: None,
+            handoff_started_at: None,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -334,6 +340,7 @@ impl Session {
             packetver: self.packetver,
             is_simulated: self.is_simulated,
             start_map_index: self.start_map_index,
+            handoff_started_at: Some(Instant::now()),
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -352,6 +359,7 @@ impl Session {
             packetver: self.packetver,
             is_simulated: self.is_simulated,
             start_map_index: self.start_map_index,
+            handoff_started_at: None,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -370,6 +378,7 @@ impl Session {
             packetver: self.packetver,
             is_simulated: self.is_simulated,
             start_map_index: Some(index),
+            handoff_started_at: self.handoff_started_at,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -388,6 +397,7 @@ impl Session {
             packetver: self.packetver,
             is_simulated: self.is_simulated,
             start_map_index: self.start_map_index,
+            handoff_started_at: self.handoff_started_at,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -402,14 +412,14 @@ impl Session {
 
     pub fn disconnect(&self) {
         if let Some(socket) = self.char_server_socket.as_ref() {
-            let write_guard = socket.write().unwrap();
-            if write_guard.shutdown(Shutdown::Both).is_ok() {
+            let guard = socket.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if guard.shutdown(Shutdown::Both).is_ok() {
                 debug!("Disconnected from char server");
             }
         }
         if let Some(socket) = self.map_server_socket.as_ref() {
-            let write_guard = socket.write().unwrap();
-            if write_guard.shutdown(Shutdown::Both).is_ok() {
+            let guard = socket.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if guard.shutdown(Shutdown::Both).is_ok() {
                 debug!("Disconnected from map server");
             }
         }

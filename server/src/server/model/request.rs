@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 use std::net::TcpStream;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, RwLock};
 
@@ -21,6 +22,7 @@ pub struct Request<'server: 'request, 'request> {
     session: Option<Arc<Session>>,
     response_channel: SyncSender<Response>,
     client_notification_channel: SyncSender<Notification>,
+    close_requested: Arc<AtomicBool>,
 }
 
 impl<'server: 'request, 'request> Request<'server, 'request> {
@@ -44,6 +46,7 @@ impl<'server: 'request, 'request> Request<'server, 'request> {
             session: None,
             response_channel: response_sender,
             client_notification_channel,
+            close_requested: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -76,6 +79,26 @@ impl<'server: 'request, 'request> Request<'server, 'request> {
 
     pub fn response_sender(&self) -> SyncSender<Response> {
         self.response_channel.clone()
+    }
+
+    pub fn close_flag(&self) -> Arc<AtomicBool> {
+        self.close_requested.clone()
+    }
+
+    pub fn send_packet(&self, data: Vec<u8>) {
+        if self.response_channel.send(Response::new(self.connection_id, data)).is_err() {
+            warn!("Response channel closed, dropping packet for connection {}", self.connection_id);
+        }
+    }
+
+    pub fn close_after_send(&self) {
+        if self.response_channel.send(Response::close(self.connection_id)).is_err() {
+            warn!(
+                "Response channel closed, connection {} will close on its own",
+                self.connection_id
+            );
+        }
+        self.close_requested.store(true, Ordering::SeqCst);
     }
 
     pub fn client_notification_channel(&self) -> SyncSender<Notification> {

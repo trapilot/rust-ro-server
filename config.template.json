@@ -13,7 +13,9 @@
     "max_connections_per_ip": 16,
     "idle_timeout_secs": 120,
     "write_timeout_ms": 500,
-    "max_recv_buffer": 65536
+    "max_recv_buffer": 65536,
+    "outbound_queue_capacity": 1024,
+    "handoff_timeout_secs": 60
   },
   "database": {
     "db": "ragnarok",

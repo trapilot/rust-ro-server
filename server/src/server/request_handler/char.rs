@@ -1,5 +1,3 @@
-use std::io::Write;
-use std::net::Shutdown::Both;
 use std::net::TcpStream;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, RwLock};
@@ -151,18 +149,13 @@ pub(crate) fn apply_char_enter(
         .then(|| session.recreate_with_char_socket(socket(), connection_id))
 }
 
-fn reject_and_close(context: &Request, packet: &mut impl Packet) {
-    if let Ok(mut socket) = context.socket().write() {
-        let _ = socket.write_all(packet.raw());
-        let _ = socket.flush();
-        let _ = socket.shutdown(Both);
-    }
+pub(crate) fn reject_and_close(context: &Request, packet: &mut impl Packet) {
+    socket_send_raw!(context, packet.raw().clone());
+    context.close_after_send();
 }
 
 fn close_socket(context: &Request) {
-    if let Ok(socket) = context.socket().write() {
-        let _ = socket.shutdown(Both);
-    }
+    context.close_after_send();
 }
 
 fn is_login_throttled(server: &Server, context: &Request) -> bool {
@@ -668,9 +661,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
     });
     let Some((char_id, last_map)) = selected.filter(|_| entered) else {
         error!("Character selected by account {session_id} did not enter the server in time, closing its connection");
-        write_lock!(context.socket())
-            .shutdown(Both)
-            .unwrap_or_else(|err| error!("Unable to shutdown incoming socket: {err}"));
+        context.close_after_send();
         return;
     };
 

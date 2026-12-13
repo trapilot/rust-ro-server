@@ -25,6 +25,7 @@ fn session() -> Arc<Session> {
         packetver: GlobalConfigService::instance().packetver(),
         is_simulated: false,
         start_map_index: None,
+        handoff_started_at: None,
         script_handler_channel_sender: Mutex::new(None),
     })
 }

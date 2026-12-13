@@ -248,6 +248,8 @@ mod config {
         assert_eq!(server.idle_timeout_secs, 120);
         assert_eq!(server.write_timeout_ms, 500);
         assert_eq!(server.max_recv_buffer, 65536);
+        assert_eq!(server.outbound_queue_capacity, 1024);
+        assert_eq!(server.handoff_timeout_secs, 60);
     }
 
     #[test]
