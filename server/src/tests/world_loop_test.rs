@@ -632,3 +632,17 @@ fn world_loop_event_after_leave_same_batch() {
     // Then
     assert!(context.server.state().get_character(CHAR_ID).is_none());
 }
+
+#[test]
+fn disconnect_queues_save_instead_of_blocking() {
+    // Given
+    let (context, persistence_events) = saving_server_observing_persistence();
+    insert_idle_character(&context.server, 156);
+    // When
+    context.server.disconnect_character(CHAR_ID);
+    // Then
+    assert_eq!(context.repository.calls.load(Ordering::SeqCst), 0);
+    let queued: Vec<u32> = saved_char_ids(&persistence_events).into_iter().flatten().collect();
+    assert_eq!(queued, vec![CHAR_ID]);
+    assert!(context.server.state().get_character(CHAR_ID).is_none());
+}
