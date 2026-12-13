@@ -20,7 +20,6 @@ use packets::packets::{
 };
 
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
-use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
 use crate::server::model::events::game_event::{
     CharacterEnterServer, CharacterRemoveFromMap, EnterServerCancel, GameEvent, LoopBarrier, NewCharacter,
@@ -33,6 +32,7 @@ use crate::server::model::session::Session;
 use crate::server::model::status::StatusFromDb;
 use crate::server::request_handler::login::{now_ms, peer_ip, public_ip_wire};
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::{STATE_QUERY_TIMEOUT, Server};
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::get_tick_client;
@@ -785,21 +785,24 @@ pub fn handle_enter_game(server: &Server, context: Request) {
 pub fn handle_restart(server: &Server, context: Request) {
     let packet_restart = cast!(context.packet(), PacketCzRestart);
     let session_id = context.session().account_id;
-    let mut sessions_guard = write_lock!(server.state().sessions());
-    let session = sessions_guard.get(&session_id).unwrap();
-    let char_id = session.char_id();
-    let character_ref = server.state().get_character_from_context_unsafe(&context);
-    for (event, tick) in leave_game_events(
-        char_id,
-        character_ref.current_map_name().clone(),
-        character_ref.current_map_instance(),
-        packet_restart.atype,
-    ) {
+    let char_id = read_lock!(server.state().sessions()).get(&session_id).unwrap().char_id();
+    let position = server.query_state(STATE_QUERY_TIMEOUT, move |state| {
+        state
+            .get_character(char_id)
+            .map(|character| (character.current_map_name().clone(), character.current_map_instance()))
+    });
+    let Some(Some((map_name, instance_id))) = position else {
+        warn!("Restart of character {char_id} ignored, it is not in the server state");
+        return;
+    };
+    for (event, tick) in leave_game_events(char_id, map_name, instance_id, packet_restart.atype) {
         server.add_to_tick(event, tick);
     }
+    let mut sessions_guard = write_lock!(server.state().sessions());
     let session = sessions_guard.get(&session_id).unwrap();
     let session = Arc::new(session.recreate_without_character());
     sessions_guard.insert(session_id, session);
+    drop(sessions_guard);
 
     let mut restart_ack = PacketZcRestartAck::new(GlobalConfigService::instance().packetver());
     restart_ack.set_atype(packet_restart.atype);
