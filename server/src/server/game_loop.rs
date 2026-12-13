@@ -330,7 +330,7 @@ impl Server {
                 };
                 server_ref
                     .item_service()
-                    .use_item(server_ref, server_ref.runtime.as_ref(), character_user_item, character);
+                    .use_item(server_ref, character_user_item, character);
             }
             GameEvent::CharacterAttack(character_attack) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&character_attack.char_id) else {

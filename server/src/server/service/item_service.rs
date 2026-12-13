@@ -52,25 +52,11 @@ impl ItemService {
         }
     }
 
-    pub fn get_item_script(&self, item_id: i32, runtime: &Runtime) -> Option<MyRef<'_, ClassFile>> {
-        if !self.item_script_cache.borrow().contains_key(&(item_id as u32)) {
-            if let Ok(script) = runtime.block_on(async { self.repository.get_item_script(item_id).await }) {
-                let compilation_result = Compiler::compile_script(
-                    format!("item_script_{item_id}"),
-                    script.as_str(),
-                    "native_functions_list.txt",
-                    DebugFlag::None.value(),
-                );
-                if compilation_result.is_err() {
-                    error!("Failed to compile item script for item id: {}, due to", item_id);
-                    compilation_result.err().unwrap().iter().for_each(|e| error!("{}", e));
-                    return None;
-                }
-                self.item_script_cache
-                    .borrow_mut()
-                    .insert(item_id as u32, compilation_result.unwrap().pop().unwrap());
-            }
-        }
+    pub fn preload_item_scripts(&self, _runtime: &Runtime) {
+        todo!("preload_item_scripts")
+    }
+
+    pub fn get_item_script(&self, item_id: i32) -> Option<MyRef<'_, ClassFile>> {
         if self.item_script_cache.borrow().contains_key(&(item_id as u32)) {
             return Some(MyRef::map(self.item_script_cache.borrow(), |scripts| {
                 scripts.get(&(item_id as u32)).unwrap()
@@ -80,13 +66,13 @@ impl ItemService {
     }
 
     #[metrics::elapsed]
-    pub fn use_item(&self, server_ref: &Server, runtime: &Runtime, character_user_item: CharacterUseItem, character: &mut Character) {
+    pub fn use_item(&self, server_ref: &Server, character_user_item: CharacterUseItem, character: &mut Character) {
         if let Some(item) = character.get_item_from_inventory(character_user_item.index) {
             if item.item_type().is_consumable() {
                 // TODO check if char can use (class restriction, level restriction)
                 //TODO rework, this is deprecated, items script are now compiled. In addition
                 // it is not efficient to instantiate PlayerScriptHandler each time
-                let maybe_script_ref = self.get_item_script(item.item_id, runtime);
+                let maybe_script_ref = self.get_item_script(item.item_id);
                 if maybe_script_ref.is_some() {
                     let script = maybe_script_ref.as_ref().unwrap();
                     let (tx, _rx) = mpsc::channel(1);
