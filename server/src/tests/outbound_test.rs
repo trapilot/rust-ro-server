@@ -649,4 +649,105 @@ mod stress {
         }
         assert_eq!(expired_rounds + entered_rounds, ROUNDS);
     }
+
+    const CONNECTIONS: u64 = 50;
+    const SLOW_CONNECTIONS: u64 = 5;
+    const SENDERS: u64 = 8;
+    const MIXED_PACKET: usize = 8 * 1024;
+
+    fn mixed_packet(seq: u32) -> Vec<u8> {
+        let mut packet = vec![0x5A; MIXED_PACKET];
+        packet[..4].copy_from_slice(&seq.to_le_bytes());
+        packet
+    }
+
+    fn next_pick(state: &mut u64) -> u64 {
+        *state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        *state >> 33
+    }
+
+    #[test]
+    fn s5_stress_outbound_mixed_clients() {
+        use std::sync::Mutex;
+        use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+        let outbound = Arc::new(Outbound::new(256));
+        let mut slow_clients = Vec::new();
+        let mut readers = Vec::new();
+        for id in 0..CONNECTIONS {
+            let (stream, mut client) = socket_pair();
+            outbound.register(id, stream).unwrap();
+            if id < SLOW_CONNECTIONS {
+                slow_clients.push(client);
+                continue;
+            }
+            readers.push((
+                id,
+                thread::spawn(move || {
+                    let mut received = 0u32;
+                    let mut packet = vec![0u8; MIXED_PACKET];
+                    while client.read_exact(&mut packet).is_ok() {
+                        let seq = u32::from_le_bytes(packet[..4].try_into().unwrap());
+                        assert_eq!(seq, received, "connection {id} lost or reordered a packet");
+                        received += 1;
+                    }
+                    received
+                }),
+            ));
+        }
+
+        let queued: Arc<Vec<Mutex<u32>>> = Arc::new((0..CONNECTIONS).map(|_| Mutex::new(0)).collect());
+        let stop = Arc::new(AtomicBool::new(false));
+        let slowest_send_micros = Arc::new(AtomicU64::new(0));
+        let started = Instant::now();
+        let senders: Vec<_> = (0..SENDERS)
+            .map(|sender| {
+                let (outbound, queued, stop, slowest) = (outbound.clone(), queued.clone(), stop.clone(), slowest_send_micros.clone());
+                thread::spawn(move || {
+                    let mut rng = sender + 1;
+                    while !stop.load(Ordering::Relaxed) {
+                        let pick = next_pick(&mut rng);
+                        let id = if pick % 2 == 0 { pick / 2 % SLOW_CONNECTIONS } else { pick / 2 % CONNECTIONS };
+                        let mut seq = queued[id as usize].lock().unwrap();
+                        let before_send = Instant::now();
+                        let outcome = outbound.send(id, mixed_packet(*seq));
+                        slowest.fetch_max(before_send.elapsed().as_micros() as u64, Ordering::Relaxed);
+                        match outcome {
+                            SendOutcome::Queued => *seq += 1,
+                            SendOutcome::Overflow | SendOutcome::Unknown => {
+                                assert!(id < SLOW_CONNECTIONS, "connection {id} reads continuously and must never be cut");
+                            }
+                        }
+                        drop(seq);
+                        thread::sleep(Duration::from_millis(1));
+                    }
+                })
+            })
+            .collect();
+
+        let deadline = started + Duration::from_secs(8);
+        while Instant::now() < deadline
+            && (started.elapsed() < Duration::from_secs(2) || (0..SLOW_CONNECTIONS).any(|id| outbound.contains(id)))
+        {
+            thread::sleep(Duration::from_millis(50));
+        }
+        stop.store(true, Ordering::Relaxed);
+        for sender in senders {
+            sender.join().unwrap();
+        }
+
+        assert!((0..SLOW_CONNECTIONS).all(|id| !outbound.contains(id)), "every client that never reads must have been cut");
+        assert!(
+            slowest_send_micros.load(Ordering::Relaxed) < 50_000,
+            "a send blocked for {} us",
+            slowest_send_micros.load(Ordering::Relaxed)
+        );
+        for (id, reader) in readers {
+            outbound.close(id);
+            let received = reader.join().unwrap();
+            assert_eq!(received, *queued[id as usize].lock().unwrap(), "connection {id} must receive every queued packet");
+        }
+        assert!(started.elapsed() < Duration::from_secs(10));
+        drop(slow_clients);
+    }
 }
