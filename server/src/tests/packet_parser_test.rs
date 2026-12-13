@@ -81,7 +81,7 @@ fn ping_followed_by_request_time_splits_on_the_ping_length() {
 }
 
 mod framing {
-    use packets::packets::{Packet, PacketCzRequestTime};
+    use packets::packets::{Packet, PacketCzReqDisconnect};
 
     use crate::util::packet::{FrameError, FrameLen, drain_frames, frame_len};
 
@@ -90,7 +90,7 @@ mod framing {
     const CHAT_ID: [u8; 2] = [0xF3, 0x00];
 
     fn fixed_frame() -> Vec<u8> {
-        let mut packet = PacketCzRequestTime::new(PACKETVER);
+        let mut packet = PacketCzReqDisconnect::new(PACKETVER);
         packet.fill_raw();
         packet.raw().clone()
     }
