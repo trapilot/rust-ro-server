@@ -7,6 +7,7 @@ use tokio::runtime::Runtime;
 use crate::server::Server;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent;
+use crate::server::model::events::inventory_tx::{InsertedInventoryRow, InventoryTx, InventoryTxDone, InventoryTxOutcome};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::skill::ScriptSkillService;
@@ -20,6 +21,7 @@ use crate::server::service::script_service::ScriptService;
 use crate::server::service::server_service::ServerService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
+use crate::server::state::character::Character;
 use crate::tests::common;
 use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::sync_helper::CountDownLatch;
@@ -38,6 +40,54 @@ pub(crate) struct ServerServiceTestContext {
 impl ServerServiceTestContext {
     pub fn runtime(&self) -> &Runtime {
         self.runtime.as_ref()
+    }
+
+    fn complete_added_items(&self, character: &mut Character) {
+        let mut next_row_id = 10_000;
+        let events = self.test_context.received_persistence_events();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while !events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, PersistenceEvent::InventoryTx(_)))
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let txs: Vec<InventoryTx> = events
+            .lock()
+            .unwrap()
+            .drain(..)
+            .filter_map(|event| match event {
+                PersistenceEvent::InventoryTx(tx) => Some(tx),
+                _ => None,
+            })
+            .collect();
+        for tx in txs {
+            let rows = match &tx {
+                InventoryTx::Add { items, .. } => items
+                    .iter()
+                    .map(|item| {
+                        next_row_id += 1;
+                        InsertedInventoryRow {
+                            id: next_row_id,
+                            item_id: item.item_id,
+                            unique_id: item.unique_id,
+                        }
+                    })
+                    .collect(),
+                _ => vec![],
+            };
+            self.server.inventory_service().on_tx_done(
+                InventoryTxDone {
+                    tx,
+                    result: Ok(InventoryTxOutcome::Added(rows)),
+                },
+                character,
+                None,
+            );
+        }
     }
 }
 
@@ -205,6 +255,7 @@ mod tests {
             .server
             .server_service()
             .character_pickup_item(&mut server_state, &mut character_state, map_item_id, &map_instance);
+        context.complete_added_items(&mut character_state);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
         assert_eq!(item_from_inventory.item_id, 501);
@@ -274,6 +325,7 @@ mod tests {
             .server
             .server_service()
             .character_pickup_item(&mut server_state, &mut character_state, knife_map_item_id, &map_instance);
+        context.complete_added_items(&mut character_state);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
         assert_eq!(
@@ -389,6 +441,7 @@ mod tests {
             .server
             .server_service()
             .character_pickup_item(&mut server_state, &mut character_state, map_item_id, &map_instance);
+        context.complete_added_items(&mut character_state);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
         assert!(item_from_inventory.is_some());
@@ -424,6 +477,7 @@ mod tests {
             .server
             .server_service()
             .character_pickup_item(&mut server_state, &mut character_state, map_item_id, &map_instance);
+        context.complete_added_items(&mut character_state);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
         assert!(item_from_inventory.is_some());
@@ -461,6 +515,7 @@ mod tests {
             .server
             .server_service()
             .character_pickup_item(&mut server_state, &mut character_state, map_item_id, &map_instance);
+        context.complete_added_items(&mut character_state);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
         assert_eq!(item_from_inventory.item_id, 501);
@@ -500,6 +555,7 @@ mod tests {
             .server
             .server_service()
             .character_pickup_item(&mut server_state, &mut character_state, item.map_item_id, &map_instance);
+        context.complete_added_items(&mut character_state);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
         assert_eq!((item_from_inventory.item_id, item_from_inventory.amount), (501, 2));
@@ -550,6 +606,7 @@ mod tests {
             .server
             .server_service()
             .character_pickup_item(&mut server_state, &mut first_character, item.map_item_id, &map_instance);
+        context.complete_added_items(&mut first_character);
         assert!(first_character.get_item_from_inventory(0).is_some());
         let server_task_queue = Arc::new(TasksQueue::new());
         let map_instance_service = MapInstanceService::new(
