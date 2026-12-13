@@ -46,6 +46,20 @@ mod limiter {
         assert!(limiter.try_acquire(ip(1)).is_some());
     }
 
+    #[test]
+    fn limiter_guard_released_on_panic() {
+        let limiter = ConnectionLimiter::new(1, 1);
+        let worker_limiter = limiter.clone();
+        let result = thread::spawn(move || {
+            let _guard = worker_limiter.try_acquire(ip(1)).unwrap();
+            panic!("connection thread died");
+        })
+        .join();
+        assert!(result.is_err());
+        assert_eq!(limiter.active(), 0);
+        assert!(limiter.try_acquire(ip(1)).is_some());
+    }
+
 }
 
 mod close {
