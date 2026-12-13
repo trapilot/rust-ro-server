@@ -11,6 +11,7 @@ use crate::server::model::request::Request;
 use crate::server::model::response::Response;
 use crate::server::outbound::{Outbound, SendOutcome};
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::util::packet::{FrameLen, frame_len};
 use crate::tests::common;
 
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
@@ -175,7 +176,11 @@ mod response {
         let server = context.server.clone();
         let mut enter = PacketCzEnter::new(packetver());
         enter.fill_raw();
-        let frame = enter.raw().clone();
+        let padded = enter.raw().clone();
+        let FrameLen::Complete(frame_size) = frame_len(&padded, packetver(), 65536) else {
+            panic!("CzEnter must be a complete frame");
+        };
+        let frame = padded[..frame_size].to_vec();
 
         let (writer, _writer_client) = socket_pair();
         let (responses, receiver) = sync_channel(16);
