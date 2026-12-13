@@ -57,31 +57,32 @@ impl ServerState {
     pub fn remove_session(&self, session_id: u32) {
         let mut sessions = self.sessions.write().unwrap();
         sessions.remove(&session_id);
+        self.unbind_account_connections(session_id);
     }
 
     pub fn bind_connection(&self, connection_id: u64, account_id: u32) {
-        let _ = (connection_id, account_id);
-        todo!()
+        self.connection_index.write().unwrap().insert(connection_id, account_id);
     }
 
     pub fn rebind_account(&self, connection_id: u64, account_id: u32) {
-        let _ = (connection_id, account_id);
-        todo!()
+        let mut index = self.connection_index.write().unwrap();
+        index.retain(|_, bound_account| *bound_account != account_id);
+        index.insert(connection_id, account_id);
     }
 
     pub fn unbind_account_connections(&self, account_id: u32) {
-        let _ = account_id;
-        todo!()
+        self.connection_index
+            .write()
+            .unwrap()
+            .retain(|_, bound_account| *bound_account != account_id);
     }
 
     pub fn unbind_connection(&self, connection_id: u64) {
-        let _ = connection_id;
-        todo!()
+        self.connection_index.write().unwrap().remove(&connection_id);
     }
 
     pub fn session_id_for_connection(&self, connection_id: u64) -> Option<u32> {
-        let _ = connection_id;
-        todo!()
+        self.connection_index.read().unwrap().get(&connection_id).copied()
     }
 
     pub fn add_session(&self, session_id: u32, session: Arc<Session>) {
