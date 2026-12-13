@@ -2,6 +2,7 @@ pub mod battle_service;
 pub mod character;
 pub mod global_config_service;
 pub mod item_service;
+pub mod login_throttle;
 pub mod map_instance_service;
 pub mod mob_service;
 pub mod script_service;

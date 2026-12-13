@@ -1,5 +1,6 @@
 use std::net::Shutdown::Both;
-use std::sync::Arc;
+use std::net::TcpStream;
+use std::sync::{Arc, RwLock};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -27,6 +28,7 @@ use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::request::Request;
+use crate::server::model::session::Session;
 use crate::server::model::status::StatusFromDb;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::packet::chain_packets;
@@ -120,6 +122,19 @@ pub(crate) fn pick_starting_map(maps: &[CityConfig], selected_index: Option<usiz
         .or_else(|| maps.first())
         .map(|city| (city.name.clone(), city.x as i16, city.y as i16))
         .unwrap_or_else(|| (DEFAULT_START_MAP.to_string(), DEFAULT_START_X, DEFAULT_START_Y))
+}
+
+pub(crate) fn char_enter_auth_ok(_session: Option<(i32, u32)>, _auth_code: i32, _user_level: u32) -> bool {
+    todo!()
+}
+
+pub(crate) fn apply_char_enter(
+    _existing: Option<&Session>,
+    _auth_code: i32,
+    _user_level: u32,
+    _socket: impl FnOnce() -> Arc<RwLock<TcpStream>>,
+) -> Option<Session> {
+    todo!()
 }
 
 pub fn handle_char_enter(server: &Server, context: Request) {

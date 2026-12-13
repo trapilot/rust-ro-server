@@ -27,6 +27,8 @@ mod request_handler_atcommand_test;
 #[cfg(test)]
 mod request_handler_char_test;
 #[cfg(test)]
+mod request_handler_login_test;
+#[cfg(test)]
 mod request_handler_map_test;
 #[cfg(test)]
 mod server_service_test;

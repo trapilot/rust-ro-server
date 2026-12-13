@@ -6,7 +6,9 @@ use configuration::configuration::{CityConfig, Config};
 
 use crate::repository::model::char_model::char_list_map_name;
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
+use crate::server::model::session::Session;
 use crate::server::request_handler::char::{
+    apply_char_enter, char_enter_auth_ok,
     DELETE_RESERVE_RESULT_DISABLED, DeleteCancelAck, DeleteCharReplies, DeleteReserveAck, can_select_character, delete_cancel_ack,
     delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot, leave_game_events, pick_starting_map,
     refuse_unconfirmed_reserve_ack, resolve_last_position,
@@ -994,4 +996,34 @@ fn account_setup_characters_start_on_tanthu() {
             assert_eq!((character[x].as_i64(), character[y].as_i64()), (Some(162), Some(233)));
         }
     }
+
+#[test]
+fn char_enter_refused_without_session() {
+    assert!(!char_enter_auth_ok(None, 7, 9));
+}
+
+#[test]
+fn char_enter_refused_on_wrong_auth_code() {
+    assert!(!char_enter_auth_ok(Some((7, 9)), 8, 9));
+}
+
+#[test]
+fn char_enter_refused_on_wrong_user_level() {
+    assert!(!char_enter_auth_ok(Some((7, 9)), 7, 10));
+}
+
+#[test]
+fn char_enter_accepted_on_matching_codes() {
+    assert!(char_enter_auth_ok(Some((7, 9)), 7, 9));
+}
+
+#[test]
+fn char_enter_mismatch_keeps_existing_session() {
+    let existing = Session::create_empty(2000000, 7, 9, 0, 20120307);
+
+    let result = apply_char_enter(Some(&existing), 8, 9, || panic!("socket must not be taken on mismatch"));
+
+    assert!(result.is_none());
+    assert!(existing.char_server_socket.is_none());
+    assert_eq!((existing.auth_code, existing.user_level), (7, 9));
 }

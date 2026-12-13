@@ -33,6 +33,8 @@ pub struct Config {
     pub database: DatabaseConfig,
     pub proxy: ProxyConfig,
     pub maps: MapConfig,
+    #[serde(default)]
+    pub login: LoginConfig,
 }
 
 #[derive(Deserialize, Debug, Setters, Clone)]
@@ -47,6 +49,10 @@ pub struct ServerConfig {
     pub port: u16,
     pub enable_visual_debugger: bool,
     pub packetver: u32,
+    #[serde(default = "default_gm_min_group_id")]
+    pub gm_min_group_id: i16,
+    #[serde(default = "default_public_ip")]
+    pub public_ip: String,
 }
 
 #[derive(Deserialize, Debug, SettersAll, Clone)]
@@ -85,6 +91,42 @@ pub struct GameConfig {
 
 fn default_max_character_slots() -> u8 {
     20
+}
+
+fn default_gm_min_group_id() -> i16 {
+    0
+}
+
+fn default_public_ip() -> String {
+    "127.0.0.1".to_string()
+}
+
+fn default_proxy_enabled() -> bool {
+    true
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(default)]
+pub struct LoginConfig {
+    pub max_failed_attempts: u32,
+    pub window_secs: u64,
+    pub lockout_secs: u64,
+    pub bcrypt_cost: u32,
+}
+
+impl Default for LoginConfig {
+    fn default() -> Self {
+        LoginConfig {
+            max_failed_attempts: 5,
+            window_secs: 60,
+            lockout_secs: 300,
+            bcrypt_cost: 10,
+        }
+    }
+}
+
+pub fn ipv4_to_wire(_ip: &str) -> Option<u32> {
+    todo!()
 }
 
 #[derive(Deserialize, Default, Debug, Clone)]
@@ -272,6 +314,8 @@ pub struct CityConfig {
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ProxyConfig {
+    #[serde(default = "default_proxy_enabled")]
+    pub enabled: bool,
     pub remote_login_server_ip: String,
     pub remote_login_server_port: u16,
     pub remote_char_server_ip: String,

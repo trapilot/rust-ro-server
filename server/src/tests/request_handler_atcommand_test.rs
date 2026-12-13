@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use crate::server::model::events::game_event::{CharacterWarp, GameEvent};
 use crate::server::model::map::RANDOM_CELL;
 use crate::server::model::session::Session;
-use crate::server::request_handler::atcommand::{handle_go, handle_warp};
+use crate::server::request_handler::atcommand::{can_use_atcommand, handle_go, handle_warp};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
 
@@ -18,6 +18,7 @@ fn session() -> Arc<Session> {
         account_id: 2000000,
         auth_code: 0,
         user_level: 0,
+        group_id: 0,
         char_id: Some(CHAR_ID),
         packetver: GlobalConfigService::instance().packetver(),
         is_simulated: false,
@@ -109,4 +110,17 @@ fn go_default_and_aliases_point_to_tanthu() {
         assert_eq!(message, "Warping at tanthu 162,233", "@go {argument}");
         assert_only_warp_queued(&context, "tanthu", 162, 233);
     }
+
+fn atcommand_denied_for_player_group() {
+    assert!(!can_use_atcommand(0, 10));
+}
+
+#[test]
+fn atcommand_allowed_at_min_group() {
+    assert!(can_use_atcommand(10, 10));
+}
+
+#[test]
+fn atcommand_allowed_for_admin_group() {
+    assert!(can_use_atcommand(99, 10));
 }

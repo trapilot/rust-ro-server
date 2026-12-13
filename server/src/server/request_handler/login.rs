@@ -15,6 +15,29 @@ use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::service::global_config_service::GlobalConfigService;
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PasswordCheck {
+    Ok,
+    OkNeedsRehash,
+    Bad,
+}
+
+pub(crate) fn verify_password(_stored: &str, _given: &str) -> PasswordCheck {
+    todo!()
+}
+
+pub(crate) fn hash_password(_password: &str, _cost: u32) -> Result<String, String> {
+    todo!()
+}
+
+pub(crate) fn should_proxy(_proxy_enabled: bool, _local_accounts: &[u32], _aid: u32) -> bool {
+    todo!()
+}
+
+pub(crate) fn account_refuse_code(_state: i32, _unban_time: i32, _now_secs: i64) -> Option<u8> {
+    todo!()
+}
+
 pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
     let packet_ca_login = cast!(context.packet(), PacketCaLogin);
     let mut res = server
@@ -33,6 +56,7 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
             packet_response.aid,
             packet_response.auth_code,
             packet_response.user_level,
+            0,
             packet_ca_login.version,
         ); // TODO: packetver find solution to allow client to set packetver
         let mut sessions_guard = write_lock!(server.state().sessions());
@@ -50,6 +74,7 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
             packet_response.aid,
             packet_response.auth_code,
             packet_response.user_level,
+            0,
             packet_ca_login.version,
         ); // TODO: packetver find solution to allow client to set packetver
         server.state().add_session(packet_response.aid, Arc::new(new_user_session));
