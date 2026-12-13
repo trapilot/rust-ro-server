@@ -63,6 +63,10 @@ pub struct ServerConfig {
     pub write_timeout_ms: u64,
     #[serde(default = "default_max_recv_buffer")]
     pub max_recv_buffer: usize,
+    #[serde(default)]
+    pub outbound_queue_capacity: usize,
+    #[serde(default)]
+    pub handoff_timeout_secs: u64,
 }
 
 #[derive(Deserialize, Debug, SettersAll, Clone)]

@@ -1,0 +1,435 @@
+use std::io::{Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::{Arc, RwLock};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use packets::packets::{Packet, PacketCzEnter, PacketZcAid};
+
+use crate::server::model::request::Request;
+use crate::server::model::response::Response;
+use crate::server::outbound::{Outbound, SendOutcome};
+use crate::server::service::global_config_service::GlobalConfigService;
+use crate::tests::common;
+
+const IO_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn socket_pair() -> (Arc<RwLock<TcpStream>>, TcpStream) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let (server_side, _) = listener.accept().unwrap();
+    client.set_read_timeout(Some(IO_TIMEOUT)).unwrap();
+    (Arc::new(RwLock::new(server_side)), client)
+}
+
+fn read_exactly(client: &mut TcpStream, len: usize) -> Vec<u8> {
+    let mut buffer = vec![0u8; len];
+    client.read_exact(&mut buffer).unwrap();
+    buffer
+}
+
+fn read_until_eof(client: &mut TcpStream) -> Vec<u8> {
+    let mut buffer = Vec::new();
+    client.read_to_end(&mut buffer).unwrap();
+    buffer
+}
+
+fn packetver() -> u32 {
+    common::before_all();
+    GlobalConfigService::instance().packetver()
+}
+
+fn request_with<'packet>(
+    connection_id: u64,
+    packet: &'packet dyn Packet,
+    responses: SyncSender<Response>,
+    socket: Arc<RwLock<TcpStream>>,
+) -> Request<'static, 'packet> {
+    let (notifications, _unused) = sync_channel(1);
+    Request::new(
+        GlobalConfigService::instance().config(),
+        None,
+        connection_id,
+        packetver(),
+        socket,
+        packet,
+        responses,
+        notifications,
+    )
+}
+
+mod outbound {
+    use super::*;
+
+    #[test]
+    fn s5_outbound_delivers_in_order() {
+        let (stream, mut client) = socket_pair();
+        let outbound = Outbound::new(16);
+        outbound.register(1, stream).unwrap();
+
+        let packets = [vec![1u8; 10], vec![2u8; 5], vec![3u8; 7]];
+        for packet in &packets {
+            assert_eq!(outbound.send(1, packet.clone()), SendOutcome::Queued);
+        }
+
+        assert_eq!(read_exactly(&mut client, 22), packets.concat());
+    }
+
+    #[test]
+    fn s5_outbound_unknown_connection() {
+        let outbound = Outbound::new(16);
+
+        assert_eq!(outbound.send(99, vec![1, 2, 3]), SendOutcome::Unknown);
+    }
+
+    #[test]
+    fn s5_outbound_batches_preserve_bytes() {
+        let (stream, mut client) = socket_pair();
+        let outbound = Outbound::new(64);
+        outbound.register(1, stream).unwrap();
+
+        let packets: Vec<Vec<u8>> = (0..50u8).map(|index| vec![index; 1 + index as usize]).collect();
+        for packet in &packets {
+            assert_eq!(outbound.send(1, packet.clone()), SendOutcome::Queued);
+        }
+
+        let expected = packets.concat();
+        assert_eq!(read_exactly(&mut client, expected.len()), expected);
+    }
+
+    #[test]
+    fn s5_outbound_peer_closed() {
+        let (stream, client) = socket_pair();
+        let outbound = Outbound::new(16);
+        outbound.register(1, stream).unwrap();
+        drop(client);
+
+        let deadline = Instant::now() + IO_TIMEOUT;
+        let mut saw_unknown = false;
+        while Instant::now() < deadline && !saw_unknown {
+            match outbound.send(1, vec![0u8; 1024]) {
+                SendOutcome::Queued => thread::sleep(Duration::from_millis(5)),
+                SendOutcome::Unknown => saw_unknown = true,
+                SendOutcome::Overflow => panic!("a closed peer must not fill the queue"),
+            }
+        }
+
+        assert!(saw_unknown, "sends to a closed peer must end up dropped as Unknown");
+        assert!(!outbound.contains(1));
+    }
+}
+
+mod response {
+    use super::*;
+    use crate::server::connection::{FrameOutcome, ConnectionLimiter, handle_frame, serve_connection};
+    use crate::tests::world_loop_test::saving_server;
+
+    fn zc_aid(packetver: u32) -> PacketZcAid {
+        let mut packet = PacketZcAid::new(packetver);
+        packet.set_aid(2000000);
+        packet.fill_raw();
+        packet
+    }
+
+    #[test]
+    fn s5_response_send_on_closed_channel_no_panic() {
+        let (responses, receiver) = sync_channel(4);
+        drop(receiver);
+        let (socket, _client) = socket_pair();
+        let dummy = zc_aid(packetver());
+        let request = request_with(1, &dummy, responses, socket);
+
+        let mut packet = zc_aid(packetver());
+        socket_send!(request, packet);
+        socket_send_raw!(request, vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn s5_response_close_after_send_order() {
+        let (responses, receiver) = sync_channel(4);
+        let (socket, _client) = socket_pair();
+        let dummy = zc_aid(packetver());
+        let request = request_with(42, &dummy, responses, socket);
+        let mut packet = zc_aid(packetver());
+        let expected = packet.raw().clone();
+
+        socket_send!(request, packet);
+        request.close_after_send();
+
+        let first = receiver.try_recv().unwrap();
+        let second = receiver.try_recv().unwrap();
+        assert!(!first.is_close());
+        assert_eq!(first.serialized_packet(), &expected);
+        assert_eq!(first.connection_id(), 42);
+        assert!(second.is_close());
+        assert_eq!(second.connection_id(), 42);
+        assert!(request.close_flag().load(std::sync::atomic::Ordering::SeqCst));
+        assert!(receiver.try_recv().is_err());
+    }
+
+    #[test]
+    fn s5_response_close_stops_reading() {
+        let context = saving_server();
+        let server = context.server.clone();
+        let mut enter = PacketCzEnter::new(packetver());
+        enter.fill_raw();
+        let frame = enter.raw().clone();
+
+        let (writer, _writer_client) = socket_pair();
+        let (responses, receiver) = sync_channel(16);
+        let (notifications, _unused) = sync_channel(16);
+        let outcome = handle_frame(&server, &frame, 7, &writer, &responses, &notifications);
+        assert_eq!(outcome, FrameOutcome::CloseRequested);
+        let close = receiver.try_recv().unwrap();
+        assert!(close.is_close());
+        assert_eq!(close.connection_id(), 7);
+        assert!(receiver.try_recv().is_err());
+
+        let (reader_side, mut client) = socket_pair();
+        let reader = reader_side.read().unwrap().try_clone().unwrap();
+        let (responses, receiver) = sync_channel(16);
+        let guard = ConnectionLimiter::new(4, 4).try_acquire([127, 0, 0, 1].into()).unwrap();
+        client.write_all(&[frame.clone(), frame].concat()).unwrap();
+        client.shutdown(Shutdown::Write).unwrap();
+        let serving = thread::spawn({
+            let server = server.clone();
+            move || serve_connection(server, reader, writer, 8, responses, notifications, guard)
+        });
+        serving.join().unwrap();
+
+        let closes = receiver.try_iter().filter(Response::is_close).count();
+        assert_eq!(closes, 1, "the frame after the close request must not be handled");
+    }
+}
+
+mod notify {
+    use super::*;
+    use crate::server::MapTarget;
+    use crate::server::model::session::Session;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::server_service_test::before_each;
+    use crate::util::packet::NotificationBuffers;
+
+    #[test]
+    fn s5_notify_full_buffer_flushes_in_order() {
+        let mut buffers = NotificationBuffers::default();
+        let mut flushed: Vec<(u32, Vec<u8>)> = Vec::new();
+        let first = vec![1u8; 2000];
+        let second = vec![2u8; 100];
+
+        buffers.push(7, &first, &mut |char_id, data| flushed.push((char_id, data)));
+        assert!(flushed.is_empty());
+        buffers.push(7, &second, &mut |char_id, data| flushed.push((char_id, data)));
+
+        assert_eq!(flushed, vec![(7, first)]);
+        assert_eq!(buffers.pending_for(7), Some(second.as_slice()));
+    }
+
+    #[test]
+    fn s5_notify_buffers_keyed_by_char() {
+        let mut buffers = NotificationBuffers::default();
+        let mut flushed = 0;
+
+        for char_id in 0..1000u32 {
+            buffers.push(char_id, &char_id.to_le_bytes(), &mut |_, _| flushed += 1);
+        }
+        assert_eq!(flushed, 0);
+        assert_eq!(buffers.char_ids().len(), 1000);
+        thread::sleep(Duration::from_millis(30));
+        let mut due = buffers.take_due();
+
+        due.sort();
+        let expected: Vec<(u32, Vec<u8>)> = (0..1000u32).map(|char_id| (char_id, char_id.to_le_bytes().to_vec())).collect();
+        assert_eq!(due, expected);
+
+        let started = Instant::now();
+        let mut many = NotificationBuffers::default();
+        for char_id in 0..30_000u32 {
+            many.push(char_id, &[1, 2], &mut |_, _| {});
+        }
+        assert!(started.elapsed() < Duration::from_secs(2), "pushing must not scan every buffer");
+    }
+
+    #[test]
+    fn s5_notify_map_target() {
+        let context = before_each();
+        let server = &context.server;
+        let character = create_character();
+        let (char_id, account_id) = (character.char_id, character.account_id);
+        server.state_mut().insert_character(character);
+        server.publish_character_directory();
+        let (socket, _client) = socket_pair();
+        let version = packetver();
+        let in_map = |session: Session| server.state().add_session(account_id, Arc::new(session));
+
+        in_map(Session::create_empty(account_id, 1, 0, 0, version).recreate_with_character(char_id));
+        assert!(server.map_target_for_char(char_id).is_none(), "no map socket yet");
+
+        in_map(
+            Session::create_empty(account_id, 1, 0, 0, version)
+                .recreate_with_character(char_id)
+                .recreate_with_map_socket(socket.clone(), 7),
+        );
+        assert!(matches!(server.map_target_for_char(char_id), Some(MapTarget::Connection(7))));
+
+        in_map(Session::create_with_map_socket_and_char_id(account_id, char_id, version, socket));
+        assert!(matches!(server.map_target_for_char(char_id), Some(MapTarget::Simulated(_))));
+
+        assert!(server.map_target_for_char(char_id + 1).is_none());
+    }
+}
+
+mod handoff {
+    use super::*;
+    use crate::server::game_loop::GAME_TICK_RATE;
+    use crate::server::model::events::persistence_event::PersistenceEvent;
+    use crate::server::model::session::Session;
+    use crate::server::Server;
+    use crate::tests::common::server_helper::create_empty_server_state;
+    use crate::tests::server_service_test::before_each;
+    use crate::tests::world_loop_test::{insert_idle_character, saving_server_observing_persistence};
+
+    const ACCOUNT_ID: u32 = 2000000;
+    const TIMEOUT: Duration = Duration::from_secs(60);
+
+    fn login_session() -> Session {
+        Session::create_empty(ACCOUNT_ID, 1, 0, 0, packetver())
+    }
+
+    fn started_at(session: &Session) -> Instant {
+        session.handoff_started_at.expect("the handoff clock must be running")
+    }
+
+    #[test]
+    fn s5_handoff_login_session_expires() {
+        let state = create_empty_server_state();
+        let session = Arc::new(login_session());
+        state.add_session(ACCOUNT_ID, session.clone());
+        state.bind_connection(5, ACCOUNT_ID);
+
+        let expired = state.take_expired_handoffs(started_at(&session) + TIMEOUT, TIMEOUT);
+
+        assert_eq!(expired.iter().map(|session| session.account_id).collect::<Vec<_>>(), vec![ACCOUNT_ID]);
+        assert!(state.sessions().read().unwrap().is_empty());
+        assert_eq!(state.session_id_for_connection(5), None);
+    }
+
+    #[test]
+    fn s5_handoff_selected_char_expires_and_leaves() {
+        let (context, persistence_events) = saving_server_observing_persistence();
+        let server = &context.server;
+        insert_idle_character(server, 10);
+        let character = server.state().characters().values().next().unwrap();
+        let (char_id, account_id) = (character.char_id, character.account_id);
+        let session = Session::create_empty(account_id, 1, 0, 0, packetver()).recreate_with_character(char_id);
+        let deadline = started_at(&session) + Duration::from_secs(server.configuration.server.handoff_timeout_secs) + Duration::from_secs(1);
+        server.state().add_session(account_id, Arc::new(session));
+
+        server.sweep_expired_handoffs(deadline);
+
+        assert!(server.state().sessions().read().unwrap().is_empty());
+        for round in 0..4u128 {
+            Server::game_loop_iteration(server, round * GAME_TICK_RATE as u128);
+        }
+        assert!(server.state().get_character(char_id).is_none(), "the character must leave the state");
+        assert!(
+            persistence_events
+                .try_iter()
+                .any(|event| matches!(event, PersistenceEvent::SaveCharacters(_))),
+            "the character must be saved"
+        );
+    }
+
+    #[test]
+    fn s5_handoff_bound_map_not_expired() {
+        let state = create_empty_server_state();
+        let (socket, _client) = socket_pair();
+        let session = login_session().recreate_with_character(150000).recreate_with_map_socket(socket, 3);
+        state.add_session(ACCOUNT_ID, Arc::new(session));
+
+        let expired = state.take_expired_handoffs(Instant::now() + TIMEOUT * 10, TIMEOUT);
+
+        assert!(expired.is_empty());
+        assert_eq!(state.sessions().read().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn s5_handoff_simulated_or_disabled_ignored() {
+        let state = create_empty_server_state();
+        let (socket, _client) = socket_pair();
+        let simulated = Session::create_with_map_socket_and_char_id(ACCOUNT_ID, 150000, packetver(), socket);
+        state.add_session(ACCOUNT_ID, Arc::new(simulated));
+        assert!(state.take_expired_handoffs(Instant::now() + TIMEOUT * 10, TIMEOUT).is_empty());
+        assert_eq!(state.sessions().read().unwrap().len(), 1);
+
+        let mut context = before_each();
+        let mut disabled = context.server.configuration.clone();
+        disabled.server.handoff_timeout_secs = 0;
+        context.server.configuration = Box::leak(Box::new(disabled));
+        context.server.state().add_session(ACCOUNT_ID, Arc::new(login_session()));
+        context.server.sweep_expired_handoffs(Instant::now() + TIMEOUT * 10);
+        assert_eq!(context.server.state().sessions().read().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn s5_handoff_deadline_boundary() {
+        let state = create_empty_server_state();
+        let session = Arc::new(login_session());
+        state.add_session(ACCOUNT_ID, session.clone());
+        let created = started_at(&session);
+
+        assert!(state.take_expired_handoffs(created + TIMEOUT - Duration::from_millis(1), TIMEOUT).is_empty());
+        assert_eq!(state.sessions().read().unwrap().len(), 1);
+        assert_eq!(state.take_expired_handoffs(created + TIMEOUT, TIMEOUT).len(), 1);
+        assert!(state.sessions().read().unwrap().is_empty());
+    }
+
+    #[test]
+    fn s5_handoff_sweep_rate_limited() {
+        let context = before_each();
+        let server = &context.server;
+        let start = Instant::now() + TIMEOUT * 2;
+        server.state().add_session(1, Arc::new(Session::create_empty(1, 1, 0, 0, packetver())));
+        server.sweep_expired_handoffs(start);
+        assert!(server.state().sessions().read().unwrap().is_empty());
+
+        server.state().add_session(2, Arc::new(Session::create_empty(2, 1, 0, 0, packetver())));
+        server.sweep_expired_handoffs(start + Duration::from_millis(500));
+        assert_eq!(server.state().sessions().read().unwrap().len(), 1, "a second sweep within the interval must not scan");
+
+        server.sweep_expired_handoffs(start + Duration::from_secs(1));
+        assert!(server.state().sessions().read().unwrap().is_empty());
+    }
+
+    #[test]
+    fn s5_handoff_field_per_transition() {
+        let (socket, _client) = socket_pair();
+        let version = packetver();
+        let created = login_session();
+        assert!(created.handoff_started_at.is_some(), "create_empty waits for the char socket");
+
+        let with_char_socket = created.recreate_with_char_socket(socket.clone(), 1);
+        assert!(with_char_socket.handoff_started_at.is_none());
+
+        let with_character = with_char_socket.recreate_with_character(150000);
+        assert!(with_character.handoff_started_at.is_some(), "a selected character waits for the map socket");
+
+        let with_map_socket = with_character.recreate_with_map_socket(socket.clone(), 2);
+        assert!(with_map_socket.handoff_started_at.is_none());
+
+        let without_character = with_map_socket.recreate_without_character();
+        assert!(without_character.handoff_started_at.is_none());
+
+        let simulated = Session::create_with_map_socket_and_char_id(ACCOUNT_ID, 150000, version, socket);
+        assert!(simulated.handoff_started_at.is_none());
+
+        let waiting = login_session();
+        let waiting_since = started_at(&waiting);
+        assert_eq!(started_at(&waiting.recreate_with_start_map_index(2)), waiting_since);
+        assert_eq!(started_at(&waiting.snapshot()), waiting_since);
+        let idle = simulated.recreate_with_start_map_index(2);
+        assert!(idle.handoff_started_at.is_none());
+        assert!(idle.snapshot().handoff_started_at.is_none());
+    }
+}

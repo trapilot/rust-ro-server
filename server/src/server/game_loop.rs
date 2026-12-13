@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 use std::thread::sleep;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use hashbrown::HashMap;
 use models::enums::skill_enums::SkillEnum;
@@ -199,6 +199,7 @@ impl Server {
         if clock.autosave_due(tick, server_ref.configuration.game.autosave_interval_secs) {
             server_ref.autosave_characters(tick);
         }
+        server_ref.sweep_expired_handoffs(Instant::now());
         server_ref.publish_character_directory();
     }
 

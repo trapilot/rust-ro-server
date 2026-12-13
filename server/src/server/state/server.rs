@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicI8;
 use std::sync::{Arc, OnceLock, RwLock};
 use std::thread::ThreadId;
+use std::time::{Duration, Instant};
 
 use models::status::StatusSnapshot;
 use movement::position::Position;
@@ -76,6 +77,10 @@ impl ServerState {
         let mut sessions = self.sessions.write().unwrap();
         sessions.remove(&session_id);
         self.unbind_account_connections(session_id);
+    }
+
+    pub fn take_expired_handoffs(&self, _now: Instant, _timeout: Duration) -> Vec<Arc<Session>> {
+        todo!()
     }
 
     pub fn bind_connection(&self, connection_id: u64, account_id: u32) {

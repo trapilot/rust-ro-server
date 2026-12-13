@@ -112,8 +112,10 @@ pub(crate) fn serve_connection(
                 &response_sender,
                 &client_notification_sender,
             );
-            if !handled {
-                break 'serve "request handler panicked".to_string();
+            match handled {
+                FrameOutcome::Continue => {}
+                FrameOutcome::Panicked => break 'serve "request handler panicked".to_string(),
+                FrameOutcome::CloseRequested => break 'serve "closed by server".to_string(),
             }
         }
     };
@@ -122,18 +124,25 @@ pub(crate) fn serve_connection(
     handle_connection_closed(&server, connection_id);
 }
 
-fn handle_frame(
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum FrameOutcome {
+    Continue,
+    Panicked,
+    CloseRequested,
+}
+
+pub(crate) fn handle_frame(
     server: &Arc<Server>,
     frame: &[u8],
     connection_id: u64,
     writer: &Arc<RwLock<TcpStream>>,
     response_sender: &SyncSender<Response>,
     client_notification_sender: &SyncSender<Notification>,
-) -> bool {
+) -> FrameOutcome {
     let packetver = server.packetver();
     let Ok(packet) = panic::catch_unwind(|| parse(frame, packetver)) else {
         error!("Unable to parse packet {:02X?}", frame);
-        return true;
+        return FrameOutcome::Continue;
     };
     if GlobalConfigService::instance().config().server.trace_packet {
         print_packet(&None, None, PacketDirection::Forward, &packet);
@@ -151,8 +160,9 @@ fn handle_frame(
     let handled = panic::catch_unwind(AssertUnwindSafe(|| request_handler::handle(server.clone(), context))).is_ok();
     if !handled {
         error!("Request handler panicked on packet {:02X?}", frame);
+        return FrameOutcome::Panicked;
     }
-    handled
+    FrameOutcome::Continue
 }
 
 pub(crate) fn handle_connection_closed(server: &Server, connection_id: u64) {

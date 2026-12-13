@@ -151,7 +151,7 @@ pub(crate) fn apply_char_enter(
         .then(|| session.recreate_with_char_socket(socket(), connection_id))
 }
 
-fn reject_and_close(context: &Request, packet: &mut impl Packet) {
+pub(crate) fn reject_and_close(context: &Request, packet: &mut impl Packet) {
     if let Ok(mut socket) = context.socket().write() {
         let _ = socket.write_all(packet.raw());
         let _ = socket.flush();

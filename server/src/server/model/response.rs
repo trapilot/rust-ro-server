@@ -11,6 +11,18 @@ impl Response {
         Self { socket, packet }
     }
 
+    pub fn close(_connection_id: u64) -> Self {
+        todo!()
+    }
+
+    pub fn connection_id(&self) -> u64 {
+        todo!()
+    }
+
+    pub fn is_close(&self) -> bool {
+        todo!()
+    }
+
     pub fn socket(&self) -> Arc<RwLock<TcpStream>> {
         self.socket.clone()
     }

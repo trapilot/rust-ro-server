@@ -270,6 +270,31 @@ impl PacketsBuffer {
     }
 }
 
+#[derive(Default)]
+pub struct NotificationBuffers {
+    buffers: std::collections::HashMap<u32, PacketsBuffer>,
+}
+
+impl NotificationBuffers {
+    pub fn push(&mut self, _char_id: u32, _data: &[u8], _flush: &mut impl FnMut(u32, Vec<u8>)) {
+        let _ = &self.buffers;
+        todo!()
+    }
+
+    pub fn take_due(&mut self) -> Vec<(u32, Vec<u8>)> {
+        todo!()
+    }
+
+    pub fn pending_for(&self, _char_id: u32) -> Option<&[u8]> {
+        todo!()
+    }
+
+    #[cfg(test)]
+    pub fn char_ids(&self) -> Vec<u32> {
+        todo!()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use packets::packets_parser::parse;

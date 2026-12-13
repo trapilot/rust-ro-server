@@ -23,7 +23,7 @@ use crate::server::state::character_directory::CharacterDirectory;
 use crate::server::{PLAYER_FOV, Server};
 use crate::tests::common::character_helper::create_character;
 use crate::tests::world_loop_test::{SavingServer, saving_server, saving_server_with};
-use crate::util::packet::PacketsBuffer;
+use crate::util::packet::NotificationBuffers;
 
 const MAP: &str = "prontera";
 
@@ -57,6 +57,7 @@ fn session_of(char_id: u32) -> Arc<Session> {
         packetver: GlobalConfigService::instance().packetver(),
         is_simulated: false,
         start_map_index: None,
+        handoff_started_at: None,
         script_handler_channel_sender: Mutex::new(None),
     })
 }
@@ -276,8 +277,8 @@ mod notify {
         AreaNotification::new(MAP.to_string(), 0, range_type, vec![0x7F, 0x00, 1, 2])
     }
 
-    fn buffered_sessions(buffers: &[PacketsBuffer]) -> Vec<u32> {
-        sorted(buffers.iter().map(PacketsBuffer::session_id).collect())
+    fn buffered_sessions(buffers: &NotificationBuffers) -> Vec<u32> {
+        sorted(buffers.char_ids())
     }
 
     #[test]
@@ -288,7 +289,7 @@ mod notify {
             char_at(3, MAP, 0, 100 + PLAYER_FOV + 5, 100),
         ];
         let directory = CharacterDirectory::build(characters.iter());
-        let mut buffers = Vec::new();
+        let mut buffers = NotificationBuffers::default();
 
         Server::buffer_area_notification(
             &directory,
@@ -298,6 +299,7 @@ mod notify {
                 exclude_id: None,
             }),
             &mut buffers,
+            &mut |_, _| {},
         );
 
         assert_eq!(buffered_sessions(&buffers), vec![1, 2]);
@@ -312,9 +314,9 @@ mod notify {
             char_at(4, "geffen", 0, 10, 10),
         ];
         let directory = CharacterDirectory::build(characters.iter());
-        let mut buffers = Vec::new();
+        let mut buffers = NotificationBuffers::default();
 
-        Server::buffer_area_notification(&directory, &area(AreaNotificationRangeType::Map), &mut buffers);
+        Server::buffer_area_notification(&directory, &area(AreaNotificationRangeType::Map), &mut buffers, &mut |_, _| {});
 
         assert_eq!(buffered_sessions(&buffers), vec![1, 2]);
     }
@@ -918,13 +920,14 @@ mod stress {
             with_request(&server, &packet, char_id, |request| handle_char_move(&server, request));
 
             let directory = server.character_directory();
-            let mut buffers = Vec::new();
+            let mut buffers = NotificationBuffers::default();
             Server::buffer_area_notification(
                 &directory,
                 &AreaNotification::new(OPEN_MAP.to_string(), 0, AreaNotificationRangeType::Map, vec![0x7F, 0x00, 1, 2]),
                 &mut buffers,
+                &mut |_, _| {},
             );
-            let on_map: Vec<u32> = buffers.iter().map(PacketsBuffer::session_id).collect();
+            let on_map: Vec<u32> = buffers.char_ids();
             assert!(
                 (1..=STABLE_CHARS).all(|stable| on_map.contains(&stable)),
                 "a character that never left is missing from the Map fan-out: {on_map:?}"
@@ -935,7 +938,7 @@ mod stress {
                     .all(|id| (1..=STABLE_CHARS).contains(id) || (CHURN_BASE..CHURN_BASE + 2).contains(id))
             );
 
-            let mut fov_buffers = Vec::new();
+            let mut fov_buffers = NotificationBuffers::default();
             Server::buffer_area_notification(
                 &directory,
                 &AreaNotification::new(
@@ -949,9 +952,11 @@ mod stress {
                     vec![0x7F, 0x00, 1, 2],
                 ),
                 &mut fov_buffers,
+                &mut |_, _| {},
             );
-            assert!(fov_buffers.iter().all(|buffer| buffer.session_id() != char_id));
-            assert!(fov_buffers.iter().all(|buffer| on_map.contains(&buffer.session_id())));
+            let fov_ids = fov_buffers.char_ids();
+            assert!(fov_ids.iter().all(|id| *id != char_id));
+            assert!(fov_ids.iter().all(|id| on_map.contains(id)));
             rounds += 1;
             thread::sleep(Duration::from_millis(20));
         }
