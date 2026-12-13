@@ -524,6 +524,20 @@ mod shutdown {
     use super::*;
 
     #[test]
+    fn s4_shutdown_loop_saves_before_flush() {
+        let (sender, log) = recording_persistence();
+        let context = saving_server_with(sender.clone());
+        for char_id in [1, 2, 3] {
+            context.server.state_mut().insert_character(loaded_char(char_id));
+        }
+        let _running = RunningLoop::start_with(&context, sender);
+
+        context.server.runtime().block_on(context.server.shutdown());
+
+        assert_eq!(*log.lock().unwrap(), vec![Persisted::Save(vec![1, 2, 3]), Persisted::Flush]);
+    }
+
+    #[test]
     fn s4_shutdown_reads_no_state_off_loop() {
         let (sender, log) = recording_persistence();
         let context = saving_server_with(sender.clone());
