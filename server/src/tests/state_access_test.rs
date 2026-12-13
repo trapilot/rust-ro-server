@@ -164,19 +164,16 @@ fn recording_persistence() -> (SyncSender<PersistenceEvent>, Arc<Mutex<Vec<Persi
     let recorded = log.clone();
     thread::spawn(move || {
         while let Ok(event) = receiver.recv() {
-            let seen = match event {
-                PersistenceEvent::SaveCharacters(snapshots) => Some(Persisted::Save(sorted(
+            match event {
+                PersistenceEvent::SaveCharacters(snapshots) => recorded.lock().unwrap().push(Persisted::Save(sorted(
                     snapshots.iter().map(|snapshot| snapshot.char_id).collect(),
                 ))),
                 PersistenceEvent::Flush(flush) => {
+                    recorded.lock().unwrap().push(Persisted::Flush);
                     flush.acknowledge();
-                    Some(Persisted::Flush)
                 }
-                PersistenceEvent::Shutdown => Some(Persisted::Shutdown),
-                _ => None,
-            };
-            if let Some(seen) = seen {
-                recorded.lock().unwrap().push(seen);
+                PersistenceEvent::Shutdown => recorded.lock().unwrap().push(Persisted::Shutdown),
+                _ => {}
             }
         }
     });
