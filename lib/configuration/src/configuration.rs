@@ -102,7 +102,7 @@ fn default_public_ip() -> String {
 }
 
 fn default_proxy_enabled() -> bool {
-    true
+    false
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -125,8 +125,8 @@ impl Default for LoginConfig {
     }
 }
 
-pub fn ipv4_to_wire(_ip: &str) -> Option<u32> {
-    todo!()
+pub fn ipv4_to_wire(ip: &str) -> Option<u32> {
+    ip.parse::<std::net::Ipv4Addr>().ok().map(|ip| u32::from_le_bytes(ip.octets()))
 }
 
 #[derive(Deserialize, Default, Debug, Clone)]

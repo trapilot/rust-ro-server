@@ -25,19 +25,41 @@ impl LoginThrottle {
         }
     }
 
-    pub fn is_blocked(&mut self, _ip: IpAddr, _now_ms: u128) -> bool {
-        todo!()
+    pub fn is_blocked(&mut self, ip: IpAddr, now_ms: u128) -> bool {
+        self.entries.get(&ip).is_some_and(|entry| entry.blocked_until > now_ms)
     }
 
-    pub fn record_failure(&mut self, _ip: IpAddr, _now_ms: u128) {
-        todo!()
+    pub fn record_failure(&mut self, ip: IpAddr, now_ms: u128) {
+        if self.entries.len() > MAX_TRACKED_IPS {
+            self.evict_expired(now_ms);
+        }
+        if !self.entries.contains_key(&ip) && self.entries.len() > MAX_TRACKED_IPS {
+            return;
+        }
+        let window_start = now_ms.saturating_sub(self.window_ms);
+        let entry = self.entries.entry(ip).or_insert(Entry {
+            failures: Vec::new(),
+            blocked_until: 0,
+        });
+        entry.failures.retain(|failed_at| *failed_at > window_start);
+        entry.failures.push(now_ms);
+        if entry.failures.len() >= self.max_failed_attempts as usize {
+            entry.blocked_until = now_ms + self.lockout_ms;
+            entry.failures.clear();
+        }
     }
 
-    pub fn record_success(&mut self, _ip: IpAddr) {
-        todo!()
+    pub fn record_success(&mut self, ip: IpAddr) {
+        self.entries.remove(&ip);
     }
 
     pub fn tracked_entries(&self) -> usize {
         self.entries.len()
+    }
+
+    fn evict_expired(&mut self, now_ms: u128) {
+        let window_start = now_ms.saturating_sub(self.window_ms);
+        self.entries
+            .retain(|_, entry| entry.blocked_until > now_ms || entry.failures.iter().any(|failed_at| *failed_at > window_start));
     }
 }

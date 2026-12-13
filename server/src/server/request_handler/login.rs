@@ -15,6 +15,10 @@ use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::service::global_config_service::GlobalConfigService;
 
+const REFUSE_BAD_CREDENTIALS: u8 = 1;
+const REFUSE_TEMPORARILY_BLOCKED: u8 = 3;
+const REFUSE_ACCOUNT_BANNED: u8 = 4;
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum PasswordCheck {
     Ok,
@@ -22,20 +26,34 @@ pub(crate) enum PasswordCheck {
     Bad,
 }
 
-pub(crate) fn verify_password(_stored: &str, _given: &str) -> PasswordCheck {
-    todo!()
+pub(crate) fn verify_password(stored: &str, given: &str) -> PasswordCheck {
+    if stored.starts_with("$2") {
+        return match bcrypt::verify(given, stored) {
+            Ok(true) => PasswordCheck::Ok,
+            _ => PasswordCheck::Bad,
+        };
+    }
+    if !stored.is_empty() && constant_time_eq(stored.as_bytes(), given.as_bytes()) {
+        PasswordCheck::OkNeedsRehash
+    } else {
+        PasswordCheck::Bad
+    }
 }
 
-pub(crate) fn hash_password(_password: &str, _cost: u32) -> Result<String, String> {
-    todo!()
+pub(crate) fn hash_password(password: &str, cost: u32) -> Result<String, String> {
+    bcrypt::hash(password, cost).map_err(|error| error.to_string())
 }
 
-pub(crate) fn should_proxy(_proxy_enabled: bool, _local_accounts: &[u32], _aid: u32) -> bool {
-    todo!()
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |diff, (x, y)| diff | (x ^ y)) == 0
 }
 
-pub(crate) fn account_refuse_code(_state: i32, _unban_time: i32, _now_secs: i64) -> Option<u8> {
-    todo!()
+pub(crate) fn should_proxy(proxy_enabled: bool, local_accounts: &[u32], aid: u32) -> bool {
+    proxy_enabled && !local_accounts.contains(&aid)
+}
+
+pub(crate) fn account_refuse_code(state: i32, unban_time: i32, now_secs: i64) -> Option<u8> {
+    (state != 0 || i64::from(unban_time) > now_secs).then_some(REFUSE_ACCOUNT_BANNED)
 }
 
 pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
