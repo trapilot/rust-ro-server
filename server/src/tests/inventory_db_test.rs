@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicI32, Ordering};
 
-use sqlx::{Executor, Row};
+use sqlx::Executor;
 
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::repository::{CharacterRepository, InventoryRepository};
@@ -193,7 +193,6 @@ async fn s6_db_add_returns_rows_and_sets_zeny() {
             .await;
         assert!(bad.is_err());
         assert_eq!(zeny_of(char_id).await, 640);
-        let _ = repository.pool.fetch_one(sqlx::query("SELECT 1")).await.unwrap().get::<i32, _>(0);
     })
     .await;
 }
