@@ -143,6 +143,12 @@ mod close {
         assert!(close_events(&CloseAction::RemoveSession(ACCOUNT_ID), |_| Some(("tanthu".to_string(), 0))).is_empty());
         assert!(close_events(&CloseAction::Nothing, |_| Some(("tanthu".to_string(), 0))).is_empty());
     }
+    #[test]
+    fn close_stale_map_connection_keeps_new_session() {
+        let relogged_in = session(Some(10), Some(11), Some(CHAR_ID));
+        assert_eq!(on_connection_closed(2, Some(&relogged_in)), CloseAction::Nothing);
+    }
+
 }
 
 mod index {
