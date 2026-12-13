@@ -6,7 +6,7 @@ use packets::packets::{
     Packet, PacketZcAckReqNameAll, PacketZcAckReqNameAllWithTitle, PacketZcNotifyAct, PacketZcNotifyActShortDamage,
     PacketZcNotifyActSpDamage, PacketZcNotifyMapProperty, PacketZcNotifyMapPropertyWithFlags,
 };
-use packets::packets_parser::parse;
+use packets::packets_parser::{is_variable_length, packet_len, parse};
 
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::tick::get_tick;
@@ -471,4 +471,68 @@ mod tests {
             .expect("PacketZcNotifyMapPropertyWithFlags");
         assert_eq!((packet.atype, packet.flags), (MAP_PROPERTY_NOTHING, 0b101));
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameLen {
+    Complete(usize),
+    Incomplete,
+    Unknown,
+    Invalid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameError;
+
+pub fn frame_len(data: &[u8], packetver: u32, max_frame: usize) -> FrameLen {
+    if data.len() < 2 {
+        return FrameLen::Incomplete;
+    }
+    let packet_id = [data[0], data[1]];
+    let total = if is_variable_length(packet_id, packetver) {
+        if data.len() < 4 {
+            return FrameLen::Incomplete;
+        }
+        let declared = u16::from_le_bytes([data[2], data[3]]) as usize;
+        if declared < 4 || declared > max_frame {
+            return FrameLen::Invalid;
+        }
+        declared
+    } else {
+        match packet_len(packet_id, packetver) {
+            Some(len) if len >= 2 => len,
+            _ => return FrameLen::Unknown,
+        }
+    };
+    if data.len() >= total {
+        FrameLen::Complete(total)
+    } else {
+        FrameLen::Incomplete
+    }
+}
+
+pub fn drain_frames(buffer: &mut Vec<u8>, packetver: u32, max_frame: usize) -> Result<Vec<Vec<u8>>, FrameError> {
+    let mut frames = Vec::new();
+    let mut consumed = 0;
+    loop {
+        match frame_len(&buffer[consumed..], packetver, max_frame) {
+            FrameLen::Complete(len) => {
+                frames.push(buffer[consumed..consumed + len].to_vec());
+                consumed += len;
+            }
+            FrameLen::Incomplete => break,
+            FrameLen::Unknown => {
+                error!(
+                    "Unknown packet id, dropping {} buffered bytes: {:02X?}",
+                    buffer.len() - consumed,
+                    &buffer[consumed..buffer.len().min(consumed + 16)]
+                );
+                buffer.clear();
+                return Ok(frames);
+            }
+            FrameLen::Invalid => return Err(FrameError),
+        }
+    }
+    buffer.drain(..consumed);
+    Ok(frames)
 }

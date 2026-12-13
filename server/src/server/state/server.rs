@@ -22,6 +22,7 @@ pub struct ServerState {
     map_instances: HashMap<String, Vec<Arc<MapInstance>>>,
     map_instances_count: AtomicI8,
     sessions: Arc<RwLock<HashMap<u32, Arc<Session>>>>,
+    connection_index: RwLock<HashMap<u64, u32>>,
     characters: HashMap<u32, Character, NoopHasherU32>,
     pub mentorships: Mentorships,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
@@ -40,6 +41,7 @@ impl ServerState {
             map_instances: Default::default(),
             map_instances_count: Default::default(),
             sessions: Arc::new(RwLock::new(HashMap::<u32, Arc<Session>>::new())),
+            connection_index: RwLock::new(HashMap::new()),
             characters: Default::default(),
             mentorships: Mentorships::default(),
             locked_map_item: Default::default(),
@@ -55,6 +57,32 @@ impl ServerState {
     pub fn remove_session(&self, session_id: u32) {
         let mut sessions = self.sessions.write().unwrap();
         sessions.remove(&session_id);
+        self.unbind_account_connections(session_id);
+    }
+
+    pub fn bind_connection(&self, connection_id: u64, account_id: u32) {
+        self.connection_index.write().unwrap().insert(connection_id, account_id);
+    }
+
+    pub fn rebind_account(&self, connection_id: u64, account_id: u32) {
+        let mut index = self.connection_index.write().unwrap();
+        index.retain(|_, bound_account| *bound_account != account_id);
+        index.insert(connection_id, account_id);
+    }
+
+    pub fn unbind_account_connections(&self, account_id: u32) {
+        self.connection_index
+            .write()
+            .unwrap()
+            .retain(|_, bound_account| *bound_account != account_id);
+    }
+
+    pub fn unbind_connection(&self, connection_id: u64) {
+        self.connection_index.write().unwrap().remove(&connection_id);
+    }
+
+    pub fn session_id_for_connection(&self, connection_id: u64) -> Option<u32> {
+        self.connection_index.read().unwrap().get(&connection_id).copied()
     }
 
     pub fn add_session(&self, session_id: u32, session: Arc<Session>) {

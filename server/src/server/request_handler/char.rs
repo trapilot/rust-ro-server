@@ -135,10 +135,11 @@ pub(crate) fn apply_char_enter(
     auth_code: i32,
     user_level: u32,
     socket: impl FnOnce() -> Arc<RwLock<TcpStream>>,
+    connection_id: u64,
 ) -> Option<Session> {
     let session = existing?;
     char_enter_auth_ok(Some((session.auth_code, session.user_level)), auth_code, user_level)
-        .then(|| session.recreate_with_char_socket(socket()))
+        .then(|| session.recreate_with_char_socket(socket(), connection_id))
 }
 
 fn reject_and_close(context: &Request, packet: &mut impl Packet) {
@@ -183,10 +184,12 @@ pub fn handle_char_enter(server: &Server, context: Request) {
         packet_char_enter.auth_code,
         packet_char_enter.user_level,
         || context.socket(),
+        context.connection_id(),
     );
     if let Some(session) = accepted {
         let session = Arc::new(session);
         sessions_guard.insert(packet_char_enter.aid, session.clone());
+        server_state.rebind_account(context.connection_id(), packet_char_enter.aid);
         let packet_hc_accept_enter_neo_union: Box<dyn Packet> = server.runtime().block_on(async {
             let mut hc_accept_enter_neo_union = load_chars_info(session.account_id, server).await;
             if GlobalConfigService::instance().packetver() >= 20130000 {
@@ -708,8 +711,9 @@ pub fn handle_enter_game(server: &Server, context: Request) {
     let is_not_simulated = !session.is_simulated;
     let char_id = session.char_id();
     if is_not_simulated {
-        let session = Arc::new(session.recreate_with_map_socket(context.socket()));
+        let session = Arc::new(session.recreate_with_map_socket(context.socket(), context.connection_id()));
         sessions_guard.insert(aid, session.clone());
+        server.state().bind_connection(context.connection_id(), aid);
     }
     let mut packet_map_connection = PacketZcAid::new(GlobalConfigService::instance().packetver());
     packet_map_connection.set_aid(aid);

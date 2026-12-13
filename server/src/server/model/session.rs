@@ -15,6 +15,8 @@ use crate::server::state::character::Character;
 pub struct Session {
     pub char_server_socket: Option<Arc<RwLock<TcpStream>>>,
     pub map_server_socket: Option<Arc<RwLock<TcpStream>>>,
+    pub char_connection_id: Option<u64>,
+    pub map_connection_id: Option<u64>,
     pub account_id: u32,
     // random value, known as login_id1 in hercules
     pub auth_code: i32,
@@ -206,12 +208,15 @@ impl SessionRecordEntry {
 }
 
 pub trait SessionsIter {
-    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32>;
+    fn find_simulated_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32>;
 }
 
 impl SessionsIter for HashMap<u32, Arc<Session>> {
-    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32> {
+    fn find_simulated_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32> {
         let map_entry_option = self.iter().find(|(_, session)| {
+            if !session.is_simulated {
+                return false;
+            }
             if let Some(socket) = session.map_server_socket.as_ref() {
                 let map_server_socket = read_lock!(socket);
                 let is_map_stream = if session.is_simulated {
@@ -242,6 +247,8 @@ impl Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
+            char_connection_id: None,
+            map_connection_id: None,
             account_id,
             auth_code,
             user_level,
@@ -254,10 +261,12 @@ impl Session {
         }
     }
 
-    pub fn recreate_with_char_socket(&self, char_socket: Arc<RwLock<TcpStream>>) -> Session {
+    pub fn recreate_with_char_socket(&self, char_socket: Arc<RwLock<TcpStream>>, connection_id: u64) -> Session {
         Session {
             char_server_socket: Some(char_socket),
             map_server_socket: self.map_server_socket.clone(),
+            char_connection_id: Some(connection_id),
+            map_connection_id: self.map_connection_id,
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
@@ -270,10 +279,12 @@ impl Session {
         }
     }
 
-    pub fn recreate_with_map_socket(&self, map_socket: Arc<RwLock<TcpStream>>) -> Session {
+    pub fn recreate_with_map_socket(&self, map_socket: Arc<RwLock<TcpStream>>, connection_id: u64) -> Session {
         Session {
             char_server_socket: self.char_server_socket.clone(),
             map_server_socket: Some(map_socket),
+            char_connection_id: self.char_connection_id,
+            map_connection_id: Some(connection_id),
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
@@ -295,6 +306,8 @@ impl Session {
         Session {
             char_server_socket: None,
             map_server_socket: Some(map_socket),
+            char_connection_id: None,
+            map_connection_id: None,
             account_id,
             auth_code: 0,
             user_level: 99,
@@ -311,6 +324,8 @@ impl Session {
         Session {
             char_server_socket: self.char_server_socket.clone(),
             map_server_socket: self.map_server_socket.clone(),
+            char_connection_id: self.char_connection_id,
+            map_connection_id: self.map_connection_id,
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
@@ -327,6 +342,8 @@ impl Session {
         Session {
             char_server_socket: self.char_server_socket.clone(),
             map_server_socket: None,
+            char_connection_id: self.char_connection_id,
+            map_connection_id: None,
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
@@ -343,6 +360,8 @@ impl Session {
         Session {
             char_server_socket: self.char_server_socket.clone(),
             map_server_socket: self.map_server_socket.clone(),
+            char_connection_id: self.char_connection_id,
+            map_connection_id: self.map_connection_id,
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
@@ -359,6 +378,8 @@ impl Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
+            char_connection_id: None,
+            map_connection_id: None,
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,

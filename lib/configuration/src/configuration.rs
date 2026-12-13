@@ -53,6 +53,16 @@ pub struct ServerConfig {
     pub gm_min_group_id: i16,
     #[serde(default = "default_public_ip")]
     pub public_ip: String,
+    #[serde(default = "default_max_connections")]
+    pub max_connections: usize,
+    #[serde(default = "default_max_connections_per_ip")]
+    pub max_connections_per_ip: usize,
+    #[serde(default = "default_idle_timeout_secs")]
+    pub idle_timeout_secs: u64,
+    #[serde(default = "default_write_timeout_ms")]
+    pub write_timeout_ms: u64,
+    #[serde(default = "default_max_recv_buffer")]
+    pub max_recv_buffer: usize,
 }
 
 #[derive(Deserialize, Debug, SettersAll, Clone)]
@@ -99,6 +109,26 @@ fn default_gm_min_group_id() -> i16 {
 
 fn default_public_ip() -> String {
     "127.0.0.1".to_string()
+}
+
+fn default_max_connections() -> usize {
+    2000
+}
+
+fn default_max_connections_per_ip() -> usize {
+    16
+}
+
+fn default_idle_timeout_secs() -> u64 {
+    120
+}
+
+fn default_write_timeout_ms() -> u64 {
+    500
+}
+
+fn default_max_recv_buffer() -> usize {
+    65536
 }
 
 fn default_proxy_enabled() -> bool {

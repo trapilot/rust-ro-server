@@ -1021,7 +1021,7 @@ fn char_enter_accepted_on_matching_codes() {
 fn char_enter_mismatch_keeps_existing_session() {
     let existing = Session::create_empty(2000000, 7, 9, 0, 20120307);
 
-    let result = apply_char_enter(Some(&existing), 8, 9, || panic!("socket must not be taken on mismatch"));
+    let result = apply_char_enter(Some(&existing), 8, 9, || panic!("socket must not be taken on mismatch"), 1);
 
     assert!(result.is_none());
     assert!(existing.char_server_socket.is_none());

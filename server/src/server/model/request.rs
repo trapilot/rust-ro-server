@@ -13,6 +13,7 @@ use crate::server::model::session::Session;
 
 pub struct Request<'server: 'request, 'request> {
     session_id: Option<u32>,
+    connection_id: u64,
     packet_ver: u32,
     configuration: &'server Config,
     packet: &'request dyn Packet,
@@ -26,6 +27,7 @@ impl<'server: 'request, 'request> Request<'server, 'request> {
     pub fn new(
         configuration: &'server Config,
         session_id: Option<u32>,
+        connection_id: u64,
         packet_ver: u32,
         socket: Arc<RwLock<TcpStream>>,
         packet: &'request dyn Packet,
@@ -34,6 +36,7 @@ impl<'server: 'request, 'request> Request<'server, 'request> {
     ) -> Self {
         Self {
             session_id,
+            connection_id,
             packet_ver,
             configuration,
             packet,
@@ -50,6 +53,10 @@ impl<'server: 'request, 'request> Request<'server, 'request> {
 
     pub fn set_session(&mut self, session: Arc<Session>) {
         self.session = Some(session);
+    }
+
+    pub fn connection_id(&self) -> u64 {
+        self.connection_id
     }
 
     pub fn packet_ver(&self) -> u32 {

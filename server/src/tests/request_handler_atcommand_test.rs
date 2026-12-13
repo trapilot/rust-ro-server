@@ -15,6 +15,8 @@ fn session() -> Arc<Session> {
     Arc::new(Session {
         char_server_socket: None,
         map_server_socket: None,
+        char_connection_id: None,
+        map_connection_id: None,
         account_id: 2000000,
         auth_code: 0,
         user_level: 0,
