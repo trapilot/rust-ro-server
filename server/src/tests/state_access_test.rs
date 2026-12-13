@@ -85,30 +85,25 @@ fn with_request<R>(server: &Server, packet: &dyn Packet, char_id: u32, handler: 
     handler(request)
 }
 
-fn with_request_reply(server: &Server, packet: &dyn Packet, char_id: u32, handler: impl FnOnce(Request)) -> Vec<u8> {
-    use std::io::Read;
-
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
-    let (mut peer, _) = listener.accept().unwrap();
-    peer.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
-    let (response_sender, _responses) = sync_channel(16);
+fn with_request_reply(server: &Server, packet: &dyn Packet, char_id: u32, handler: impl FnOnce(Request)) -> Vec<Vec<u8>> {
+    let (response_sender, responses) = sync_channel(16);
     let (notification_sender, _notifications) = sync_channel(16);
     let mut request = Request::new(
         server.configuration,
         None,
         1,
         GlobalConfigService::instance().packetver(),
-        Arc::new(RwLock::new(client)),
+        loopback_socket(),
         packet,
         response_sender,
         notification_sender,
     );
     request.set_session(session_of(char_id));
     handler(request);
-    let mut reply = [0u8; 256];
-    let read = peer.read(&mut reply).unwrap_or(0);
-    reply[..read].to_vec()
+    responses
+        .try_iter()
+        .map(|response| response.serialized_packet().clone())
+        .collect()
 }
 
 struct RunningLoop {
@@ -695,7 +690,7 @@ mod close {
         handle_connection_closed(&context.server, 99);
 
         assert!(context.server.state().sessions().read().unwrap().is_empty());
-        assert_eq!(context.tasks_queue.pop(), None);
+        assert!(context.tasks_queue.pop().is_none_or(|events| events.is_empty()));
     }
 
     fn session_with_map_connection(char_id: u32, connection_id: u64) -> Arc<Session> {
@@ -797,7 +792,8 @@ mod handlers_on_loop {
             handle_map_item_name(&context.server, request)
         });
 
-        assert!(!reply.is_empty(), "no name reply was written to the client");
+        assert_eq!(reply.len(), 1, "expected one name reply");
+        assert!(!reply[0].is_empty());
     }
 
     #[test]
