@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::fmt::{Display, Formatter};
 use std::net::SocketAddr;
 use std::panic;
@@ -233,16 +235,14 @@ pub fn print_packet(name: &Option<String>, outgoing: Option<&SocketAddr>, direct
  It allows to "send" packets from anywhere from the code, in the end packets will be send by batch and not one by one.
 */
 pub struct PacketsBuffer {
-    session_id: u32,
     max_capacity: usize,
     created_at: u128,
     data: Vec<u8>,
 }
 
 impl PacketsBuffer {
-    pub fn new(session_id: u32, max_capacity: usize) -> Self {
+    pub fn new(max_capacity: usize) -> Self {
         Self {
-            session_id,
             max_capacity,
             created_at: get_tick(),
             data: Vec::with_capacity(2048),
@@ -265,33 +265,58 @@ impl PacketsBuffer {
         &self.data
     }
 
-    pub fn session_id(&self) -> u32 {
-        self.session_id
+    pub fn into_data(self) -> Vec<u8> {
+        self.data
     }
 }
 
 #[derive(Default)]
 pub struct NotificationBuffers {
-    buffers: std::collections::HashMap<u32, PacketsBuffer>,
+    buffers: HashMap<u32, PacketsBuffer>,
 }
 
+const NOTIFICATION_BUFFER_CAPACITY: usize = 2048;
+
 impl NotificationBuffers {
-    pub fn push(&mut self, _char_id: u32, _data: &[u8], _flush: &mut impl FnMut(u32, Vec<u8>)) {
-        let _ = &self.buffers;
-        todo!()
+    pub fn push(&mut self, char_id: u32, data: &[u8], flush: &mut impl FnMut(u32, Vec<u8>)) {
+        match self.buffers.entry(char_id) {
+            Entry::Occupied(mut occupied) => {
+                if occupied.get().can_contain(data.len()) {
+                    occupied.get_mut().push(data);
+                    return;
+                }
+                let mut fresh = PacketsBuffer::new(NOTIFICATION_BUFFER_CAPACITY);
+                fresh.push(data);
+                let full = std::mem::replace(occupied.get_mut(), fresh);
+                flush(char_id, full.into_data());
+            }
+            Entry::Vacant(vacant) => {
+                let mut buffer = PacketsBuffer::new(NOTIFICATION_BUFFER_CAPACITY);
+                buffer.push(data);
+                vacant.insert(buffer);
+            }
+        }
     }
 
     pub fn take_due(&mut self) -> Vec<(u32, Vec<u8>)> {
-        todo!()
+        let due: Vec<u32> = self
+            .buffers
+            .iter()
+            .filter(|(_, buffer)| buffer.should_flush())
+            .map(|(char_id, _)| *char_id)
+            .collect();
+        due.into_iter()
+            .filter_map(|char_id| self.buffers.remove(&char_id).map(|buffer| (char_id, buffer.into_data())))
+            .collect()
     }
 
-    pub fn pending_for(&self, _char_id: u32) -> Option<&[u8]> {
-        todo!()
+    pub fn pending_for(&self, char_id: u32) -> Option<&[u8]> {
+        self.buffers.get(&char_id).map(|buffer| buffer.data().as_slice())
     }
 
     #[cfg(test)]
     pub fn char_ids(&self) -> Vec<u32> {
-        todo!()
+        self.buffers.keys().copied().collect()
     }
 }
 

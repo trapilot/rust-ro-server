@@ -27,6 +27,7 @@ use crate::server::model::response::Response;
 use crate::server::model::session::{SessionRecord, SessionsIter};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::outbound::Outbound;
+use crate::server::request_handler::char::{current_map_of, disconnect_events};
 use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
@@ -233,26 +234,47 @@ impl Server {
         &self.outbound
     }
 
-    pub fn map_target_for_char(&self, _char_id: u32) -> Option<MapTarget> {
-        todo!()
+    pub fn map_target_for_char(&self, char_id: u32) -> Option<MapTarget> {
+        let account_id = self.character_directory().get(char_id)?.account_id;
+        let session = self.state().sessions().read().ok()?.get(&account_id).cloned()?;
+        if let Some(connection_id) = session.map_connection_id {
+            return Some(MapTarget::Connection(connection_id));
+        }
+        if session.is_simulated {
+            return session.map_server_socket.clone().map(MapTarget::Simulated);
+        }
+        None
     }
 
-    pub fn sweep_expired_handoffs(&self, _now: Instant) {
-        todo!()
+    pub fn sweep_expired_handoffs(&self, now: Instant) {
+        let timeout = Duration::from_secs(self.configuration.server.handoff_timeout_secs);
+        if timeout.is_zero() {
+            return;
+        }
+        {
+            let mut next_sweep = self.next_handoff_sweep.lock().unwrap_or_else(PoisonError::into_inner);
+            if now < *next_sweep {
+                return;
+            }
+            *next_sweep = now + HANDOFF_SWEEP_INTERVAL;
+        }
+        for session in self.state().take_expired_handoffs(now, timeout) {
+            warn!(
+                "Session {} did not finish its handoff within {timeout:?}, removing it",
+                session.account_id
+            );
+            session.disconnect();
+            if let Some(char_id) = session.char_id {
+                for (event, tick) in disconnect_events(Some(char_id), |id| current_map_of(self, id)) {
+                    self.add_to_tick(event, tick);
+                }
+            }
+        }
     }
 
     pub(crate) fn deliver_notification(&self, char_id: u32, data: Vec<u8>) {
         match self.map_target_for_char(char_id) {
             Some(MapTarget::Connection(connection_id)) => {
-                if GlobalConfigService::instance().config().server.trace_packet {
-                    debug_packets_from_vec(
-                        None,
-                        PacketDirection::Backward,
-                        GlobalConfigService::instance().packetver(),
-                        &data,
-                        &Option::None,
-                    );
-                }
                 self.outbound.send(connection_id, data);
             }
             Some(MapTarget::Simulated(socket)) => {
