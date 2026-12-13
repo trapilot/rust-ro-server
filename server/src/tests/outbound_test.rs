@@ -207,6 +207,47 @@ mod response {
         let closes = receiver.try_iter().filter(Response::is_close).count();
         assert_eq!(closes, 1, "the frame after the close request must not be handled");
     }
+
+    fn serve_with_pending_response(client_bytes: &[u8], pending: &[u8]) -> (Vec<u8>, usize, bool) {
+        let context = saving_server();
+        let server = context.server.clone();
+        let (writer, mut output_client) = socket_pair();
+        server.outbound().register(9, writer.clone()).unwrap();
+        let (reader_side, mut input_client) = socket_pair();
+        let reader = reader_side.read().unwrap().try_clone().unwrap();
+        let (responses, receiver) = sync_channel(16);
+        let (notifications, _unused) = sync_channel(16);
+        responses.send(Response::new(9, pending.to_vec())).unwrap();
+        let guard = ConnectionLimiter::new(4, 4).try_acquire([127, 0, 0, 1].into()).unwrap();
+        input_client.write_all(client_bytes).unwrap();
+        input_client.shutdown(Shutdown::Write).unwrap();
+
+        serve_connection(server.clone(), reader, writer, 9, responses, notifications, guard);
+
+        let queued: Vec<Response> = receiver.try_iter().collect();
+        let closes = queued.iter().filter(|response| response.is_close()).count();
+        for response in queued {
+            server.outbound().dispatch(response);
+        }
+        let received = read_until_eof(&mut output_client);
+        (received, closes, server.outbound().contains(9))
+    }
+
+    #[test]
+    fn s5_response_close_after_eof_keeps_pending() {
+        let pending = vec![7u8; 300];
+
+        let (received, closes, still_registered) = serve_with_pending_response(&[], &pending);
+
+        assert!(
+            received == pending,
+            "the response queued before EOF must reach the client, got {} of {} bytes",
+            received.len(),
+            pending.len()
+        );
+        assert_eq!(closes, 1);
+        assert!(!still_registered);
+    }
 }
 
 mod notify {
