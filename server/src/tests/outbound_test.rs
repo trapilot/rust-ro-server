@@ -433,3 +433,58 @@ mod handoff {
         assert!(idle.snapshot().handoff_started_at.is_none());
     }
 }
+
+mod writer {
+    use super::*;
+
+    const SOURCES: u8 = 4;
+    const FRAMES_PER_SOURCE: u16 = 500;
+
+    fn frame(source: u8, seq: u16) -> Vec<u8> {
+        let payload_len = 200 + (seq as usize * 7 + source as usize * 13) % 1800;
+        let mut frame = vec![source, seq as u8, (seq >> 8) as u8, 0];
+        frame[3] = (payload_len % 251) as u8;
+        frame.extend(std::iter::repeat_n(source, payload_len));
+        frame
+    }
+
+    #[test]
+    fn s5_writer_single_writer_no_interleave() {
+        let (stream, mut client) = socket_pair();
+        let outbound = Arc::new(Outbound::new(4096));
+        outbound.register(1, stream).unwrap();
+        let expected_bytes: usize = (0..SOURCES)
+            .map(|source| (0..FRAMES_PER_SOURCE).map(|seq| frame(source, seq).len()).sum::<usize>())
+            .sum();
+
+        let senders: Vec<_> = (0..SOURCES)
+            .map(|source| {
+                let outbound = outbound.clone();
+                thread::spawn(move || {
+                    for seq in 0..FRAMES_PER_SOURCE {
+                        assert_eq!(outbound.send(1, frame(source, seq)), SendOutcome::Queued);
+                    }
+                })
+            })
+            .collect();
+
+        let received = read_exactly(&mut client, expected_bytes);
+        for sender in senders {
+            sender.join().unwrap();
+        }
+
+        let mut next_seq = [0u16; SOURCES as usize];
+        let mut offset = 0;
+        while offset < received.len() {
+            let source = received[offset];
+            assert!(source < SOURCES, "frame header corrupted at offset {offset}");
+            let seq = received[offset + 1] as u16 | (received[offset + 2] as u16) << 8;
+            assert_eq!(seq, next_seq[source as usize], "source {source} delivered out of order");
+            next_seq[source as usize] += 1;
+            let expected = frame(source, seq);
+            assert_eq!(&received[offset..offset + expected.len()], expected.as_slice(), "frame {source}/{seq} interleaved");
+            offset += expected.len();
+        }
+        assert_eq!(next_seq, [FRAMES_PER_SOURCE; SOURCES as usize]);
+    }
+}
