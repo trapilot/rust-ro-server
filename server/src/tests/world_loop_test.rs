@@ -166,7 +166,6 @@ pub(crate) fn server_with_repository<R: Repository + Sync + 'static>(
         InventoryService::new(
             notification_sender.clone(),
             persistence_sender.clone(),
-            repository.clone(),
             configuration,
             tasks_queue.clone(),
         ),
@@ -189,7 +188,6 @@ pub(crate) fn server_with_repository<R: Repository + Sync + 'static>(
         CharacterService::new(
             notification_sender.clone(),
             persistence_sender.clone(),
-            repository.clone(),
             configuration,
             skill_tree_service(),
             StatusService::instance(),

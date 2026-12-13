@@ -3,7 +3,6 @@ use sqlx::postgres::PgQueryResult;
 use sqlx::{Error, Executor, Row};
 
 use crate::repository::model::item_model::InventoryItemModel;
-use crate::repository::persistence_error::PersistenceError;
 use crate::repository::{InventoryRepository, PgRepository};
 use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::inventory_tx::InsertedInventoryRow;

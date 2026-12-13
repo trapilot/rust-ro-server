@@ -3,6 +3,7 @@ use std::sync::mpsc::Receiver;
 
 use tokio::runtime::Runtime;
 
+use crate::repository::InventoryRepository;
 use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::events::inventory_tx::{InventoryTx, InventoryTxDone, InventoryTxOutcome};
@@ -120,7 +121,10 @@ async fn handle_persistence_event(repository: &dyn Repository, completions: &dyn
     }
 }
 
-async fn execute_inventory_tx(repository: &dyn Repository, tx: &InventoryTx) -> Result<InventoryTxOutcome, sqlx::Error> {
+pub(crate) async fn execute_inventory_tx(
+    repository: &(dyn InventoryRepository + Sync),
+    tx: &InventoryTx,
+) -> Result<InventoryTxOutcome, sqlx::Error> {
     match tx {
         InventoryTx::Add {
             char_id,

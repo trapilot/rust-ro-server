@@ -63,7 +63,6 @@ fn before_each_with_latch(latch_size: usize) -> ServerServiceTestContext {
         InventoryService::new(
             client_notification_sender.clone(),
             persistence_event_sender.clone(),
-            repository.clone(),
             GlobalConfigService::instance(),
             server_task_queue.clone(),
         ),
@@ -97,7 +96,6 @@ fn before_each_with_latch(latch_size: usize) -> ServerServiceTestContext {
         CharacterService::new(
             client_notification_sender.clone(),
             persistence_event_sender.clone(),
-            repository.clone(),
             GlobalConfigService::instance(),
             SkillTreeService::new(client_notification_sender.clone(), GlobalConfigService::instance()),
             StatusService::instance(),

@@ -16,7 +16,6 @@ use models::status_bonus::BonusExpiry;
 use movement::position::Position;
 use packets::packets::{Packet, PacketZcDispel, PacketZcMsgStateChangeNoTimer};
 use rathena_script_lang_interpreter::lang::vm::Vm;
-use tokio::runtime::Runtime;
 
 use crate::MAP_DIR;
 use crate::repository::model::item_model::InventoryItemModel;

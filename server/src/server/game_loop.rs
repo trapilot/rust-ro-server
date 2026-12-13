@@ -702,7 +702,7 @@ impl Server {
                 if server_state_mut.characters().contains_key(&new.char_id) {
                     warn!("Character {} is still in server state, replacing it", new.char_id);
                 }
-                server_state_mut.insert_character(Character::new(
+                let mut character = Character::new(
                     new.name,
                     new.char_id,
                     new.account_id,
@@ -713,7 +713,12 @@ impl Server {
                     new.map_name,
                     new.sex,
                     new.hotkeys,
-                ));
+                );
+                server_ref.inventory_service().restore_inventory(&mut character, new.inventory);
+                for bonus in new.temporary_bonuses.iter() {
+                    character.status.temporary_bonuses.add(*bonus);
+                }
+                server_state_mut.insert_character(character);
                 event.acknowledge();
             }
             GameEvent::InventoryTxDone(done) => Self::apply_inventory_tx_done(server_ref, server_state_mut, done, tick),

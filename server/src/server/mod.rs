@@ -357,7 +357,6 @@ impl Server {
             InventoryService::new(
                 client_notification_sender.clone(),
                 persistence_event_sender.clone(),
-                repository.clone(),
                 GlobalConfigService::instance(),
                 tasks_queue.clone(),
             ),
@@ -390,7 +389,6 @@ impl Server {
             CharacterService::new(
                 client_notification_sender.clone(),
                 persistence_event_sender.clone(),
-                repository.clone(),
                 GlobalConfigService::instance(),
                 SkillTreeService::new(client_notification_sender.clone(), GlobalConfigService::instance()),
                 StatusService::instance(),

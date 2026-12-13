@@ -560,7 +560,6 @@ fn world() -> World {
         InventoryService::new(
             notification_sender.clone(),
             persistence_sender.clone(),
-            repository.clone(),
             configuration,
             tasks_queue.clone(),
         ),
@@ -583,7 +582,6 @@ fn world() -> World {
         CharacterService::new(
             notification_sender.clone(),
             persistence_sender.clone(),
-            repository.clone(),
             configuration,
             skill_tree_service(),
             StatusService::instance(),

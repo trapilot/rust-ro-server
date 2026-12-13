@@ -15,20 +15,18 @@ use packets::packets::{
     PacketZcSpriteChange,
 };
 use rand::RngCore;
-use tokio::runtime::Runtime;
 
-use crate::repository::InventoryRepository;
 use crate::repository::model::item_model::{InventoryItemModel, ItemModel};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
-use crate::server::model::events::game_event::GameEvent::{CharacterUpdateWeight, CharacterUpdateZeny};
+use crate::server::model::events::game_event::GameEvent::CharacterUpdateWeight;
 use crate::server::model::events::game_event::{
-    CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny, GameEvent,
+    CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, GameEvent,
 };
 use crate::server::model::events::inventory_tx::{
     DropTarget, InsertedInventoryRow, InventoryTx, InventoryTxDone, InventoryTxOutcome, TxDispatched,
 };
 use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
-use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
+use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -38,7 +36,6 @@ use crate::util::packet::{chain_packets, chain_packets_raws_by_value};
 pub struct InventoryService {
     client_notification_sender: SyncSender<Notification>,
     persistence_event_sender: SyncSender<PersistenceEvent>,
-    repository: Arc<dyn InventoryRepository + Sync>,
     configuration_service: &'static GlobalConfigService,
     server_task_queue: Arc<TasksQueue<GameEvent>>,
 }
@@ -47,14 +44,12 @@ impl InventoryService {
     pub fn new(
         client_notification_sender: SyncSender<Notification>,
         persistence_event_sender: SyncSender<PersistenceEvent>,
-        repository: Arc<dyn InventoryRepository + Sync>,
         configuration_service: &'static GlobalConfigService,
         task_queue: Arc<TasksQueue<GameEvent>>,
     ) -> Self {
         Self {
             client_notification_sender,
             persistence_event_sender,
-            repository,
             configuration_service,
             server_task_queue: task_queue,
         }
@@ -385,21 +380,29 @@ impl InventoryService {
         self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
     }
 
-    pub fn send_inventory(&self, _character: &mut Character) {
-        todo!("send_inventory")
-    }
-
-    pub fn restore_inventory(&self, _character: &mut Character, _items: Vec<InventoryItemModel>) {
-        todo!("restore_inventory")
-    }
-
-    pub fn reload_inventory(&self, runtime: &Runtime, char_id: u32, character: &mut Character) {
+    pub fn restore_inventory(&self, character: &mut Character, items: Vec<InventoryItemModel>) {
         character.inventory = vec![];
-        runtime.block_on(async {
-            let items = self.repository.character_inventory_fetch(char_id as i32).await.unwrap();
-            character.status.takeoff_all_equipment();
-            character.add_items(items);
-        });
+        character.status.takeoff_all_equipment();
+        character.add_items(items);
+        let ammo = character
+            .inventory_wearable()
+            .iter()
+            .find(|(_, item)| matches!(item.item_type(), ItemType::Ammo))
+            .map(|(index, item)| (*index, item.equip as u64, item.item_id));
+        if let Some((index, equip, item_id)) = ammo {
+            character.wear_equip_item(index, equip, self.configuration_service.get_item(item_id));
+        }
+        let equipped: Vec<(usize, u64, i32)> = character
+            .inventory_equip()
+            .iter()
+            .map(|(index, item)| (*index, item.equip as u64, item.item_id))
+            .collect();
+        for (index, equip, item_id) in equipped {
+            character.wear_equip_item(index, equip, self.configuration_service.get_item(item_id));
+        }
+    }
+
+    pub fn send_inventory(&self, character: &mut Character) {
         //PacketZcNormalItemList
         let mut packet_zc_equipment_itemlist3 = PacketZcEquipmentItemList::new(self.configuration_service.packetver());
         let mut equipments = vec![];
@@ -431,17 +434,11 @@ impl InventoryService {
             }
         }
         let mut maybe_packet_zc_equip_arrow = None;
-        if let Some((index, ammo)) = ammo {
+        if let Some((index, _)) = ammo {
             let mut packet_zc_equip_arrow = PacketZcEquipArrow::new(self.configuration_service.packetver());
-            let item_info = self.configuration_service.get_item(ammo.item_id);
-            character.wear_equip_item(index, ammo.equip as u64, item_info);
             packet_zc_equip_arrow.set_index(index as i16);
             packet_zc_equip_arrow.fill_raw();
             maybe_packet_zc_equip_arrow = Some(packet_zc_equip_arrow.raw);
-        }
-        for item in equipments.iter() {
-            let item_info = self.configuration_service.get_item(item.itid as i32);
-            character.wear_equip_item(item.index as usize, item.wear_state as u64, item_info);
         }
         packet_zc_equipment_itemlist3.set_packet_length(
             (PacketZcEquipmentItemList::base_len(self.configuration_service.packetver())

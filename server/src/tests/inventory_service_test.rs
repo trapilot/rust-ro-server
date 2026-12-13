@@ -7,10 +7,14 @@ use tokio::runtime::Runtime;
 use crate::repository::InventoryRepository;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent;
+use crate::server::model::events::inventory_tx::{InventoryTx, InventoryTxDone};
 use crate::server::model::events::persistence_event::PersistenceEvent;
+use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::persistence::execute_inventory_tx;
 use crate::server::service::character::inventory_service::InventoryService;
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::state::character::Character;
 use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{TestContext, create_mpsc};
@@ -20,11 +24,48 @@ struct InventoryServiceTestContext {
     inventory_service: InventoryService,
     server_task_queue: Arc<TasksQueue<GameEvent>>,
     runtime: Arc<Runtime>,
+    repository: Arc<dyn InventoryRepository + Sync>,
 }
 
 impl InventoryServiceTestContext {
     pub fn runtime(&self) -> &Runtime {
         self.runtime.as_ref()
+    }
+
+    fn complete_inventory_txs(&self, character: &mut Character) -> Vec<InventoryTx> {
+        self.complete_inventory_txs_dropping_into(character, None)
+    }
+
+    fn complete_inventory_txs_dropping_into(&self, character: &mut Character, drop_instance: Option<&MapInstance>) -> Vec<InventoryTx> {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        let txs: Vec<InventoryTx> = loop {
+            let events = self.test_context.received_persistence_events();
+            let mut received = events.lock().unwrap();
+            if received.iter().any(|event| matches!(event, PersistenceEvent::InventoryTx(_))) || std::time::Instant::now() >= deadline {
+                let (txs, others): (Vec<_>, Vec<_>) = received
+                    .drain(..)
+                    .partition(|event| matches!(event, PersistenceEvent::InventoryTx(_)));
+                received.extend(others);
+                break txs
+                    .into_iter()
+                    .filter_map(|event| match event {
+                        PersistenceEvent::InventoryTx(tx) => Some(tx),
+                        _ => None,
+                    })
+                    .collect();
+            }
+            drop(received);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        for tx in txs.iter() {
+            let result = self
+                .runtime
+                .block_on(execute_inventory_tx(self.repository.as_ref(), tx))
+                .map_err(|error| error.to_string());
+            self.inventory_service
+                .on_tx_done(InventoryTxDone { tx: tx.clone(), result }, character, drop_instance);
+        }
+        txs
     }
 }
 
@@ -49,19 +90,18 @@ fn before_each_with_latch(inventory_repository: Arc<dyn InventoryRepository + Sy
         inventory_service: InventoryService::new(
             client_notification_sender,
             persistence_event_sender,
-            inventory_repository,
             GlobalConfigService::instance(),
             server_task_queue.clone(),
         ),
         server_task_queue,
         runtime: Arc::new(Runtime::new().unwrap()),
+        repository: inventory_repository,
     }
 }
 
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
 
     use async_trait::async_trait;
@@ -78,9 +118,9 @@ mod tests {
     use crate::repository::model::item_model::InventoryItemModel;
     use crate::repository::persistence_error::PersistenceError;
     use crate::server::model::events::game_event::{
-        CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny,
+        CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard,
     };
-    use crate::server::model::events::inventory_tx::InsertedInventoryRow;
+    use crate::server::model::events::inventory_tx::{InsertedInventoryRow, InventoryTx};
     use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
     use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
     use crate::server::model::tasks_queue::TasksQueue;
@@ -139,9 +179,18 @@ mod tests {
         context
             .inventory_service
             .add_items_in_inventory(character_add_items, &mut character);
+        context.complete_inventory_txs(&mut character);
         // Then
         let items_to_store_in_inventory_db = inventory_repository.inventory_update_items.lock().unwrap();
-        assert_eq!(items_to_store_in_inventory_db.len(), 4);
+        assert_eq!(items_to_store_in_inventory_db.len(), 3);
+        assert_eq!(
+            items_to_store_in_inventory_db
+                .iter()
+                .find(|item| item.item_id as u32 == GlobalConfigService::instance().get_item_id_from_name("Red_Potion"))
+                .unwrap()
+                .amount,
+            20
+        );
         // Blade is a weapon which is not stackable so we generate a random unique id
         assert_ne!(
             items_to_store_in_inventory_db
@@ -188,10 +237,12 @@ mod tests {
     }
 
     #[test]
-    fn test_add_items_in_inventory_should_trigger_update_zeny_if_it_is_a_buy() {
+    fn test_add_items_in_inventory_should_debit_zeny_in_memory_if_it_is_a_buy() {
         // Given
         let context = before_each(mocked_repository());
         let mut character = create_character();
+        character.change_zeny(1000);
+        let price = GlobalConfigService::instance().get_item_by_name("Red_Potion").price_buy.unwrap() as u32;
         let character_add_items = CharacterAddItems {
             char_id: character.char_id,
             should_perform_check: false,
@@ -203,14 +254,10 @@ mod tests {
             .inventory_service
             .add_items_in_inventory(character_add_items, &mut character);
         // Then
-        assert_task_queue_contains_event_at_tick!(
-            context.server_task_queue,
-            GameEvent::CharacterUpdateZeny(CharacterZeny {
-                char_id: character.char_id,
-                zeny: 0
-            }),
-            0
-        );
+        assert_eq!(character.get_zeny(), 1000 - 10 * price);
+        context.complete_inventory_txs(&mut character);
+        assert_eq!(character.get_zeny(), 1000 - 10 * price);
+        assert_eq!(character.inventory.iter().flatten().next().unwrap().amount, 10);
     }
 
     #[test]
@@ -228,6 +275,7 @@ mod tests {
         context
             .inventory_service
             .add_items_in_inventory(character_add_items, &mut character);
+        context.complete_inventory_txs(&mut character);
         // Then
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,
@@ -237,37 +285,9 @@ mod tests {
     }
 
     #[test]
-    fn test_reload_inventory_should_fetch_items_from_inventory_db_and_reset_in_memory_inventory() {
+    fn test_restore_inventory_should_reset_in_memory_inventory_and_wear_items_without_database() {
         // Given
-        struct MockedInventoryRepository {
-            has_fetched_items: AtomicBool,
-        }
-
-        #[async_trait]
-        impl InventoryRepository for MockedInventoryRepository {
-            async fn character_inventory_update_add(
-                &self,
-                _inventory_update_items: &[InventoryItemUpdate],
-                _zeny: Option<(u32, i32)>,
-            ) -> Result<Vec<InsertedInventoryRow>, Error> {
-                Ok(vec![])
-            }
-
-            async fn character_inventory_fetch(&self, _char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
-                self.has_fetched_items.store(true, Ordering::Relaxed);
-                let mut bow = create_inventory_item("Bow", 1);
-                bow.equip = (EquipmentLocation::HandLeft.as_flag() | EquipmentLocation::HandRight.as_flag()) as i32;
-                let mut arrow = create_inventory_item("Arrow", 100);
-                arrow.equip = EquipmentLocation::Ammo.as_flag() as i32;
-                let mut beret = create_inventory_item("Beret", 1);
-                beret.equip = EquipmentLocation::HeadTop.as_flag() as i32;
-                Ok(vec![bow, arrow, beret])
-            }
-        }
-        let inventory_repository = Arc::new(MockedInventoryRepository {
-            has_fetched_items: Default::default(),
-        });
-        let context = before_each(inventory_repository.clone());
+        let context = before_each(mocked_repository());
         let mut character = create_character();
         let character_add_items = CharacterAddItems {
             char_id: character.char_id,
@@ -278,6 +298,7 @@ mod tests {
         context
             .inventory_service
             .add_items_in_inventory(character_add_items, &mut character);
+        context.complete_inventory_txs(&mut character);
         equip_item_from_name(&mut character, "Knife");
         equip_item_from_name(&mut character, "Hat");
         assert_eq!(
@@ -288,10 +309,14 @@ mod tests {
             character.status.equipped_gears()[0].item_id(),
             create_inventory_item("Hat", 1).item_id
         );
+        let mut bow = create_inventory_item("Bow", 1);
+        bow.equip = (EquipmentLocation::HandLeft.as_flag() | EquipmentLocation::HandRight.as_flag()) as i32;
+        let mut arrow = create_inventory_item("Arrow", 100);
+        arrow.equip = EquipmentLocation::Ammo.as_flag() as i32;
+        let mut beret = create_inventory_item("Beret", 1);
+        beret.equip = EquipmentLocation::HeadTop.as_flag() as i32;
         // When
-        context
-            .inventory_service
-            .reload_inventory(context.runtime(), character.char_id, &mut character);
+        context.inventory_service.restore_inventory(&mut character, vec![bow, arrow, beret]);
         // Then
         assert_eq!(character.inventory.len(), 3); // potion is not in inventory anymore
         assert_eq!(character.status.equipped_gears().len(), 1);
@@ -308,18 +333,15 @@ mod tests {
             character.status.equipped_ammo().unwrap().item_id,
             create_inventory_item("Arrow", 1).item_id
         );
-        assert!(inventory_repository.has_fetched_items.load(Ordering::Relaxed));
     }
 
     #[test]
-    fn test_reload_inventory_should_trigger_update_weight() {
+    fn test_send_inventory_should_trigger_update_weight() {
         // Given
         let context = before_each_with_latch(mocked_repository(), 1);
         let mut character = create_character();
         // When
-        context
-            .inventory_service
-            .reload_inventory(context.runtime(), character.char_id, &mut character);
+        context.inventory_service.send_inventory(&mut character);
         // Then
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,
@@ -1103,6 +1125,7 @@ mod tests {
             },
             &mut character,
         );
+        context.complete_inventory_txs(&mut character);
         // Then
         assert_eq!(character.inventory.len(), 2);
         character.inventory.iter().for_each(|i| println!("{i:?}"));
@@ -1151,11 +1174,13 @@ mod tests {
             },
             &mut character,
         );
+        context.complete_inventory_txs(&mut character);
         // Then
-        context
-            .test_context
-            .increment_latch()
-            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
+        context.test_context.wait_for_sent_packet(
+            PacketZcItemThrowAck::packet_id(GlobalConfigService::instance().packetver()),
+            GlobalConfigService::instance().packetver(),
+            LATCH_TIMEOUT,
+        );
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,
             GameEvent::CharacterUpdateWeight(character.char_id),
@@ -1193,6 +1218,7 @@ mod tests {
             },
             &mut character,
         );
+        context.complete_inventory_txs(&mut character);
         // Then
         std::thread::sleep(std::time::Duration::from_millis(100));
         assert!(context.test_context.received_notification().lock().unwrap().is_empty());
@@ -1219,12 +1245,13 @@ mod tests {
             },
             &mut character,
         );
+        context.complete_inventory_txs(&mut character);
         // Then
-        context
-            .test_context
-            .increment_latch()
-            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
-        assert_eq!(context.test_context.received_notification().lock().unwrap().len(), 1);
+        let deadline = std::time::Instant::now() + LATCH_TIMEOUT;
+        while context.test_context.received_notification().lock().unwrap().len() < 3 && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(context.test_context.received_notification().lock().unwrap().len(), 3);
         assert_sent_packet_in_current_packetver!(
             context,
             NotificationExpectation::of_char(
@@ -1276,7 +1303,13 @@ mod tests {
             },
             &mut character,
         );
-        let inventory_items: Vec<(InventoryItemModel, CharacterRemoveItem)> = vec![];
+        let txs = context.complete_inventory_txs(&mut character);
+        let InventoryTx::Remove {
+            removals: inventory_items, ..
+        } = &txs[0]
+        else {
+            panic!("expected a remove transaction, got {txs:?}");
+        };
         // Then
         let inventory_item_model = &inventory_items[0].0;
         let removal_information = &inventory_items[0].1;
@@ -1331,6 +1364,7 @@ mod tests {
                 notify_client: true,
             },
         );
+        context.complete_inventory_txs_dropping_into(&mut character, Some(&map_instance));
         // Then
         // We should update amount from cloned inventory item for the comparison below
         jellopy_item_model.amount = 3; // 10 - 7
@@ -1409,6 +1443,7 @@ mod tests {
                 notify_client: true,
             },
         );
+        context.complete_inventory_txs_dropping_into(&mut character, Some(&map_instance));
         // Then
         assert_task_queue_is_empty!(task_queue);
     }
@@ -1511,6 +1546,7 @@ mod tests {
 
         // When
         context.inventory_service.slot_card(&mut character, slot_card_args);
+        context.complete_inventory_txs(&mut character);
 
         // Then
         context.test_context.wait_for_sent_packet(
@@ -1522,7 +1558,11 @@ mod tests {
         // Verify card was removed from inventory
         assert!(character.inventory.is_empty() || character.inventory.first().unwrap().is_none());
         let inventory_database = inventory_repository.inventory_update_items.lock().unwrap();
-        assert!(inventory_database.len() == 1);
+        assert!(
+            inventory_database.is_empty(),
+            "the card is consumed inside the slotting transaction"
+        );
+        assert_ne!(character.get_item_from_inventory(1).map(|equipment| equipment.card0), Some(0));
 
         // Verify success response packet was sent
         let packetver = GlobalConfigService::instance().packetver();
@@ -1578,6 +1618,7 @@ mod tests {
 
         // When
         context.inventory_service.slot_card(&mut character, slot_card_args);
+        context.complete_inventory_txs(&mut character);
 
         // Then
         context.test_context.wait_for_sent_packet(
