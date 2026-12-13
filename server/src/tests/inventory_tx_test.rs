@@ -41,6 +41,9 @@ const CHAR_A: u32 = 150000;
 const CHAR_B: u32 = 150001;
 const WAIT: Duration = Duration::from_secs(10);
 
+type AddCall = (Vec<InventoryItemUpdate>, Option<(u32, i32)>);
+type RemoveCall = (Vec<(InventoryItemModel, CharacterRemoveItem)>, Option<(u32, i32)>);
+
 #[derive(Default)]
 struct TxRepository {
     loop_thread: Mutex<Option<ThreadId>>,
@@ -48,8 +51,8 @@ struct TxRepository {
     delay_ms_by_char: Mutex<HashMap<u32, u64>>,
     fail: AtomicBool,
     next_row_id: AtomicI32,
-    add_calls: Mutex<Vec<(Vec<InventoryItemUpdate>, Option<(u32, i32)>)>>,
-    remove_calls: Mutex<Vec<(Vec<(InventoryItemModel, CharacterRemoveItem)>, Option<(u32, i32)>)>>,
+    add_calls: Mutex<Vec<AddCall>>,
+    remove_calls: Mutex<Vec<RemoveCall>>,
     slot_card_calls: Mutex<Vec<(i32, InventoryItemModel, InventoryItemModel)>>,
     saved_zeny: Mutex<Vec<(i32, u32)>>,
     zeny_trail: Mutex<Vec<(u32, u32)>>,
