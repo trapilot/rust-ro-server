@@ -33,28 +33,31 @@ impl PlayerInteractionScriptHandler {
             return true;
         } else if native.name.eq("sendcharinventory") {
             let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-            let character = self.server.state().get_character_unsafe(char_id);
+            let Some(sellable) = self.server.with_character(char_id, |character| {
+                character
+                    .inventory
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, item)| item.as_ref().filter(|item| item.equip == 0).map(|item| (index, item.item_id)))
+                    .collect::<Vec<_>>()
+            }) else {
+                error!("Can't send inventory of unknown char {char_id}");
+                return true;
+            };
             let mut packet_zc_pc_sell_itemlist = PacketZcPcSellItemList::new(self.configuration_service.packetver());
             let mut packets_sell_items = vec![];
-            character
-                .inventory
-                .iter()
-                .enumerate()
-                .filter(|(_index, item)| item.is_some())
-                .map(|(index, item)| (index, item.as_ref().unwrap()))
-                .filter(|(_, item)| item.equip == 0)
-                .for_each(|(index, item)| {
-                    let mut sell_item = SellItem::new(self.configuration_service.packetver());
-                    sell_item.set_index(index as i16);
-                    let item = self.configuration_service.get_item(item.item_id);
-                    let mut price = item.price_sell.unwrap_or(0);
-                    if price == 0 {
-                        price = item.price_buy.unwrap_or(0);
-                    }
-                    sell_item.set_price(price);
-                    sell_item.set_overchargeprice(price); // TODO take into account overcharge skill
-                    packets_sell_items.push(sell_item);
-                });
+            sellable.into_iter().for_each(|(index, item_id)| {
+                let mut sell_item = SellItem::new(self.configuration_service.packetver());
+                sell_item.set_index(index as i16);
+                let item = self.configuration_service.get_item(item_id);
+                let mut price = item.price_sell.unwrap_or(0);
+                if price == 0 {
+                    price = item.price_buy.unwrap_or(0);
+                }
+                sell_item.set_price(price);
+                sell_item.set_overchargeprice(price); // TODO take into account overcharge skill
+                packets_sell_items.push(sell_item);
+            });
             packet_zc_pc_sell_itemlist.set_packet_length(
                 (PacketZcPcSellItemList::base_len(self.configuration_service.packetver())
                     + packets_sell_items.len() * SellItem::base_len(self.configuration_service.packetver())) as i16,
@@ -154,8 +157,11 @@ impl PlayerInteractionScriptHandler {
             // Once we receive player purchased items
             let items_count = items.remove(0); // first bytes contains number of purchased items
             let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-            let character = self.server.state().get_character_unsafe(char_id);
-            let mut script_variable_store = character.script_variable_store.lock().unwrap();
+            let Some(store) = self.server.script_variable_store(char_id) else {
+                error!("Can't update shop variables of unknown char {char_id}");
+                return;
+            };
+            let mut script_variable_store = store.lock().unwrap();
             for i in 0..items_count {
                 let purchase_item_bytes = items.drain(0..CzPurchaseItem::base_len(self.server.packetver()));
                 let purchased_item = CzPurchaseItem::from(purchase_item_bytes.as_slice(), self.server.packetver());
@@ -200,8 +206,11 @@ impl PlayerInteractionScriptHandler {
             // Once we receive player sold items
             let items_count = items.remove(0); // first bytes contains number of purchased items
             let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-            let character = self.server.state().get_character_unsafe(char_id);
-            let mut script_variable_store = character.script_variable_store.lock().unwrap();
+            let Some(store) = self.server.script_variable_store(char_id) else {
+                error!("Can't update shop variables of unknown char {char_id}");
+                return;
+            };
+            let mut script_variable_store = store.lock().unwrap();
             for i in 0..items_count {
                 let sell_item_bytes = items.drain(0..CzSellItem::base_len(self.server.packetver()));
                 let sold_item = CzSellItem::from(sell_item_bytes.as_slice(), self.server.packetver());

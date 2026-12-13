@@ -2,15 +2,15 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, Mutex, OnceLock, RwLock, mpsc};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock, mpsc};
+use std::thread;
 use std::thread::{Scope, ThreadId};
 use std::time::Duration;
-use std::thread;
 
 use configuration::configuration::Config;
-use model::events::client_notification::{AreaNotificationRangeType, Notification};
-use model::events::game_event::GameEvent;
+use model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
+use model::events::game_event::{GameEvent, StateQuery};
 use model::events::persistence_event::{PersistenceEvent, PersistenceFlush};
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use script::skill::ScriptSkillService;
@@ -23,10 +23,10 @@ use crate::server::connection::{
 };
 use crate::server::game_loop::GAME_TICK_RATE;
 use crate::server::model::map_item::MapItems;
-use crate::server::model::path::manhattan_distance;
 use crate::server::model::response::Response;
 use crate::server::model::session::{SessionRecord, SessionsIter};
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
 use crate::server::service::character::inventory_service::InventoryService;
@@ -38,6 +38,8 @@ use crate::server::service::script_service::ScriptService;
 use crate::server::service::server_service::ServerService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
+use crate::server::state::character::Character;
+use crate::server::state::character_directory::CharacterDirectory;
 use crate::server::state::server::ServerState;
 use crate::util::cell::{MyRefMut, MyUnsafeCell};
 use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec};
@@ -59,21 +61,57 @@ thread_local!(pub static PACKETVER: RefCell<u32> = const { RefCell::new(0) });
 pub const PLAYER_FOV: u16 = 20;
 pub const MOB_FOV: u16 = 14;
 const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(30);
+pub const STATE_QUERY_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Set once the world loop has exited and will not process events again.
+#[derive(Default)]
+pub(crate) struct LoopStopped {
+    stopped: Mutex<bool>,
+    changed: std::sync::Condvar,
+}
+
+impl LoopStopped {
+    fn mark(&self) {
+        *self.stopped.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.changed.notify_all();
+    }
+
+    fn wait(&self, timeout: Duration) -> bool {
+        let stopped = self.stopped.lock().unwrap_or_else(PoisonError::into_inner);
+        let (stopped, _) = self
+            .changed
+            .wait_timeout_while(stopped, timeout, |stopped| !*stopped)
+            .unwrap_or_else(PoisonError::into_inner);
+        *stopped
+    }
+
+    fn is_stopped(&self) -> bool {
+        *self.stopped.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn shared_owner_state(map_items: MapItems, owner: &Arc<OnceLock<ThreadId>>) -> ServerState {
+    let mut state = ServerState::new(map_items);
+    state.share_owner(owner.clone());
+    state
+}
 
 pub struct Server {
     pub configuration: &'static Config,
     pub repository: Arc<dyn Repository>,
     state: MyUnsafeCell<ServerState>,
     /// The only thread allowed to mutate `state`, once claimed.
-    state_owner: OnceLock<ThreadId>,
+    state_owner: Arc<OnceLock<ThreadId>>,
     tasks_queue: Arc<TasksQueue<GameEvent>>,
     movement_tasks_queue: Arc<TasksQueue<GameEvent>>,
     server_service: ServerService,
     shutdown: AtomicBool,
     runtime: Arc<Runtime>,
     persistence_event_sender: SyncSender<PersistenceEvent>,
-    recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
+    recording_sessions: Mutex<Vec<SessionRecord>>,
     login_throttle: Mutex<LoginThrottle>,
+    character_directory: RwLock<Arc<CharacterDirectory>>,
+    loop_stopped: LoopStopped,
 }
 
 unsafe impl Sync for Server {}
@@ -95,6 +133,122 @@ impl Server {
             "ServerState mutated off its owner thread"
         );
         self.state.borrow_mut()
+    }
+
+    pub fn script_variable_store(&self, char_id: u32) -> Option<Arc<Mutex<ScriptGlobalVariableStore>>> {
+        self.with_character(char_id, |character| character.script_variable_store.clone())
+    }
+
+    pub fn with_character<R: Send + 'static>(&self, char_id: u32, read: impl FnOnce(&Character) -> R + Send + 'static) -> Option<R> {
+        self.query_state(STATE_QUERY_TIMEOUT, move |state| state.get_character(char_id).map(read))
+            .flatten()
+    }
+
+    /// Never call it while holding a lock the world loop may take, nor from the
+    /// notification, response, persistence or map instance threads.
+    pub fn query_state<R: Send + 'static>(&self, timeout: Duration, query: impl FnOnce(&ServerState) -> R + Send + 'static) -> Option<R> {
+        if self.state_owner.get().is_none_or(|owner| *owner == thread::current().id()) {
+            return Some(query(self.state()));
+        }
+        if self.loop_stopped.is_stopped() {
+            return None;
+        }
+        let (result_sender, result) = sync_channel(1);
+        self.add_to_next_tick(GameEvent::StateQuery(StateQuery::new(move |state| {
+            let _ = result_sender.try_send(query(state));
+        })));
+        // The loop may have stopped between the check and the enqueue.
+        if self.loop_stopped.is_stopped() {
+            self.drop_pending_events();
+        }
+        result.recv_timeout(timeout).ok()
+    }
+
+    pub fn character_directory(&self) -> Arc<CharacterDirectory> {
+        self.character_directory.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub(crate) fn publish_character_directory(&self) {
+        debug_assert!(
+            self.state_owner.get().is_none_or(|owner| *owner == thread::current().id()),
+            "character directory published off the state owner thread"
+        );
+        let directory = Arc::new(CharacterDirectory::build(self.state().characters().values()));
+        *self.character_directory.write().unwrap_or_else(PoisonError::into_inner) = directory;
+    }
+
+    pub(crate) fn publish_empty_character_directory(&self) {
+        *self.character_directory.write().unwrap_or_else(PoisonError::into_inner) = Arc::default();
+    }
+
+    pub(crate) fn mark_loop_stopped(&self) {
+        self.loop_stopped.mark();
+    }
+
+    /// Dropping a queued `StateQuery` releases its waiter with `None`.
+    pub(crate) fn drop_pending_events(&self) {
+        while self.tasks_queue.pop().is_some() {}
+        while self.movement_tasks_queue.pop().is_some() {}
+    }
+
+    pub(crate) fn buffer_area_notification(
+        directory: &CharacterDirectory,
+        area: &AreaNotification,
+        packets_by_session: &mut Vec<PacketsBuffer>,
+    ) {
+        let recipients = match area.range_type {
+            AreaNotificationRangeType::Map => directory.players_on_map(&area.map_name, area.map_instance_id),
+            AreaNotificationRangeType::Fov { x, y, exclude_id } => {
+                directory.players_in_fov(&area.map_name, area.map_instance_id, x, y, PLAYER_FOV, exclude_id)
+            }
+        };
+        for char_id in recipients {
+            if GlobalConfigService::instance().config().server.trace_packet {
+                debug_packets_from_vec(
+                    None,
+                    PacketDirection::Backward,
+                    GlobalConfigService::instance().packetver(),
+                    area.serialized_packet(),
+                    &Some(String::from("Enqueu in buffer")),
+                );
+            }
+            Self::buffer_packets(packets_by_session, char_id, area.serialized_packet().as_slice());
+        }
+    }
+
+    pub fn map_socket_for_char(&self, char_id: u32) -> Option<Arc<RwLock<TcpStream>>> {
+        let account_id = self.character_directory().get(char_id)?.account_id;
+        self.state()
+            .sessions()
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&account_id)
+            .and_then(|session| session.map_server_socket.clone())
+    }
+
+    pub async fn shutdown_with_timeout(&self, timeout: Duration) {
+        self.mark_shutting_down();
+        if self.loop_stopped.wait(timeout) {
+            if !self.flush_persistence(timeout) {
+                error!("Queued character saves were not written before shutdown");
+            }
+        } else {
+            error!("The world loop did not stop within {timeout:?}, characters are not saved");
+        }
+        self.disconnect_all_sessions();
+    }
+
+    fn disconnect_all_sessions(&self) {
+        self.state()
+            .sessions()
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .for_each(|(_, session)| session.disconnect());
+    }
+
+    pub(crate) fn state_owner_claimed(&self) -> bool {
+        self.state_owner.get().is_some()
     }
 
     pub(crate) fn claim_state_owner(&self) {
@@ -193,16 +347,17 @@ impl Server {
                 GlobalConfigService::instance(),
             ),
         );
+        let state_owner = Arc::new(OnceLock::new());
         Server {
             configuration,
             repository,
             tasks_queue,
-            state: MyUnsafeCell::new(ServerState::new(map_items)),
+            state: MyUnsafeCell::new(shared_owner_state(map_items, &state_owner)),
             movement_tasks_queue,
             server_service,
-            state_owner: OnceLock::new(),
+            state_owner: state_owner.clone(),
             shutdown: AtomicBool::new(false),
-            recording_sessions: MyUnsafeCell::new(vec![]),
+            recording_sessions: Mutex::new(vec![]),
             login_throttle: Mutex::new(LoginThrottle::new(
                 configuration.login.max_failed_attempts,
                 configuration.login.window_secs,
@@ -210,6 +365,8 @@ impl Server {
             )),
             runtime,
             persistence_event_sender,
+            character_directory: RwLock::new(Arc::default()),
+            loop_stopped: LoopStopped::default(),
         }
     }
 
@@ -222,16 +379,17 @@ impl Server {
         runtime: Arc<Runtime>,
         persistence_event_sender: SyncSender<PersistenceEvent>,
     ) -> Server {
+        let state_owner = Arc::new(OnceLock::new());
         Server {
             configuration,
             repository,
-            state: MyUnsafeCell::new(ServerState::new(map_items)),
+            state: MyUnsafeCell::new(shared_owner_state(map_items, &state_owner)),
             tasks_queue,
             movement_tasks_queue: Arc::new(Default::default()),
             server_service,
-            state_owner: OnceLock::new(),
+            state_owner: state_owner.clone(),
             shutdown: AtomicBool::new(false),
-            recording_sessions: MyUnsafeCell::new(vec![]),
+            recording_sessions: Mutex::new(vec![]),
             login_throttle: Mutex::new(LoginThrottle::new(
                 configuration.login.max_failed_attempts,
                 configuration.login.window_secs,
@@ -239,6 +397,8 @@ impl Server {
             )),
             runtime,
             persistence_event_sender,
+            character_directory: RwLock::new(Arc::default()),
+            loop_stopped: LoopStopped::default(),
         }
     }
 
@@ -247,24 +407,7 @@ impl Server {
     }
 
     pub async fn shutdown(&self) {
-        self.mark_shutting_down();
-        if !self.flush_persistence(SHUTDOWN_FLUSH_TIMEOUT) {
-            error!("Queued character saves were not written before shutdown, saving the loaded characters anyway");
-        }
-        self.state
-            .borrow()
-            .map_instances()
-            .iter()
-            .for_each(|(_, instances)| instances.iter().for_each(|instance| instance.shutdown()));
-        self.character_service()
-            .save_characters_state(self.state.borrow().characters().values().collect(), get_tick())
-            .await;
-        self.state()
-            .sessions()
-            .write()
-            .unwrap()
-            .iter()
-            .for_each(|(_, session)| session.disconnect());
+        self.shutdown_with_timeout(SHUTDOWN_FLUSH_TIMEOUT).await;
     }
 
     pub fn is_alive(&self) -> bool {
@@ -338,39 +481,47 @@ impl Server {
     }
 
     pub fn start_recording_session(&self, char_id: u32) {
-        let character = self.state().characters().get(&char_id).unwrap();
-        if !self.is_recording_session(char_id) {
-            self.recording_sessions
-                .borrow_mut()
-                .push(SessionRecord::new(character, self.packetver()));
+        if self.is_recording_session(char_id) {
+            return;
+        }
+        let packetver = self.packetver();
+        let record = self
+            .query_state(STATE_QUERY_TIMEOUT, move |state| {
+                state
+                    .get_character(char_id)
+                    .map(|character| SessionRecord::new(character, packetver))
+            })
+            .flatten();
+        if let Some(record) = record {
+            self.recording_sessions.lock().unwrap_or_else(PoisonError::into_inner).push(record);
         }
     }
 
     pub fn stop_recording_session(&self, char_id: u32) {
-        let session_id = self.state().characters().get(&char_id).unwrap().account_id;
-        if let Some(recording) = self.get_recording_session(session_id) {
+        let Some(session_id) = self.character_directory().get(char_id).map(|view| view.account_id) else {
+            return;
+        };
+        let mut recordings = self.recording_sessions.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(recording) = recordings.iter().find(|recording| recording.session_id == session_id) {
             recording.finish();
         }
-        self.recording_sessions
-            .borrow_mut()
-            .retain(|recording_session_id| recording_session_id.session_id != session_id);
+        recordings.retain(|recording| recording.session_id != session_id);
     }
 
     pub fn is_recording_session(&self, char_id: u32) -> bool {
-        let session_id = self.state().characters().get(&char_id).unwrap().account_id;
+        let Some(session_id) = self.character_directory().get(char_id).map(|view| view.account_id) else {
+            return false;
+        };
         self.recording_sessions
-            .borrow()
-            .as_ref()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
             .iter()
-            .any(|recording_session_id| recording_session_id.session_id == session_id)
+            .any(|recording| recording.session_id == session_id)
     }
 
-    pub fn get_recording_session(&self, session_id: u32) -> Option<&SessionRecord> {
-        self.recording_sessions
-            .borrow()
-            .as_ref()
-            .iter()
-            .find(|recording_session_id| recording_session_id.session_id == session_id)
+    pub fn with_recording_session<R>(&self, session_id: u32, read: impl FnOnce(&SessionRecord) -> R) -> Option<R> {
+        let recordings = self.recording_sessions.lock().unwrap_or_else(PoisonError::into_inner);
+        recordings.iter().find(|recording| recording.session_id == session_id).map(read)
     }
 
     pub(crate) fn flush_persistence(&self, timeout: Duration) -> bool {
@@ -405,6 +556,21 @@ impl Server {
         thread::scope(|server_thread_scope: &Scope| {
             let listener = TcpListener::bind(format!("0.0.0.0:{port}")).unwrap();
             // listener.set_nonblocking(true);
+            let server_ref_clone = server_ref.clone();
+            let world_loop_notifications = client_notification_sender.clone();
+            let persistence_event_sender_clone = persistence_event_sender.clone();
+            thread::Builder::new()
+                .name("world_loop_thread".to_string())
+                .spawn_scoped(server_thread_scope, move || {
+                    run_critical("world_loop_thread", &exit_on_critical_panic, || {
+                        Self::world_loop(server_ref_clone, world_loop_notifications, persistence_event_sender_clone)
+                    });
+                    info!("Shutdown world_loop_thread");
+                })
+                .unwrap();
+            while !server_ref.state_owner_claimed() && server_ref.is_alive() {
+                thread::sleep(Duration::from_millis(1));
+            }
             let server_shared_ref = server_ref.clone();
             if enable_client_interfaces {
                 info!("Server listen on 0.0.0.0:{}", port);
@@ -517,7 +683,7 @@ impl Server {
                                 }
                                 packets_by_session.retain(|buffer| {
                                     if buffer.should_flush() {
-                                        if let Some(tcp_stream) = server_ref.state().get_map_socket_for_char_id(buffer.session_id()) {
+                                        if let Some(tcp_stream) = server_ref.map_socket_for_char(buffer.session_id()) {
                                             if GlobalConfigService::instance().config().server.trace_packet {
                                                 let peer = read_lock!(tcp_stream).peer_addr().ok();
                                                 debug_packets_from_vec(
@@ -543,37 +709,13 @@ impl Server {
                                                 char_notification.serialized_packet().as_slice(),
                                             );
                                         }
-                                        Notification::Area(area_notification) => match area_notification.range_type {
-                                            AreaNotificationRangeType::Map => {}
-                                            AreaNotificationRangeType::Fov { x, y, exclude_id } => {
-                                                server_ref
-                                                    .state()
-                                                    .characters()
-                                                    .iter()
-                                                    .filter(|(_, character)| {
-                                                        character.current_map_name() == &area_notification.map_name
-                                                            && character.current_map_instance() == area_notification.map_instance_id
-                                                            && manhattan_distance(character.x(), character.y(), x, y) <= PLAYER_FOV
-                                                            && (exclude_id.is_none() || exclude_id.unwrap() != character.char_id)
-                                                    })
-                                                    .for_each(|(_, character)| {
-                                                        if GlobalConfigService::instance().config().server.trace_packet {
-                                                            debug_packets_from_vec(
-                                                                None,
-                                                                PacketDirection::Backward,
-                                                                GlobalConfigService::instance().packetver(),
-                                                                area_notification.serialized_packet(),
-                                                                &Some(String::from("Enqueu in buffer")),
-                                                            );
-                                                        }
-                                                        Self::buffer_packets(
-                                                            &mut packets_by_session,
-                                                            character.char_id,
-                                                            area_notification.serialized_packet().as_slice(),
-                                                        );
-                                                    });
-                                            }
-                                        },
+                                        Notification::Area(area_notification) => {
+                                            Self::buffer_area_notification(
+                                                &server_ref.character_directory(),
+                                                &area_notification,
+                                                &mut packets_by_session,
+                                            );
+                                        }
                                     },
                                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                                     _ => {}
@@ -589,22 +731,6 @@ impl Server {
             } else {
                 info!("Server does not listen client requests");
             }
-            let server_ref_clone = server_ref.clone();
-            let client_notification_sender_clone = client_notification_sender.clone();
-            let persistence_event_sender_clone = persistence_event_sender.clone();
-            thread::Builder::new()
-                .name("world_loop_thread".to_string())
-                .spawn_scoped(server_thread_scope, move || {
-                    run_critical("world_loop_thread", &exit_on_critical_panic, || {
-                        Self::world_loop(
-                            server_ref_clone,
-                            client_notification_sender_clone,
-                            persistence_event_sender_clone,
-                        )
-                    });
-                    info!("Shutdown world_loop_thread");
-                })
-                .unwrap();
             let server_ref_clone = server_ref.clone();
             thread::Builder::new()
                 .name("persistence_thread".to_string())

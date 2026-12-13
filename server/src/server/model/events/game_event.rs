@@ -15,6 +15,7 @@ use crate::server::model::mentorship::MentorshipAction;
 use crate::server::model::move_mode::Posture;
 use crate::server::model::movement::Movement;
 use crate::server::model::status_effect::{StatusEffectApplication, StatusInflictRequest};
+use crate::server::state::server::ServerState;
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum GameEvent {
@@ -67,6 +68,8 @@ pub enum GameEvent {
     CharacterWarp(CharacterWarp),
     CharacterEnterServer(CharacterEnterServer),
     LoopBarrier(LoopBarrier),
+    StateQuery(StateQuery),
+    PrepareEnter { account_id: u32, barrier: LoopBarrier },
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -378,4 +381,39 @@ pub struct CharacterSlotCard {
     pub char_id: u32,
     pub card_index: usize,
     pub equip_index: usize,
+}
+
+type StateQueryFn = Box<dyn FnOnce(&ServerState) + Send>;
+
+/// Runs on the world loop against its own `ServerState`.
+#[derive(Clone)]
+pub struct StateQuery {
+    query: Arc<Mutex<Option<StateQueryFn>>>,
+}
+
+impl StateQuery {
+    pub(crate) fn new(query: impl FnOnce(&ServerState) + Send + 'static) -> Self {
+        Self {
+            query: Arc::new(Mutex::new(Some(Box::new(query)))),
+        }
+    }
+
+    pub(crate) fn run(&self, state: &ServerState) {
+        let query = self.query.lock().unwrap_or_else(PoisonError::into_inner).take();
+        if let Some(query) = query {
+            query(state);
+        }
+    }
+}
+
+impl PartialEq for StateQuery {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.query, &other.query)
+    }
+}
+
+impl Debug for StateQuery {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StateQuery").finish()
+    }
 }

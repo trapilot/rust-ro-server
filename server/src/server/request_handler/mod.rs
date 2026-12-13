@@ -86,14 +86,14 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         return;
     }
     let session = server.state().get_session(session_id.unwrap());
-    if let Some(session_record) = server.get_recording_session(session_id.unwrap()) {
+    server.with_recording_session(session_id.unwrap(), |session_record| {
         session_record.record(
             get_tick(),
             context.packet().id(server.configuration.packetver()).to_owned(),
             context.packet().name().to_owned(),
             context.packet(),
         );
-    }
+    });
     context.set_session(session);
     // Char creation: starting map chosen by the client
     if context

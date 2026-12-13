@@ -26,6 +26,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_effect_notification::{confused_destination, walkable_in};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
+use crate::util::tick::get_tick;
 
 const MOVEMENT_TICK_RATE: u128 = 20;
 pub const GAME_TICK_RATE: u128 = 40;
@@ -76,17 +77,50 @@ pub(crate) fn group_snapshots_by_map_instance<'a>(
 }
 
 impl Server {
-    pub(crate) fn autosave_characters(&self, tick: u128) {
-        if !self.is_alive() {
-            return;
-        }
-        let snapshots: Vec<CharacterSaveSnapshot> = self
+    /// An account re-entering with a character it still has in state would
+    /// otherwise load a stale copy from the database.
+    fn remove_characters_of_account(&self, account_id: u32, tick: u128) {
+        let char_ids: Vec<u32> = self
             .state()
+            .characters()
+            .values()
+            .filter(|character| character.account_id == account_id)
+            .map(|character| character.char_id)
+            .collect();
+        let mut snapshots = Vec::new();
+        for char_id in &char_ids {
+            let character = self.state().get_character_unsafe(*char_id);
+            if let Some(instance) = self.state().get_map_instance_from_character(character) {
+                instance.add_to_next_tick(MapEvent::RemoveCharFromMap(*char_id));
+            }
+            if character.loaded_from_client_side {
+                snapshots.push(self.character_service().save_snapshot(character, tick));
+            }
+        }
+        if !snapshots.is_empty() {
+            self.persistence_event_sender
+                .send(PersistenceEvent::SaveCharacters(snapshots))
+                .unwrap_or_else(|_| error!("Failed to queue save of the characters of account {account_id}"));
+        }
+        for char_id in char_ids {
+            self.state_mut().remove_character(char_id);
+        }
+    }
+
+    pub(crate) fn loaded_character_snapshots(&self, tick: u128) -> Vec<CharacterSaveSnapshot> {
+        self.state()
             .characters()
             .values()
             .filter(|character| character.loaded_from_client_side)
             .map(|character| self.character_service().save_snapshot(character, tick))
-            .collect();
+            .collect()
+    }
+
+    pub(crate) fn autosave_characters(&self, tick: u128) {
+        if !self.is_alive() {
+            return;
+        }
+        let snapshots = self.loaded_character_snapshots(tick);
         if snapshots.is_empty() {
             return;
         }
@@ -110,6 +144,7 @@ impl Server {
         let mut clock = WorldClock::default();
         loop {
             if !server_ref.is_alive() {
+                Self::world_loop_shutdown(&server_ref, &persistence_event_sender);
                 break;
             }
             let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
@@ -132,6 +167,24 @@ impl Server {
         }
     }
 
+    pub(crate) fn world_loop_shutdown(server_ref: &Server, persistence_event_sender: &SyncSender<PersistenceEvent>) {
+        server_ref
+            .state()
+            .map_instances()
+            .values()
+            .for_each(|instances| instances.iter().for_each(|instance| instance.shutdown()));
+        let snapshots = server_ref.loaded_character_snapshots(get_tick());
+        if !snapshots.is_empty() {
+            let saved = snapshots.len();
+            persistence_event_sender
+                .send(PersistenceEvent::SaveCharacters(snapshots))
+                .unwrap_or_else(|_| error!("Shutdown save of {saved} characters lost, the persistence thread is gone"));
+        }
+        server_ref.drop_pending_events();
+        server_ref.publish_empty_character_directory();
+        server_ref.mark_loop_stopped();
+    }
+
     pub(crate) fn world_loop_iteration(
         server_ref: &Server,
         tick: u128,
@@ -146,6 +199,7 @@ impl Server {
         if clock.autosave_due(tick, server_ref.configuration.game.autosave_interval_secs) {
             server_ref.autosave_characters(tick);
         }
+        server_ref.publish_character_directory();
     }
 
     pub(crate) fn game_loop_iteration(server_ref: &Server, tick: u128) {
@@ -636,6 +690,11 @@ impl Server {
                         event.acknowledge();
                     }
                     GameEvent::LoopBarrier(barrier) => barrier.acknowledge(),
+                    GameEvent::StateQuery(query) => query.run(server_ref.state()),
+                    GameEvent::PrepareEnter { account_id, barrier } => {
+                        server_ref.remove_characters_of_account(account_id, tick);
+                        barrier.acknowledge();
+                    }
                     GameEvent::CharacterWarp(event) => server_ref.server_service.schedule_warp_to_walkable_cell(
                         server_state_mut.as_mut(),
                         &event.map_name,

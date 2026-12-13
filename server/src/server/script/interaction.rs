@@ -10,6 +10,7 @@ use rathena_script_lang_interpreter::lang::value::{Native, Value};
 use crate::packets::packets::Packet;
 use crate::server::model::events::game_event::{CharacterRemoveItem, CharacterRemoveItems, GameEvent};
 use crate::server::script::{PlayerInteractionScriptHandler, VM_THREAD_CONSTANT_INDEX_CHAR_ID, VM_THREAD_CONSTANT_INDEX_NPC_ID};
+use crate::server::service::character::character_service::CharacterService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::string::StringUtil;
 
@@ -263,21 +264,16 @@ impl PlayerInteractionScriptHandler {
                                 .unwrap_or(&(*id, 0_i16))
                                 .1 as i32)
                     });
-                let character_ref = self
+                let can_carry = self
                     .server
-                    .state()
-                    .get_character_unsafe(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID));
-                execution_thread.push_constant_on_stack(value::Value::new_number(
-                    if self
-                        .server
-                        .character_service()
-                        .can_carry_weight(character_ref, items_total_weight as u32)
-                    {
-                        1
-                    } else {
-                        0
-                    },
-                ));
+                    .with_character(
+                        execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
+                        move |character| {
+                            CharacterService::can_carry_weight_with(GlobalConfigService::instance(), character, items_total_weight as u32)
+                        },
+                    )
+                    .unwrap_or(false);
+                execution_thread.push_constant_on_stack(value::Value::new_number(if can_carry { 1 } else { 0 }));
             });
             return true;
         } else if native.name.eq("select") {

@@ -13,7 +13,7 @@ use models::enums::effect::Effect;
 use models::enums::look::LookType;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusTypes;
-use models::status::{KnownSkill, Status, StatusSnapshot};
+use models::status::{KnownSkill, Status};
 use movement::position::Position;
 use packets::packets::{
     Packet, PacketZcAttackRange, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongParChange, PacketZcMsgStateChange,
@@ -87,16 +87,28 @@ impl CharacterService {
     }
 
     pub fn max_weight(&self, character: &Character) -> u32 {
-        let base_weight = self.configuration_service.get_job_config(character.status.job).base_weight();
+        Self::max_weight_with(self.configuration_service, character)
+    }
+
+    fn max_weight_with(configuration_service: &GlobalConfigService, character: &Character) -> u32 {
+        let base_weight = configuration_service.get_job_config(character.status.job).base_weight();
         base_weight + (character.status.str * 300) as u32
     }
 
     pub fn can_carry_weight(&self, character: &Character, additional_weight: u32) -> bool {
-        (self.max_weight(character) as f32 * 0.9) as u32 > (character.weight() + additional_weight)
+        Self::can_carry_weight_with(self.configuration_service, character, additional_weight)
+    }
+
+    pub fn can_carry_weight_with(configuration_service: &GlobalConfigService, character: &Character, additional_weight: u32) -> bool {
+        (Self::max_weight_with(configuration_service, character) as f32 * 0.9) as u32 > (character.weight() + additional_weight)
     }
 
     pub fn print(&self, character: &Character) {
-        let status_snapshot = self.status_service.to_snapshot(&character.status);
+        Self::print_character(self.status_service, self.configuration_service, character);
+    }
+
+    pub fn print_character(status_service: &StatusService, configuration_service: &GlobalConfigService, character: &Character) {
+        let status_snapshot = status_service.to_snapshot(&character.status);
         let mut stdout = io::stdout();
         writeln!(
             stdout,
@@ -115,7 +127,13 @@ impl CharacterService {
         writeln!(stdout, "  hp: {}/{}", status_snapshot.hp(), status_snapshot.max_hp()).unwrap();
         writeln!(stdout, "  sp: {}/{}", status_snapshot.sp(), status_snapshot.max_sp()).unwrap();
         writeln!(stdout, "  zeny: {}", status_snapshot.zeny()).unwrap();
-        writeln!(stdout, "  weight: {}/{}", character.weight(), self.max_weight(character)).unwrap();
+        writeln!(
+            stdout,
+            "  weight: {}/{}",
+            character.weight(),
+            Self::max_weight_with(configuration_service, character)
+        )
+        .unwrap();
         writeln!(stdout, "Inventory:").unwrap();
         type PredicateClosure = Box<dyn Fn(&(usize, &InventoryItemModel)) -> bool>;
         let mut inventory_print = |predicate: PredicateClosure| {
@@ -621,34 +639,6 @@ impl CharacterService {
             map_name: character.map_instance_key.map_without_ext().chars().take(11).collect(),
             temporary_bonuses: character.status.temporary_bonuses.clone(),
             hotkeys: character.hotkeys.clone(),
-        }
-    }
-
-    pub async fn save_characters_state(&self, characters: Vec<&Character>, tick: u128) {
-        let character_statuses = characters
-            .iter()
-            .map(|c| self.status_service.to_snapshot_cached(&c.status, tick))
-            .collect::<Vec<StatusSnapshot>>();
-        self.repository
-            .characters_update(
-                characters.iter().map(|c| &c.status).collect(),
-                character_statuses,
-                characters.iter().map(|c| c.char_id as i32).collect(),
-                characters.iter().map(|c| c.x() as i16).collect(),
-                characters.iter().map(|c| c.y() as i16).collect(),
-                characters
-                    .iter()
-                    .map(|c| c.map_instance_key.map_without_ext().chars().take(11).collect())
-                    .collect(),
-            )
-            .await
-            .unwrap();
-
-        for character in characters {
-            self.repository
-                .character_save_temporary_bonus(character.char_id, character.account_id, &character.status.temporary_bonuses)
-                .await
-                .unwrap_or_else(|_| error!("Failed to save temporary bonuses for character {}", character.char_id));
         }
     }
 

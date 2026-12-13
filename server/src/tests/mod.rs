@@ -9,6 +9,8 @@ mod connection_test;
 #[cfg(test)]
 mod fov_grid_test;
 #[cfg(test)]
+mod ghost_integration_test;
+#[cfg(test)]
 mod inventory_service_test;
 #[cfg(test)]
 mod item_service_test;
@@ -44,6 +46,9 @@ mod server_service_test;
 mod skill_service_test;
 #[cfg(test)]
 mod skill_tree_service_test;
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod state_access_test;
 #[cfg(test)]
 mod status_effect_client_test;
 #[cfg(test)]

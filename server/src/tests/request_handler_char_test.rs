@@ -728,7 +728,7 @@ mod enter_server {
         let selection = {
             let (server, loads) = (context.server.clone(), loads.clone());
             thread::spawn(move || {
-                enter_server_after_pending_leave(&server, Duration::from_secs(5), || {
+                enter_server_after_pending_leave(&server, 2000000, Duration::from_secs(5), || {
                     loads.fetch_add(1, Ordering::SeqCst);
                     selected_character(42)
                 })
@@ -750,7 +750,7 @@ mod enter_server {
         let selection = {
             let (server, loads) = (context.server.clone(), loads.clone());
             thread::spawn(move || {
-                enter_server_after_pending_leave(&server, Duration::from_millis(300), || {
+                enter_server_after_pending_leave(&server, 2000000, Duration::from_millis(300), || {
                     loads.fetch_add(1, Ordering::SeqCst);
                     selected_character(42)
                 })
@@ -773,7 +773,7 @@ mod enter_server {
         let context = before_each();
         let mut loaded = false;
         // When
-        let entered = enter_server_after_pending_leave(&context.server, Duration::from_millis(20), || {
+        let entered = enter_server_after_pending_leave(&context.server, 2000000, Duration::from_millis(20), || {
             loaded = true;
             selected_character(42)
         });
@@ -794,7 +794,13 @@ mod enter_server {
             queue.add_to_index(event, tick);
         }
         let (barrier, _passed) = LoopBarrier::new();
-        queue.add_to_index(GameEvent::LoopBarrier(barrier), ENTER_SERVER_TICK_INDEX);
+        queue.add_to_index(
+            GameEvent::PrepareEnter {
+                account_id: 2000000,
+                barrier,
+            },
+            ENTER_SERVER_TICK_INDEX,
+        );
         // When
         let ticks: Vec<Vec<GameEvent>> = std::iter::from_fn(|| queue.pop()).collect();
         // Then
@@ -805,7 +811,7 @@ mod enter_server {
                 .expect("event should be queued")
         };
         let leave_tick = tick_of(|event| matches!(event, GameEvent::CharacterLeaveGame(_)));
-        let barrier_tick = tick_of(|event| matches!(event, GameEvent::LoopBarrier(_)));
+        let barrier_tick = tick_of(|event| matches!(event, GameEvent::PrepareEnter { .. }));
         assert!(
             leave_tick < barrier_tick,
             "leave tick {leave_tick}, barrier tick {barrier_tick}"
@@ -873,7 +879,7 @@ mod enter_server {
             let server = context.server.clone();
             let (leave_done, loaded_after_leave) = (leave_done.clone(), loaded_after_leave.clone());
             thread::spawn(move || {
-                enter_server_after_pending_leave(&server, Duration::from_secs(5), || {
+                enter_server_after_pending_leave(&server, 2000000, Duration::from_secs(5), || {
                     loaded_after_leave.store(leave_done.load(Ordering::SeqCst), Ordering::SeqCst);
                     selected_character(42)
                 })
@@ -882,7 +888,7 @@ mod enter_server {
         // The loop must not run before the selection queued its first event,
         // otherwise a premature load could still happen after the leave.
         let deadline = Instant::now() + Duration::from_secs(10);
-        while !["LoopBarrier", "CharacterEnterServer"]
+        while !["PrepareEnter", "CharacterEnterServer"]
             .iter()
             .any(|event| context.tasks_queue.content_as_str().contains(event))
         {
@@ -935,7 +941,7 @@ mod enter_server {
             let selection = {
                 let (server, loaded) = (context.server.clone(), loaded.clone());
                 thread::spawn(move || {
-                    enter_server_after_pending_leave(&server, timeout, || {
+                    enter_server_after_pending_leave(&server, 2000000, timeout, || {
                         loaded.store(true, Ordering::SeqCst);
                         selected_character(42)
                     })

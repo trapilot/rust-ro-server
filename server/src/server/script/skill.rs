@@ -40,7 +40,6 @@ impl ScriptSkillService {
 
     pub fn handle_skill(&self, server: &Server, skill: &SkillConfig, level: u32, _check_requirement: bool, source_char_id: u32) {
         let skill = SkillEnum::from_name(skill.name().as_str());
-        let character_ref = server.state().get_character_unsafe(source_char_id);
         debug!("Handle skill {}, level {}", skill.to_name(), level);
         match skill {
             SkillEnum::NvBasic => {}
@@ -70,24 +69,34 @@ impl ScriptSkillService {
             SkillEnum::AlPneuma => {}
             SkillEnum::AlTeleport => {
                 if level == 1 {
+                    let Some((map_name, map_instance, x, y)) = server.with_character(source_char_id, |character| {
+                        (
+                            character.current_map_name().clone(),
+                            character.current_map_instance(),
+                            character.x,
+                            character.y,
+                        )
+                    }) else {
+                        return;
+                    };
                     server.server_service.request_warp(
-                        Map::name_without_ext(character_ref.current_map_name().as_str()).as_str(),
+                        Map::name_without_ext(map_name.as_str()).as_str(),
                         RANDOM_CELL.0,
                         RANDOM_CELL.1,
                         source_char_id,
                     );
                     let mut packet_zc_notify_vanish = PacketZcNotifyVanish::new(self.configuration.packetver());
-                    packet_zc_notify_vanish.set_gid(character_ref.char_id);
+                    packet_zc_notify_vanish.set_gid(source_char_id);
                     packet_zc_notify_vanish.set_atype(VanishType::Teleport.value() as u8);
                     packet_zc_notify_vanish.fill_raw();
                     self.client_notification_sender
                         .send(Notification::Area(AreaNotification::new(
-                            character_ref.current_map_name().clone(),
-                            character_ref.current_map_instance(),
+                            map_name,
+                            map_instance,
                             AreaNotificationRangeType::Fov {
-                                x: character_ref.x,
-                                y: character_ref.y,
-                                exclude_id: Some(character_ref.char_id),
+                                x,
+                                y,
+                                exclude_id: Some(source_char_id),
                             },
                             packet_zc_notify_vanish.raw,
                         )))

@@ -15,7 +15,7 @@ use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::request::Request;
 use crate::server::model::response::Response;
 use crate::server::model::session::Session;
-use crate::server::request_handler::char::disconnect_events;
+use crate::server::request_handler::char::{current_map_of, disconnect_events};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::{PACKETVER, Server, request_handler};
 use crate::util::packet::{PacketDirection, drain_frames, print_packet};
@@ -165,13 +165,7 @@ pub(crate) fn handle_connection_closed(server: &Server, connection_id: u64) {
     let action = on_connection_closed(connection_id, session.as_deref());
     match &action {
         CloseAction::LeaveGame { account_id, .. } => {
-            let events = close_events(&action, |char_id| {
-                server
-                    .state()
-                    .get_character(char_id)
-                    .map(|character| (character.current_map_name().clone(), character.current_map_instance()))
-            });
-            for (event, tick) in events {
+            for (event, tick) in close_events(&action, |char_id| current_map_of(server, char_id)) {
                 server.add_to_tick(event, tick);
             }
             server.state().remove_session(*account_id);

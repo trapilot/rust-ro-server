@@ -1,6 +1,6 @@
 use std::collections::HashSet;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use accessor::Setters;
 use models::enums::item::ItemType;
@@ -131,7 +131,7 @@ pub struct Character {
     /// tick of the game loop.
     pub map_view: HashSet<MapItem>,
     /// Some script can store global variable for the character
-    pub script_variable_store: Mutex<ScriptGlobalVariableStore>,
+    pub script_variable_store: Arc<Mutex<ScriptGlobalVariableStore>>,
 
     pub last_moved_at: u128,
     pub last_regen_hp_at: u128,

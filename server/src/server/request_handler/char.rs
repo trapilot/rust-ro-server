@@ -20,7 +20,6 @@ use packets::packets::{
 };
 
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
-use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
 use crate::server::model::events::game_event::{
     CharacterEnterServer, CharacterRemoveFromMap, EnterServerCancel, GameEvent, LoopBarrier, NewCharacter,
@@ -33,6 +32,7 @@ use crate::server::model::session::Session;
 use crate::server::model::status::StatusFromDb;
 use crate::server::request_handler::login::{now_ms, peer_ip, public_ip_wire};
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::{STATE_QUERY_TIMEOUT, Server};
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::get_tick_client;
@@ -62,9 +62,14 @@ pub(crate) fn wait_enter_server(ack: &Receiver<()>, cancel: &EnterServerCancel, 
 
 /// `load` reads the database, so it must only run once a pending leave of the
 /// same character has saved it.
-pub(crate) fn enter_server_after_pending_leave(server: &Server, timeout: Duration, load: impl FnOnce() -> NewCharacter) -> bool {
+pub(crate) fn enter_server_after_pending_leave(
+    server: &Server,
+    account_id: u32,
+    timeout: Duration,
+    load: impl FnOnce() -> NewCharacter,
+) -> bool {
     let (barrier, passed) = LoopBarrier::new();
-    server.add_to_tick(GameEvent::LoopBarrier(barrier), ENTER_SERVER_TICK_INDEX);
+    server.add_to_tick(GameEvent::PrepareEnter { account_id, barrier }, ENTER_SERVER_TICK_INDEX);
     if !wait_enter_server_ack(&passed, timeout) {
         return false;
     }
@@ -631,7 +636,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
     let mut selected: Option<(u32, String)> = None;
     // The client enters the map right after our answer, the character must be in
     // state by then.
-    let entered = enter_server_after_pending_leave(server, ENTER_SERVER_ACK_TIMEOUT, || {
+    let entered = enter_server_after_pending_leave(server, session_id, ENTER_SERVER_ACK_TIMEOUT, || {
         let char_model: CharSelectModel = fetch_char_to_select(server, session_char_id, session_id, packet_select_char.char_num).unwrap();
         let skills: Vec<KnownSkill> = server
             .runtime()
@@ -746,29 +751,27 @@ pub fn handle_enter_game(server: &Server, context: Request) {
     let mut packet_overweight_percent = PacketZcOverweightPercent::new(GlobalConfigService::instance().packetver());
     packet_overweight_percent.fill_raw();
     socket_send!(context, packet_overweight_percent);
-    let character = server.state().get_character_unsafe(char_id);
+    let Some((x, y, dir, map_name)) = server.with_character(char_id, |character| {
+        (
+            character.x(),
+            character.y(),
+            character.dir(),
+            character.current_map_name().clone(),
+        )
+    }) else {
+        warn!("Enter of character {char_id} ignored, it is not in the server state");
+        return;
+    };
     let mut packet_accept_enter = PacketZcAcceptEnter::new(GlobalConfigService::instance().packetver());
     packet_accept_enter.set_start_time(get_tick_client());
     packet_accept_enter.set_x_size(5); // Commented as not used, set at 5 in Hercules
     packet_accept_enter.set_y_size(5); // Commented as not used, set at 5 in Hercules
     packet_accept_enter.set_font(0);
-    packet_accept_enter.set_pos_dir(
-        Position {
-            x: character.x(),
-            y: character.y(),
-            dir: character.dir(),
-        }
-        .to_pos(),
-    );
+    packet_accept_enter.set_pos_dir(Position { x, y, dir }.to_pos());
     packet_accept_enter.fill_raw();
 
     server.add_to_next_tick(CharacterJoinGame(char_id));
-    server.server_service.request_warp(
-        &Map::name_without_ext(character.current_map_name()),
-        character.x(),
-        character.y(),
-        char_id,
-    );
+    server.server_service.request_warp(&Map::name_without_ext(&map_name), x, y, char_id);
     socket_send!(context, packet_accept_enter);
 
     /*
@@ -780,21 +783,24 @@ pub fn handle_enter_game(server: &Server, context: Request) {
 pub fn handle_restart(server: &Server, context: Request) {
     let packet_restart = cast!(context.packet(), PacketCzRestart);
     let session_id = context.session().account_id;
-    let mut sessions_guard = write_lock!(server.state().sessions());
-    let session = sessions_guard.get(&session_id).unwrap();
-    let char_id = session.char_id();
-    let character_ref = server.state().get_character_from_context_unsafe(&context);
-    for (event, tick) in leave_game_events(
-        char_id,
-        character_ref.current_map_name().clone(),
-        character_ref.current_map_instance(),
-        packet_restart.atype,
-    ) {
+    let char_id = read_lock!(server.state().sessions()).get(&session_id).unwrap().char_id();
+    let position = server.query_state(STATE_QUERY_TIMEOUT, move |state| {
+        state
+            .get_character(char_id)
+            .map(|character| (character.current_map_name().clone(), character.current_map_instance()))
+    });
+    let Some(Some((map_name, instance_id))) = position else {
+        warn!("Restart of character {char_id} ignored, it is not in the server state");
+        return;
+    };
+    for (event, tick) in leave_game_events(char_id, map_name, instance_id, packet_restart.atype) {
         server.add_to_tick(event, tick);
     }
+    let mut sessions_guard = write_lock!(server.state().sessions());
     let session = sessions_guard.get(&session_id).unwrap();
     let session = Arc::new(session.recreate_without_character());
     sessions_guard.insert(session_id, session);
+    drop(sessions_guard);
 
     let mut restart_ack = PacketZcRestartAck::new(GlobalConfigService::instance().packetver());
     restart_ack.set_atype(packet_restart.atype);
@@ -820,6 +826,12 @@ pub(crate) fn leave_game_events(char_id: u32, map_name: String, instance_id: u8,
 
 /// Empty when the session has no character yet or the character is no longer in
 /// state.
+pub(crate) fn current_map_of(server: &Server, char_id: u32) -> Option<(String, u8)> {
+    server.with_character(char_id, |character| {
+        (character.current_map_name().clone(), character.current_map_instance())
+    })
+}
+
 pub(crate) fn disconnect_events(char_id: Option<u32>, current_map_of: impl FnOnce(u32) -> Option<(String, u8)>) -> Vec<(GameEvent, usize)> {
     let Some(char_id) = char_id else {
         return Vec::new();
@@ -832,12 +844,7 @@ pub(crate) fn disconnect_events(char_id: Option<u32>, current_map_of: impl FnOnc
 
 pub fn handle_disconnect(server: &Server, context: Request) {
     let session = context.session();
-    let events = disconnect_events(session.char_id, |char_id| {
-        server
-            .state()
-            .get_character(char_id)
-            .map(|character| (character.current_map_name().clone(), character.current_map_instance()))
-    });
+    let events = disconnect_events(session.char_id, |char_id| current_map_of(server, char_id));
     for (event, tick) in events {
         server.add_to_tick(event, tick);
     }
