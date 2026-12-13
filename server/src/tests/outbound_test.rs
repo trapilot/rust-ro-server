@@ -342,7 +342,7 @@ mod handoff {
 
         assert!(server.state().sessions().read().unwrap().is_empty());
         for round in 0..4u128 {
-            Server::game_loop_iteration(server, round * GAME_TICK_RATE as u128);
+            Server::game_loop_iteration(server, round * GAME_TICK_RATE);
         }
         assert!(
             server.state().get_character(char_id).is_none(),
@@ -552,7 +552,7 @@ mod slow_client {
         assert!(!outbound.contains(1));
         assert_eq!(outbound.send(1, vec![1]), SendOutcome::Unknown);
         let mut sink = Vec::new();
-        client.read_to_end(&mut sink).unwrap_or_else(|_| 0);
+        client.read_to_end(&mut sink).unwrap_or(0);
         assert!(
             sink.len() < 2000 * BIG_PACKET,
             "the connection must be cut, not fully delivered"
@@ -762,7 +762,7 @@ mod stress {
                     let mut rng = sender + 1;
                     while !stop.load(Ordering::Relaxed) {
                         let pick = next_pick(&mut rng);
-                        let id = if pick % 2 == 0 {
+                        let id = if pick.is_multiple_of(2) {
                             pick / 2 % SLOW_CONNECTIONS
                         } else {
                             pick / 2 % CONNECTIONS

@@ -261,10 +261,6 @@ impl PacketsBuffer {
         self.data.len() + len <= self.max_capacity
     }
 
-    pub fn data(&self) -> &Vec<u8> {
-        &self.data
-    }
-
     pub fn into_data(self) -> Vec<u8> {
         self.data
     }
@@ -310,8 +306,9 @@ impl NotificationBuffers {
             .collect()
     }
 
+    #[cfg(test)]
     pub fn pending_for(&self, char_id: u32) -> Option<&[u8]> {
-        self.buffers.get(&char_id).map(|buffer| buffer.data().as_slice())
+        self.buffers.get(&char_id).map(|buffer| buffer.data.as_slice())
     }
 
     #[cfg(test)]
