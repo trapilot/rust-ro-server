@@ -59,7 +59,13 @@ impl Outbound {
         };
         match sender.try_send(Outgoing::Data(data)) {
             Ok(()) => SendOutcome::Queued,
-            Err(TrySendError::Full(_)) => todo!(),
+            Err(TrySendError::Full(_)) => {
+                warn!("Outbound queue of connection {connection_id} is full, closing it");
+                if let Some(handle) = self.queues_mut().remove(&connection_id) {
+                    shutdown(&handle.stream);
+                }
+                SendOutcome::Overflow
+            }
             Err(TrySendError::Disconnected(_)) => {
                 self.queues_mut().remove(&connection_id);
                 debug!("Outbound packet dropped, writer of connection {connection_id} is gone");

@@ -412,14 +412,14 @@ impl Session {
 
     pub fn disconnect(&self) {
         if let Some(socket) = self.char_server_socket.as_ref() {
-            let write_guard = socket.write().unwrap();
-            if write_guard.shutdown(Shutdown::Both).is_ok() {
+            let guard = socket.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if guard.shutdown(Shutdown::Both).is_ok() {
                 debug!("Disconnected from char server");
             }
         }
         if let Some(socket) = self.map_server_socket.as_ref() {
-            let write_guard = socket.write().unwrap();
-            if write_guard.shutdown(Shutdown::Both).is_ok() {
+            let guard = socket.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if guard.shutdown(Shutdown::Both).is_ok() {
                 debug!("Disconnected from map server");
             }
         }
