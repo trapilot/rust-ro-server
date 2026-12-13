@@ -836,11 +836,133 @@ mod stress {
     use super::*;
     use crate::server::STATE_QUERY_TIMEOUT;
 
+    const STABLE_CHARS: u32 = 20;
+    const CHURN_BASE: u32 = 100;
+    const DIRECTORY_WAIT: Duration = Duration::from_secs(5);
+
+    fn open_map_character(char_id: u32) -> NewCharacter {
+        NewCharacter {
+            map_name: OPEN_MAP.to_string(),
+            ..new_character(char_id)
+        }
+    }
+
+    fn present(server: &Server, char_id: u32) -> bool {
+        server
+            .query_state(STATE_QUERY_TIMEOUT, move |state| state.get_character(char_id).is_some())
+            .expect("the loop stopped during the stress run")
+    }
+
+    fn wait_directory(server: &Server, what: &str, mut condition: impl FnMut(&CharacterDirectory) -> bool) {
+        let started = Instant::now();
+        while !condition(&server.character_directory()) {
+            assert!(started.elapsed() < DIRECTORY_WAIT, "directory never showed: {what}");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn query_and_read_directory(server: Arc<Server>, worker: u32, deadline: Instant) -> u32 {
+        let mut rounds = 0u32;
+        while Instant::now() < deadline {
+            let char_id = 1 + (rounds + worker) % STABLE_CHARS;
+            let found = server
+                .query_state(STATE_QUERY_TIMEOUT, move |state| {
+                    state.get_character(char_id).map(|c| c.char_id)
+                })
+                .expect("the loop stopped during the stress run");
+            assert_eq!(found, Some(char_id));
+            let directory = server.character_directory();
+            assert!(directory.get(char_id).is_none_or(|view| view.char_id == char_id));
+            assert!(directory.players_on_map(OPEN_MAP, 0).len() <= (STABLE_CHARS + 4) as usize);
+            assert_eq!(server.with_character(char_id, |c| c.char_id), Some(char_id));
+            server.add_to_next_tick(GameEvent::CharacterLoadedFromClientSide(char_id));
+            rounds += 1;
+        }
+        rounds
+    }
+
+    fn enter_and_leave(server: Arc<Server>, worker: u32, deadline: Instant) -> u32 {
+        let char_id = CHURN_BASE + worker;
+        let mut rounds = 0u32;
+        while Instant::now() < deadline {
+            let entered = enter_server_after_pending_leave(&server, char_id + 1_000_000, Duration::from_secs(5), || {
+                open_map_character(char_id)
+            });
+            assert!(entered, "char {char_id} could not enter on round {rounds}");
+            assert!(present(&server, char_id));
+            wait_directory(&server, "the entered character", |directory| {
+                directory.get(char_id).is_some_and(|view| view.char_id == char_id)
+            });
+            if rounds % 2 == 0 {
+                server.add_to_next_tick(GameEvent::CharacterLeaveGame((char_id, 0)));
+                let started = Instant::now();
+                while present(&server, char_id) {
+                    assert!(started.elapsed() < DIRECTORY_WAIT, "char {char_id} never left the state");
+                    thread::sleep(Duration::from_millis(2));
+                }
+                wait_directory(&server, "the left character to disappear", |directory| {
+                    directory.get(char_id).is_none()
+                });
+            }
+            rounds += 1;
+        }
+        rounds
+    }
+
+    fn move_and_notify(server: Arc<Server>, worker: u32, deadline: Instant) -> u32 {
+        let mut rounds = 0u32;
+        while Instant::now() < deadline {
+            let char_id = 1 + (rounds + worker * 7) % STABLE_CHARS;
+            let mut packet = PacketCzRequestMove::new(GlobalConfigService::instance().packetver());
+            packet.dest_raw = [5, 0, 0xA0];
+            with_request(&server, &packet, char_id, |request| handle_char_move(&server, request));
+
+            let directory = server.character_directory();
+            let mut buffers = Vec::new();
+            Server::buffer_area_notification(
+                &directory,
+                &AreaNotification::new(OPEN_MAP.to_string(), 0, AreaNotificationRangeType::Map, vec![0x7F, 0x00, 1, 2]),
+                &mut buffers,
+            );
+            let on_map: Vec<u32> = buffers.iter().map(PacketsBuffer::session_id).collect();
+            assert!(
+                (1..=STABLE_CHARS).all(|stable| on_map.contains(&stable)),
+                "a character that never left is missing from the Map fan-out: {on_map:?}"
+            );
+            assert!(
+                on_map
+                    .iter()
+                    .all(|id| (1..=STABLE_CHARS).contains(id) || (CHURN_BASE..CHURN_BASE + 2).contains(id))
+            );
+
+            let mut fov_buffers = Vec::new();
+            Server::buffer_area_notification(
+                &directory,
+                &AreaNotification::new(
+                    OPEN_MAP.to_string(),
+                    0,
+                    AreaNotificationRangeType::Fov {
+                        x: 20,
+                        y: 10,
+                        exclude_id: Some(char_id),
+                    },
+                    vec![0x7F, 0x00, 1, 2],
+                ),
+                &mut fov_buffers,
+            );
+            assert!(fov_buffers.iter().all(|buffer| buffer.session_id() != char_id));
+            assert!(fov_buffers.iter().all(|buffer| on_map.contains(&buffer.session_id())));
+            rounds += 1;
+            thread::sleep(Duration::from_millis(20));
+        }
+        rounds
+    }
+
     #[test]
     fn s4_stress_concurrent_state_access() {
         let context = saving_server();
         open_map_instance(&context);
-        for char_id in 1..=20 {
+        for char_id in 1..=STABLE_CHARS {
             let mut character = char_at(char_id, OPEN_MAP, 0, 10 + char_id as u16, 10);
             character.loaded_from_client_side = true;
             context.server.state_mut().insert_character(character);
@@ -849,33 +971,22 @@ mod stress {
         let deadline = Instant::now() + Duration::from_secs(2);
         let started = Instant::now();
 
-        let workers: Vec<_> = (0..8u32)
-            .map(|worker| {
-                let server = context.server.clone();
-                thread::spawn(move || {
-                    let mut rounds = 0u32;
-                    while Instant::now() < deadline {
-                        let char_id = 1 + (rounds + worker) % 20;
-                        let found = server
-                            .query_state(STATE_QUERY_TIMEOUT, move |state| {
-                                state.get_character(char_id).map(|c| c.char_id)
-                            })
-                            .expect("the loop stopped during the stress run");
-                        assert_eq!(found, Some(char_id));
-                        let directory = server.character_directory();
-                        assert!(directory.get(char_id).is_none_or(|view| view.char_id == char_id));
-                        assert!(directory.players_on_map(OPEN_MAP, 0).len() <= 20);
-                        assert!(server.with_character(char_id, |c| c.char_id) == Some(char_id));
-                        server.add_to_next_tick(GameEvent::CharacterLoadedFromClientSide(char_id));
-                        rounds += 1;
-                    }
-                    rounds
-                })
-            })
-            .collect();
-        let total: u32 = workers.into_iter().map(|worker| worker.join().expect("worker panicked")).sum();
+        let mut workers: Vec<JoinHandle<u32>> = Vec::new();
+        for worker in 0..4 {
+            let server = context.server.clone();
+            workers.push(thread::spawn(move || query_and_read_directory(server, worker, deadline)));
+        }
+        for worker in 0..2 {
+            let server = context.server.clone();
+            workers.push(thread::spawn(move || enter_and_leave(server, worker, deadline)));
+        }
+        for worker in 0..2 {
+            let server = context.server.clone();
+            workers.push(thread::spawn(move || move_and_notify(server, worker, deadline)));
+        }
+        let rounds: Vec<u32> = workers.into_iter().map(|worker| worker.join().expect("worker panicked")).collect();
 
-        assert!(total > 0);
+        assert!(rounds.iter().all(|&round| round > 0), "a worker made no progress: {rounds:?}");
         drop(running);
         assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
     }
