@@ -23,6 +23,7 @@ use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, Cha
 use crate::repository::model::item_model::{GetItemModel, InventoryItemModel, ItemBuySellModel, ItemModel};
 use crate::repository::model::mob_model::MobModel;
 use crate::server::model::events::game_event::CharacterRemoveItem;
+use crate::server::model::events::inventory_tx::InsertedInventoryRow;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::mentorship::{DailyUsage, Mentorship};
@@ -210,13 +211,17 @@ pub trait CharacterRepository {
 
 #[async_trait]
 pub trait InventoryRepository {
-    async fn character_inventory_update_add(&self, _inventory_update_items: &[InventoryItemUpdate], _buy: bool) -> Result<(), Error> {
+    async fn character_inventory_update_add(
+        &self,
+        _inventory_update_items: &[InventoryItemUpdate],
+        _zeny: Option<(u32, i32)>,
+    ) -> Result<Vec<InsertedInventoryRow>, Error> {
         todo!()
     }
     async fn character_inventory_update_remove(
         &self,
         _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-        _sell: bool,
+        _zeny: Option<(u32, i32)>,
     ) -> Result<(), Error> {
         todo!()
     }
@@ -258,6 +263,9 @@ pub trait ItemRepository: Sync + Send {
         todo!()
     }
     async fn get_item_script(&self, _id: i32) -> Result<String, Error> {
+        todo!()
+    }
+    async fn get_all_item_scripts(&self) -> Result<Vec<(i32, String)>, Error> {
         todo!()
     }
     async fn get_weight(&self, _ids: Vec<i32>) -> Result<Vec<(i32, i32)>, Error> {

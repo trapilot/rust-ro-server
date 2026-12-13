@@ -9,6 +9,7 @@ use crate::repository::{
     Repository, ScriptVariableRepository,
 };
 use crate::server::model::events::game_event::CharacterRemoveItem;
+use crate::server::model::events::inventory_tx::InsertedInventoryRow;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
 
 #[derive(Default)]
@@ -30,14 +31,18 @@ impl LoginRepository for MockedRepository {}
 
 #[async_trait]
 impl InventoryRepository for MockedRepository {
-    async fn character_inventory_update_add(&self, _inventory_update_items: &[InventoryItemUpdate], _buy: bool) -> Result<(), Error> {
-        Ok(())
+    async fn character_inventory_update_add(
+        &self,
+        _inventory_update_items: &[InventoryItemUpdate],
+        _zeny: Option<(u32, i32)>,
+    ) -> Result<Vec<InsertedInventoryRow>, Error> {
+        Ok(Default::default())
     }
 
     async fn character_inventory_update_remove(
         &self,
         _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-        _sell: bool,
+        _zeny: Option<(u32, i32)>,
     ) -> Result<(), Error> {
         Ok(())
     }

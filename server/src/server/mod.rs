@@ -357,7 +357,6 @@ impl Server {
             InventoryService::new(
                 client_notification_sender.clone(),
                 persistence_event_sender.clone(),
-                repository.clone(),
                 GlobalConfigService::instance(),
                 tasks_queue.clone(),
             ),
@@ -390,7 +389,6 @@ impl Server {
             CharacterService::new(
                 client_notification_sender.clone(),
                 persistence_event_sender.clone(),
-                repository.clone(),
                 GlobalConfigService::instance(),
                 SkillTreeService::new(client_notification_sender.clone(), GlobalConfigService::instance()),
                 StatusService::instance(),
@@ -604,7 +602,9 @@ impl Server {
                 .send(PersistenceEvent::SaveCharacters(vec![snapshot]))
                 .unwrap_or_else(|_| error!("Failed to queue save of character {char_id}"));
         }
-        self.state_mut().characters_mut().remove(&char_id);
+        let mut state = self.state_mut();
+        state.discard_inventory_gate(char_id);
+        state.characters_mut().remove(&char_id);
     }
 
     #[allow(unused_lifetimes)]

@@ -118,11 +118,34 @@ pub(crate) fn saving_server_observing_persistence() -> (SavingServer, Receiver<P
 }
 
 pub(crate) fn saving_server_with(server_persistence_sender: SyncSender<PersistenceEvent>) -> SavingServer {
+    let (persistence_sender, persistence_events) = sync_channel::<PersistenceEvent>(1024);
+    let repository = Arc::new(SavingRepository::default());
+    let (server, tasks_queue, notification_sender, notifications) =
+        server_with_repository(repository.clone(), persistence_sender.clone(), server_persistence_sender);
+    SavingServer {
+        server,
+        repository,
+        tasks_queue,
+        notification_sender,
+        persistence_sender,
+        _notifications: notifications,
+        _persistence_events: persistence_events,
+    }
+}
+
+pub(crate) fn server_with_repository<R: Repository + Sync + 'static>(
+    repository: Arc<R>,
+    persistence_sender: SyncSender<PersistenceEvent>,
+    server_persistence_sender: SyncSender<PersistenceEvent>,
+) -> (
+    Arc<Server>,
+    Arc<TasksQueue<GameEvent>>,
+    SyncSender<Notification>,
+    Receiver<Notification>,
+) {
     common::before_all();
     let (notification_sender, notifications) = sync_channel::<Notification>(1024);
-    let (persistence_sender, persistence_events) = sync_channel::<PersistenceEvent>(1024);
     let tasks_queue = Arc::new(TasksQueue::new());
-    let repository = Arc::new(SavingRepository::default());
     let configuration = GlobalConfigService::instance();
     StatusService::init(configuration, test_script_vm());
     let battle_service = || {
@@ -143,7 +166,6 @@ pub(crate) fn saving_server_with(server_persistence_sender: SyncSender<Persisten
         InventoryService::new(
             notification_sender.clone(),
             persistence_sender.clone(),
-            repository.clone(),
             configuration,
             tasks_queue.clone(),
         ),
@@ -166,7 +188,6 @@ pub(crate) fn saving_server_with(server_persistence_sender: SyncSender<Persisten
         CharacterService::new(
             notification_sender.clone(),
             persistence_sender.clone(),
-            repository.clone(),
             configuration,
             skill_tree_service(),
             StatusService::instance(),
@@ -191,16 +212,8 @@ pub(crate) fn saving_server_with(server_persistence_sender: SyncSender<Persisten
         .tasks_queue(tasks_queue.clone())
         .persistence_event_sender(server_persistence_sender)
         .build();
-    server.repository = repository.clone();
-    SavingServer {
-        server: Arc::new(server),
-        repository,
-        tasks_queue,
-        notification_sender,
-        persistence_sender,
-        _notifications: notifications,
-        _persistence_events: persistence_events,
-    }
+    server.repository = repository;
+    (Arc::new(server), tasks_queue, notification_sender, notifications)
 }
 
 /// Not loaded from client side, so a game tick leaves it alone.
@@ -222,7 +235,7 @@ fn movement_senders() -> (
     (notification_sender, notifications, persistence_sender, persistence_events)
 }
 
-fn character_move(char_id: u32) -> GameEvent {
+pub(crate) fn character_move(char_id: u32) -> GameEvent {
     GameEvent::CharacterMove(CharacterMovement {
         char_id,
         start_at: 0,

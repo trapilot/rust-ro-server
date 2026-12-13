@@ -565,6 +565,8 @@ mod enter_server {
             map_name: "geffen".to_string(),
             sex: 1,
             hotkeys: vec![],
+            inventory: vec![],
+            temporary_bonuses: Default::default(),
         }
     }
 

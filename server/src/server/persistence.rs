@@ -3,7 +3,10 @@ use std::sync::mpsc::Receiver;
 
 use tokio::runtime::Runtime;
 
+use crate::repository::InventoryRepository;
 use crate::server::Server;
+use crate::server::model::events::game_event::GameEvent;
+use crate::server::model::events::inventory_tx::{InventoryTx, InventoryTxDone, InventoryTxOutcome};
 use crate::server::model::events::persistence_event::CharacterSaveSnapshot;
 use crate::{Map, PersistenceEvent, Repository};
 
@@ -13,7 +16,12 @@ impl Server {
         persistence_event_receiver: Receiver<PersistenceEvent>,
         repository: Arc<dyn Repository>,
     ) {
-        run_persistence_loop(server_ref.runtime.as_ref(), &persistence_event_receiver, repository.as_ref());
+        run_persistence_loop(
+            server_ref.runtime.as_ref(),
+            &persistence_event_receiver,
+            repository.as_ref(),
+            &|event| server_ref.add_to_next_tick(event),
+        );
     }
 }
 
@@ -21,17 +29,18 @@ pub(crate) fn run_persistence_loop(
     runtime: &Runtime,
     persistence_event_receiver: &Receiver<PersistenceEvent>,
     repository: &dyn Repository,
+    completions: &dyn Fn(GameEvent),
 ) {
     while let Ok(event) = persistence_event_receiver.recv() {
         let shutdown = matches!(event, PersistenceEvent::Shutdown);
-        runtime.block_on(handle_persistence_event(repository, event));
+        runtime.block_on(handle_persistence_event(repository, completions, event));
         if shutdown {
             break;
         }
     }
 }
 
-async fn handle_persistence_event(repository: &dyn Repository, event: PersistenceEvent) {
+async fn handle_persistence_event(repository: &dyn Repository, completions: &dyn Fn(GameEvent), event: PersistenceEvent) {
     match event {
         PersistenceEvent::SaveCharacterPosition(save_character_position) => {
             repository
@@ -54,6 +63,13 @@ async fn handle_persistence_event(repository: &dyn Repository, event: Persistenc
             if let Err(e) = repository.character_inventory_delete(delete_items).await {
                 error!("Failed to delete inventory items: {e}");
             }
+        }
+        PersistenceEvent::InventoryTx(tx) => {
+            let result = execute_inventory_tx(repository, &tx).await.map_err(|e| e.to_string());
+            if let Err(error) = &result {
+                error!("Inventory transaction of character {} failed: {error}", tx.char_id());
+            }
+            completions(GameEvent::InventoryTxDone(InventoryTxDone { tx, result }));
         }
         PersistenceEvent::UpdateEquippedItems(items) => {
             if let Err(e) = repository.character_inventory_wearable_item_update(items).await {
@@ -102,6 +118,43 @@ async fn handle_persistence_event(repository: &dyn Repository, event: Persistenc
         PersistenceEvent::SaveCharacters(snapshots) => save_character_snapshots(repository, snapshots).await,
         PersistenceEvent::Flush(flush) => flush.acknowledge(),
         PersistenceEvent::Shutdown => {}
+    }
+}
+
+pub(crate) async fn execute_inventory_tx(
+    repository: &(dyn InventoryRepository + Sync),
+    tx: &InventoryTx,
+) -> Result<InventoryTxOutcome, sqlx::Error> {
+    match tx {
+        InventoryTx::Add {
+            char_id,
+            items,
+            zeny_after,
+            ..
+        } => {
+            let updates = InventoryTx::inventory_item_updates(items, *char_id);
+            let rows = repository
+                .character_inventory_update_add(&updates, zeny_after.map(|zeny| (zeny, *char_id as i32)))
+                .await?;
+            Ok(InventoryTxOutcome::Added(rows))
+        }
+        InventoryTx::Remove {
+            char_id,
+            removals,
+            zeny_after,
+            ..
+        } => {
+            repository
+                .character_inventory_update_remove(removals, zeny_after.map(|zeny| (zeny, *char_id as i32)))
+                .await?;
+            Ok(InventoryTxOutcome::Removed)
+        }
+        InventoryTx::SlotCard {
+            char_id, card, equipment, ..
+        } => {
+            let slot_index = repository.character_slot_card(*char_id as i32, card, equipment).await?;
+            Ok(InventoryTxOutcome::CardSlotted { slot_index })
+        }
     }
 }
 

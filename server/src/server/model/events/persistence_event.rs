@@ -7,6 +7,7 @@ use models::status::{Status, StatusSnapshot};
 use models::status_bonus::TemporaryStatusBonuses;
 
 use crate::repository::model::item_model::InventoryItemModel;
+use crate::server::model::events::inventory_tx::InventoryTx;
 use crate::server::model::hotkey::Hotkey;
 
 #[derive(Debug, PartialEq)]
@@ -17,6 +18,7 @@ pub enum PersistenceEvent {
     SaveCharacterPosition(SavePositionUpdate),
     UpdateCharacterStatusU32(StatusUpdate<u32>),
     DeleteItemsFromInventory(DeleteItems),
+    InventoryTx(InventoryTx),
     UpdateEquippedItems(Vec<InventoryItemModel>),
     ResetSkills(ResetSkills),
     IncreaseSkillLevel(IncreaseSkillLevel),

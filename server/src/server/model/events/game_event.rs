@@ -5,10 +5,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use models::enums::class::JobName;
 use models::enums::look::LookType;
 use models::status::Status;
+use models::status_bonus::TemporaryStatusBonuses;
 use movement::position::Position;
 
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
+use crate::server::model::events::inventory_tx::InventoryTxDone;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::mentorship::MentorshipAction;
@@ -28,6 +30,7 @@ pub enum GameEvent {
     CharacterChangeMap(CharacterChangeMap),
     CharacterUpdateLook(CharacterLook),
     CharacterUpdateZeny(CharacterZeny),
+    InventoryTxDone(InventoryTxDone),
     CharacterUpdateWeight(u32),
     CharacterAddItems(CharacterAddItems),
     CharacterSellItems(CharacterRemoveItems),
@@ -91,6 +94,8 @@ pub struct NewCharacter {
     pub map_name: String,
     pub sex: u8,
     pub hotkeys: Vec<Hotkey>,
+    pub inventory: Vec<InventoryItemModel>,
+    pub temporary_bonuses: TemporaryStatusBonuses,
 }
 
 #[derive(Clone)]
@@ -263,7 +268,7 @@ pub struct CharacterMentorshipReply {
 #[derive(Debug, PartialEq, Clone)]
 pub struct CharacterZeny {
     pub char_id: u32,
-    pub zeny: Option<u32>,
+    pub zeny: u32,
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -381,6 +386,24 @@ pub struct CharacterSlotCard {
     pub char_id: u32,
     pub card_index: usize,
     pub equip_index: usize,
+}
+
+impl GameEvent {
+    pub fn inventory_gated_char_id(&self) -> Option<u32> {
+        match self {
+            GameEvent::CharacterAddItems(event) => Some(event.char_id),
+            GameEvent::CharacterPickUpItem(event) => Some(event.char_id),
+            GameEvent::CharacterDropItem(event) => Some(event.char_id),
+            GameEvent::CharacterSellItems(event) => Some(event.char_id),
+            GameEvent::CharacterSlotCard(event) => Some(event.char_id),
+            GameEvent::CharacterUseItem(event) => Some(event.char_id),
+            GameEvent::CharacterEquipItem(event) => Some(event.char_id),
+            GameEvent::CharacterTakeoffEquipItem(event) => Some(event.char_id),
+            GameEvent::CharacterInitInventory(char_id) => Some(*char_id),
+            GameEvent::CharacterUpdateZeny(event) => Some(event.char_id),
+            _ => None,
+        }
+    }
 }
 
 type StateQueryFn = Box<dyn FnOnce(&ServerState) + Send>;

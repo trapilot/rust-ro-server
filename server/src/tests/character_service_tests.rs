@@ -30,11 +30,11 @@ impl CharacterServiceTestContext {
     }
 }
 
-fn before_each(character_repository: Arc<dyn CharacterRepository + Sync>) -> CharacterServiceTestContext {
-    before_each_with_latch(character_repository, 0)
+fn before_each(_character_repository: Arc<dyn CharacterRepository + Sync>) -> CharacterServiceTestContext {
+    before_each_with_latch(_character_repository, 0)
 }
 
-fn before_each_with_latch(character_repository: Arc<dyn CharacterRepository + Sync>, latch_size: usize) -> CharacterServiceTestContext {
+fn before_each_with_latch(_character_repository: Arc<dyn CharacterRepository + Sync>, latch_size: usize) -> CharacterServiceTestContext {
     common::before_all();
     let (client_notification_sender, client_notification_receiver) = create_mpsc::<Notification>();
     let (persistence_event_sender, persistence_event_receiver) = create_mpsc::<PersistenceEvent>();
@@ -52,7 +52,6 @@ fn before_each_with_latch(character_repository: Arc<dyn CharacterRepository + Sy
         character_service: CharacterService::new(
             client_notification_sender.clone(),
             persistence_event_sender,
-            character_repository,
             GlobalConfigService::instance(),
             SkillTreeService::new(client_notification_sender.clone(), GlobalConfigService::instance()),
             StatusService::instance(),
@@ -67,12 +66,9 @@ fn before_each_with_latch(character_repository: Arc<dyn CharacterRepository + Sy
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
     use std::sync::Arc;
-    use std::sync::atomic::AtomicBool;
-    use std::sync::atomic::Ordering::Relaxed;
     use std::thread;
     use std::time::Duration;
 
-    use async_trait::async_trait;
     use models::enums::class::JobName;
     use models::enums::look::LookType;
     use models::enums::skill_enums::SkillEnum;
@@ -85,9 +81,7 @@ mod tests {
         PacketZcItemEntry, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyStandEntry, PacketZcNotifyVanish,
         PacketZcParChange, PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck,
     };
-    use sqlx::Error;
 
-    use crate::repository::CharacterRepository;
     use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny};
     use crate::server::model::events::map_event::{MapEvent, MobDropItems};
@@ -353,12 +347,10 @@ mod tests {
         let mut character = create_character();
         let character_zeny = CharacterZeny {
             char_id: character.char_id,
-            zeny: Some(100),
+            zeny: 100,
         };
         // When
-        context
-            .character_service
-            .update_zeny(context.runtime(), character_zeny, &mut character);
+        context.character_service.update_zeny(character_zeny, &mut character);
         // Then
         context
             .test_context
@@ -407,41 +399,6 @@ mod tests {
                 )]
             )
         );
-    }
-
-    #[test]
-    fn test_update_zeny_should_fetch_zeny_when_zeny_amount_is_not_specified() {
-        // Given
-        struct MockedCharacterRepository {
-            called_fetch_zeny: AtomicBool,
-        }
-        #[async_trait]
-        impl CharacterRepository for MockedCharacterRepository {
-            async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {
-                self.called_fetch_zeny.store(true, Relaxed);
-                Ok(50)
-            }
-        }
-        let mocked_character_repository = Arc::new(MockedCharacterRepository {
-            called_fetch_zeny: AtomicBool::new(false),
-        });
-        let context = before_each(mocked_character_repository.clone());
-        let mut character = create_character();
-        let character_zeny = CharacterZeny {
-            char_id: character.char_id,
-            zeny: None,
-        };
-        // When
-        context
-            .character_service
-            .update_zeny(context.runtime(), character_zeny, &mut character);
-        // Then
-        context
-            .test_context
-            .increment_latch()
-            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
-        assert_eq!(character.status.zeny, 50);
-        assert!(mocked_character_repository.called_fetch_zeny.load(Relaxed));
     }
 
     #[test]

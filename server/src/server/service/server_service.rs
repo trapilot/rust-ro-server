@@ -16,7 +16,6 @@ use models::status_bonus::BonusExpiry;
 use movement::position::Position;
 use packets::packets::{Packet, PacketZcDispel, PacketZcMsgStateChangeNoTimer};
 use rathena_script_lang_interpreter::lang::vm::Vm;
-use tokio::runtime::Runtime;
 
 use crate::MAP_DIR;
 use crate::repository::model::item_model::InventoryItemModel;
@@ -27,6 +26,7 @@ use crate::server::model::events::client_notification::{AreaNotification, AreaNo
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, CharacterWarp, GameEvent,
 };
+use crate::server::model::events::inventory_tx::TxDispatched;
 use crate::server::model::events::map_event::{MapEvent, MobKnockback};
 use crate::server::model::map::{Map, RANDOM_CELL};
 use crate::server::model::map_instance::MapInstance;
@@ -870,15 +870,14 @@ impl ServerService {
         character: &mut Character,
         map_item_id: u32,
         map_instance: &MapInstance,
-        runtime: &Runtime,
-    ) {
+    ) -> TxDispatched {
         // Avoid item to be pickup twice
         if server_state.contains_locked_map_item(map_item_id) {
             warn!(
                 "Map item {} is planned to be removed from map instance, can't pick it",
                 map_item_id
             );
-            return;
+            return TxDispatched::No;
         }
         // Limit pickable item on items present in player fov
         if character.is_map_item_in_fov(map_item_id) {
@@ -894,13 +893,12 @@ impl ServerService {
                                 .mob_dropped_item_locked_to_owner_duration_in_secs as u128
                                 * 1000)
                     {
-                        return;
+                        return TxDispatched::No;
                     }
                 }
                 server_state.insert_locked_map_item(map_item_id);
                 let item = self.configuration_service.get_item(dropped_item.item_id);
-                self.inventory_service.add_items_in_inventory(
-                    runtime,
+                let dispatched = self.inventory_service.add_items_in_inventory(
                     CharacterAddItems {
                         char_id: character.char_id,
                         should_perform_check: true,
@@ -934,12 +932,15 @@ impl ServerService {
                     )))
                     .unwrap_or_else(|_| error!("Failed to send notification packet_zc_notify_act to client"));
                 map_instance.add_to_next_tick(MapEvent::RemoveDroppedItemFromMap(map_item_id));
+                return dispatched;
             }
+            TxDispatched::No
         } else {
             warn!(
                 "Character {} tried to loot item with map item id {} not in his fov",
                 character.char_id, map_item_id
             );
+            TxDispatched::No
         }
     }
 }

@@ -481,6 +481,8 @@ fn new_character(char_id: u32) -> NewCharacter {
         map_name: MAP.to_string(),
         sex: 1,
         hotkeys: vec![],
+        inventory: vec![],
+        temporary_bonuses: Default::default(),
     }
 }
 

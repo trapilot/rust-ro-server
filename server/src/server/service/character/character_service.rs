@@ -21,9 +21,7 @@ use packets::packets::{
     PacketZcNotifyVanish, PacketZcNpcAckMapMove, PacketZcParChange, PacketZcShortcutKeyList, PacketZcSpriteChange, PacketZcStatusChangeAck,
     PacketZcStatusValues, PacketZcStopMove, ShortCutKey,
 };
-use tokio::runtime::Runtime;
 
-use crate::repository::CharacterRepository;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::PLAYER_FOV;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
@@ -58,7 +56,6 @@ use crate::util::tick::{get_tick, get_tick_client};
 pub struct CharacterService {
     pub(super) client_notification_sender: SyncSender<Notification>,
     pub(super) persistence_event_sender: SyncSender<PersistenceEvent>,
-    repository: Arc<dyn CharacterRepository + Sync>,
     pub(super) configuration_service: &'static GlobalConfigService,
     skill_tree_service: SkillTreeService,
     server_task_queue: Arc<TasksQueue<GameEvent>>,
@@ -69,7 +66,6 @@ impl CharacterService {
     pub fn new(
         client_notification_sender: SyncSender<Notification>,
         persistence_event_sender: SyncSender<PersistenceEvent>,
-        repository: Arc<dyn CharacterRepository + Sync>,
         configuration_service: &'static GlobalConfigService,
         skill_tree_service: SkillTreeService,
         status_service: &'static StatusService,
@@ -78,7 +74,6 @@ impl CharacterService {
         Self {
             client_notification_sender,
             persistence_event_sender,
-            repository,
             configuration_service,
             skill_tree_service,
             server_task_queue,
@@ -251,24 +246,15 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification send_area_notification_around_characters to client"));
     }
 
-    pub fn update_zeny(&self, runtime: &Runtime, zeny_update: CharacterZeny, character: &mut Character) {
-        let zeny = if let Some(zeny) = zeny_update.zeny {
-            self.persistence_event_sender
-                .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
-                    char_id: zeny_update.char_id,
-                    value: zeny,
-                    db_column: "zeny".to_string(),
-                }))
-                .expect("Fail to send persistence notification");
-            zeny
-        } else {
-            runtime.block_on(async {
-                self.repository
-                    .character_zeny_fetch(zeny_update.char_id)
-                    .await
-                    .expect("failed to fetch zeny") as u32
-            })
-        };
+    pub fn update_zeny(&self, zeny_update: CharacterZeny, character: &mut Character) {
+        let zeny = zeny_update.zeny;
+        self.persistence_event_sender
+            .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
+                char_id: zeny_update.char_id,
+                value: zeny,
+                db_column: "zeny".to_string(),
+            }))
+            .expect("Fail to send persistence notification");
         character.change_zeny(zeny);
 
         let mut packet_zc_longpar_change = PacketZcLongParChange::new(self.configuration_service.packetver());
@@ -649,25 +635,6 @@ impl CharacterService {
                 self.weight_update_packets(character),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification notify_weight to client"));
-    }
-
-    pub fn load_temporary_bonuses_from_db(&self, runtime: &Runtime, character: &mut Character) {
-        let result = runtime.block_on(async {
-            self.repository
-                .character_load_temporary_bonus(character.char_id, character.account_id)
-                .await
-        });
-        info!("load_temporary_bonuses_from_db");
-        match result {
-            Ok(loaded_bonuses) => {
-                for bonus in loaded_bonuses.iter() {
-                    character.status.temporary_bonuses.add(*bonus);
-                }
-            }
-            Err(e) => {
-                error!("Failed to load temporary bonuses for character {}: {:?}", character.char_id, e);
-            }
-        }
     }
 
     fn weight_update_packets(&self, character: &Character) -> Vec<u8> {

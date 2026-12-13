@@ -57,6 +57,8 @@ fn selected(char_id: u32, account_id: u32, zeny: u32) -> NewCharacter {
         map_name: MAP.to_string(),
         sex: 1,
         hotkeys: vec![],
+        inventory: vec![],
+        temporary_bonuses: Default::default(),
     }
 }
 

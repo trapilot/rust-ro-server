@@ -38,7 +38,6 @@ mod unit {
     use crate::server::service::status_service::StatusService;
     use crate::server::state::character::Character;
     use crate::tests::common::assert_helper::parse_packet;
-    use crate::tests::common::mocked_repository::MockedRepository;
     use crate::tests::status_effect_test::{CHAR_ID, MOB_ID, T, World, application, idle_character};
 
     const MENTOR: u32 = CHAR_ID;
@@ -824,7 +823,6 @@ mod unit {
         let service = CharacterService::new(
             notification_sender.clone(),
             persistence_sender,
-            Arc::new(MockedRepository),
             boosted,
             SkillTreeService::new(notification_sender, boosted),
             StatusService::instance(),
