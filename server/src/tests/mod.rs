@@ -9,6 +9,8 @@ mod inventory_service_test;
 #[cfg(test)]
 mod item_service_test;
 #[cfg(test)]
+mod login_repository_test;
+#[cfg(test)]
 mod map_instance_loop_integration_test;
 #[cfg(test)]
 mod map_instance_service_test;
