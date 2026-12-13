@@ -160,3 +160,30 @@ fn persistence_later_save_wins() {
         vec![Write::Characters(vec![(150000, 10)]), Write::Characters(vec![(150000, 20)])]
     );
 }
+
+#[test]
+fn flush_acks_after_prior_writes() {
+    // Given
+    let repository = Arc::new(RecordingRepository {
+        characters_update_delay: Duration::from_millis(50),
+        ..Default::default()
+    });
+    let (sender, receiver) = sync_channel(64);
+    let persistence = {
+        let repository = repository.clone();
+        thread::spawn(move || {
+            let runtime = Runtime::new().unwrap();
+            run_persistence_loop(&runtime, &receiver, repository.as_ref(), || true);
+        })
+    };
+    let (flush, acked) = PersistenceFlush::new();
+    // When
+    sender.send(save_event(1, 10)).unwrap();
+    sender.send(save_event(2, 20)).unwrap();
+    sender.send(PersistenceEvent::Flush(flush)).unwrap();
+    // Then
+    assert_eq!(acked.recv_timeout(Duration::from_secs(5)), Ok(()));
+    assert_eq!(repository.writes().len(), 2);
+    drop(sender);
+    persistence.join().unwrap();
+}
