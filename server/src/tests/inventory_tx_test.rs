@@ -830,3 +830,67 @@ fn s6_loop_slow_db_does_not_stall_others() {
     env.settle();
     assert_eq!(env.bag(CHAR_A).len(), 1);
 }
+
+// ---- INV-2: per-character ordering ----
+
+#[test]
+fn s6_gate_defers_in_order() {
+    // Given three adds for the same character in one iteration
+    let env = Env::with_characters(&[(CHAR_A, 0)]);
+    env.send(add_items_event(CHAR_A, false, vec![item_named("Red_Potion", 1)]));
+    env.send(add_items_event(CHAR_A, false, vec![item_named("Jellopy", 1)]));
+    env.send(add_items_event(CHAR_A, false, vec![item_named("Knife", 1)]));
+    // When the loop handles them one database answer at a time
+    env.tick();
+    assert!(env.is_gated(CHAR_A));
+    assert!(env.bag(CHAR_A).is_empty());
+    let mut bag_sizes = vec![];
+    for _ in 0..3 {
+        env.flush();
+        env.tick();
+        bag_sizes.push(env.bag(CHAR_A).len());
+    }
+    // Then they reached the database one after another, in order, each one released
+    // by the previous Done
+    assert_eq!(bag_sizes, vec![1, 2, 3]);
+    let sent_order: Vec<i32> = env
+        .repository
+        .add_calls
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(items, _)| items[0].item_id)
+        .collect();
+    let expected_order: Vec<i32> = ["Red_Potion", "Jellopy", "Knife"]
+        .iter()
+        .map(|name| item_named(name, 1).item_id)
+        .collect();
+    assert_eq!(sent_order, expected_order);
+    assert!(!env.is_gated(CHAR_A));
+}
+
+#[test]
+fn s6_gate_other_chars_unaffected() {
+    // Given character A waiting for a slow database and an update behind it
+    let env = Env::with_characters(&[(CHAR_A, 0), (CHAR_B, 0)]);
+    env.repository.slow_down(CHAR_A, 200);
+    env.send(add_items_event(CHAR_A, false, vec![item_named("Red_Potion", 1)]));
+    env.send(GameEvent::CharacterUpdateZeny(CharacterZeny {
+        char_id: CHAR_A,
+        zeny: 500,
+    }));
+    // When character B has the same kind of event in the same iteration
+    env.send(GameEvent::CharacterUpdateZeny(CharacterZeny {
+        char_id: CHAR_B,
+        zeny: 777,
+    }));
+    env.tick();
+    // Then B is served at once while A's update waits for A's transaction
+    assert_eq!(env.zeny(CHAR_B), 777);
+    assert!(!env.is_gated(CHAR_B));
+    assert_eq!(env.zeny(CHAR_A), 0);
+    assert!(env.is_gated(CHAR_A));
+    env.settle();
+    assert_eq!(env.zeny(CHAR_A), 500);
+    assert_eq!(env.bag(CHAR_A).len(), 1);
+}
