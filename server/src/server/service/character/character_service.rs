@@ -41,7 +41,6 @@ use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemType};
 use crate::server::model::move_mode::{Posture, StepOutcome};
 use crate::server::model::movement::Movable;
-use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -1503,19 +1502,14 @@ impl CharacterService {
         server_state: &ServerState,
         character: &mut Character,
         view: &MapInstanceView,
-        _fov_grid: &FovGrid,
+        fov_grid: &FovGrid,
         tick: u128,
     ) {
-        let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
-        for (_, item) in view.map_items().iter() {
-            if let Some(position) = Self::position_in_view(server_state, character, view, item) {
-                if item.id() != character.char_id && manhattan_distance(character.x(), character.y(), position.x, position.y) <= PLAYER_FOV
-                {
-                    // info!("seeing {}", item.object_type());
-                    new_map_view.insert(*item);
-                }
-            }
-        }
+        let new_map_view: HashSet<MapItem> = fov_grid
+            .query_manhattan(character.x(), character.y(), PLAYER_FOV)
+            .map(|(item, _, _)| item)
+            .filter(|item| item.id() != character.char_id)
+            .collect();
 
         let mut packets = vec![];
         for map_item in new_map_view.iter() {

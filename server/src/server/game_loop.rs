@@ -18,6 +18,7 @@ use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::events::persistence_event::{CharacterSaveSnapshot, SavePositionUpdate};
 use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::map_instance::MapInstance;
+use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItemSnapshot, ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::path_search_client_side_algorithm;
@@ -635,6 +636,7 @@ impl Server {
                 }
             }
         }
+        let mut fov_grids: HashMap<(String, u8), (Arc<MapInstanceView>, FovGrid)> = HashMap::new();
         for (_, character) in server_state_mut
             .characters_mut()
             .iter_mut()
@@ -644,13 +646,16 @@ impl Server {
                 .state()
                 .get_map_instance(character.current_map_name(), character.current_map_instance());
             if let Some(map_instance) = map_instance {
-                server_ref.character_service().load_units_in_fov(
-                    server_ref.state(),
-                    character,
-                    map_instance.view().as_ref(),
-                    &FovGrid::default(),
-                    tick,
-                );
+                let (view, fov_grid) = fov_grids
+                    .entry((character.current_map_name().clone(), character.current_map_instance()))
+                    .or_insert_with(|| {
+                        let view = map_instance.view();
+                        let fov_grid = FovGrid::of_instance(server_ref.state(), &map_instance, view.as_ref());
+                        (view, fov_grid)
+                    });
+                server_ref
+                    .character_service()
+                    .load_units_in_fov(server_ref.state(), character, view.as_ref(), fov_grid, tick);
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
             server_ref
