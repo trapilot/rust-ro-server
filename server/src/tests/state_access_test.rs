@@ -4,15 +4,19 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
 
-use packets::packets::{Packet, PacketCzPlayerChat, PacketCzRestart};
+use packets::packets::{Packet, PacketCzContactNpc, PacketCzPlayerChat, PacketCzReqName, PacketCzRequestMove, PacketCzRestart};
 
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType};
 use crate::server::model::events::game_event::{GameEvent, LoopBarrier, NewCharacter};
 use crate::server::model::events::persistence_event::PersistenceEvent;
+use crate::server::model::movement::Movable;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
+use crate::server::request_handler::action::npc::handle_contact_npc;
 use crate::server::request_handler::char::{enter_server_after_pending_leave, handle_restart};
 use crate::server::request_handler::chat::handle_chat;
+use crate::server::request_handler::map::handle_map_item_name;
+use crate::server::request_handler::movement::handle_char_move;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 use crate::server::state::character_directory::CharacterDirectory;
@@ -79,6 +83,32 @@ fn with_request<R>(server: &Server, packet: &dyn Packet, char_id: u32, handler: 
     );
     request.set_session(session_of(char_id));
     handler(request)
+}
+
+fn with_request_reply(server: &Server, packet: &dyn Packet, char_id: u32, handler: impl FnOnce(Request)) -> Vec<u8> {
+    use std::io::Read;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let (mut peer, _) = listener.accept().unwrap();
+    peer.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
+    let (response_sender, _responses) = sync_channel(16);
+    let (notification_sender, _notifications) = sync_channel(16);
+    let mut request = Request::new(
+        server.configuration,
+        None,
+        1,
+        GlobalConfigService::instance().packetver(),
+        Arc::new(RwLock::new(client)),
+        packet,
+        response_sender,
+        notification_sender,
+    );
+    request.set_session(session_of(char_id));
+    handler(request);
+    let mut reply = [0u8; 256];
+    let read = peer.read(&mut reply).unwrap_or(0);
+    reply[..read].to_vec()
 }
 
 struct RunningLoop {
@@ -673,5 +703,227 @@ mod close {
             map_connection_id: Some(connection_id),
             ..Arc::try_unwrap(session_of(char_id)).ok().expect("unique session")
         })
+    }
+}
+
+const OPEN_MAP: &str = "empty";
+
+fn open_map_instance(context: &SavingServer) {
+    let instance = crate::tests::common::map_instance_helper::create_empty_map_instance(
+        context.notification_sender.clone(),
+        Arc::new(crate::server::model::tasks_queue::TasksQueue::new()),
+    );
+    instance.publish_view();
+    context
+        .server
+        .state_mut()
+        .map_instances_mut()
+        .insert(OPEN_MAP.to_string(), vec![Arc::new(instance)]);
+}
+
+fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
+    let started = Instant::now();
+    while !condition() {
+        assert!(started.elapsed() < Duration::from_secs(5), "timed out waiting for {what}");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn running_with_player(char_id: u32) -> (SavingServer, RunningLoop) {
+    let context = saving_server();
+    open_map_instance(&context);
+    let mut character = char_at(char_id, OPEN_MAP, 0, 10, 10);
+    character.loaded_from_client_side = true;
+    context.server.state_mut().insert_character(character);
+    let running = RunningLoop::start(&context);
+    let server = context.server.clone();
+    wait_until("the character directory", move || {
+        server.character_directory().get(char_id).is_some()
+    });
+    (context, running)
+}
+
+mod handlers_on_loop {
+    use super::*;
+    use crate::server::STATE_QUERY_TIMEOUT;
+
+    #[test]
+    fn s4_handler_chat_uses_directory() {
+        let (context, _running) = running_with_player(1);
+        let mut packet = PacketCzPlayerChat::new(GlobalConfigService::instance().packetver());
+        packet.msg = "char1 : @inspect".to_string();
+
+        with_request(&context.server, &packet, 1, |request| handle_chat(&context.server, request));
+    }
+
+    #[test]
+    fn s4_handler_move_via_query() {
+        let (context, _running) = running_with_player(1);
+        let mut packet = PacketCzRequestMove::new(GlobalConfigService::instance().packetver());
+        packet.dest_raw = [5, 0, 0xA0];
+
+        with_request(&context.server, &packet, 1, |request| {
+            handle_char_move(&context.server, request)
+        });
+
+        let server = context.server.clone();
+        wait_until("the character to start moving", move || {
+            server
+                .query_state(STATE_QUERY_TIMEOUT, |state| {
+                    state.get_character(1).is_some_and(|character| character.is_moving())
+                })
+                .unwrap_or(false)
+        });
+    }
+
+    #[test]
+    fn s4_handler_contact_npc_via_query() {
+        let (context, _running) = running_with_player(1);
+        let mut packet = PacketCzContactNpc::new(GlobalConfigService::instance().packetver());
+        packet.naid = 404_404;
+
+        with_request(&context.server, &packet, 1, |request| {
+            handle_contact_npc(context.server.clone(), request)
+        });
+    }
+
+    #[test]
+    fn s4_handler_name_request_via_query() {
+        let (context, _running) = running_with_player(1);
+        let mut packet = PacketCzReqName::new(GlobalConfigService::instance().packetver());
+        packet.aid = 1_000_001;
+
+        let reply = with_request_reply(&context.server, &packet, 1, |request| {
+            handle_map_item_name(&context.server, request)
+        });
+
+        assert!(!reply.is_empty(), "no name reply was written to the client");
+    }
+
+    #[test]
+    fn s4_handler_script_reads_via_query() {
+        let (context, _running) = running_with_player(1);
+
+        let known = context.server.with_character(1, |character| character.name.clone());
+        let unknown = context.server.with_character(404, |character| character.name.clone());
+        let on_loop = context.server.with_character(1, |_| thread::current().name().map(str::to_string));
+
+        assert_eq!(known, Some("char1".to_string()));
+        assert_eq!(unknown, None);
+        assert_eq!(on_loop, Some(Some("test_world_loop".to_string())));
+    }
+}
+
+mod close_on_loop {
+    use super::*;
+    use crate::server::STATE_QUERY_TIMEOUT;
+    use crate::server::connection::handle_connection_closed;
+
+    #[test]
+    fn s4_close_leave_events_via_query() {
+        let (context, _running) = running_with_player(7);
+        let session = Arc::new(Session {
+            map_connection_id: Some(99),
+            ..Arc::try_unwrap(session_of(7)).ok().expect("unique session")
+        });
+        context.server.state().add_session(1_000_007, session);
+        context.server.state().bind_connection(99, 1_000_007);
+
+        let server = context.server.clone();
+        thread::spawn(move || handle_connection_closed(&server, 99)).join().unwrap();
+
+        let server = context.server.clone();
+        wait_until("the character to leave", move || {
+            server
+                .query_state(STATE_QUERY_TIMEOUT, |state| state.get_character(7).is_none())
+                .unwrap_or(false)
+        });
+        assert!(context.server.state().sessions().read().unwrap().is_empty());
+    }
+}
+
+mod stress {
+    use super::*;
+    use crate::server::STATE_QUERY_TIMEOUT;
+
+    #[test]
+    fn s4_stress_concurrent_state_access() {
+        let context = saving_server();
+        open_map_instance(&context);
+        for char_id in 1..=20 {
+            let mut character = char_at(char_id, OPEN_MAP, 0, 10 + char_id as u16, 10);
+            character.loaded_from_client_side = true;
+            context.server.state_mut().insert_character(character);
+        }
+        let running = RunningLoop::start(&context);
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let started = Instant::now();
+
+        let workers: Vec<_> = (0..8u32)
+            .map(|worker| {
+                let server = context.server.clone();
+                thread::spawn(move || {
+                    let mut rounds = 0u32;
+                    while Instant::now() < deadline {
+                        let char_id = 1 + (rounds + worker) % 20;
+                        let found = server
+                            .query_state(STATE_QUERY_TIMEOUT, move |state| {
+                                state.get_character(char_id).map(|c| c.char_id)
+                            })
+                            .expect("the loop stopped during the stress run");
+                        assert_eq!(found, Some(char_id));
+                        let directory = server.character_directory();
+                        assert!(directory.get(char_id).is_none_or(|view| view.char_id == char_id));
+                        assert!(directory.players_on_map(OPEN_MAP, 0).len() <= 20);
+                        assert!(server.with_character(char_id, |c| c.char_id) == Some(char_id));
+                        server.add_to_next_tick(GameEvent::CharacterLoadedFromClientSide(char_id));
+                        rounds += 1;
+                    }
+                    rounds
+                })
+            })
+            .collect();
+        let total: u32 = workers.into_iter().map(|worker| worker.join().expect("worker panicked")).sum();
+
+        assert!(total > 0);
+        drop(running);
+        assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+    }
+}
+
+mod guard_sessions {
+    use super::*;
+
+    #[test]
+    fn s4_guard_session_access_allowed() {
+        let (context, _running) = running_with_player(1);
+
+        let server = context.server.clone();
+        thread::spawn(move || {
+            server.state().add_session(1_000_001, session_of(1));
+            assert!(server.state().sessions().read().unwrap().contains_key(&1_000_001));
+            assert_eq!(server.state().get_session(1_000_001).char_id, Some(1));
+            server.state().remove_session(1_000_001);
+        })
+        .join()
+        .expect("session access panicked off the loop thread");
+    }
+}
+
+mod shutdown_instances {
+    use super::*;
+
+    #[test]
+    fn s4_shutdown_stops_map_instances() {
+        let (context, _running) = running_with_player(1);
+        let instance = context.server.query_state(Duration::from_secs(2), |state| {
+            state.get_map_instance(&OPEN_MAP.to_string(), 0).unwrap()
+        });
+        let instance = instance.expect("loop did not answer");
+        assert!(instance.is_alive());
+
+        context.server.runtime().block_on(context.server.shutdown());
+
+        assert!(!instance.is_alive());
     }
 }

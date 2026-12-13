@@ -37,6 +37,7 @@ use crate::server::service::script_service::ScriptService;
 use crate::server::service::server_service::ServerService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
+use crate::server::state::character::Character;
 use crate::server::state::character_directory::CharacterDirectory;
 use crate::server::state::server::ServerState;
 use crate::util::cell::{MyRefMut, MyUnsafeCell};
@@ -131,6 +132,10 @@ impl Server {
             "ServerState mutated off its owner thread"
         );
         self.state.borrow_mut()
+    }
+
+    pub fn with_character<R: Send + 'static>(&self, char_id: u32, read: impl FnOnce(&Character) -> R + Send + 'static) -> Option<R> {
+        todo!("with_character")
     }
 
     /// Never call it while holding a lock the world loop may take, nor from the
