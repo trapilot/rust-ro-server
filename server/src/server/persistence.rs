@@ -105,7 +105,7 @@ async fn handle_persistence_event(repository: &dyn Repository, event: Persistenc
                 .unwrap_or_else(|e| error!("Failed to save mentorship usage {usage:?}: {e}"));
         }
         PersistenceEvent::SaveCharacters(snapshots) => save_character_snapshots(repository, snapshots).await,
-        PersistenceEvent::Flush(_) => todo!(),
+        PersistenceEvent::Flush(flush) => flush.acknowledge(),
         PersistenceEvent::Shutdown => {}
     }
 }
