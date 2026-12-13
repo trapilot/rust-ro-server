@@ -155,6 +155,11 @@ mod close {
         assert_eq!(on_connection_closed(1, Some(&session)), CloseAction::Nothing);
     }
 
+    #[test]
+    fn close_after_explicit_disconnect_is_noop() {
+        assert_eq!(on_connection_closed(2, None), CloseAction::Nothing);
+    }
+
 }
 
 mod index {
