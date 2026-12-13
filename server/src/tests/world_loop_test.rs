@@ -619,3 +619,16 @@ fn world_loop_skips_event_for_missing_char() {
     // Then
     assert_eq!(context.server.state().get_character(CHAR_ID).unwrap().status.speed(), 77);
 }
+
+#[test]
+fn world_loop_event_after_leave_same_batch() {
+    // Given
+    let context = saving_server();
+    insert_idle_character(&context.server, 156);
+    context.server.add_to_next_tick(GameEvent::CharacterLeaveGame((CHAR_ID, 0)));
+    context.server.add_to_next_tick(GameEvent::CharacterUpdateSpeed(CHAR_ID, 77));
+    // When
+    run_game_tick(&context.server);
+    // Then
+    assert!(context.server.state().get_character(CHAR_ID).is_none());
+}
