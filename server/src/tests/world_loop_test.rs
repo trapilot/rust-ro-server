@@ -582,6 +582,20 @@ fn autosave_sends_one_batch_when_due() {
 }
 
 #[test]
+fn autosave_skipped_when_shutting_down() {
+    // Given an autosave due while the server is shutting down
+    let (context, persistence_events) = saving_server_observing_persistence();
+    insert_loaded_character(&context.server, 1);
+    let mut clock = WorldClock::default();
+    world_iteration(&context.server, 0, &mut clock);
+    context.server.mark_shutting_down();
+    // When
+    world_iteration(&context.server, 300_000, &mut clock);
+    // Then
+    assert!(saved_char_ids(&persistence_events).is_empty());
+}
+
+#[test]
 fn autosave_disabled_with_zero() {
     let mut clock = WorldClock::default();
     let due: Vec<bool> = [0, 300_000, 3_000_000, u64::MAX as u128]

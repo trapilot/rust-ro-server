@@ -241,8 +241,12 @@ impl Server {
         }
     }
 
-    pub async fn shutdown(&self) {
+    pub(crate) fn mark_shutting_down(&self) {
         self.shutdown.store(true, Ordering::Relaxed);
+    }
+
+    pub async fn shutdown(&self) {
+        self.mark_shutting_down();
         self.state
             .borrow()
             .map_instances()
