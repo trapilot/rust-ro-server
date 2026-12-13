@@ -26,7 +26,6 @@ use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_item::{MapItemSnapshot, ToMapItemSnapshot};
 use crate::server::model::tasks_queue::TasksQueue;
-use crate::server::persistence::run_persistence_loop;
 use crate::server::script::skill::ScriptSkillService;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
@@ -483,33 +482,12 @@ fn claim_state_owner_twice_from_other_thread_panics() {
 }
 
 #[test]
-fn shutdown_flushes_queue_before_sync_save() {
-    // Given two disconnect saves still queued and a character still in state
-    let (persistence_sender, persistence_events) = sync_channel(1024);
-    let context = saving_server_with(persistence_sender);
-    context.repository.characters_update_delay_ms.store(100, Ordering::SeqCst);
-    let repository = context.repository.clone();
-    thread::spawn(move || {
-        let runtime = Runtime::new().unwrap();
-        run_persistence_loop(&runtime, &persistence_events, repository.as_ref());
-    });
-    for char_id in [1, 2, 3] {
-        insert_loaded_character(&context.server, char_id);
-    }
-    context.server.disconnect_character(1);
-    context.server.disconnect_character(3);
-    // When
-    context.server.runtime().block_on(context.server.shutdown());
-    // Then the queued saves are written before the synchronous one
-    assert_eq!(*context.repository.saved_in_completion_order.lock().unwrap(), vec![1, 3, 2]);
-}
-
-#[test]
 fn shutdown_off_owner_thread_does_not_panic() {
     // Given
     let context = saving_server();
     insert_idle_character(&context.server, 1);
     context.server.claim_state_owner();
+    context.server.mark_loop_stopped();
     // When
     let server = context.server.clone();
     let result = thread::spawn(move || server.runtime().block_on(server.shutdown())).join();

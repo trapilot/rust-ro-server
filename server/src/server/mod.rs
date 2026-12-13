@@ -359,24 +359,7 @@ impl Server {
     }
 
     pub async fn shutdown(&self) {
-        self.mark_shutting_down();
-        if !self.flush_persistence(SHUTDOWN_FLUSH_TIMEOUT) {
-            error!("Queued character saves were not written before shutdown, saving the loaded characters anyway");
-        }
-        self.state
-            .borrow()
-            .map_instances()
-            .iter()
-            .for_each(|(_, instances)| instances.iter().for_each(|instance| instance.shutdown()));
-        self.character_service()
-            .save_characters_state(self.state.borrow().characters().values().collect(), get_tick())
-            .await;
-        self.state()
-            .sessions()
-            .write()
-            .unwrap()
-            .iter()
-            .for_each(|(_, session)| session.disconnect());
+        self.shutdown_with_timeout(SHUTDOWN_FLUSH_TIMEOUT).await;
     }
 
     pub fn is_alive(&self) -> bool {
