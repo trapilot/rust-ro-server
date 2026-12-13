@@ -86,6 +86,7 @@ pub(crate) fn serve_connection(
     let max_buffer = server.configuration.server.max_recv_buffer;
     let mut pending: Vec<u8> = Vec::new();
     let mut chunk = [0u8; READ_CHUNK];
+    let mut close_queued = false;
     let reason = 'serve: loop {
         if !server.is_alive() {
             break "server shutting down".to_string();
@@ -115,13 +116,18 @@ pub(crate) fn serve_connection(
             match handled {
                 FrameOutcome::Continue => {}
                 FrameOutcome::Panicked => break 'serve "request handler panicked".to_string(),
-                FrameOutcome::CloseRequested => break 'serve "closed by server".to_string(),
+                FrameOutcome::CloseRequested => {
+                    close_queued = true;
+                    break 'serve "closed by server".to_string();
+                }
             }
         }
     };
     debug!("Connection {connection_id} closed: {reason}");
     let _ = reader.shutdown(Shutdown::Read);
-    server.outbound().close(connection_id);
+    if !close_queued && response_sender.send(Response::close(connection_id)).is_err() {
+        server.outbound().close(connection_id);
+    }
     handle_connection_closed(&server, connection_id);
 }
 
