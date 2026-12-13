@@ -85,6 +85,8 @@ pub struct GameConfig {
     pub max_stat_level: u16,
     pub mob_dropped_item_locked_to_owner_duration_in_secs: u16,
     pub player_dropped_item_locked_to_owner_duration_in_secs: u16,
+    #[serde(default = "default_autosave_interval_secs")]
+    pub autosave_interval_secs: u64,
     #[serde(skip)]
     pub status_point_rewards: Vec<StatusPointReward>,
     #[serde(skip)]
@@ -324,6 +326,28 @@ pub struct DatabaseConfig {
     pub username: String,
     #[set]
     pub password: Option<String>,
+    #[serde(default = "default_db_max_connections")]
+    pub max_connections: u32,
+    #[serde(default = "default_db_min_connections")]
+    pub min_connections: u32,
+    #[serde(default = "default_db_acquire_timeout_ms")]
+    pub acquire_timeout_ms: u64,
+}
+
+fn default_db_max_connections() -> u32 {
+    20
+}
+
+fn default_db_min_connections() -> u32 {
+    5
+}
+
+fn default_db_acquire_timeout_ms() -> u64 {
+    5000
+}
+
+fn default_autosave_interval_secs() -> u64 {
+    300
 }
 
 #[derive(Deserialize, Debug, Clone)]

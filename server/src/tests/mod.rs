@@ -7,6 +7,8 @@ pub mod common;
 #[cfg(test)]
 mod connection_test;
 #[cfg(test)]
+mod fov_grid_test;
+#[cfg(test)]
 mod inventory_service_test;
 #[cfg(test)]
 mod item_service_test;
@@ -26,6 +28,8 @@ mod mob_service_test;
 mod move_mode_test;
 #[cfg(test)]
 mod packet_parser_test;
+#[cfg(test)]
+mod persistence_test;
 #[cfg(test)]
 mod request_handler_atcommand_test;
 #[cfg(test)]

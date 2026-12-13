@@ -94,6 +94,7 @@ mod tests {
     use crate::server::model::events::persistence_event::{
         IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
     };
+    use crate::server::model::fov_grid::FovGrid;
     use crate::server::model::map_instance::MapInstanceKey;
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::movement::Movement;
@@ -1439,9 +1440,13 @@ mod tests {
         }
         map_instance.publish_view();
         // When
-        context
-            .character_service
-            .load_units_in_fov(&server_state, &mut character, map_instance.view().as_ref(), 0);
+        context.character_service.load_units_in_fov(
+            &server_state,
+            &mut character,
+            map_instance.view().as_ref(),
+            &FovGrid::of_instance(&server_state, &map_instance, map_instance.view().as_ref()),
+            0,
+        );
         // Then
         let mut seen: Vec<u32> = character.map_view.iter().map(|item| item.id()).collect();
         seen.sort_unstable();
@@ -1463,6 +1468,48 @@ mod tests {
         );
     }
 
+    #[test]
+    fn load_units_in_fov_same_packets_with_grid() {
+        // Given
+        let context = before_each(mocked_repository());
+        let server_state = create_empty_server_state();
+        let mut character = create_character();
+        character.update_position(50, 50);
+        let (map_sender, map_receiver) = create_mpsc::<Notification>();
+        thread::spawn(move || map_receiver.iter().for_each(drop));
+        let map_instance = create_empty_map_instance(map_sender, Arc::new(TasksQueue::new()));
+        {
+            let mut state = map_instance.state_mut();
+            state.insert_mob(create_mob_at_position(FOV_MOB, "PORING", 55, 50));
+            state.insert_mob(create_mob_at_position(FAR_MOB, "PORING", 99, 99));
+            state.insert_dropped_item(fov_dropped_item());
+        }
+        map_instance.publish_view();
+        let view = map_instance.view();
+        let mut seen_without_item = create_character();
+        seen_without_item.update_position(50, 50);
+        // When the grid holds only the mob, the item is not seen
+        let grid_without_item = FovGrid::build([(create_mob_at_position(FOV_MOB, "PORING", 55, 50).to_map_item(), 55, 50)]);
+        context
+            .character_service
+            .load_units_in_fov(&server_state, &mut seen_without_item, view.as_ref(), &grid_without_item, 0);
+        context.character_service.load_units_in_fov(
+            &server_state,
+            &mut character,
+            view.as_ref(),
+            &FovGrid::of_instance(&server_state, &map_instance, view.as_ref()),
+            0,
+        );
+        // Then
+        let ids = |character: &crate::server::state::character::Character| {
+            let mut ids: Vec<u32> = character.map_view.iter().map(|item| item.id()).collect();
+            ids.sort_unstable();
+            ids
+        };
+        assert_eq!(ids(&seen_without_item), vec![FOV_MOB]);
+        assert_eq!(ids(&character), vec![FOV_MOB, FOV_ITEM]);
+    }
+
     // PL-52 S11
     #[test]
     fn test_load_units_in_fov_should_remove_out_of_fov_item_from_character_map_view() {
@@ -1479,9 +1526,13 @@ mod tests {
         map_instance.state_mut().insert_mob(far_mob);
         map_instance.publish_view();
         // When
-        context
-            .character_service
-            .load_units_in_fov(&server_state, &mut character, map_instance.view().as_ref(), 0);
+        context.character_service.load_units_in_fov(
+            &server_state,
+            &mut character,
+            map_instance.view().as_ref(),
+            &FovGrid::of_instance(&server_state, &map_instance, map_instance.view().as_ref()),
+            0,
+        );
         // Then
         assert!(character.map_view.is_empty());
         let packetver = GlobalConfigService::instance().packetver();

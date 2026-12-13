@@ -31,8 +31,9 @@ use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLo
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
 use crate::server::model::events::persistence_event::PersistenceEvent::SaveCharacterPosition;
 use crate::server::model::events::persistence_event::{
-    IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
+    CharacterSaveSnapshot, IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
 };
+use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
@@ -40,7 +41,6 @@ use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemType};
 use crate::server::model::move_mode::{Posture, StepOutcome};
 use crate::server::model::movement::Movable;
-use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -607,6 +607,20 @@ impl CharacterService {
                     chain_packets(vec![&packet_status_sp_change]),
                 )))
                 .unwrap_or_else(|_| error!("Failed to send notification packet_status_change(sp regen) to client"));
+        }
+    }
+
+    pub fn save_snapshot(&self, character: &Character, tick: u128) -> CharacterSaveSnapshot {
+        CharacterSaveSnapshot {
+            char_id: character.char_id,
+            account_id: character.account_id,
+            status: character.status.clone(),
+            status_snapshot: self.status_service.to_snapshot_cached(&character.status, tick),
+            x: character.x() as i16,
+            y: character.y() as i16,
+            map_name: character.map_instance_key.map_without_ext().chars().take(11).collect(),
+            temporary_bonuses: character.status.temporary_bonuses.clone(),
+            hotkeys: character.hotkeys.clone(),
         }
     }
 
@@ -1483,17 +1497,19 @@ impl CharacterService {
 
     /// Mobs and dropped items are only read from `view`: the loop may publish a
     /// newer one, without them, while this runs.
-    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, view: &MapInstanceView, tick: u128) {
-        let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
-        for (_, item) in view.map_items().iter() {
-            if let Some(position) = Self::position_in_view(server_state, character, view, item) {
-                if item.id() != character.char_id && manhattan_distance(character.x(), character.y(), position.x, position.y) <= PLAYER_FOV
-                {
-                    // info!("seeing {}", item.object_type());
-                    new_map_view.insert(*item);
-                }
-            }
-        }
+    pub fn load_units_in_fov(
+        &self,
+        server_state: &ServerState,
+        character: &mut Character,
+        view: &MapInstanceView,
+        fov_grid: &FovGrid,
+        tick: u128,
+    ) {
+        let new_map_view: HashSet<MapItem> = fov_grid
+            .query_manhattan(character.x(), character.y(), PLAYER_FOV)
+            .map(|(item, ..)| item)
+            .filter(|item| item.id() != character.char_id)
+            .collect();
 
         let mut packets = vec![];
         for map_item in new_map_view.iter() {

@@ -14,7 +14,7 @@ pub mod server_helper;
 pub mod sync_helper;
 
 use std::collections::HashMap;
-use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
 use std::{fs, thread};
@@ -311,6 +311,19 @@ pub struct ServerBuilder {
     tasks_queue: Arc<TasksQueue<GameEvent>>,
     server_service: ServerService,
     runtime: Arc<Runtime>,
+    persistence_event_sender: SyncSender<PersistenceEvent>,
+}
+
+pub fn acking_persistence_sender() -> SyncSender<PersistenceEvent> {
+    let (sender, receiver) = sync_channel::<PersistenceEvent>(1024);
+    thread::spawn(move || {
+        while let Ok(event) = receiver.recv() {
+            if let PersistenceEvent::Flush(flush) = event {
+                flush.acknowledge();
+            }
+        }
+    });
+    sender
 }
 
 impl ServerBuilder {
@@ -322,7 +335,13 @@ impl ServerBuilder {
             tasks_queue: Arc::new(Default::default()),
             server_service,
             runtime,
+            persistence_event_sender: acking_persistence_sender(),
         }
+    }
+
+    pub fn persistence_event_sender(mut self, persistence_event_sender: SyncSender<PersistenceEvent>) -> Self {
+        self.persistence_event_sender = persistence_event_sender;
+        self
     }
 
     pub fn map_items(mut self, map_items: MapItems) -> Self {
@@ -348,6 +367,7 @@ impl ServerBuilder {
             self.tasks_queue,
             self.server_service,
             self.runtime,
+            self.persistence_event_sender,
         )
     }
 }

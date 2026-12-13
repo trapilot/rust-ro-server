@@ -68,6 +68,10 @@ pub(crate) fn enter_server_after_pending_leave(server: &Server, timeout: Duratio
     if !wait_enter_server_ack(&passed, timeout) {
         return false;
     }
+    if !server.flush_persistence(timeout) {
+        error!("Pending character saves were not written within {timeout:?}, refusing to load the selected character");
+        return false;
+    }
     let (enter_server, entered) = CharacterEnterServer::new(load());
     let cancel = enter_server.cancel_handle();
     server.add_to_next_tick(GameEvent::CharacterEnterServer(enter_server));
@@ -170,9 +174,21 @@ fn record_auth_failure(server: &Server, context: &Request) {
 }
 
 pub fn handle_char_enter(server: &Server, context: Request) {
+    handle_char_enter_with_flush_timeout(server, context, ENTER_SERVER_ACK_TIMEOUT);
+}
+
+pub(crate) fn handle_char_enter_with_flush_timeout(server: &Server, context: Request, flush_timeout: Duration) {
     let packet_char_enter = cast!(context.packet(), PacketChEnter);
     if is_login_throttled(server, &context) {
         close_socket(&context);
+        return;
+    }
+    if !server.flush_persistence(flush_timeout) {
+        error!(
+            "Pending character saves were not written in time, refusing the character list of {}",
+            packet_char_enter.aid
+        );
+        refuse_enter(&context);
         return;
     }
     let server_state = server.state();

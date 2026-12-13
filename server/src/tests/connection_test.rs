@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-use configuration::configuration::ServerConfig;
+use configuration::configuration::{DatabaseConfig, ServerConfig};
 
 use crate::server::connection::{CloseAction, ConnectionLimiter, close_events, on_connection_closed, run_critical};
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
@@ -248,5 +248,14 @@ mod config {
         assert_eq!(server.idle_timeout_secs, 120);
         assert_eq!(server.write_timeout_ms, 500);
         assert_eq!(server.max_recv_buffer, 65536);
+    }
+
+    #[test]
+    fn config_db_pool_defaults() {
+        let database: DatabaseConfig =
+            serde_json::from_str(r#"{"db":"d","host":"localhost","port":5432,"username":"u","password":"p"}"#).unwrap();
+        assert_eq!(database.max_connections, 20);
+        assert_eq!(database.min_connections, 5);
+        assert_eq!(database.acquire_timeout_ms, 5000);
     }
 }

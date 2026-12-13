@@ -1,5 +1,6 @@
 pub mod action;
 pub mod events;
+pub mod fov_grid;
 pub mod hotkey;
 pub mod item;
 pub mod map;

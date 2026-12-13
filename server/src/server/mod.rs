@@ -11,7 +11,7 @@ use std::thread;
 use configuration::configuration::Config;
 use model::events::client_notification::{AreaNotificationRangeType, Notification};
 use model::events::game_event::GameEvent;
-use model::events::persistence_event::PersistenceEvent;
+use model::events::persistence_event::{PersistenceEvent, PersistenceFlush};
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use script::skill::ScriptSkillService;
 use tokio::runtime::Runtime;
@@ -58,6 +58,7 @@ thread_local!(pub static PACKETVER: RefCell<u32> = const { RefCell::new(0) });
 // Todo make this configurable
 pub const PLAYER_FOV: u16 = 20;
 pub const MOB_FOV: u16 = 14;
+const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct Server {
     pub configuration: &'static Config,
@@ -70,6 +71,7 @@ pub struct Server {
     server_service: ServerService,
     shutdown: AtomicBool,
     runtime: Arc<Runtime>,
+    persistence_event_sender: SyncSender<PersistenceEvent>,
     recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
     login_throttle: Mutex<LoginThrottle>,
 }
@@ -207,6 +209,7 @@ impl Server {
                 configuration.login.lockout_secs,
             )),
             runtime,
+            persistence_event_sender,
         }
     }
 
@@ -217,6 +220,7 @@ impl Server {
         tasks_queue: Arc<TasksQueue<GameEvent>>,
         server_service: ServerService,
         runtime: Arc<Runtime>,
+        persistence_event_sender: SyncSender<PersistenceEvent>,
     ) -> Server {
         Server {
             configuration,
@@ -234,11 +238,19 @@ impl Server {
                 configuration.login.lockout_secs,
             )),
             runtime,
+            persistence_event_sender,
         }
     }
 
-    pub async fn shutdown(&self) {
+    pub(crate) fn mark_shutting_down(&self) {
         self.shutdown.store(true, Ordering::Relaxed);
+    }
+
+    pub async fn shutdown(&self) {
+        self.mark_shutting_down();
+        if !self.flush_persistence(SHUTDOWN_FLUSH_TIMEOUT) {
+            error!("Queued character saves were not written before shutdown, saving the loaded characters anyway");
+        }
         self.state
             .borrow()
             .map_instances()
@@ -361,15 +373,17 @@ impl Server {
             .find(|recording_session_id| recording_session_id.session_id == session_id)
     }
 
+    pub(crate) fn flush_persistence(&self, timeout: Duration) -> bool {
+        let (flush, acknowledged) = PersistenceFlush::new();
+        self.persistence_event_sender.send(PersistenceEvent::Flush(flush)).is_ok() && acknowledged.recv_timeout(timeout).is_ok()
+    }
+
     pub fn disconnect_character(&self, char_id: u32) {
-        {
-            let character = self.state().get_character(char_id);
-            if let Some(character) = character {
-                self.runtime.block_on(async {
-                    self.character_service().save_characters_state(vec![character], get_tick()).await;
-                    self.repository.save_hotkeys(char_id, &character.hotkeys).await.unwrap();
-                });
-            }
+        if let Some(character) = self.state().get_character(char_id) {
+            let snapshot = self.character_service().save_snapshot(character, get_tick());
+            self.persistence_event_sender
+                .send(PersistenceEvent::SaveCharacters(vec![snapshot]))
+                .unwrap_or_else(|_| error!("Failed to queue save of character {char_id}"));
         }
         self.state_mut().characters_mut().remove(&char_id);
     }
@@ -611,8 +625,8 @@ impl Server {
                 .spawn_scoped(server_thread_scope, move || {
                     server_ref_clone.runtime.block_on(async {
                         tokio::signal::ctrl_c().await.unwrap();
-                        persistence_event_sender.send(PersistenceEvent::Shutdown).unwrap();
                         server_ref_clone.shutdown().await;
+                        persistence_event_sender.send(PersistenceEvent::Shutdown).unwrap();
                         info!("Hello ctrl+c");
                         TcpStream::connect(format!("127.0.0.1:{port}"))
                             .map(|mut stream| stream.flush())
