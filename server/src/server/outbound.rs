@@ -82,8 +82,8 @@ impl Outbound {
         self.send(response.connection_id(), response.serialized_packet().clone())
     }
 
-    pub fn close(&self, _connection_id: u64) {
-        todo!()
+    pub fn close(&self, connection_id: u64) {
+        self.queues_mut().remove(&connection_id);
     }
 
     pub fn contains(&self, connection_id: u64) -> bool {

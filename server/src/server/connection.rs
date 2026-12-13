@@ -120,7 +120,8 @@ pub(crate) fn serve_connection(
         }
     };
     debug!("Connection {connection_id} closed: {reason}");
-    let _ = reader.shutdown(Shutdown::Both);
+    let _ = reader.shutdown(Shutdown::Read);
+    server.outbound().close(connection_id);
     handle_connection_closed(&server, connection_id);
 }
 
@@ -157,10 +158,14 @@ pub(crate) fn handle_frame(
         response_sender.clone(),
         client_notification_sender.clone(),
     );
+    let close_requested = context.close_flag();
     let handled = panic::catch_unwind(AssertUnwindSafe(|| request_handler::handle(server.clone(), context))).is_ok();
     if !handled {
         error!("Request handler panicked on packet {:02X?}", frame);
         return FrameOutcome::Panicked;
+    }
+    if close_requested.load(Ordering::SeqCst) {
+        return FrameOutcome::CloseRequested;
     }
     FrameOutcome::Continue
 }

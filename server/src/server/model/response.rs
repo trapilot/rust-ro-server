@@ -1,30 +1,32 @@
-use std::net::TcpStream;
-use std::sync::{Arc, RwLock};
-
 pub struct Response {
-    socket: Arc<RwLock<TcpStream>>,
+    connection_id: u64,
     packet: Vec<u8>,
+    close: bool,
 }
 
 impl Response {
-    pub fn new(socket: Arc<RwLock<TcpStream>>, packet: Vec<u8>) -> Self {
-        Self { socket, packet }
+    pub fn new(connection_id: u64, packet: Vec<u8>) -> Self {
+        Self {
+            connection_id,
+            packet,
+            close: false,
+        }
     }
 
-    pub fn close(_connection_id: u64) -> Self {
-        todo!()
+    pub fn close(connection_id: u64) -> Self {
+        Self {
+            connection_id,
+            packet: Vec::new(),
+            close: true,
+        }
     }
 
     pub fn connection_id(&self) -> u64 {
-        todo!()
+        self.connection_id
     }
 
     pub fn is_close(&self) -> bool {
-        todo!()
-    }
-
-    pub fn socket(&self) -> Arc<RwLock<TcpStream>> {
-        self.socket.clone()
+        self.close
     }
 
     pub fn serialized_packet(&self) -> &Vec<u8> {
