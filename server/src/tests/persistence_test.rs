@@ -187,3 +187,21 @@ fn flush_acks_after_prior_writes() {
     drop(sender);
     persistence.join().unwrap();
 }
+
+#[test]
+fn persistence_writes_queued_saves_after_shutdown_flag() {
+    // Given two saves queued while the server is already shutting down
+    let repository = RecordingRepository::default();
+    let runtime = Runtime::new().unwrap();
+    let (sender, receiver) = sync_channel(64);
+    sender.send(save_event(1, 10)).unwrap();
+    sender.send(save_event(2, 20)).unwrap();
+    drop(sender);
+    // When
+    run_persistence_loop(&runtime, &receiver, &repository, || false);
+    // Then
+    assert_eq!(
+        repository.writes(),
+        vec![Write::Characters(vec![(1, 10)]), Write::Characters(vec![(2, 20)])]
+    );
+}
