@@ -366,14 +366,11 @@ impl Server {
     }
 
     pub fn disconnect_character(&self, char_id: u32) {
-        {
-            let character = self.state().get_character(char_id);
-            if let Some(character) = character {
-                self.runtime.block_on(async {
-                    self.character_service().save_characters_state(vec![character], get_tick()).await;
-                    self.repository.save_hotkeys(char_id, &character.hotkeys).await.unwrap();
-                });
-            }
+        if let Some(character) = self.state().get_character(char_id) {
+            let snapshot = self.character_service().save_snapshot(character, get_tick());
+            self.persistence_event_sender
+                .send(PersistenceEvent::SaveCharacters(vec![snapshot]))
+                .unwrap_or_else(|_| error!("Failed to queue save of character {char_id}"));
         }
         self.state_mut().characters_mut().remove(&char_id);
     }

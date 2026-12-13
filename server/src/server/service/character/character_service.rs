@@ -32,7 +32,7 @@ use crate::server::model::events::map_event::{MapEvent, MobDropItems};
 use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::events::persistence_event::PersistenceEvent::SaveCharacterPosition;
 use crate::server::model::events::persistence_event::{
-    IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
+    CharacterSaveSnapshot, IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
 };
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::MAP_EXT;
@@ -608,6 +608,20 @@ impl CharacterService {
                     chain_packets(vec![&packet_status_sp_change]),
                 )))
                 .unwrap_or_else(|_| error!("Failed to send notification packet_status_change(sp regen) to client"));
+        }
+    }
+
+    pub fn save_snapshot(&self, character: &Character, tick: u128) -> CharacterSaveSnapshot {
+        CharacterSaveSnapshot {
+            char_id: character.char_id,
+            account_id: character.account_id,
+            status: character.status.clone(),
+            status_snapshot: self.status_service.to_snapshot_cached(&character.status, tick),
+            x: character.x() as i16,
+            y: character.y() as i16,
+            map_name: character.map_instance_key.map_without_ext().chars().take(11).collect(),
+            temporary_bonuses: character.status.temporary_bonuses.clone(),
+            hotkeys: character.hotkeys.clone(),
         }
     }
 
