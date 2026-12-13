@@ -968,6 +968,13 @@ impl Config {
             }
         }
 
+        if ipv4_to_wire(&config.server.public_ip).is_none() {
+            return Err(format!(
+                "server.public_ip \"{}\" is not a valid IPv4 address",
+                config.server.public_ip
+            ));
+        }
+
         if config.server.log_level.is_some() {
             let log_level = config.server.log_level.as_ref().unwrap();
             if !LOG_LEVELS.contains(&log_level.as_str()) {

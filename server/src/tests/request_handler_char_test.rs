@@ -12,6 +12,10 @@ use crate::server::request_handler::char::{
     DELETE_RESERVE_RESULT_DISABLED, DeleteCancelAck, DeleteCharReplies, DeleteReserveAck, can_select_character, delete_cancel_ack,
     delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot, leave_game_events, pick_starting_map,
     refuse_unconfirmed_reserve_ack, resolve_last_position,
+
+    DELETE_RESERVE_RESULT_DISABLED, DeleteCancelAck, DeleteCharReplies, DeleteReserveAck, apply_char_enter, can_select_character,
+    char_enter_auth_ok, delete_cancel_ack, delete_char_replies, delete_reserve_ack, disconnect_events, free_char_slot, leave_game_events,
+    pick_starting_map, refuse_unconfirmed_reserve_ack,
 };
 
 const CHAR_ID: u32 = 150000;

@@ -1,7 +1,8 @@
+use std::io::Write;
 use std::net::Shutdown::Both;
 use std::net::TcpStream;
-use std::sync::{Arc, RwLock};
 use std::sync::mpsc::Receiver;
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use byteorder::{LittleEndian, WriteBytesExt};
@@ -30,6 +31,7 @@ use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::model::status::StatusFromDb;
+use crate::server::request_handler::login::{now_ms, peer_ip, public_ip_wire};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
@@ -124,78 +126,112 @@ pub(crate) fn pick_starting_map(maps: &[CityConfig], selected_index: Option<usiz
         .unwrap_or_else(|| (DEFAULT_START_MAP.to_string(), DEFAULT_START_X, DEFAULT_START_Y))
 }
 
-pub(crate) fn char_enter_auth_ok(_session: Option<(i32, u32)>, _auth_code: i32, _user_level: u32) -> bool {
-    todo!()
+pub(crate) fn char_enter_auth_ok(session: Option<(i32, u32)>, auth_code: i32, user_level: u32) -> bool {
+    session == Some((auth_code, user_level))
 }
 
 pub(crate) fn apply_char_enter(
-    _existing: Option<&Session>,
-    _auth_code: i32,
-    _user_level: u32,
-    _socket: impl FnOnce() -> Arc<RwLock<TcpStream>>,
+    existing: Option<&Session>,
+    auth_code: i32,
+    user_level: u32,
+    socket: impl FnOnce() -> Arc<RwLock<TcpStream>>,
 ) -> Option<Session> {
-    todo!()
+    let session = existing?;
+    char_enter_auth_ok(Some((session.auth_code, session.user_level)), auth_code, user_level)
+        .then(|| session.recreate_with_char_socket(socket()))
+}
+
+fn reject_and_close(context: &Request, packet: &mut impl Packet) {
+    if let Ok(mut socket) = context.socket().write() {
+        let _ = socket.write_all(packet.raw());
+        let _ = socket.flush();
+        let _ = socket.shutdown(Both);
+    }
+}
+
+fn close_socket(context: &Request) {
+    if let Ok(socket) = context.socket().write() {
+        let _ = socket.shutdown(Both);
+    }
+}
+
+fn is_login_throttled(server: &Server, context: &Request) -> bool {
+    match peer_ip(&context.socket()) {
+        Some(ip) => server.with_login_throttle(|throttle| throttle.is_blocked(ip, now_ms())),
+        None => true,
+    }
+}
+
+fn record_auth_failure(server: &Server, context: &Request) {
+    if let Some(ip) = peer_ip(&context.socket()) {
+        server.with_login_throttle(|throttle| throttle.record_failure(ip, now_ms()));
+    }
 }
 
 pub fn handle_char_enter(server: &Server, context: Request) {
     let packet_char_enter = cast!(context.packet(), PacketChEnter);
+    if is_login_throttled(server, &context) {
+        close_socket(&context);
+        return;
+    }
     let server_state = server.state();
     let mut sessions_guard = write_lock!(server_state.sessions());
 
-    if sessions_guard.contains_key(&packet_char_enter.aid) {
-        let session = sessions_guard.get(&packet_char_enter.aid).unwrap();
-        let session = Arc::new(session.recreate_with_char_socket(context.socket()));
+    let existing = sessions_guard.get(&packet_char_enter.aid).cloned();
+    let accepted = apply_char_enter(
+        existing.as_deref(),
+        packet_char_enter.auth_code,
+        packet_char_enter.user_level,
+        || context.socket(),
+    );
+    if let Some(session) = accepted {
+        let session = Arc::new(session);
         sessions_guard.insert(packet_char_enter.aid, session.clone());
-        if session.auth_code == packet_char_enter.auth_code && session.user_level == packet_char_enter.user_level {
-            let packet_hc_accept_enter_neo_union: Box<dyn Packet> = server.runtime().block_on(async {
-                let mut hc_accept_enter_neo_union = load_chars_info(session.account_id, server).await;
-                if GlobalConfigService::instance().packetver() >= 20130000 {
-                    let mut accept_enter_neo_union_header =
-                        PacketHcAcceptEnterNeoUnionHeader::new(GlobalConfigService::instance().packetver());
-                    accept_enter_neo_union_header.set_char_info(hc_accept_enter_neo_union);
-                    let slots = server.configuration.game.max_character_slots.min(i8::MAX as u8) as i8;
-                    accept_enter_neo_union_header.set_char_slot(slots);
-                    accept_enter_neo_union_header.set_premium_slot_end(slots);
-                    accept_enter_neo_union_header.set_premium_slot_start(slots);
-                    accept_enter_neo_union_header.set_packet_len(29);
-                    accept_enter_neo_union_header.fill_raw_with_packetver(Some(server.packetver()));
-                    let x: Box<dyn Packet> = Box::new(accept_enter_neo_union_header);
-                    x
-                } else {
-                    hc_accept_enter_neo_union.fill_raw_with_packetver(Some(server.packetver()));
-                    let x: Box<dyn Packet> = Box::new(hc_accept_enter_neo_union);
-                    x
-                }
-            });
-            let mut pincode_loginstate = PacketHcPincodeLoginState::new(GlobalConfigService::instance().packetver());
-            pincode_loginstate.set_aid(session.account_id);
-            pincode_loginstate.set_pincode_seed(session.auth_code);
-            pincode_loginstate.fill_raw();
-            let mut packet_hc_block_character = PacketHcBlockCharacter::new(GlobalConfigService::instance().packetver());
-            packet_hc_block_character
-                .set_packet_length(PacketHcBlockCharacter::base_len(GlobalConfigService::instance().packetver()) as i16);
-            packet_hc_block_character.fill_raw();
-            // The pincode packet should be appended to PacketHcAcceptEnterNeoUnionHeader
-            // packet
-            let final_response_packet: Vec<u8> = chain_packets(vec![packet_hc_accept_enter_neo_union.as_ref(), &packet_hc_block_character]);
-            let mut wtr = vec![];
-            // A "account id packet" should be sent just before char info packet
-            wtr.write_u32::<LittleEndian>(session.account_id)
-                .expect("Unable to write Little endian u32 from session account id");
-            socket_send_raw!(context, wtr);
-            socket_send_raw!(context, final_response_packet);
-            // Maps the client may pick as a starting point when creating a character.
-            let mut accessible_maps = build_starting_maps_packet(server);
-            socket_send!(context, accessible_maps);
-            return;
-        }
-        // should not happen, but in case of forged packet, remove session
-        server.state().remove_session(packet_char_enter.aid);
+        let packet_hc_accept_enter_neo_union: Box<dyn Packet> = server.runtime().block_on(async {
+            let mut hc_accept_enter_neo_union = load_chars_info(session.account_id, server).await;
+            if GlobalConfigService::instance().packetver() >= 20130000 {
+                let mut accept_enter_neo_union_header = PacketHcAcceptEnterNeoUnionHeader::new(GlobalConfigService::instance().packetver());
+                accept_enter_neo_union_header.set_char_info(hc_accept_enter_neo_union);
+                let slots = server.configuration.game.max_character_slots.min(i8::MAX as u8) as i8;
+                accept_enter_neo_union_header.set_char_slot(slots);
+                accept_enter_neo_union_header.set_premium_slot_end(slots);
+                accept_enter_neo_union_header.set_premium_slot_start(slots);
+                accept_enter_neo_union_header.set_packet_len(29);
+                accept_enter_neo_union_header.fill_raw_with_packetver(Some(server.packetver()));
+                let x: Box<dyn Packet> = Box::new(accept_enter_neo_union_header);
+                x
+            } else {
+                hc_accept_enter_neo_union.fill_raw_with_packetver(Some(server.packetver()));
+                let x: Box<dyn Packet> = Box::new(hc_accept_enter_neo_union);
+                x
+            }
+        });
+        let mut pincode_loginstate = PacketHcPincodeLoginState::new(GlobalConfigService::instance().packetver());
+        pincode_loginstate.set_aid(session.account_id);
+        pincode_loginstate.set_pincode_seed(session.auth_code);
+        pincode_loginstate.fill_raw();
+        let mut packet_hc_block_character = PacketHcBlockCharacter::new(GlobalConfigService::instance().packetver());
+        packet_hc_block_character.set_packet_length(PacketHcBlockCharacter::base_len(GlobalConfigService::instance().packetver()) as i16);
+        packet_hc_block_character.fill_raw();
+        // The pincode packet should be appended to PacketHcAcceptEnterNeoUnionHeader
+        // packet
+        let final_response_packet: Vec<u8> = chain_packets(vec![packet_hc_accept_enter_neo_union.as_ref(), &packet_hc_block_character]);
+        let mut wtr = vec![];
+        // A "account id packet" should be sent just before char info packet
+        wtr.write_u32::<LittleEndian>(session.account_id)
+            .expect("Unable to write Little endian u32 from session account id");
+        socket_send_raw!(context, wtr);
+        socket_send_raw!(context, final_response_packet);
+        // Maps the client may pick as a starting point when creating a character.
+        let mut accessible_maps = build_starting_maps_packet(server);
+        socket_send!(context, accessible_maps);
+        return;
     }
+    record_auth_failure(server, &context);
     let mut res = PacketHcRefuseEnter::new(GlobalConfigService::instance().packetver());
     res.set_error_code(0);
     res.fill_raw();
-    socket_send!(context, res);
+    reject_and_close(&context, &mut res);
 }
 
 pub fn handle_make_char(server: &Server, context: Request) {
@@ -625,7 +661,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
         packet_ch_send_map_info.set_gid(char_id);
         packet_ch_send_map_info.set_map_name(map_name);
         let mut zserver_addr = ZserverAddr::new(GlobalConfigService::instance().packetver());
-        zserver_addr.set_ip(16777343); // 7F 00 00 01 -> to little endian -> 01 00 00 7F
+        zserver_addr.set_ip(public_ip_wire(server));
         zserver_addr.set_port(server.configuration.server.port as i16);
         packet_ch_send_map_info.set_addr(zserver_addr);
         packet_ch_send_map_info.fill_raw();
@@ -635,7 +671,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
         packet_ch_send_map_info.set_gid(char_id);
         packet_ch_send_map_info.set_map_name(map_name);
         packet_ch_send_map_info.set_map_server_port(server.configuration.server.port as i16);
-        packet_ch_send_map_info.set_map_server_ip(16777343); // 7F 00 00 01 -> to little endian -> 01 00 00 7F
+        packet_ch_send_map_info.set_map_server_ip(public_ip_wire(server));
         packet_ch_send_map_info.fill_raw();
         socket_send!(context, packet_ch_send_map_info);
     }
@@ -653,20 +689,20 @@ pub fn handle_enter_game(server: &Server, context: Request) {
         error!("Not recognized PacketCzEnterX");
         return;
     }
+    if is_login_throttled(server, &context) {
+        close_socket(&context);
+        return;
+    }
     let mut sessions_guard = write_lock!(server.state().sessions());
     let session = sessions_guard.get(&aid);
     if session.is_none() {
-        write_lock!(context.socket())
-            .shutdown(Both)
-            .expect("Unable to shutdown incoming socket. Shutdown was done because session does not exists");
+        close_socket(&context);
         return;
     }
     let session = session.unwrap();
     if auth_code != session.auth_code {
-        write_lock!(context.socket())
-            .shutdown(Both)
-            .expect("Unable to shutdown incoming socket. Shutdown was done because packet auth_code mismatching session auth_code");
-        server.state().remove_session(aid);
+        record_auth_failure(server, &context);
+        close_socket(&context);
         return;
     }
     let is_not_simulated = !session.is_simulated;

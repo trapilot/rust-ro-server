@@ -3,7 +3,7 @@ use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, OnceLock, RwLock, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, RwLock, mpsc};
 use std::thread::{Scope, ThreadId};
 use std::time::Duration;
 use std::{panic, thread};
@@ -31,6 +31,7 @@ use crate::server::service::character::inventory_service::InventoryService;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::item_service::ItemService;
+use crate::server::service::login_throttle::LoginThrottle;
 use crate::server::service::script_service::ScriptService;
 use crate::server::service::server_service::ServerService;
 use crate::server::service::skill_service::SkillService;
@@ -67,6 +68,7 @@ pub struct Server {
     shutdown: AtomicBool,
     runtime: Arc<Runtime>,
     recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
+    login_throttle: Mutex<LoginThrottle>,
 }
 
 unsafe impl Sync for Server {}
@@ -74,6 +76,10 @@ unsafe impl Sync for Server {}
 unsafe impl Send for Server {}
 
 impl Server {
+    pub(crate) fn with_login_throttle<R>(&self, f: impl FnOnce(&mut LoginThrottle) -> R) -> R {
+        f(&mut self.login_throttle.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+    }
+
     pub fn state(&self) -> &ServerState {
         self.state.borrow().as_ref()
     }
@@ -192,6 +198,11 @@ impl Server {
             state_owner: OnceLock::new(),
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
+            login_throttle: Mutex::new(LoginThrottle::new(
+                configuration.login.max_failed_attempts,
+                configuration.login.window_secs,
+                configuration.login.lockout_secs,
+            )),
             runtime,
         }
     }
@@ -214,6 +225,11 @@ impl Server {
             state_owner: OnceLock::new(),
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
+            login_throttle: Mutex::new(LoginThrottle::new(
+                configuration.login.max_failed_attempts,
+                configuration.login.window_secs,
+                configuration.login.lockout_secs,
+            )),
             runtime,
         }
     }
