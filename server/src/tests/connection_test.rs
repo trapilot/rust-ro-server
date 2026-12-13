@@ -191,6 +191,15 @@ mod index {
         assert_eq!(state.session_id_for_connection(2), None);
         assert_eq!(state.session_id_for_connection(3), Some(ACCOUNT_ID + 1));
     }
+    #[test]
+    fn index_stale_connection_unresolved_after_rebind() {
+        let state = create_empty_server_state();
+        state.bind_connection(1, ACCOUNT_ID);
+        state.rebind_account(2, ACCOUNT_ID);
+        assert_eq!(state.session_id_for_connection(1), None);
+        assert_eq!(state.session_id_for_connection(2), Some(ACCOUNT_ID));
+    }
+
 }
 
 mod critical {
