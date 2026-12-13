@@ -720,7 +720,11 @@ mod enter_server {
         run_game_loop_until_finished(&context.server, &selection, || {});
         // Then
         assert!(!selection.join().unwrap());
-        assert_eq!(loads.load(Ordering::SeqCst), 0, "the database must not be read before pending saves are written");
+        assert_eq!(
+            loads.load(Ordering::SeqCst),
+            0,
+            "the database must not be read before pending saves are written"
+        );
         assert!(context.server.state().get_character(CHAR_ID).is_none());
     }
 

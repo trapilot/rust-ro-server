@@ -10,7 +10,7 @@ fn item(id: u32, x: u16, y: u16) -> (MapItem, u16, u16) {
 }
 
 fn ids_in_range(grid: &FovGrid, x: u16, y: u16) -> Vec<u32> {
-    let mut ids: Vec<u32> = grid.query_manhattan(x, y, RADIUS).map(|(item, _, _)| item.id()).collect();
+    let mut ids: Vec<u32> = grid.query_manhattan(x, y, RADIUS).map(|(item, ..)| item.id()).collect();
     ids.sort_unstable();
     ids
 }
@@ -19,7 +19,7 @@ fn brute_force(items: &[(MapItem, u16, u16)], x: u16, y: u16) -> Vec<u32> {
     let mut ids: Vec<u32> = items
         .iter()
         .filter(|(_, ix, iy)| manhattan_distance(x, y, *ix, *iy) <= RADIUS)
-        .map(|(item, _, _)| item.id())
+        .map(|(item, ..)| item.id())
         .collect();
     ids.sort_unstable();
     ids
@@ -54,8 +54,20 @@ fn fov_grid_cell_boundaries() {
         item(10, 60, 60),
     ];
     let grid = FovGrid::build(items.clone());
-    // When / Then queries on and around the edges match brute force, including distance exactly 20 and 21
-    for (x, y) in [(0, 0), (19, 0), (20, 0), (20, 20), (19, 19), (40, 0), (21, 0), (0, 40), (60, 61), (59, 59)] {
+    // When / Then queries on and around the edges match brute force, including
+    // distance exactly 20 and 21
+    for (x, y) in [
+        (0, 0),
+        (19, 0),
+        (20, 0),
+        (20, 20),
+        (19, 19),
+        (40, 0),
+        (21, 0),
+        (0, 40),
+        (60, 61),
+        (59, 59),
+    ] {
         assert_eq!(ids_in_range(&grid, x, y), brute_force(&items, x, y), "query at {x},{y}");
     }
     assert_eq!(ids_in_range(&grid, 0, 0), vec![1, 2, 3, 8, 9]);

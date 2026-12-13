@@ -19,11 +19,11 @@ use packets::packets::{
 use crate::server::Server;
 use crate::server::map_instance_loop::MapInstanceLoop;
 use crate::server::model::action::Damage;
-use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::events::client_notification::{AreaNotificationRangeType, Notification};
 use crate::server::model::events::game_event::{CharacterChangeMap, CharacterMovement, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobApplyStatusEffect};
 use crate::server::model::events::persistence_event::PersistenceEvent;
+use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems, ToMapItem};
 use crate::server::model::status_effect::{ActiveStatusEffects, StatusEffectApplication};
@@ -586,16 +586,13 @@ fn mob_burning_efst_on_then_off() {
 pub(crate) fn load_fov(world: &World) -> Vec<(To, Seen)> {
     let view = world.map_instance.view();
     world.character(|server, character| {
-        server
-            .server_service()
-            .character_service()
-            .load_units_in_fov(
-                server.state(),
-                character,
-                view.as_ref(),
-                &FovGrid::of_instance(server.state(), &world.map_instance, view.as_ref()),
-                T,
-            )
+        server.server_service().character_service().load_units_in_fov(
+            server.state(),
+            character,
+            view.as_ref(),
+            &FovGrid::of_instance(server.state(), &world.map_instance, view.as_ref()),
+            T,
+        )
     });
     sent(world)
 }

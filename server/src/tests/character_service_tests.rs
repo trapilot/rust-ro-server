@@ -88,13 +88,13 @@ mod tests {
     use sqlx::Error;
 
     use crate::repository::CharacterRepository;
-    use crate::server::model::fov_grid::FovGrid;
     use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny};
     use crate::server::model::events::map_event::{MapEvent, MobDropItems};
     use crate::server::model::events::persistence_event::{
         IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
     };
+    use crate::server::model::fov_grid::FovGrid;
     use crate::server::model::map_instance::MapInstanceKey;
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::movement::Movement;
@@ -1440,15 +1440,13 @@ mod tests {
         }
         map_instance.publish_view();
         // When
-        context
-            .character_service
-            .load_units_in_fov(
-                &server_state,
-                &mut character,
-                map_instance.view().as_ref(),
-                &FovGrid::of_instance(&server_state, &map_instance, map_instance.view().as_ref()),
-                0,
-            );
+        context.character_service.load_units_in_fov(
+            &server_state,
+            &mut character,
+            map_instance.view().as_ref(),
+            &FovGrid::of_instance(&server_state, &map_instance, map_instance.view().as_ref()),
+            0,
+        );
         // Then
         let mut seen: Vec<u32> = character.map_view.iter().map(|item| item.id()).collect();
         seen.sort_unstable();
@@ -1495,15 +1493,13 @@ mod tests {
         context
             .character_service
             .load_units_in_fov(&server_state, &mut seen_without_item, view.as_ref(), &grid_without_item, 0);
-        context
-            .character_service
-            .load_units_in_fov(
-                &server_state,
-                &mut character,
-                view.as_ref(),
-                &FovGrid::of_instance(&server_state, &map_instance, view.as_ref()),
-                0,
-            );
+        context.character_service.load_units_in_fov(
+            &server_state,
+            &mut character,
+            view.as_ref(),
+            &FovGrid::of_instance(&server_state, &map_instance, view.as_ref()),
+            0,
+        );
         // Then
         let ids = |character: &crate::server::state::character::Character| {
             let mut ids: Vec<u32> = character.map_view.iter().map(|item| item.id()).collect();
@@ -1530,15 +1526,13 @@ mod tests {
         map_instance.state_mut().insert_mob(far_mob);
         map_instance.publish_view();
         // When
-        context
-            .character_service
-            .load_units_in_fov(
-                &server_state,
-                &mut character,
-                map_instance.view().as_ref(),
-                &FovGrid::of_instance(&server_state, &map_instance, map_instance.view().as_ref()),
-                0,
-            );
+        context.character_service.load_units_in_fov(
+            &server_state,
+            &mut character,
+            map_instance.view().as_ref(),
+            &FovGrid::of_instance(&server_state, &map_instance, map_instance.view().as_ref()),
+            0,
+        );
         // Then
         assert!(character.map_view.is_empty());
         let packetver = GlobalConfigService::instance().packetver();

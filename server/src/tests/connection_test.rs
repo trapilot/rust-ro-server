@@ -252,10 +252,8 @@ mod config {
 
     #[test]
     fn config_db_pool_defaults() {
-        let database: DatabaseConfig = serde_json::from_str(
-            r#"{"db":"d","host":"localhost","port":5432,"username":"u","password":"p"}"#,
-        )
-        .unwrap();
+        let database: DatabaseConfig =
+            serde_json::from_str(r#"{"db":"d","host":"localhost","port":5432,"username":"u","password":"p"}"#).unwrap();
         assert_eq!(database.max_connections, 20);
         assert_eq!(database.min_connections, 5);
         assert_eq!(database.acquire_timeout_ms, 5000);

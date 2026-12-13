@@ -29,11 +29,11 @@ use crate::server::PLAYER_FOV;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
-use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::events::persistence_event::PersistenceEvent::SaveCharacterPosition;
 use crate::server::model::events::persistence_event::{
     CharacterSaveSnapshot, IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
 };
+use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
@@ -1507,7 +1507,7 @@ impl CharacterService {
     ) {
         let new_map_view: HashSet<MapItem> = fov_grid
             .query_manhattan(character.x(), character.y(), PLAYER_FOV)
-            .map(|(item, _, _)| item)
+            .map(|(item, ..)| item)
             .filter(|item| item.id() != character.char_id)
             .collect();
 

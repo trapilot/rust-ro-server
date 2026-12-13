@@ -581,7 +581,15 @@ fn autosave_skips_unloaded_characters() {
 #[test]
 fn group_snapshots_matches_filter() {
     // Given characters spread over 3 maps and 2 instances
-    let placements = [("prontera", 0), ("prontera", 0), ("prontera", 1), ("geffen", 0), ("payon", 0), ("geffen", 0), ("payon", 1)];
+    let placements = [
+        ("prontera", 0),
+        ("prontera", 0),
+        ("prontera", 1),
+        ("geffen", 0),
+        ("payon", 0),
+        ("geffen", 0),
+        ("payon", 1),
+    ];
     let characters: Vec<Character> = placements
         .iter()
         .enumerate()
@@ -612,7 +620,9 @@ fn world_loop_skips_event_for_missing_char() {
     // Given an event for a character that left, then a valid one in the same batch
     let context = saving_server();
     insert_idle_character(&context.server, 156);
-    context.server.add_to_next_tick(GameEvent::CharacterUpdateSpeed(MISSING_CHAR_ID, 200));
+    context
+        .server
+        .add_to_next_tick(GameEvent::CharacterUpdateSpeed(MISSING_CHAR_ID, 200));
     context.server.add_to_next_tick(GameEvent::CharacterUpdateSpeed(CHAR_ID, 77));
     // When
     run_game_tick(&context.server);
