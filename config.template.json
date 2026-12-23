@@ -8,7 +8,8 @@
     "log_level": "info",
     "trace_packet": false,
     "packetver": 20111102,
-    "port": 6900
+    "port": 6900,
+    "simulator_replay_restart_delay_ms": 200
   },
   "database": {
     "db": "ragnarok",
@@ -18,6 +19,21 @@
   },
   "game": {
     "default_char_speed": 150,
+    "player_fov": 20,
+    "atcommand_symbol": "@",
+    "new_char": {
+      "zeny": 10000,
+      "start": {
+        "map": "new_1-1",
+        "x": 53,
+        "y": 111
+      },
+      "save": {
+        "map": "new_1-1",
+        "x": 53,
+        "y": 111
+      }
+    },
     "drop_rate": 1.0,
     "drop_rate_card": 1.0,
     "drop_rate_mvp": 1.0,

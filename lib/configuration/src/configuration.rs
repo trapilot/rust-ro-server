@@ -43,22 +43,54 @@ pub struct ServerConfig {
     pub port: u16,
     pub enable_visual_debugger: bool,
     pub packetver: u32,
-    #[serde(default)]
+    #[serde(default = "default_simulator_replay_restart_delay_ms")]
     pub simulator_replay_restart_delay_ms: u64,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+fn default_simulator_replay_restart_delay_ms() -> u64 {
+    200
+}
+
+fn default_player_fov() -> u16 {
+    20
+}
+
+fn default_atcommand_symbol() -> char {
+    '@'
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
 pub struct MapPosition {
     pub map: String,
     pub x: u16,
     pub y: u16,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+impl MapPosition {
+    fn new_char_start() -> Self {
+        Self {
+            map: "new_1-1".to_string(),
+            x: 53,
+            y: 111,
+        }
+    }
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
 pub struct NewCharConfig {
     pub zeny: u32,
     pub start: MapPosition,
     pub save: MapPosition,
+}
+
+impl Default for NewCharConfig {
+    fn default() -> Self {
+        Self {
+            zeny: 10000,
+            start: MapPosition::new_char_start(),
+            save: MapPosition::new_char_start(),
+        }
+    }
 }
 
 #[derive(Deserialize, Debug, SettersAll, Clone)]
@@ -66,9 +98,9 @@ pub struct GameConfig {
     pub default_char_speed: u16,
     #[serde(default)]
     pub new_char: NewCharConfig,
-    #[serde(default)]
+    #[serde(default = "default_player_fov")]
     pub player_fov: u16,
-    #[serde(default)]
+    #[serde(default = "default_atcommand_symbol")]
     pub atcommand_symbol: char,
     pub max_inventory: u16,
     pub max_base_level: u32,
