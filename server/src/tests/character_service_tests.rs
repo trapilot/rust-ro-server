@@ -3269,11 +3269,11 @@ mod emotion_tests {
         character
     }
 
-    fn notifications(context: &CharacterServiceTestContext) -> Vec<Notification> {
+    fn notifications(context: &CharacterServiceTestContext, total_sent_so_far: usize) -> Vec<Notification> {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(1, Duration::from_millis(100));
+            .wait_expected_count_with_timeout(total_sent_so_far, Duration::from_millis(100));
         context.test_context.received_notification().lock().unwrap().clone()
     }
 
@@ -3319,7 +3319,7 @@ mod emotion_tests {
 
         context.character_service.emotion(&mut character, 1, 5000);
 
-        let received = notifications(&context);
+        let received = notifications(&context, 1);
         assert_eq!(received.len(), 1);
         assert_zc_emotion_broadcast(&received[0], &character, 1);
         assert_eq!(character.last_emotion_at, 5000);
@@ -3332,7 +3332,7 @@ mod emotion_tests {
 
         context.character_service.emotion(&mut character, 3, 5000);
 
-        let received = notifications(&context);
+        let received = notifications(&context, 1);
         assert_eq!(received.len(), 1);
         assert_zc_emotion_broadcast(&received[0], &character, 3);
     }
@@ -3345,7 +3345,7 @@ mod emotion_tests {
 
         context.character_service.emotion(&mut character, 1, 5000);
 
-        let received = notifications(&context);
+        let received = notifications(&context, 1);
         assert_eq!(received.len(), 1);
         assert_basic_skill_missing(&received[0], &character);
         assert_eq!(character.last_emotion_at, 0);
@@ -3359,7 +3359,7 @@ mod emotion_tests {
 
         context.character_service.emotion(&mut character, 1, 5000);
 
-        let received = notifications(&context);
+        let received = notifications(&context, 1);
         assert_eq!(received.len(), 1);
         assert_basic_skill_missing(&received[0], &character);
         assert_eq!(character.last_emotion_at, 0);
@@ -3370,11 +3370,12 @@ mod emotion_tests {
         let context = before_each(mocked_repository());
         let mut character = basic_skill_character(Some(2));
         context.character_service.emotion(&mut character, 1, 5000);
+        notifications(&context, 1);
         context.test_context.clear_sent_packet();
 
         context.character_service.emotion(&mut character, 2, 5999);
 
-        assert!(notifications(&context).is_empty());
+        assert!(notifications(&context, 2).is_empty());
         assert_eq!(character.last_emotion_at, 5000);
     }
 
@@ -3383,11 +3384,12 @@ mod emotion_tests {
         let context = before_each(mocked_repository());
         let mut character = basic_skill_character(Some(2));
         context.character_service.emotion(&mut character, 1, 5000);
+        notifications(&context, 1);
         context.test_context.clear_sent_packet();
 
         context.character_service.emotion(&mut character, 2, 6000);
 
-        let received = notifications(&context);
+        let received = notifications(&context, 2);
         assert_eq!(received.len(), 1);
         assert_zc_emotion_broadcast(&received[0], &character, 2);
         assert_eq!(character.last_emotion_at, 6000);
@@ -3406,7 +3408,7 @@ mod emotion_tests {
         context.character_service.emotion(&mut character, 1, 5000);
         unsafe { GlobalConfigService::instance_mut().set_config(original) };
 
-        let received = notifications(&context);
+        let received = notifications(&context, 1);
         assert_eq!(received.len(), 1);
         assert_zc_emotion_broadcast(&received[0], &character, 1);
     }
