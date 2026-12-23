@@ -204,7 +204,8 @@ impl MultiPlayerSimulator {
                                 let mut next_entry = replay.current_entry + 1;
                                 if next_entry >= entries_guard.len() {
                                     next_entry = 0;
-                                    replay.next_entry_at = tick + 200; // TODO make this configurable
+                                    replay.next_entry_at =
+                                        tick + GlobalConfigService::instance().config().server.simulator_replay_restart_delay_ms as u128;
                                 } else {
                                     let diff = entries_guard.get(next_entry).unwrap().time - entry.time;
                                     replay.next_entry_at = tick + diff;

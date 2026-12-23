@@ -45,7 +45,6 @@ use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::server::ServerState;
-use crate::server::PLAYER_FOV;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::{get_tick, get_tick_client};
@@ -1284,7 +1283,8 @@ impl CharacterService {
         let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
         for (_, item) in map_instance_state.map_items().iter() {
             if let Some(position) = server_state.map_item_x_y(item, character.current_map_name(), character.current_map_instance()) {
-                if item.id() != character.char_id && manhattan_distance(character.x(), character.y(), position.x, position.y) <= PLAYER_FOV
+                if item.id() != character.char_id && manhattan_distance(character.x(), character.y(), position.x, position.y)
+                    <= self.configuration_service.config().game.player_fov
                 {
                     // info!("seeing {}", item.object_type());
                     new_map_view.insert(*item);

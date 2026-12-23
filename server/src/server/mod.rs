@@ -51,9 +51,6 @@ pub mod service;
 pub mod state;
 
 thread_local!(pub static PACKETVER: RefCell<u32> = const { RefCell::new(0) });
-// Todo make this configurable
-pub const PLAYER_FOV: u16 = 20;
-pub const MOB_FOV: u16 = 14;
 
 pub struct Server {
     pub configuration: &'static Config,
@@ -518,7 +515,7 @@ impl Server {
                                                 .filter(|(_, character)| {
                                                     character.current_map_name() == &area_notification.map_name
                                                         && character.current_map_instance() == area_notification.map_instance_id
-                                                        && manhattan_distance(character.x(), character.y(), x, y) <= PLAYER_FOV
+                                                        && manhattan_distance(character.x(), character.y(), x, y) <= server_ref.configuration.game.player_fov
                                                         && (exclude_id.is_none() || exclude_id.unwrap() != character.char_id)
                                                 })
                                                 .for_each(|(_, character)| {
