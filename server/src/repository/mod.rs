@@ -18,7 +18,7 @@ use sqlx::postgres::{PgPoolOptions, PgQueryResult};
 use sqlx::{Error, PgPool};
 use tokio::runtime::Runtime;
 
-use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
+use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::repository::model::item_model::{GetItemModel, InventoryItemModel, ItemBuySellModel, ItemModel};
 use crate::repository::model::mob_model::MobModel;
 use crate::server::model::events::game_event::CharacterRemoveItem;
@@ -105,7 +105,16 @@ pub trait CharacterRepository {
     async fn characters_info(&self, _account_id: u32) -> Vec<CharacterInfoNeoUnionWrapped> {
         todo!()
     }
-    async fn character_delete_reserved(&self, _account_id: u32, _char_id: u32) -> Result<(), Error> {
+    async fn character_delete_reserved(&self, _account_id: u32, _char_id: u32, _delay_secs: u32) -> Result<Option<i32>, Error> {
+        todo!()
+    }
+    async fn character_delete_cancel(&self, _account_id: u32, _char_id: u32) -> Result<bool, Error> {
+        todo!()
+    }
+    async fn character_delete_info(&self, _account_id: u32, _char_id: u32) -> Result<Option<CharDeleteInfo>, Error> {
+        todo!()
+    }
+    async fn character_delete(&self, _char_id: u32) -> Result<(), Error> {
         todo!()
     }
     async fn character_save_position(&self, _char_id: u32, _map_name: String, _x: u16, _y: u16) -> Result<(), Error> {

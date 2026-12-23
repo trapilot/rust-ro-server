@@ -5,7 +5,7 @@ use models::status::{KnownSkill, Status, StatusSnapshot};
 use models::status_bonus::{StatusBonusFlag, StatusBonusSource, TemporaryStatusBonuses};
 use sqlx::{Error, Postgres, Row};
 
-use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
+use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::repository::{CharacterRepository, PgRepository};
 use crate::util::tick::get_tick;
 
@@ -37,16 +37,74 @@ impl CharacterRepository for PgRepository {
             .unwrap_or(vec![])
     }
 
-    async fn character_delete_reserved(&self, account_id: u32, char_id: u32) -> Result<(), Error> {
-        sqlx::query("UPDATE `char` SET delete_date = UNIX_TIMESTAMP(now() + INTERVAL 1 DAY) WHERE account_id = $1 AND char_id = $2")
+    async fn character_delete_reserved(&self, account_id: u32, char_id: u32, delay_secs: u32) -> Result<Option<i32>, Error> {
+        sqlx::query_scalar::<_, i32>(
+            "UPDATE char SET delete_date = EXTRACT(EPOCH FROM now())::INTEGER + $3 WHERE account_id = $1 AND char_id = $2 RETURNING delete_date",
+        )
+        .bind(account_id as i32)
+        .bind(char_id as i32)
+        .bind(delay_secs as i32)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    async fn character_delete_cancel(&self, account_id: u32, char_id: u32) -> Result<bool, Error> {
+        sqlx::query("UPDATE char SET delete_date = 0 WHERE account_id = $1 AND char_id = $2")
             .bind(account_id as i32)
             .bind(char_id as i32)
             .execute(&self.pool)
             .await
-            .inspect_err(|e| {
-                error!("DB error: {}", e.as_database_error().unwrap());
-            })
-            .map(|_| ())
+            .map(|result| result.rows_affected() > 0)
+    }
+
+    async fn character_delete_info(&self, account_id: u32, char_id: u32) -> Result<Option<CharDeleteInfo>, Error> {
+        let row = sqlx::query(
+            "SELECT c.delete_date, EXTRACT(EPOCH FROM now())::INTEGER AS now, to_char(l.birthdate, 'YYMMDD') AS birth \
+             FROM char c JOIN login l ON l.account_id = c.account_id WHERE c.account_id = $1 AND c.char_id = $2",
+        )
+        .bind(account_id as i32)
+        .bind(char_id as i32)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(|row| CharDeleteInfo {
+            delete_date: row.get("delete_date"),
+            now: row.get("now"),
+            birth_yymmdd: row.get("birth"),
+        }))
+    }
+
+    async fn character_delete(&self, char_id: u32) -> Result<(), Error> {
+        let char_id = char_id as i32;
+        let mut transaction = self.pool.begin().await?;
+        for table in [
+            "inventory",
+            "cart_inventory",
+            "skill",
+            "skillcooldown",
+            "hotkey",
+            "char_reg_num",
+            "char_reg_str",
+            "sc_data",
+            "status_bonus",
+            "memo",
+            "quest",
+            "achievement",
+            "char_configs",
+        ] {
+            sqlx::query(&format!("DELETE FROM {table} WHERE char_id = $1"))
+                .bind(char_id)
+                .execute(&mut *transaction)
+                .await?;
+        }
+        sqlx::query("DELETE FROM friends WHERE char_id = $1 OR friend_id = $1")
+            .bind(char_id)
+            .execute(&mut *transaction)
+            .await?;
+        sqlx::query("DELETE FROM char WHERE char_id = $1")
+            .bind(char_id)
+            .execute(&mut *transaction)
+            .await?;
+        transaction.commit().await
     }
 
     async fn character_save_position(&self, char_id: u32, map_name: String, x: u16, y: u16) -> Result<(), Error> {

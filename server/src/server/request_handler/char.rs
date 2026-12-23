@@ -6,15 +6,16 @@ use byteorder::{LittleEndian, WriteBytesExt};
 use movement::position::Position;
 use models::status::KnownSkill;
 use packets::packets::{
-    CharacterInfoNeoUnion, Packet, PacketChDeleteChar4Reserved, PacketChEnter, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3,
-    PacketChSelectChar, PacketChSendMapInfo, PacketCzEnter2, PacketCzRestart, PacketHcAcceptEnterNeoUnion,
-    PacketHcAcceptEnterNeoUnionHeader, PacketHcAcceptMakecharNeoUnion, PacketHcBlockCharacter, PacketHcDeleteChar4Reserved,
-    PacketHcNotifyZonesvr, PacketHcRefuseEnter, PacketHcRefuseMakechar, PacketMapConnection, PacketPincodeLoginstate, PacketZcAcceptEnter2,
-    PacketZcInventoryExpansionInfo, PacketZcLoadConfirm, PacketZcOverweightPercent, PacketZcReqDisconnectAck2, PacketZcRestartAck,
-    ZserverAddr,
+    CharacterInfoNeoUnion, Packet, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved,
+    PacketChDeleteChar4Reserved, PacketChEnter, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketChSelectChar,
+    PacketChSendMapInfo, PacketCzEnter2, PacketCzRestart, PacketHcAcceptEnterNeoUnion, PacketHcAcceptEnterNeoUnionHeader,
+    PacketHcAcceptMakecharNeoUnion, PacketHcBlockCharacter, PacketHcDeleteChar3, PacketHcDeleteChar3Cancel, PacketHcDeleteChar3Reserved,
+    PacketHcDeleteChar4Reserved, PacketHcNotifyZonesvr, PacketHcRefuseEnter, PacketHcRefuseMakechar, PacketMapConnection,
+    PacketPincodeLoginstate, PacketZcAcceptEnter2, PacketZcInventoryExpansionInfo, PacketZcLoadConfirm, PacketZcOverweightPercent,
+    PacketZcReqDisconnectAck2, PacketZcRestartAck, ZserverAddr,
 };
 
-use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
+use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::model::hotkey::Hotkey;
@@ -231,20 +232,107 @@ pub fn handle_make_char(server: &Server, context: Request) {
 }
 
 pub fn handle_delete_reserved_char(server: &Server, context: Request) {
-    let packet_delete_reserved_char = cast!(context.packet(), PacketChDeleteChar4Reserved);
-    server.runtime().block_on(async {
-        server
-            .repository
-            .character_delete_reserved(context.session().account_id, packet_delete_reserved_char.gid)
-            .await
-            .unwrap();
+    let gid = if let Some(packet) = context.packet().as_any().downcast_ref::<PacketChDeleteChar4Reserved>() {
+        packet.gid
+    } else {
+        cast!(context.packet(), PacketChDeleteChar3Reserved).gid
+    };
+    let delay_secs = server.configuration.game.char_delete_delay_in_secs;
+    let reserved_date = server
+        .runtime()
+        .block_on(async {
+            server
+                .repository
+                .character_delete_reserved(context.session().account_id, gid, delay_secs)
+                .await
+        })
+        .inspect_err(|e| error!("Failed to reserve deletion of char {gid}: {e}"))
+        .ok()
+        .flatten();
+    let (result, delete_reserved_date) = match reserved_date {
+        Some(date) => (1, date),
+        None => (3, 0),
+    };
+    let packetver = GlobalConfigService::instance().packetver();
+    if context.packet().as_any().downcast_ref::<PacketChDeleteChar4Reserved>().is_some() {
+        let mut packet = PacketHcDeleteChar4Reserved::new(packetver);
+        packet.set_gid(gid);
+        packet.set_result(result);
+        packet.set_delete_reserved_date(delete_reserved_date);
+        packet.fill_raw();
+        socket_send!(context, packet);
+    } else {
+        let mut packet = PacketHcDeleteChar3Reserved::new(packetver);
+        packet.set_gid(gid);
+        packet.set_result(result);
+        packet.set_delete_reserved_date(delete_reserved_date);
+        packet.fill_raw();
+        socket_send!(context, packet);
+    }
+}
+
+pub fn handle_delete_char(server: &Server, context: Request) {
+    let packet_delete_char = cast!(context.packet(), PacketChDeleteChar3);
+    let account_id = context.session().account_id;
+    let gid = packet_delete_char.gid;
+    let sent_birth = birth_from_packet(&packet_delete_char.birth);
+    let result = server.runtime().block_on(async {
+        let info = match server.repository.character_delete_info(account_id, gid).await {
+            Ok(info) => info,
+            Err(e) => {
+                error!("Failed to load delete info of char {gid}: {e}");
+                return 3;
+            }
+        };
+        let result = delete_confirm_result(info.as_ref(), &sent_birth);
+        if result != 1 {
+            return result;
+        }
+        match server.repository.character_delete(gid).await {
+            Ok(()) => 1,
+            Err(e) => {
+                error!("Failed to delete char {gid}: {e}");
+                3
+            }
+        }
     });
-    let mut packet_hc_delete_char4reserved = PacketHcDeleteChar4Reserved::new(GlobalConfigService::instance().packetver());
-    packet_hc_delete_char4reserved.set_gid(packet_delete_reserved_char.gid);
-    packet_hc_delete_char4reserved.set_delete_reserved_date(24 * 60 * 60);
-    packet_hc_delete_char4reserved.set_result(1);
-    packet_hc_delete_char4reserved.fill_raw();
-    socket_send!(context, packet_hc_delete_char4reserved);
+    let mut packet = PacketHcDeleteChar3::new(GlobalConfigService::instance().packetver());
+    packet.set_gid(gid);
+    packet.set_result(result);
+    packet.fill_raw();
+    socket_send!(context, packet);
+}
+
+pub fn handle_delete_char_cancel(server: &Server, context: Request) {
+    let packet_cancel = cast!(context.packet(), PacketChDeleteChar3Cancel);
+    let gid = packet_cancel.gid;
+    let cancelled = server
+        .runtime()
+        .block_on(async { server.repository.character_delete_cancel(context.session().account_id, gid).await })
+        .inspect_err(|e| error!("Failed to cancel deletion of char {gid}: {e}"))
+        .unwrap_or(false);
+    let mut packet = PacketHcDeleteChar3Cancel::new(GlobalConfigService::instance().packetver());
+    packet.set_gid(gid);
+    packet.set_result(if cancelled { 1 } else { 2 });
+    packet.fill_raw();
+    socket_send!(context, packet);
+}
+
+pub fn birth_from_packet(birth: &[char; 6]) -> String {
+    birth.iter().collect::<String>().trim_end_matches('\0').to_string()
+}
+
+pub fn delete_confirm_result(info: Option<&CharDeleteInfo>, sent_birth: &str) -> i32 {
+    let Some(info) = info else {
+        return 3;
+    };
+    if info.delete_date == 0 || info.delete_date > info.now {
+        return 4;
+    }
+    match &info.birth_yymmdd {
+        Some(birth) if birth != sent_birth => 5,
+        _ => 1,
+    }
 }
 
 pub fn handle_select_char(server: &Server, context: Request) {
@@ -479,4 +567,78 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
     accept_enter_neo_union.set_premium_end_slot(12);
     accept_enter_neo_union.set_total_slot_num(12);
     accept_enter_neo_union
+}
+
+#[cfg(test)]
+mod delete_char_tests {
+    use packets::packets::{Packet, PacketChDeleteChar3Reserved};
+    use packets::packets_parser::parse;
+
+    use super::{birth_from_packet, delete_confirm_result};
+    use crate::repository::model::char_model::CharDeleteInfo;
+
+    fn info(delete_date: i32, now: i32, birth: Option<&str>) -> CharDeleteInfo {
+        CharDeleteInfo {
+            delete_date,
+            now,
+            birth_yymmdd: birth.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn delete_confirm_not_found_returns_3() {
+        assert_eq!(delete_confirm_result(None, "900120"), 3);
+    }
+
+    #[test]
+    fn delete_confirm_not_reserved_returns_4() {
+        assert_eq!(delete_confirm_result(Some(&info(0, 1000, Some("900120"))), "900120"), 4);
+    }
+
+    #[test]
+    fn delete_confirm_before_delay_returns_4() {
+        assert_eq!(delete_confirm_result(Some(&info(1001, 1000, Some("900120"))), "900120"), 4);
+    }
+
+    #[test]
+    fn delete_confirm_at_delay_boundary_succeeds() {
+        assert_eq!(delete_confirm_result(Some(&info(1000, 1000, Some("900120"))), "900120"), 1);
+    }
+
+    #[test]
+    fn delete_confirm_birth_mismatch_returns_5() {
+        assert_eq!(delete_confirm_result(Some(&info(500, 1000, Some("900120"))), "900121"), 5);
+    }
+
+    #[test]
+    fn delete_confirm_no_stored_birth_succeeds() {
+        assert_eq!(delete_confirm_result(Some(&info(500, 1000, None)), "900120"), 1);
+    }
+
+    #[test]
+    fn delete_confirm_checks_delay_before_birth() {
+        assert_eq!(delete_confirm_result(Some(&info(1001, 1000, Some("900120"))), "000000"), 4);
+    }
+
+    #[test]
+    fn birth_from_packet_full_digits() {
+        assert_eq!(birth_from_packet(&['9', '0', '0', '1', '2', '0']), "900120");
+    }
+
+    #[test]
+    fn birth_from_packet_trims_nul() {
+        let birth = birth_from_packet(&['9', '0', '\0', '\0', '\0', '\0']);
+        assert_eq!(birth, "90");
+        assert_ne!(birth, "900120");
+    }
+
+    #[test]
+    fn delete_reserve_packet_parses_as_char3_reserved() {
+        let packet = parse(&[0x27, 0x08, 0xF4, 0x49, 0x02, 0x00], 20120307);
+        let reserved = packet
+            .as_any()
+            .downcast_ref::<PacketChDeleteChar3Reserved>()
+            .expect("0x0827 must parse as PacketChDeleteChar3Reserved");
+        assert_eq!(reserved.gid, 150004);
+    }
 }
