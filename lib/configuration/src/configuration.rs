@@ -102,6 +102,10 @@ pub struct GameConfig {
     pub player_fov: u16,
     #[serde(default = "default_atcommand_symbol")]
     pub atcommand_symbol: char,
+    #[serde(default)]
+    pub emotion_min_basic_skill_level: u8,
+    #[serde(default)]
+    pub emotion_cooldown_ms: u32,
     pub max_inventory: u16,
     pub max_base_level: u32,
     pub mob_density: f32,
@@ -1166,6 +1170,14 @@ mod tests {
         assert_eq!(config.new_char.save, start_position());
         assert_eq!(config.player_fov, 20);
         assert_eq!(config.atcommand_symbol, '@');
+    }
+
+    #[test]
+    fn test_game_config_emotion_defaults() {
+        let config: GameConfig = serde_json::from_str(&game_config_json("")).unwrap();
+
+        assert_eq!(config.emotion_min_basic_skill_level, 2);
+        assert_eq!(config.emotion_cooldown_ms, 1000);
     }
 
     #[test]

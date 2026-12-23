@@ -320,6 +320,10 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification PacketZcMsgStateChange2(sit) to client"));
     }
 
+    pub fn emotion(&self, _character: &mut Character, _emote_type: u8, _now: u128) {
+        todo!()
+    }
+
     pub fn stand(&self, character: &mut Character) {
         if !character.transition_to_standing() {
             return;

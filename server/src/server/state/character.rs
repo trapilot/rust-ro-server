@@ -138,6 +138,7 @@ pub struct Character {
     pub script_variable_store: Mutex<ScriptGlobalVariableStore>,
 
     pub last_moved_at: u128,
+    pub last_emotion_at: u128,
     pub last_regen_hp_at: u128,
     pub last_regen_sp_at: u128,
 
@@ -196,6 +197,7 @@ impl Character {
             map_view: Default::default(),
             script_variable_store: Default::default(),
             last_moved_at: 0,
+            last_emotion_at: 0,
             last_regen_hp_at: 0,
             last_regen_sp_at: 0,
             hotkeys,
