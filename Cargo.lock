@@ -950,6 +950,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "enum-macro"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.95",
+]
+
+[[package]]
 name = "enum-map"
 version = "2.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -964,15 +973,6 @@ name = "enum-map-derive"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f282cfdfe92516eb26c2af8589c274c7c17681f5ecc03c18255fe741c6aa64eb"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.95",
-]
-
-[[package]]
-name = "enum_macro"
-version = "0.1.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1760,7 +1760,7 @@ name = "models"
 version = "0.1.0"
 dependencies = [
  "accessor",
- "enum_macro",
+ "enum-macro",
  "movement",
  "tracing",
 ]
