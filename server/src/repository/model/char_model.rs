@@ -2,6 +2,13 @@ use packets::packets::CharacterInfoNeoUnion;
 use sqlx::postgres::PgRow;
 use sqlx::{Error, FromRow, Row};
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CharDeleteInfo {
+    pub delete_date: i32,
+    pub now: i32,
+    pub birth_yymmdd: Option<String>,
+}
+
 pub struct CharacterInfoNeoUnionWrapped {
     pub data: CharacterInfoNeoUnion,
 }

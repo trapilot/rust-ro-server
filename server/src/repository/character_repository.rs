@@ -5,7 +5,7 @@ use models::status::{KnownSkill, Status, StatusSnapshot};
 use models::status_bonus::{StatusBonusFlag, StatusBonusSource, TemporaryStatusBonuses};
 use sqlx::{Error, Postgres, Row};
 
-use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
+use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::repository::{CharacterRepository, PgRepository};
 use crate::util::tick::get_tick;
 
@@ -37,16 +37,20 @@ impl CharacterRepository for PgRepository {
             .unwrap_or(vec![])
     }
 
-    async fn character_delete_reserved(&self, account_id: u32, char_id: u32) -> Result<(), Error> {
-        sqlx::query("UPDATE `char` SET delete_date = UNIX_TIMESTAMP(now() + INTERVAL 1 DAY) WHERE account_id = $1 AND char_id = $2")
-            .bind(account_id as i32)
-            .bind(char_id as i32)
-            .execute(&self.pool)
-            .await
-            .inspect_err(|e| {
-                error!("DB error: {}", e.as_database_error().unwrap());
-            })
-            .map(|_| ())
+    async fn character_delete_reserved(&self, _account_id: u32, _char_id: u32, _delay_secs: u32) -> Result<Option<i32>, Error> {
+        todo!()
+    }
+
+    async fn character_delete_cancel(&self, _account_id: u32, _char_id: u32) -> Result<bool, Error> {
+        todo!()
+    }
+
+    async fn character_delete_info(&self, _account_id: u32, _char_id: u32) -> Result<Option<CharDeleteInfo>, Error> {
+        todo!()
+    }
+
+    async fn character_delete(&self, _char_id: u32) -> Result<(), Error> {
+        todo!()
     }
 
     async fn character_save_position(&self, char_id: u32, map_name: String, x: u16, y: u16) -> Result<(), Error> {

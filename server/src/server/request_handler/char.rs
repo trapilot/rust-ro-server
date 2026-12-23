@@ -14,7 +14,7 @@ use packets::packets::{
     ZserverAddr,
 };
 
-use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
+use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::model::hotkey::Hotkey;
@@ -235,7 +235,7 @@ pub fn handle_delete_reserved_char(server: &Server, context: Request) {
     server.runtime().block_on(async {
         server
             .repository
-            .character_delete_reserved(context.session().account_id, packet_delete_reserved_char.gid)
+            .character_delete_reserved(context.session().account_id, packet_delete_reserved_char.gid, 0)
             .await
             .unwrap();
     });
@@ -479,4 +479,83 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
     accept_enter_neo_union.set_premium_end_slot(12);
     accept_enter_neo_union.set_total_slot_num(12);
     accept_enter_neo_union
+}
+
+pub fn birth_from_packet(_birth: &[char; 6]) -> String {
+    todo!()
+}
+
+pub fn delete_confirm_result(_info: Option<&CharDeleteInfo>, _sent_birth: &str) -> i32 {
+    todo!()
+}
+
+#[cfg(test)]
+mod delete_char_tests {
+    use packets::packets::{Packet, PacketChDeleteChar3Reserved};
+    use packets::packets_parser::parse;
+
+    use super::{birth_from_packet, delete_confirm_result};
+    use crate::repository::model::char_model::CharDeleteInfo;
+
+    fn info(delete_date: i32, now: i32, birth: Option<&str>) -> CharDeleteInfo {
+        CharDeleteInfo {
+            delete_date,
+            now,
+            birth_yymmdd: birth.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn delete_confirm_not_found_returns_3() {
+        assert_eq!(delete_confirm_result(None, "900120"), 3);
+    }
+
+    #[test]
+    fn delete_confirm_not_reserved_returns_4() {
+        assert_eq!(delete_confirm_result(Some(&info(0, 1000, Some("900120"))), "900120"), 4);
+    }
+
+    #[test]
+    fn delete_confirm_before_delay_returns_4() {
+        assert_eq!(delete_confirm_result(Some(&info(1001, 1000, Some("900120"))), "900120"), 4);
+    }
+
+    #[test]
+    fn delete_confirm_at_delay_boundary_succeeds() {
+        assert_eq!(delete_confirm_result(Some(&info(1000, 1000, Some("900120"))), "900120"), 1);
+    }
+
+    #[test]
+    fn delete_confirm_birth_mismatch_returns_5() {
+        assert_eq!(delete_confirm_result(Some(&info(500, 1000, Some("900120"))), "900121"), 5);
+    }
+
+    #[test]
+    fn delete_confirm_no_stored_birth_succeeds() {
+        assert_eq!(delete_confirm_result(Some(&info(500, 1000, None)), "900120"), 1);
+    }
+
+    #[test]
+    fn delete_confirm_checks_delay_before_birth() {
+        assert_eq!(delete_confirm_result(Some(&info(1001, 1000, Some("900120"))), "000000"), 4);
+    }
+
+    #[test]
+    fn birth_from_packet_full_digits() {
+        assert_eq!(birth_from_packet(&['9', '0', '0', '1', '2', '0']), "900120");
+    }
+
+    #[test]
+    fn birth_from_packet_trims_nul() {
+        let birth = birth_from_packet(&['9', '0', '\0', '\0', '\0', '\0']);
+        assert_eq!(birth, "90");
+        assert_ne!(birth, "900120");
+    }
+
+    #[test]
+    fn delete_reserve_packet_parses_as_char3_reserved() {
+        let packet = parse(&[0x27, 0x08, 0xF4, 0x49, 0x02, 0x00], 20120307);
+        let reserved = packet.as_any().downcast_ref::<PacketChDeleteChar3Reserved>().expect("0x0827 must parse as PacketChDeleteChar3Reserved");
+        assert_eq!(reserved.gid, 150004);
+    }
 }

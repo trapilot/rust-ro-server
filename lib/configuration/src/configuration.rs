@@ -61,6 +61,7 @@ pub struct GameConfig {
     pub base_exp_rate: f32,
     pub job_exp_rate: f32,
     pub max_stat_level: u16,
+    pub char_delete_delay_in_secs: u32,
     pub mob_dropped_item_locked_to_owner_duration_in_secs: u16,
     pub player_dropped_item_locked_to_owner_duration_in_secs: u16,
     #[serde(skip)]
@@ -1080,7 +1081,21 @@ impl Config {
 mod tests {
     use std::fs;
 
-    use crate::configuration::SkillsConfig;
+    use crate::configuration::{GameConfig, SkillsConfig};
+
+    #[test]
+    fn game_config_char_delete_delay_defaults_to_zero() {
+        let json = r#"{
+            "default_char_speed": 150, "max_inventory": 100, "max_base_level": 99, "mob_density": 1.0,
+            "mob_move_frequency_when_player_around": 0.8, "mob_move_frequency_when_no_player_around": 0.1,
+            "mob_spawn_refresh_frequency": 1.0, "mob_action_refresh_frequency": 2.0, "drop_rate": 1.0,
+            "drop_rate_mvp": 1.0, "drop_rate_card": 1.0, "base_exp_rate": 1.0, "job_exp_rate": 1.0,
+            "max_stat_level": 99, "mob_dropped_item_locked_to_owner_duration_in_secs": 30,
+            "player_dropped_item_locked_to_owner_duration_in_secs": 60
+        }"#;
+        let config: GameConfig = serde_json::from_str(json).unwrap();
+        assert_eq!(config.char_delete_delay_in_secs, 0);
+    }
 
     #[test]
     fn test_deserialize_skill_config() {
