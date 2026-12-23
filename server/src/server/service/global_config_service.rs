@@ -159,8 +159,8 @@ impl GlobalConfigService {
         self.maps.get(name).unwrap_or_else(|| panic!("Can't find map with name {name}"))
     }
 
-    pub fn try_get_map(&self, _name: &str) -> Option<&Map> {
-        todo!()
+    pub fn try_get_map(&self, name: &str) -> Option<&Map> {
+        self.maps.get(name)
     }
 
     pub fn get_job_skilltree(&self, job: JobName) -> &JobSkillTree {
