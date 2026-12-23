@@ -8,12 +8,12 @@
     "log_level": "info",
     "trace_packet": false,
     "packetver": 20111102,
-    "port": 6901
+    "port": 6900
   },
   "database": {
     "db": "ragnarok",
     "host": "localhost",
-    "port": 5433,
+    "port": 5432,
     "username": "ragnarok"
   },
   "game": {
