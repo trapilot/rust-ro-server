@@ -24,6 +24,7 @@ postgres = { version = "0.19.9", default-features = false, features = ["array-im
 
 configuration = { path = "../lib/configuration" }
 models = { path = "../lib/models" }
+file-paths = { path = "../lib/file-paths" }
 
 
 [[bin]]

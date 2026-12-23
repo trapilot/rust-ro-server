@@ -6,5 +6,6 @@ rust-version.workspace = true
 
 [dependencies]
 models = { path = "../models" }
+file-paths = { path = "../file-paths" }
 flate2 = { workspace = true }
 md5 = { workspace = true }

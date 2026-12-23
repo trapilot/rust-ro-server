@@ -546,6 +546,7 @@ version = "0.1.0"
 dependencies = [
  "accessor",
  "byteorder",
+ "file-paths",
  "models",
  "serde",
  "serde_json",
@@ -1072,6 +1073,10 @@ checksum = "d329bdeac514ee06249dabc27877490f17f5d371ec693360768b838e19f3ae10"
 dependencies = [
  "simd-adler32",
 ]
+
+[[package]]
+name = "file-paths"
+version = "0.1.0"
 
 [[package]]
 name = "flate2"
@@ -1645,6 +1650,7 @@ dependencies = [
 name = "map-cache"
 version = "0.1.0"
 dependencies = [
+ "file-paths",
  "flate2",
  "md5",
  "models",
@@ -2678,6 +2684,7 @@ dependencies = [
  "egui_extras",
  "fastmurmur3",
  "fastrand",
+ "file-paths",
  "flate2",
  "futures",
  "hashbrown 0.14.5",
@@ -3232,6 +3239,7 @@ dependencies = [
  "byteorder",
  "configuration",
  "convert_case",
+ "file-paths",
  "flate2",
  "futures",
  "lazy_static",

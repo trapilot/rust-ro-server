@@ -1,0 +1,11 @@
+[package]
+name = "file-paths"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "file_paths"
+path = "src/lib.rs"
+
+[dependencies]

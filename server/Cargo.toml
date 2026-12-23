@@ -42,6 +42,7 @@ packets = { path = "../lib/packets" }
 sql = { path = "../lib/sql" }
 skills = { path = "../lib/skills" }
 map-cache = { path = "../lib/map-cache" }
+file-paths = { path = "../lib/file-paths" }
 models = { path = "../lib/models" }
 movement = { path = "../lib/movement" }
 log = "0.4.19"
