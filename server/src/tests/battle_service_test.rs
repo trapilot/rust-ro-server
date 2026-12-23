@@ -1087,3 +1087,53 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod act_start_time_tests {
+    use std::time::Duration;
+
+    use models::enums::action::ActionType;
+    use models::enums::EnumWithNumberValue;
+    use packets::packets::PacketZcNotifyAct;
+
+    use crate::cast;
+    use crate::server::model::map_item::ToMapItemSnapshot;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::status_snapshot;
+    use crate::tests::battle_service_test::before_each;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::mob_helper::create_mob;
+    use crate::util::tick::{get_tick, get_tick_client};
+
+    #[test]
+    fn test_basic_attack_notify_act_should_carry_start_time() {
+        // Given
+        let context = before_each();
+        let packetver = GlobalConfigService::instance().packetver();
+        let mut character = create_character();
+        let mob_item_id = 82322;
+        let mob = create_mob(mob_item_id, "PORING");
+        character.set_attack(mob_item_id, false, 0);
+        let character_status = status_snapshot!(context, character);
+        let tick_before_call = get_tick_client();
+        // When
+        let attack = context
+            .battle_max_service
+            .basic_attack(&mut character, mob.to_map_item_snapshot(), character_status, &mob.status, get_tick());
+        // Then
+        assert!(attack.is_some());
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let packets = context
+            .test_context
+            .get_sent_packet(vec![PacketZcNotifyAct::packet_id(packetver)], packetver);
+        let packet = cast!(packets[0], PacketZcNotifyAct);
+        assert_eq!(packet.gid, character.char_id);
+        assert_eq!(packet.target_gid, mob_item_id);
+        assert_eq!(packet.action, ActionType::Attack.value() as u8);
+        assert!(packet.start_time >= tick_before_call, "start_time {} < {}", packet.start_time, tick_before_call);
+    }
+}

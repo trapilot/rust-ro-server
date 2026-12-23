@@ -3185,3 +3185,53 @@ mod tests {
         assert!(context.test_context.received_notification().lock().unwrap().is_empty());
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod act_start_time_tests {
+    use std::time::Duration;
+
+    use packets::packets::{Packet, PacketZcNotifyAct};
+    use packets::packets_parser::parse;
+
+    use crate::cast;
+    use crate::server::model::events::client_notification::Notification;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::tests::character_service_tests::before_each;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::mocked_repository;
+    use crate::util::tick::get_tick_client;
+
+    fn trailing_notify_act(context: &crate::tests::character_service_tests::CharacterServiceTestContext) -> PacketZcNotifyAct {
+        let packetver = GlobalConfigService::instance().packetver();
+        let mut template = PacketZcNotifyAct::new(packetver);
+        template.fill_raw();
+        let act_len = template.raw.len();
+        let received = context.test_context.received_notification();
+        let guard = received.lock().unwrap();
+        let raw = match guard.last().expect("no notification sent") {
+            Notification::Char(notification) => notification.serialized_packet().clone(),
+            Notification::Area(_) => panic!("expected a char notification"),
+        };
+        let packet = parse(&raw[raw.len() - act_len..], packetver);
+        cast!(packet, PacketZcNotifyAct).clone()
+    }
+
+    #[test]
+    fn test_sit_notify_act_should_carry_start_time() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        let tick_before_call = get_tick_client();
+        // When
+        context.character_service.sit(&mut character);
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let packet = trailing_notify_act(&context);
+        assert_eq!(packet.gid, character.char_id);
+        assert!(packet.start_time >= tick_before_call, "start_time {} < {}", packet.start_time, tick_before_call);
+    }
+}

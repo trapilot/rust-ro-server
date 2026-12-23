@@ -342,3 +342,54 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod act_start_time_tests {
+    use std::time::Duration;
+
+    use packets::packets::PacketZcNotifyAct;
+
+    use crate::cast;
+    use crate::server::model::events::map_event::MobAttackCharacter;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
+    use crate::tests::map_instance_service_test::before_each;
+    use crate::util::tick::{get_tick, get_tick_client};
+
+    #[test]
+    fn test_mob_attack_notify_act_should_carry_start_time() {
+        // Given
+        let context = before_each();
+        let packetver = GlobalConfigService::instance().packetver();
+        let map_instance_state = create_empty_map_instance_state();
+        let char_id = 150000;
+        let mob_id = 82322;
+        let tick_before_call = get_tick_client();
+        // When
+        context.map_instance_service.mob_attack_character(
+            &map_instance_state,
+            MobAttackCharacter {
+                mob_id,
+                target_char_id: char_id,
+                damage: 10,
+                attack_motion: 1000,
+                mob_x: 50,
+                mob_y: 50,
+            },
+            get_tick(),
+        );
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let packets = context
+            .test_context
+            .get_sent_packet(vec![PacketZcNotifyAct::packet_id(packetver)], packetver);
+        let packet = cast!(packets[0], PacketZcNotifyAct);
+        assert_eq!(packet.gid, mob_id);
+        assert_eq!(packet.target_gid, char_id);
+        assert!(packet.start_time >= tick_before_call, "start_time {} < {}", packet.start_time, tick_before_call);
+    }
+}

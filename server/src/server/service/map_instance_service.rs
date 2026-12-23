@@ -174,6 +174,7 @@ impl MapInstanceService {
         packet.set_attacked_mt((attack.attack_motion / 2) as i32);
         packet.set_damage(attack.damage as i16);
         packet.set_count(1);
+        packet.set_start_time(get_tick_client());
         packet.fill_raw();
 
         self.client_notification_sender

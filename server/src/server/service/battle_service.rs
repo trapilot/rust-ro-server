@@ -20,6 +20,7 @@ use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
+use crate::util::tick::get_tick_client;
 
 static SERVICE_INSTANCE: OnceLock<BattleService> = OnceLock::new();
 
@@ -378,6 +379,7 @@ impl BattleService {
         };
         packet_zc_notify_act3.set_damage(damage as i16);
         packet_zc_notify_act3.set_count(1);
+        packet_zc_notify_act3.set_start_time(get_tick_client());
         packet_zc_notify_act3.fill_raw();
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::new(
