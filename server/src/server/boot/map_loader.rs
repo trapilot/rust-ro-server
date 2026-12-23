@@ -88,10 +88,7 @@ impl MapLoader {
         maps
     }
 
-    pub fn drop_warps_to_unknown_maps(
-        warps: WarpsBySourceMap,
-        known_maps: &HashSet<String>,
-    ) -> (WarpsBySourceMap, Vec<(String, String)>) {
+    pub fn drop_warps_to_unknown_maps(warps: WarpsBySourceMap, known_maps: &HashSet<String>) -> (WarpsBySourceMap, Vec<(String, String)>) {
         let mut kept = WarpsBySourceMap::new();
         let mut dropped = vec![];
         for (source_map, source_warps) in warps {

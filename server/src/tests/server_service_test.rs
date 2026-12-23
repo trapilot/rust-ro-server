@@ -157,11 +157,11 @@ mod tests {
 
     use crate::server::Server;
     use crate::server::model::events::game_event::{CharacterChangeMap, CharacterRemoveFromMap, CharacterUseSkill, GameEvent};
-    use crate::server::state::server::ServerState;
     use crate::server::model::events::map_event::MapEvent;
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::state::server::ServerState;
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };

@@ -178,7 +178,14 @@ impl ServerService {
         map_instance_ref
     }
 
-    pub fn schedule_warp_to_walkable_cell(&self, server_state: &mut ServerState, destination_map: &str, x: u16, y: u16, char_id: u32) -> bool {
+    pub fn schedule_warp_to_walkable_cell(
+        &self,
+        server_state: &mut ServerState,
+        destination_map: &str,
+        x: u16,
+        y: u16,
+        char_id: u32,
+    ) -> bool {
         let map_name: String = Map::name_without_ext(destination_map);
         let existing_instance = server_state.get_map_instance(&map_name, 0);
         let map_instance = match existing_instance {
