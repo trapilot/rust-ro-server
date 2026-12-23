@@ -7,7 +7,9 @@ use models::enums::vanish::VanishType;
 use models::enums::EnumWithNumberValue;
 use models::item::DroppedItem;
 use movement::position::Position;
-use packets::packets::{Packet, PacketZcItemDisappear, PacketZcItemFallEntry, PacketZcNotifyAct, PacketZcNotifyMove, PacketZcNotifyVanish};
+use packets::packets::{
+    Packet, PacketZcItemDisappear, PacketZcItemFallEntry, PacketZcMobStatus, PacketZcNotifyAct, PacketZcNotifyMove, PacketZcNotifyVanish,
+};
 
 use crate::server::game_loop::GAME_TICK_RATE;
 use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
@@ -24,6 +26,14 @@ use crate::server::service::mob_service::{MobAIAction, MobService};
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobMovement};
 use crate::util::tick::{delayed_tick, get_tick, get_tick_client};
+
+pub fn clamp_mob_level(level: i32) -> i16 {
+    todo!()
+}
+
+pub fn mob_status_packet(mob: &Mob, level: i16, packetver: u32) -> PacketZcMobStatus {
+    todo!()
+}
 
 pub struct MapInstanceService {
     client_notification_sender: SyncSender<Notification>,

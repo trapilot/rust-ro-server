@@ -10,7 +10,9 @@ mod print;
 
 #[cfg(test)]
 mod tests {
-    use crate::packets::{Packet, PacketCzCameraViewSave, PacketCzRenameMer, PacketCzRequestMove, PacketZcCameraView};
+    use crate::packets::{
+        Packet, PacketCzCameraViewSave, PacketCzRenameMer, PacketCzReqMobStatus, PacketCzRequestMove, PacketZcCameraView, PacketZcMobStatus,
+    };
     use crate::packets_parser::{packet_len, parse, parse_json};
 
     #[test]
@@ -112,6 +114,51 @@ mod tests {
                 ],
                 CAMERA_VALUES
             );
+        }
+    }
+
+    fn assert_mob_status_round_trip(packetver: u32) {
+        let mut packet = PacketZcMobStatus::new(packetver);
+        packet.set_gid(110000005);
+        packet.set_level(12);
+        packet.set_hp(1234);
+        packet.set_max_hp(5000);
+        packet.fill_raw();
+
+        assert_eq!(packet.raw().len(), 16);
+        assert_eq!(packet.raw()[..2], [0x03, 0x0f]);
+        assert_eq!(packet_len([0x03, 0x0f], packetver), Some(16));
+        let parsed = parse(packet.raw(), packetver);
+        let parsed = parsed.as_any().downcast_ref::<PacketZcMobStatus>().unwrap();
+        assert_eq!(
+            (parsed.gid, parsed.level, parsed.hp, parsed.max_hp),
+            (110000005, 12, 1234, 5000)
+        );
+    }
+
+    #[test]
+    fn mob_status_packet_roundtrip_20120307() {
+        assert_mob_status_round_trip(20120307);
+    }
+
+    #[test]
+    fn mob_status_packet_roundtrip_20111102() {
+        assert_mob_status_round_trip(20111102);
+    }
+
+    #[test]
+    fn req_mob_status_packet_roundtrip() {
+        for packetver in CAMERA_PACKET_VERSIONS {
+            let mut packet = PacketCzReqMobStatus::new(packetver);
+            packet.set_gid(110000005);
+            packet.fill_raw();
+
+            assert_eq!(packet.raw().len(), 6);
+            assert_eq!(packet.raw()[..2], [0x02, 0x0f]);
+            assert_eq!(packet_len([0x02, 0x0f], packetver), Some(6));
+            let parsed = parse(packet.raw(), packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketCzReqMobStatus>().unwrap();
+            assert_eq!(parsed.gid, 110000005);
         }
     }
 }
