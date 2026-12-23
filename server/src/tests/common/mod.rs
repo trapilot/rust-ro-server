@@ -13,6 +13,7 @@ pub mod mocked_repository;
 pub mod server_helper;
 pub mod sync_helper;
 
+use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::{fs, thread};
@@ -28,6 +29,7 @@ use crate::server::Server;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::events::persistence_event::PersistenceEvent;
+use crate::server::model::map::Map;
 use crate::server::model::map_item::MapItems;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::item_service::ItemService;
@@ -179,7 +181,19 @@ pub fn before_all() {
             job_configs,
             job_skills_tree,
             skills_config,
-            Default::default(),
+            HashMap::from([(
+                "prt_fixture".to_string(),
+                Map::new(
+                    1,
+                    1,
+                    1,
+                    "prt_fixture".to_string(),
+                    "prt_fixture.gat".to_string(),
+                    Default::default(),
+                    Default::default(),
+                    Default::default(),
+                ),
+            )]),
         );
     });
     // unsafe { GlobalConfigService::instance_mut().set_config(CONFIGS.clone().

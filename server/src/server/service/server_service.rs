@@ -178,7 +178,27 @@ impl ServerService {
         map_instance_ref
     }
 
-    pub fn schedule_warp_to_walkable_cell(&self, server_state: &mut ServerState, destination_map: &str, x: u16, y: u16, char_id: u32) {
+    pub fn schedule_warp_to_walkable_cell(
+        &self,
+        server_state: &mut ServerState,
+        destination_map: &str,
+        x: u16,
+        y: u16,
+        char_id: u32,
+    ) -> bool {
+        let map_name: String = Map::name_without_ext(destination_map);
+        let existing_instance = server_state.get_map_instance(&map_name, 0);
+        let map_instance = match existing_instance {
+            Some(instance) => instance,
+            None => match self.configuration_service.try_get_map(map_name.as_str()) {
+                Some(map) => self.create_map_instance(server_state, map, 0),
+                None => {
+                    warn!("Warp of char {char_id} to unknown map {map_name} ignored");
+                    return false;
+                }
+            },
+        };
+
         self.server_task_queue.add_to_first_index(GameEvent::CharacterClearFov(char_id));
         let character_ref = server_state.get_character_unsafe(char_id);
         self.server_task_queue.add_to_index(
@@ -190,11 +210,7 @@ impl ServerService {
             0,
         );
 
-        let map_name: String = Map::name_without_ext(destination_map);
         debug!("Char enter on map {}", map_name);
-        let map_instance = server_state
-            .get_map_instance(&map_name, 0)
-            .unwrap_or_else(|| self.create_map_instance(server_state, self.configuration_service.get_map(map_name.as_str()), 0));
         let (x, y) = if x == RANDOM_CELL.0 && y == RANDOM_CELL.1 {
             let walkable_cell = Map::find_random_walkable_cell(map_instance.state().cells(), map_instance.x_size());
             (walkable_cell.0, walkable_cell.1)
@@ -205,12 +221,13 @@ impl ServerService {
         self.server_task_queue.add_to_index(
             GameEvent::CharacterChangeMap(CharacterChangeMap {
                 char_id,
-                new_map_name: destination_map.to_owned(),
+                new_map_name: map_name,
                 new_instance_id: map_instance.id(),
                 new_position: Some(Position { x, y, dir: 3 }),
             }),
             2,
         );
+        true
     }
 
     pub fn character_attack(&self, server_state: &ServerState, tick: u128, character: &mut Character) {
