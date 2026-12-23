@@ -7019,3 +7019,23 @@ struct PACKET_ZC_NOTIFY_ACT3 {
   unsigned char action
   int leftDamage
  }
+0x0f00
+struct PACKET_CZ_CAMERA_VIEW_SAVE {
+  short PacketId
+  int outdoorYaw
+  int outdoorPitch
+  int outdoorDistance
+  int indoorYaw
+  int indoorPitch
+  int indoorDistance
+ }
+0x0f01
+struct PACKET_ZC_CAMERA_VIEW {
+  short PacketId
+  int outdoorYaw
+  int outdoorPitch
+  int outdoorDistance
+  int indoorYaw
+  int indoorPitch
+  int indoorDistance
+ }

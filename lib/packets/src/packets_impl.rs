@@ -177459,6 +177459,542 @@ impl Packet for PacketZcNotifyAct3 {
     }
 }
 
+impl PacketCzCameraViewSave {
+    pub fn packet_id(packetver: u32) -> &'static str {
+        "0x000f"
+    }
+    pub fn from(buffer: &[u8], packetver: u32) -> PacketCzCameraViewSave {
+        let mut offset: usize = 0;
+        PacketCzCameraViewSave {
+            packet_id: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_id_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            outdoor_yaw: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            outdoor_yaw_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            outdoor_pitch: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            outdoor_pitch_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            outdoor_distance: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            outdoor_distance_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            indoor_yaw: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            indoor_yaw_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            indoor_pitch: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            indoor_pitch_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            indoor_distance: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            indoor_distance_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+    pub fn base_len(packetver: u32) -> usize {
+        let  base_len: usize = 26;
+        base_len
+    }
+    pub fn set_packet_id(&mut self, value: i16) {
+        self.packet_id = value;
+    }
+    pub fn set_packet_id_raw(&mut self, value: [u8; 2]) {
+        self.packet_id_raw = value;
+    }
+    pub fn set_outdoor_yaw(&mut self, value: i32) {
+        self.outdoor_yaw = value;
+    }
+    pub fn set_outdoor_yaw_raw(&mut self, value: [u8; 4]) {
+        self.outdoor_yaw_raw = value;
+    }
+    pub fn set_outdoor_pitch(&mut self, value: i32) {
+        self.outdoor_pitch = value;
+    }
+    pub fn set_outdoor_pitch_raw(&mut self, value: [u8; 4]) {
+        self.outdoor_pitch_raw = value;
+    }
+    pub fn set_outdoor_distance(&mut self, value: i32) {
+        self.outdoor_distance = value;
+    }
+    pub fn set_outdoor_distance_raw(&mut self, value: [u8; 4]) {
+        self.outdoor_distance_raw = value;
+    }
+    pub fn set_indoor_yaw(&mut self, value: i32) {
+        self.indoor_yaw = value;
+    }
+    pub fn set_indoor_yaw_raw(&mut self, value: [u8; 4]) {
+        self.indoor_yaw_raw = value;
+    }
+    pub fn set_indoor_pitch(&mut self, value: i32) {
+        self.indoor_pitch = value;
+    }
+    pub fn set_indoor_pitch_raw(&mut self, value: [u8; 4]) {
+        self.indoor_pitch_raw = value;
+    }
+    pub fn set_indoor_distance(&mut self, value: i32) {
+        self.indoor_distance = value;
+    }
+    pub fn set_indoor_distance_raw(&mut self, value: [u8; 4]) {
+        self.indoor_distance_raw = value;
+    }
+    pub fn new(packetver: u32) -> PacketCzCameraViewSave {
+        let packet_id = i16::from_le_bytes([0x00, 0x0f]);
+        let packet_id_raw = [0x00, 0x0f];
+        PacketCzCameraViewSave {
+        raw: vec![],
+        packet_id,
+        packet_id_raw,
+        outdoor_yaw: 0,
+        outdoor_yaw_raw: [0; 4],
+        outdoor_pitch: 0,
+        outdoor_pitch_raw: [0; 4],
+        outdoor_distance: 0,
+        outdoor_distance_raw: [0; 4],
+        indoor_yaw: 0,
+        indoor_yaw_raw: [0; 4],
+        indoor_pitch: 0,
+        indoor_pitch_raw: [0; 4],
+        indoor_distance: 0,
+        indoor_distance_raw: [0; 4],
+        }
+    }
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = PacketCzCameraViewSave::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/outdoor_yaw")) {
+            if let Some(value) = entry.value {
+                packet.set_outdoor_yaw(value.parse().map_err(|_| format!("Invalid value {} for outdoor_yaw", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/outdoor_pitch")) {
+            if let Some(value) = entry.value {
+                packet.set_outdoor_pitch(value.parse().map_err(|_| format!("Invalid value {} for outdoor_pitch", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/outdoor_distance")) {
+            if let Some(value) = entry.value {
+                packet.set_outdoor_distance(value.parse().map_err(|_| format!("Invalid value {} for outdoor_distance", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/indoor_yaw")) {
+            if let Some(value) = entry.value {
+                packet.set_indoor_yaw(value.parse().map_err(|_| format!("Invalid value {} for indoor_yaw", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/indoor_pitch")) {
+            if let Some(value) = entry.value {
+                packet.set_indoor_pitch(value.parse().map_err(|_| format!("Invalid value {} for indoor_pitch", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/indoor_distance")) {
+            if let Some(value) = entry.value {
+                packet.set_indoor_distance(value.parse().map_err(|_| format!("Invalid value {} for indoor_distance", value))?);
+            }
+        }
+        Ok(packet)
+    }
+}
+
+impl Packet for PacketCzCameraViewSave {
+    fn id(&self, packetver: u32) -> &str {
+       PacketCzCameraViewSave::packet_id(packetver)
+    }
+    fn name(&self) -> &str {
+       "PacketCzCameraViewSave"
+    }
+    fn debug(&self) {
+            println!("{:?}", self)
+    }
+    fn display(&self) {
+            println!("{}", self)
+    }
+    fn pretty_debug(&self) {
+            println!("{:#?}", self)
+    }
+    fn raw(&self) -> &Vec<u8> {
+            &self.raw
+    }
+    fn raw_mut(&mut self) -> &mut Vec<u8> {
+            &mut self.raw
+    }
+    fn as_any(&self) -> &dyn Any{
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any{
+        self
+    }
+    fn base_len(&self, packetver: u32) -> usize {
+        Self::base_len(packetver)
+    }
+    fn to_json(&self, packetver: u32) -> String {
+        let mut json = String::from("{\n");
+        json.push_str(format!("\"packet_id\": {},\n",format!("\"{}\"", self.id(packetver))).as_str());
+        json.push_str(format!("\"outdoor_yaw\": {},\n",self.outdoor_yaw.to_string()).as_str());
+        json.push_str(format!("\"outdoor_pitch\": {},\n",self.outdoor_pitch.to_string()).as_str());
+        json.push_str(format!("\"outdoor_distance\": {},\n",self.outdoor_distance.to_string()).as_str());
+        json.push_str(format!("\"indoor_yaw\": {},\n",self.indoor_yaw.to_string()).as_str());
+        json.push_str(format!("\"indoor_pitch\": {},\n",self.indoor_pitch.to_string()).as_str());
+        json.push_str(format!("\"indoor_distance\": {},\n",self.indoor_distance.to_string()).as_str());
+        json.pop();
+        json.pop();
+        json.push_str("\n}");
+        json
+    }
+    fn fill_raw(&mut self) {
+      self.fill_raw_with_packetver(None)
+    }
+    fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+    let mut wtr;
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_id).unwrap();
+        self.packet_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.outdoor_yaw).unwrap();
+        self.outdoor_yaw_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.outdoor_pitch).unwrap();
+        self.outdoor_pitch_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.outdoor_distance).unwrap();
+        self.outdoor_distance_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.indoor_yaw).unwrap();
+        self.indoor_yaw_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.indoor_pitch).unwrap();
+        self.indoor_pitch_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.indoor_distance).unwrap();
+        self.indoor_distance_raw = wtr.try_into().unwrap();
+
+        wtr = vec![];
+        wtr.append(&mut self.packet_id_raw.to_vec());
+        wtr.append(&mut self.outdoor_yaw_raw.to_vec());
+        wtr.append(&mut self.outdoor_pitch_raw.to_vec());
+        wtr.append(&mut self.outdoor_distance_raw.to_vec());
+        wtr.append(&mut self.indoor_yaw_raw.to_vec());
+        wtr.append(&mut self.indoor_pitch_raw.to_vec());
+        wtr.append(&mut self.indoor_distance_raw.to_vec());
+        self.raw = wtr;
+    }
+}
+
+impl PacketZcCameraView {
+    pub fn packet_id(packetver: u32) -> &'static str {
+        "0x010f"
+    }
+    pub fn from(buffer: &[u8], packetver: u32) -> PacketZcCameraView {
+        let mut offset: usize = 0;
+        PacketZcCameraView {
+            packet_id: {
+                let field = i16::from_le_bytes([buffer[offset], buffer[offset + 1]]);
+                field
+            },
+            packet_id_raw: {
+                let mut dst: [u8; 2] = [0u8; 2];
+                dst.clone_from_slice(&buffer[offset..offset + 2]);
+                offset += 2;
+                dst
+            },
+            outdoor_yaw: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            outdoor_yaw_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            outdoor_pitch: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            outdoor_pitch_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            outdoor_distance: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            outdoor_distance_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            indoor_yaw: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            indoor_yaw_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            indoor_pitch: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            indoor_pitch_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            indoor_distance: {
+                let field = i32::from_le_bytes([buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]]);
+                field
+            },
+            indoor_distance_raw: {
+                let mut dst: [u8; 4] = [0u8; 4];
+                dst.clone_from_slice(&buffer[offset..offset + 4]);
+                offset += 4;
+                dst
+            },
+            raw: (&buffer[..offset]).to_vec(),
+        }
+    }
+    pub fn base_len(packetver: u32) -> usize {
+        let  base_len: usize = 26;
+        base_len
+    }
+    pub fn set_packet_id(&mut self, value: i16) {
+        self.packet_id = value;
+    }
+    pub fn set_packet_id_raw(&mut self, value: [u8; 2]) {
+        self.packet_id_raw = value;
+    }
+    pub fn set_outdoor_yaw(&mut self, value: i32) {
+        self.outdoor_yaw = value;
+    }
+    pub fn set_outdoor_yaw_raw(&mut self, value: [u8; 4]) {
+        self.outdoor_yaw_raw = value;
+    }
+    pub fn set_outdoor_pitch(&mut self, value: i32) {
+        self.outdoor_pitch = value;
+    }
+    pub fn set_outdoor_pitch_raw(&mut self, value: [u8; 4]) {
+        self.outdoor_pitch_raw = value;
+    }
+    pub fn set_outdoor_distance(&mut self, value: i32) {
+        self.outdoor_distance = value;
+    }
+    pub fn set_outdoor_distance_raw(&mut self, value: [u8; 4]) {
+        self.outdoor_distance_raw = value;
+    }
+    pub fn set_indoor_yaw(&mut self, value: i32) {
+        self.indoor_yaw = value;
+    }
+    pub fn set_indoor_yaw_raw(&mut self, value: [u8; 4]) {
+        self.indoor_yaw_raw = value;
+    }
+    pub fn set_indoor_pitch(&mut self, value: i32) {
+        self.indoor_pitch = value;
+    }
+    pub fn set_indoor_pitch_raw(&mut self, value: [u8; 4]) {
+        self.indoor_pitch_raw = value;
+    }
+    pub fn set_indoor_distance(&mut self, value: i32) {
+        self.indoor_distance = value;
+    }
+    pub fn set_indoor_distance_raw(&mut self, value: [u8; 4]) {
+        self.indoor_distance_raw = value;
+    }
+    pub fn new(packetver: u32) -> PacketZcCameraView {
+        let packet_id = i16::from_le_bytes([0x01, 0x0f]);
+        let packet_id_raw = [0x01, 0x0f];
+        PacketZcCameraView {
+        raw: vec![],
+        packet_id,
+        packet_id_raw,
+        outdoor_yaw: 0,
+        outdoor_yaw_raw: [0; 4],
+        outdoor_pitch: 0,
+        outdoor_pitch_raw: [0; 4],
+        outdoor_distance: 0,
+        outdoor_distance_raw: [0; 4],
+        indoor_yaw: 0,
+        indoor_yaw_raw: [0; 4],
+        indoor_pitch: 0,
+        indoor_pitch_raw: [0; 4],
+        indoor_distance: 0,
+        indoor_distance_raw: [0; 4],
+        }
+    }
+    #[allow(unused_mut)]
+    pub fn from_json(entries: Vec<json_flat_parser::FlatJsonValue<&str>>, packetver: u32) -> Result<Self, String> {
+        let mut packet = PacketZcCameraView::new(packetver);
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/outdoor_yaw")) {
+            if let Some(value) = entry.value {
+                packet.set_outdoor_yaw(value.parse().map_err(|_| format!("Invalid value {} for outdoor_yaw", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/outdoor_pitch")) {
+            if let Some(value) = entry.value {
+                packet.set_outdoor_pitch(value.parse().map_err(|_| format!("Invalid value {} for outdoor_pitch", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/outdoor_distance")) {
+            if let Some(value) = entry.value {
+                packet.set_outdoor_distance(value.parse().map_err(|_| format!("Invalid value {} for outdoor_distance", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/indoor_yaw")) {
+            if let Some(value) = entry.value {
+                packet.set_indoor_yaw(value.parse().map_err(|_| format!("Invalid value {} for indoor_yaw", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/indoor_pitch")) {
+            if let Some(value) = entry.value {
+                packet.set_indoor_pitch(value.parse().map_err(|_| format!("Invalid value {} for indoor_pitch", value))?);
+            }
+        }
+        if let Some(entry) = entries.iter().find(|entry| entry.pointer.pointer.eq("/indoor_distance")) {
+            if let Some(value) = entry.value {
+                packet.set_indoor_distance(value.parse().map_err(|_| format!("Invalid value {} for indoor_distance", value))?);
+            }
+        }
+        Ok(packet)
+    }
+}
+
+impl Packet for PacketZcCameraView {
+    fn id(&self, packetver: u32) -> &str {
+       PacketZcCameraView::packet_id(packetver)
+    }
+    fn name(&self) -> &str {
+       "PacketZcCameraView"
+    }
+    fn debug(&self) {
+            println!("{:?}", self)
+    }
+    fn display(&self) {
+            println!("{}", self)
+    }
+    fn pretty_debug(&self) {
+            println!("{:#?}", self)
+    }
+    fn raw(&self) -> &Vec<u8> {
+            &self.raw
+    }
+    fn raw_mut(&mut self) -> &mut Vec<u8> {
+            &mut self.raw
+    }
+    fn as_any(&self) -> &dyn Any{
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any{
+        self
+    }
+    fn base_len(&self, packetver: u32) -> usize {
+        Self::base_len(packetver)
+    }
+    fn to_json(&self, packetver: u32) -> String {
+        let mut json = String::from("{\n");
+        json.push_str(format!("\"packet_id\": {},\n",format!("\"{}\"", self.id(packetver))).as_str());
+        json.push_str(format!("\"outdoor_yaw\": {},\n",self.outdoor_yaw.to_string()).as_str());
+        json.push_str(format!("\"outdoor_pitch\": {},\n",self.outdoor_pitch.to_string()).as_str());
+        json.push_str(format!("\"outdoor_distance\": {},\n",self.outdoor_distance.to_string()).as_str());
+        json.push_str(format!("\"indoor_yaw\": {},\n",self.indoor_yaw.to_string()).as_str());
+        json.push_str(format!("\"indoor_pitch\": {},\n",self.indoor_pitch.to_string()).as_str());
+        json.push_str(format!("\"indoor_distance\": {},\n",self.indoor_distance.to_string()).as_str());
+        json.pop();
+        json.pop();
+        json.push_str("\n}");
+        json
+    }
+    fn fill_raw(&mut self) {
+      self.fill_raw_with_packetver(None)
+    }
+    fn fill_raw_with_packetver(&mut self, packetver: Option<u32>) {
+    let mut wtr;
+        wtr = vec![];
+        wtr.write_i16::<LittleEndian>(self.packet_id).unwrap();
+        self.packet_id_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.outdoor_yaw).unwrap();
+        self.outdoor_yaw_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.outdoor_pitch).unwrap();
+        self.outdoor_pitch_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.outdoor_distance).unwrap();
+        self.outdoor_distance_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.indoor_yaw).unwrap();
+        self.indoor_yaw_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.indoor_pitch).unwrap();
+        self.indoor_pitch_raw = wtr.try_into().unwrap();
+        wtr = vec![];
+        wtr.write_i32::<LittleEndian>(self.indoor_distance).unwrap();
+        self.indoor_distance_raw = wtr.try_into().unwrap();
+
+        wtr = vec![];
+        wtr.append(&mut self.packet_id_raw.to_vec());
+        wtr.append(&mut self.outdoor_yaw_raw.to_vec());
+        wtr.append(&mut self.outdoor_pitch_raw.to_vec());
+        wtr.append(&mut self.outdoor_distance_raw.to_vec());
+        wtr.append(&mut self.indoor_yaw_raw.to_vec());
+        wtr.append(&mut self.indoor_pitch_raw.to_vec());
+        wtr.append(&mut self.indoor_distance_raw.to_vec());
+        self.raw = wtr;
+    }
+}
+
 impl ServerAddr {
     pub fn from(buffer: &[u8], packetver: u32) -> ServerAddr {
         let mut offset: usize = 0;

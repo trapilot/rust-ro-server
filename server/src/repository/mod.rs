@@ -1,4 +1,5 @@
 pub mod character_repository;
+mod camera_view_repository;
 mod hotkey_repository;
 pub mod inventory_repository;
 pub mod item_repository;
@@ -23,6 +24,7 @@ use crate::repository::model::item_model::{GetItemModel, InventoryItemModel, Ite
 use crate::repository::model::mob_model::MobModel;
 use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
+use crate::server::model::camera_view::CameraView;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::script::Value;
 
@@ -79,6 +81,7 @@ pub trait Repository:
     + ScriptVariableRepository
     + LoginRepository
     + HotKeyRepository
+    + CameraViewRepository
 {
 }
 
@@ -199,6 +202,16 @@ pub trait InventoryRepository {
         _card_inventory_item: &InventoryItemModel,
         _equipment_inventory_item: &InventoryItemModel,
     ) -> Result<i32, Error> {
+        todo!()
+    }
+}
+
+#[async_trait]
+pub trait CameraViewRepository {
+    async fn load_camera_view(&self, _char_id: u32) -> Result<Option<CameraView>, Error> {
+        todo!()
+    }
+    async fn save_camera_view(&self, _char_id: u32, _view: &CameraView) -> Result<(), Error> {
         todo!()
     }
 }

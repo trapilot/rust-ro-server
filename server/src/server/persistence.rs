@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
+use log::error;
+
 use crate::server::Server;
 use crate::{Map, PersistenceEvent, Repository};
 
@@ -51,6 +53,11 @@ impl Server {
                             )
                             .await
                             .unwrap();
+                    }
+                    PersistenceEvent::SaveCameraView { char_id, view } => {
+                        if let Err(error) = repository.save_camera_view(char_id, &view).await {
+                            error!("Failed to save camera view of char {char_id}: {error}");
+                        }
                     }
                     PersistenceEvent::Shutdown => {
                         return;

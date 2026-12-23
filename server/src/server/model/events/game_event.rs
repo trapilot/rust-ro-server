@@ -4,6 +4,7 @@ use movement::position::Position;
 
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
+use crate::server::model::camera_view::CameraView;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::movement::Movement;
@@ -42,6 +43,7 @@ pub enum GameEvent {
     CharacterSkillUpgrade(CharacterSkillUpgrade),
     CharacterHotkeyAdd(u32, Hotkey),
     CharacterHotkeyRemove(u32, usize),
+    CharacterCameraViewUpdate(u32, CameraView),
     MapNotifyItemRemoved(u32),
     CharacterDropItem(CharacterRemoveItem),
     CharacterResetSkills(u32),

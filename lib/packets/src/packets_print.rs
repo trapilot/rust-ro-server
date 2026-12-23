@@ -18808,6 +18808,62 @@ impl Display for PacketZcNotifyAct3 {
     }
 }
 
+impl Debug for PacketCzCameraViewSave {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketCzCameraViewSave")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("outdoor_yaw[2, 6]", &format!("{:02X?}", &self.outdoor_yaw_raw))
+            .field("outdoor_pitch[6, 10]", &format!("{:02X?}", &self.outdoor_pitch_raw))
+            .field("outdoor_distance[10, 14]", &format!("{:02X?}", &self.outdoor_distance_raw))
+            .field("indoor_yaw[14, 18]", &format!("{:02X?}", &self.indoor_yaw_raw))
+            .field("indoor_pitch[18, 22]", &format!("{:02X?}", &self.indoor_pitch_raw))
+            .field("indoor_distance[22, 26]", &format!("{:02X?}", &self.indoor_distance_raw))
+        .finish()
+    }
+}
+
+impl Display for PacketCzCameraViewSave {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id_raw[0], &self.packet_id_raw[1]));
+        fields.push(format!("outdoor_yaw(int as i32)[2, 6]: {}", &self.outdoor_yaw));
+        fields.push(format!("outdoor_pitch(int as i32)[6, 10]: {}", &self.outdoor_pitch));
+        fields.push(format!("outdoor_distance(int as i32)[10, 14]: {}", &self.outdoor_distance));
+        fields.push(format!("indoor_yaw(int as i32)[14, 18]: {}", &self.indoor_yaw));
+        fields.push(format!("indoor_pitch(int as i32)[18, 22]: {}", &self.indoor_pitch));
+        fields.push(format!("indoor_distance(int as i32)[22, 26]: {}", &self.indoor_distance));
+        write!(f, "PacketCzCameraViewSave\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketZcCameraView {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketZcCameraView")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("outdoor_yaw[2, 6]", &format!("{:02X?}", &self.outdoor_yaw_raw))
+            .field("outdoor_pitch[6, 10]", &format!("{:02X?}", &self.outdoor_pitch_raw))
+            .field("outdoor_distance[10, 14]", &format!("{:02X?}", &self.outdoor_distance_raw))
+            .field("indoor_yaw[14, 18]", &format!("{:02X?}", &self.indoor_yaw_raw))
+            .field("indoor_pitch[18, 22]", &format!("{:02X?}", &self.indoor_pitch_raw))
+            .field("indoor_distance[22, 26]", &format!("{:02X?}", &self.indoor_distance_raw))
+        .finish()
+    }
+}
+
+impl Display for PacketZcCameraView {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id_raw[0], &self.packet_id_raw[1]));
+        fields.push(format!("outdoor_yaw(int as i32)[2, 6]: {}", &self.outdoor_yaw));
+        fields.push(format!("outdoor_pitch(int as i32)[6, 10]: {}", &self.outdoor_pitch));
+        fields.push(format!("outdoor_distance(int as i32)[10, 14]: {}", &self.outdoor_distance));
+        fields.push(format!("indoor_yaw(int as i32)[14, 18]: {}", &self.indoor_yaw));
+        fields.push(format!("indoor_pitch(int as i32)[18, 22]: {}", &self.indoor_pitch));
+        fields.push(format!("indoor_distance(int as i32)[22, 26]: {}", &self.indoor_distance));
+        write!(f, "PacketZcCameraView\n {}", fields.join(",\n "))
+    }
+}
+
 impl Debug for ServerAddr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ServerAddr")

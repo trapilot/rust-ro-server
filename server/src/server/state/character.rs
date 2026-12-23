@@ -12,6 +12,7 @@ use skills::Skill;
 
 use crate::repository::model::item_model::{InventoryItemModel, ItemModel};
 use crate::server::model::action::{Attack, PendingSkill, SkillInUse};
+use crate::server::model::camera_view::CameraView;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
@@ -141,6 +142,7 @@ pub struct Character {
     pub last_regen_sp_at: u128,
 
     pub hotkeys: Vec<Hotkey>,
+    pub camera_view: Option<CameraView>,
     // 1 male, 0 female
     pub sex: u8,
     pub timing: CharacterTiming,
@@ -197,6 +199,7 @@ impl Character {
             last_regen_hp_at: 0,
             last_regen_sp_at: 0,
             hotkeys,
+            camera_view: None,
             sex,
             timing: CharacterTiming::new(),
             action: CharacterAction::Idle,

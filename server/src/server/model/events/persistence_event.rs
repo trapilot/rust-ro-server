@@ -3,6 +3,7 @@ use std::fmt::Debug;
 use models::enums::skill_enums::SkillEnum;
 
 use crate::repository::model::item_model::InventoryItemModel;
+use crate::server::model::camera_view::CameraView;
 
 #[derive(Debug, PartialEq)]
 pub enum PersistenceEvent {
@@ -12,6 +13,7 @@ pub enum PersistenceEvent {
     UpdateEquippedItems(Vec<InventoryItemModel>),
     ResetSkills(ResetSkills),
     IncreaseSkillLevel(IncreaseSkillLevel),
+    SaveCameraView { char_id: u32, view: CameraView },
     Shutdown,
 }
 #[derive(Debug, PartialEq)]
