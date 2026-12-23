@@ -609,7 +609,7 @@ mod tests {
         let scheduled = context
             .server
             .server_service()
-            .schedule_warp_to_walkable_cell(&mut server_state, "prt_fild09", 100, 50, 150000);
+            .schedule_warp_to_walkable_cell(&mut server_state, "prt_fild09", 99, 50, 150000);
 
         assert!(scheduled);
         assert_eq!(
@@ -625,7 +625,7 @@ mod tests {
                     char_id: 150000,
                     new_map_name: "prt_fild09".to_string(),
                     new_instance_id: 0,
-                    new_position: Some(Position { x: 100, y: 50, dir: 3 }),
+                    new_position: Some(Position { x: 99, y: 50, dir: 3 }),
                 }),
             ]
         );
