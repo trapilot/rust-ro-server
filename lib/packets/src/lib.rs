@@ -10,8 +10,8 @@ mod print;
 
 #[cfg(test)]
 mod tests {
-    use crate::packets::{Packet, PacketCzRenameMer, PacketCzRequestMove};
-    use crate::packets_parser::parse_json;
+    use crate::packets::{Packet, PacketCzCameraViewSave, PacketCzRenameMer, PacketCzRequestMove, PacketZcCameraView};
+    use crate::packets_parser::{packet_len, parse, parse_json};
 
     #[test]
     fn json_serde_when_packet_contains_position() {
@@ -48,5 +48,70 @@ mod tests {
         let rename_mer_from_json = packet.as_any().downcast_ref::<PacketCzRenameMer>().unwrap();
         // Then
         assert_eq!(rename_mer_from_json.name, rename_mer.name);
+    }
+
+    const CAMERA_PACKET_VERSIONS: [u32; 2] = [20120307, 20111102];
+    const CAMERA_VALUES: [i32; 6] = [-18000, 3500, 34567, 9000, -2750, 1500];
+
+    #[test]
+    fn camera_view_save_round_trip() {
+        for packetver in CAMERA_PACKET_VERSIONS {
+            let mut packet = PacketCzCameraViewSave::new(packetver);
+            packet.set_outdoor_yaw(CAMERA_VALUES[0]);
+            packet.set_outdoor_pitch(CAMERA_VALUES[1]);
+            packet.set_outdoor_distance(CAMERA_VALUES[2]);
+            packet.set_indoor_yaw(CAMERA_VALUES[3]);
+            packet.set_indoor_pitch(CAMERA_VALUES[4]);
+            packet.set_indoor_distance(CAMERA_VALUES[5]);
+            packet.fill_raw();
+
+            assert_eq!(packet.raw().len(), 26);
+            assert_eq!(packet.raw()[..2], [0x00, 0x0f]);
+            assert_eq!(packet_len([0x00, 0x0f], packetver), Some(26));
+            let parsed = parse(packet.raw(), packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketCzCameraViewSave>().unwrap();
+            assert_eq!(
+                [
+                    parsed.outdoor_yaw,
+                    parsed.outdoor_pitch,
+                    parsed.outdoor_distance,
+                    parsed.indoor_yaw,
+                    parsed.indoor_pitch,
+                    parsed.indoor_distance
+                ],
+                CAMERA_VALUES
+            );
+        }
+    }
+
+    #[test]
+    fn camera_view_round_trip() {
+        for packetver in CAMERA_PACKET_VERSIONS {
+            let mut packet = PacketZcCameraView::new(packetver);
+            packet.set_outdoor_yaw(CAMERA_VALUES[0]);
+            packet.set_outdoor_pitch(CAMERA_VALUES[1]);
+            packet.set_outdoor_distance(CAMERA_VALUES[2]);
+            packet.set_indoor_yaw(CAMERA_VALUES[3]);
+            packet.set_indoor_pitch(CAMERA_VALUES[4]);
+            packet.set_indoor_distance(CAMERA_VALUES[5]);
+            packet.fill_raw();
+
+            assert_eq!(packet.raw().len(), 26);
+            assert_eq!(packet.raw()[..2], [0x01, 0x0f]);
+            assert_eq!(packet_len([0x01, 0x0f], packetver), Some(26));
+            let parsed = parse(packet.raw(), packetver);
+            let parsed = parsed.as_any().downcast_ref::<PacketZcCameraView>().unwrap();
+            assert_eq!(
+                [
+                    parsed.outdoor_yaw,
+                    parsed.outdoor_pitch,
+                    parsed.outdoor_distance,
+                    parsed.indoor_yaw,
+                    parsed.indoor_pitch,
+                    parsed.indoor_distance
+                ],
+                CAMERA_VALUES
+            );
+        }
     }
 }

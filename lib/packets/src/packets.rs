@@ -11580,6 +11580,44 @@ pub struct PacketZcNotifyAct3 {
 }
 
 #[derive(Clone)]
+pub struct PacketCzCameraViewSave {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub outdoor_yaw: i32,
+    pub outdoor_yaw_raw: [u8; 4],
+    pub outdoor_pitch: i32,
+    pub outdoor_pitch_raw: [u8; 4],
+    pub outdoor_distance: i32,
+    pub outdoor_distance_raw: [u8; 4],
+    pub indoor_yaw: i32,
+    pub indoor_yaw_raw: [u8; 4],
+    pub indoor_pitch: i32,
+    pub indoor_pitch_raw: [u8; 4],
+    pub indoor_distance: i32,
+    pub indoor_distance_raw: [u8; 4],
+}
+
+#[derive(Clone)]
+pub struct PacketZcCameraView {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub outdoor_yaw: i32,
+    pub outdoor_yaw_raw: [u8; 4],
+    pub outdoor_pitch: i32,
+    pub outdoor_pitch_raw: [u8; 4],
+    pub outdoor_distance: i32,
+    pub outdoor_distance_raw: [u8; 4],
+    pub indoor_yaw: i32,
+    pub indoor_yaw_raw: [u8; 4],
+    pub indoor_pitch: i32,
+    pub indoor_pitch_raw: [u8; 4],
+    pub indoor_distance: i32,
+    pub indoor_distance_raw: [u8; 4],
+}
+
+#[derive(Clone)]
 pub struct ServerAddr {
     pub raw: Vec<u8>,
     pub ip: u32,

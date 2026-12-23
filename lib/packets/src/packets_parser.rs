@@ -2839,6 +2839,12 @@ pub fn parse(buffer: &[u8], packetver: u32) -> Box<dyn Packet> {
     if buffer[0] == 0xc8 && buffer[1] == 0x08 {
         return Box::new(PacketZcNotifyAct3::from(buffer, packetver));
     }
+    if buffer[0] == 0x00 && buffer[1] == 0x0f {
+        return Box::new(PacketCzCameraViewSave::from(buffer, packetver));
+    }
+    if buffer[0] == 0x01 && buffer[1] == 0x0f {
+        return Box::new(PacketZcCameraView::from(buffer, packetver));
+    }
     Box::new(PacketUnknown::from(buffer))
 }
 
@@ -3792,6 +3798,8 @@ pub fn packet_len(packet_id: [u8; 2], packetver: u32) -> Option<usize> {
     if packet_id == [0xfd, 0x09] { return Some(PacketZcNotifyMoveentry8::base_len(packetver)); }
     if packet_id == [0x14, 0x09] { return Some(PacketZcNotifyMoveentry9::base_len(packetver)); }
     if packet_id == [0xc8, 0x08] { return Some(PacketZcNotifyAct3::base_len(packetver)); }
+    if packet_id == [0x00, 0x0f] { return Some(PacketCzCameraViewSave::base_len(packetver)); }
+    if packet_id == [0x01, 0x0f] { return Some(PacketZcCameraView::base_len(packetver)); }
     None
 }
 
@@ -6632,6 +6640,12 @@ pub fn parse_json(json: &str, packetver: u32) -> Result<Box<dyn Packet>, String>
     }
     if packet_id.value.unwrap().eq("0xc808") {
         return PacketZcNotifyAct3::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+    }
+    if packet_id.value.unwrap().eq("0x000f") {
+        return PacketCzCameraViewSave::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
+    }
+    if packet_id.value.unwrap().eq("0x010f") {
+        return PacketZcCameraView::from_json(entries, packetver).map(|p| Box::new(p) as Box<dyn Packet>);
     }
     }
     PacketUnknown::from_json(entries, packetver).map(|p| Box::new(p)  as Box<dyn Packet>)
