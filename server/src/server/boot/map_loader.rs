@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::convert::TryInto;
 use std::fs;
 use std::fs::File;
@@ -35,10 +35,22 @@ impl MapLoader {
         map_dir: &'static str,
     ) -> HashMap<String, Map> {
         let mut maps = HashMap::<String, Map>::new();
-        let paths = fs::read_dir(map_dir).unwrap();
+        let paths: Vec<_> = fs::read_dir(map_dir).unwrap().map(|path| path.unwrap()).collect();
+        let known_maps: HashSet<String> = paths
+            .iter()
+            .map(|path| file_paths::map::name_from_cache_file(path.file_name().to_str().unwrap()).to_string())
+            .collect();
+        let (warps, dropped_warps) = Self::drop_warps_to_unknown_maps(warps, &known_maps);
+        if !dropped_warps.is_empty() {
+            let unknown_destinations: BTreeSet<&str> = dropped_warps.iter().map(|(_, dest)| dest.as_str()).collect();
+            warn!(
+                "Disabled {} warps to maps without map-cache: {}",
+                dropped_warps.len(),
+                unknown_destinations.into_iter().collect::<Vec<_>>().join(", ")
+            );
+        }
         for path in paths {
             let _start = Instant::now();
-            let path = path.as_ref().unwrap();
             let map_name = file_paths::map::name_from_cache_file(path.file_name().to_str().unwrap()).to_string();
             let file = File::open(path.path()).unwrap_or_else(|_| panic!("Can't open file for map: {map_name}"));
             let mut reader = BufReader::new(file);
@@ -75,10 +87,21 @@ impl MapLoader {
     }
 
     pub fn drop_warps_to_unknown_maps(
-        _warps: HashMap<String, Vec<Warp>>,
-        _known_maps: &HashSet<String>,
+        warps: HashMap<String, Vec<Warp>>,
+        known_maps: &HashSet<String>,
     ) -> (HashMap<String, Vec<Warp>>, Vec<(String, String)>) {
-        todo!()
+        let mut kept: HashMap<String, Vec<Warp>> = HashMap::new();
+        let mut dropped = vec![];
+        for (source_map, source_warps) in warps {
+            for warp in source_warps {
+                if known_maps.contains(&Map::name_without_ext(&warp.dest_map_name)) {
+                    kept.entry(source_map.clone()).or_default().push(warp);
+                } else {
+                    dropped.push((source_map.clone(), warp.dest_map_name));
+                }
+            }
+        }
+        (kept, dropped)
     }
 
     // This method is called each time a new instance is created. If we load this
@@ -180,7 +203,10 @@ mod tests {
         before_all();
         let config = GlobalConfigService::instance().config();
         let mut files = vec![];
-        collect_txt_files(&Path::new("..").join(file_paths::script::NPC_DIR).join("pre-re/warps"), &mut files);
+        collect_txt_files(
+            &Path::new("..").join(file_paths::script::NPC_DIR).join("pre-re/warps"),
+            &mut files,
+        );
         let mut warps: HashMap<String, Vec<Warp>> = HashMap::new();
         for path in files {
             for warp in WarpLoader::parse_npc(&File::open(path).unwrap(), config).unwrap() {
