@@ -18,6 +18,7 @@ use crate::server::model::events::client_notification::{AreaNotification, AreaNo
 use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
 use crate::server::model::events::map_event::{CharacterDropItems, MapEvent, MobAttackCharacter, MobDropItems, MobLocation};
 use crate::server::model::map::Map;
+use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::MapItemSnapshot;
 use crate::server::model::status::StatusFromDb;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -28,11 +29,17 @@ use crate::server::state::mob::{Mob, MobMovement};
 use crate::util::tick::{delayed_tick, get_tick, get_tick_client};
 
 pub fn clamp_mob_level(level: i32) -> i16 {
-    todo!()
+    level.clamp(0, i16::MAX as i32) as i16
 }
 
 pub fn mob_status_packet(mob: &Mob, level: i16, packetver: u32) -> PacketZcMobStatus {
-    todo!()
+    let mut packet = PacketZcMobStatus::new(packetver);
+    packet.set_gid(mob.id);
+    packet.set_level(level);
+    packet.set_hp(mob.status.hp());
+    packet.set_max_hp(mob.status.max_hp());
+    packet.fill_raw();
+    packet
 }
 
 pub struct MapInstanceService {
@@ -214,6 +221,23 @@ impl MapInstanceService {
         );
     }
 
+    fn notify_mob_status(&self, map_instance_key: &MapInstanceKey, mob: &Mob) {
+        let level = clamp_mob_level(self.configuration_service.get_mob(mob.mob_id as i32).level);
+        let packet = mob_status_packet(mob, level, self.configuration_service.packetver());
+        self.client_notification_sender
+            .send(Notification::Area(AreaNotification::new(
+                map_instance_key.map_name().clone(),
+                map_instance_key.map_instance(),
+                AreaNotificationRangeType::Fov {
+                    x: mob.x,
+                    y: mob.y,
+                    exclude_id: None,
+                },
+                packet.raw,
+            )))
+            .unwrap_or_else(|_| error!("Failed to send mob status notification"));
+    }
+
     pub fn mob_being_attacked(
         &self,
         map_instance_state: &mut MapInstanceState,
@@ -221,12 +245,16 @@ impl MapInstanceService {
         map_instance_tasks_queue: Arc<TasksQueue<MapEvent>>,
         tick: u128,
     ) {
+        let map_instance_key = map_instance_state.key().clone();
         let mobs = map_instance_state.mobs_mut();
         if let Some(mob) = mobs.get_mut(&damage.target_id) {
             if !mob.is_present() {
                 return;
             }
             mob.add_attack(damage.attacker_id, damage.damage);
+            if damage.damage > 0 {
+                self.notify_mob_status(&map_instance_key, mob);
+            }
             mob.last_attacked_at = tick;
             // Transition to flinching state and set attacker as target for retaliation
             mob.transition_to_flinching_with_attacker(damage.attacker_id, tick);
