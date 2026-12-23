@@ -30,7 +30,7 @@ use crate::server::model::map::{Map, RANDOM_CELL};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{CHARACTER_MAX_MAP_ITEM_ID, MAP_INSTANCE_MAX_MAP_ITEM_ID, MapItemSnapshot, MapItemType, MapItems};
 use crate::server::model::movement::{Movable, Movement};
-use crate::server::model::path::{manhattan_distance, path_search_client_side_algorithm};
+use crate::server::model::path::{in_attack_range, path_search_client_side_algorithm, truncate_path_to_range};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::skill::ScriptSkillService;
 use crate::server::service::battle_service::BattleService;
@@ -256,7 +256,13 @@ impl ServerService {
             let target_position = server_state
                 .map_item_x_y(&map_item, character.current_map_name(), character.current_map_instance())
                 .unwrap();
-            let is_in_range = range as i16 >= manhattan_distance(character.x, character.y, target_position.x, target_position.y) as i16 - 1;
+            let is_in_range = in_attack_range(
+                character.x as i32,
+                character.y as i32,
+                target_position.x as i32,
+                target_position.y as i32,
+                range as i32,
+            );
             let maybe_map_instance = server_state.get_map_instance(character.current_map_name(), character.current_map_instance());
             let map_instance = maybe_map_instance.as_ref().unwrap();
             if !is_in_range && !character.is_moving() {
@@ -269,6 +275,15 @@ impl ServerService {
                     target_position.x,
                     target_position.y,
                 );
+                let path = truncate_path_to_range(path, target_position.x, target_position.y, range as i32);
+                let Some(last_node) = path.last() else {
+                    return;
+                };
+                let destination = Position {
+                    x: last_node.x,
+                    y: last_node.y,
+                    dir: 0,
+                };
                 let path = Movement::from_path(path, tick);
                 let current_position = Position {
                     x: character.x,
@@ -283,7 +298,7 @@ impl ServerService {
                     .add_to_first_index(GameEvent::CharacterMove(CharacterMovement {
                         char_id: character.char_id,
                         start_at: tick,
-                        destination: target_position,
+                        destination,
                         current_position,
                         path,
                         cancel_attack: false,
@@ -400,8 +415,13 @@ impl ServerService {
             skill_range
         };
 
-        let is_in_range = effective_range as i16
-            >= manhattan_distance(character.x, character.y, target_snapshot.position.x, target_snapshot.position.y) as i16 - 1;
+        let is_in_range = in_attack_range(
+            character.x as i32,
+            character.y as i32,
+            target_snapshot.position.x as i32,
+            target_snapshot.position.y as i32,
+            effective_range as i32,
+        );
 
         if !is_in_range {
             if character.is_moving() {
@@ -485,8 +505,13 @@ impl ServerService {
             skill_range
         };
 
-        let is_in_range = effective_range as i16
-            >= manhattan_distance(character.x, character.y, target_snapshot.position.x, target_snapshot.position.y) as i16 - 1;
+        let is_in_range = in_attack_range(
+            character.x as i32,
+            character.y as i32,
+            target_snapshot.position.x as i32,
+            target_snapshot.position.y as i32,
+            effective_range as i32,
+        );
 
         if is_in_range {
             character.clear_pending_skill();
