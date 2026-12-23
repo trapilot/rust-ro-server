@@ -13,7 +13,11 @@ pub fn handle_chat(server: &Server, context: Request) {
     let char_id = context.session().char_id();
     let character = server.state().get_character_unsafe(char_id);
     debug!("Received chat from {}: {:?}", character.name, packet_player_chat.msg);
-    if is_atcommand(&packet_player_chat.msg, &character.name, server.configuration.game.atcommand_symbol) {
+    if is_atcommand(
+        &packet_player_chat.msg,
+        &character.name,
+        server.configuration.game.atcommand_symbol,
+    ) {
         handle_atcommand(server, context, packet_player_chat);
     }
 }

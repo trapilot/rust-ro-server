@@ -1177,8 +1177,22 @@ mod tests {
         assert_eq!(config.player_fov, 15);
         assert_eq!(config.atcommand_symbol, '!');
         assert_eq!(config.new_char.zeny, 500);
-        assert_eq!(config.new_char.start, MapPosition { map: "prontera".to_string(), x: 150, y: 151 });
-        assert_eq!(config.new_char.save, MapPosition { map: "izlude".to_string(), x: 10, y: 20 });
+        assert_eq!(
+            config.new_char.start,
+            MapPosition {
+                map: "prontera".to_string(),
+                x: 150,
+                y: 151
+            }
+        );
+        assert_eq!(
+            config.new_char.save,
+            MapPosition {
+                map: "izlude".to_string(),
+                x: 10,
+                y: 20
+            }
+        );
     }
 
     #[test]
@@ -1210,7 +1224,10 @@ mod tests {
 
         assert!(game.get("new_char").is_some(), "template is missing game.new_char");
         assert!(game.get("player_fov").is_some(), "template is missing game.player_fov");
-        assert!(game.get("atcommand_symbol").is_some(), "template is missing game.atcommand_symbol");
+        assert!(
+            game.get("atcommand_symbol").is_some(),
+            "template is missing game.atcommand_symbol"
+        );
         assert!(value["server"].get("simulator_replay_restart_delay_ms").is_some());
         assert_eq!(config.game.new_char, NewCharConfig::default());
         assert_eq!(config.game.new_char, game_defaults.new_char);

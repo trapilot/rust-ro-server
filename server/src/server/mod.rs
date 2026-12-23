@@ -515,7 +515,8 @@ impl Server {
                                                 .filter(|(_, character)| {
                                                     character.current_map_name() == &area_notification.map_name
                                                         && character.current_map_instance() == area_notification.map_instance_id
-                                                        && manhattan_distance(character.x(), character.y(), x, y) <= server_ref.configuration.game.player_fov
+                                                        && manhattan_distance(character.x(), character.y(), x, y)
+                                                            <= server_ref.configuration.game.player_fov
                                                         && (exclude_id.is_none() || exclude_id.unwrap() != character.char_id)
                                                 })
                                                 .for_each(|(_, character)| {

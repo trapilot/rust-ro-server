@@ -690,7 +690,10 @@ mod make_char_tests {
         let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
 
         assert_config_driven(&model);
-        assert_eq!((model.str, model.agi, model.vit, model.int, model.dex, model.luk), (1, 1, 1, 1, 1, 1));
+        assert_eq!(
+            (model.str, model.agi, model.vit, model.int, model.dex, model.luk),
+            (1, 1, 1, 1, 1, 1)
+        );
         assert_eq!(model.char_num, 2);
         assert_eq!(model.sex, "M");
     }
@@ -703,7 +706,10 @@ mod make_char_tests {
         let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
 
         assert_config_driven(&model);
-        assert_eq!((model.str, model.agi, model.vit, model.int, model.dex, model.luk), (5, 5, 5, 5, 5, 5));
+        assert_eq!(
+            (model.str, model.agi, model.vit, model.int, model.dex, model.luk),
+            (5, 5, 5, 5, 5, 5)
+        );
     }
 
     #[test]
@@ -720,7 +726,10 @@ mod make_char_tests {
         let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
 
         assert_config_driven(&model);
-        assert_eq!((model.str, model.agi, model.vit, model.int, model.dex, model.luk), (9, 8, 7, 6, 5, 4));
+        assert_eq!(
+            (model.str, model.agi, model.vit, model.int, model.dex, model.luk),
+            (9, 8, 7, 6, 5, 4)
+        );
         assert_eq!(model.max_hp, 40 * (100 + 7) / 100);
         assert_eq!(model.max_sp, 40 * (100 + 6) / 100);
     }
