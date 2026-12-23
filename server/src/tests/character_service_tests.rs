@@ -81,11 +81,13 @@ mod tests {
     use models::status::KnownSkill;
     use packets::packets::{
         PacketZcLongparChange, PacketZcNotifyEffect, PacketZcParChange, PacketZcSkillinfoList, PacketZcSpriteChange2,
-        PacketZcStatusChangeAck,
+        PacketZcCameraView, PacketZcStatusChangeAck,
     };
     use sqlx::Error;
 
     use crate::repository::CharacterRepository;
+    use crate::server::model::camera_view::CameraView;
+    use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny};
     use crate::server::model::events::map_event::{MapEvent, MobDropItems};
     use crate::server::model::events::persistence_event::{
@@ -3057,5 +3059,97 @@ mod tests {
         character_state.last_regen_sp_at = 8000;
         context.character_service.regen_sp(&mut character_state, 12200);
         assert_eq!(character_state.status.sp, 100);
+    }
+
+    fn sample_camera_view() -> CameraView {
+        CameraView {
+            outdoor_yaw: -18000,
+            outdoor_pitch: 3500,
+            outdoor_distance: 34567,
+            indoor_yaw: 9000,
+            indoor_pitch: -2750,
+            indoor_distance: 1500,
+        }
+    }
+
+    #[test]
+    fn camera_view_update_sets_state_and_persists() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        let view = sample_camera_view();
+        // When
+        context.character_service.update_camera_view(&mut character, view);
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        assert_eq!(character.camera_view, Some(view));
+        let persisted = context.test_context.received_persistence_events();
+        let persisted = persisted.lock().unwrap();
+        let saves: Vec<_> = persisted
+            .iter()
+            .filter(|event| matches!(event, PersistenceEvent::SaveCameraView { .. }))
+            .collect();
+        assert_eq!(
+            saves,
+            vec![&PersistenceEvent::SaveCameraView {
+                char_id: character.char_id,
+                view
+            }]
+        );
+    }
+
+    #[test]
+    fn reload_camera_view_sends_packet() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        let view = sample_camera_view();
+        character.camera_view = Some(view);
+        // When
+        context.character_service.reload_client_side_camera_view(&character);
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let notifications = context.test_context.received_notification();
+        let notifications = notifications.lock().unwrap();
+        assert_eq!(notifications.len(), 1);
+        let Notification::Char(notification) = &notifications[0] else {
+            panic!("expected a notification addressed to a single character");
+        };
+        assert_eq!(notification.char_id(), character.char_id);
+        let packet = notifications[0].packet(GlobalConfigService::instance().packetver());
+        let packet = packet.as_any().downcast_ref::<PacketZcCameraView>().unwrap();
+        assert_eq!(
+            CameraView {
+                outdoor_yaw: packet.outdoor_yaw,
+                outdoor_pitch: packet.outdoor_pitch,
+                outdoor_distance: packet.outdoor_distance,
+                indoor_yaw: packet.indoor_yaw,
+                indoor_pitch: packet.indoor_pitch,
+                indoor_distance: packet.indoor_distance,
+            },
+            view
+        );
+    }
+
+    #[test]
+    fn reload_camera_view_without_saved_view_sends_nothing() {
+        // Given
+        let context = before_each(mocked_repository());
+        let character = create_character();
+        assert_eq!(character.camera_view, None);
+        // When
+        context.character_service.reload_client_side_camera_view(&character);
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(100));
+        assert!(context.test_context.received_notification().lock().unwrap().is_empty());
     }
 }

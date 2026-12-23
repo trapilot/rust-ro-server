@@ -1,4 +1,5 @@
 pub mod action;
+pub mod camera;
 pub mod character;
 pub mod hotkey;
 pub mod item;

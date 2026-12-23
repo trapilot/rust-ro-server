@@ -135,6 +135,7 @@ impl Server {
                         server_ref.inventory_service().reload_equipped_item_sprites(character);
                         server_ref.character_service().reload_client_side_status(character);
                         server_ref.character_service().reload_client_side_hotkeys(character);
+                        server_ref.character_service().reload_client_side_camera_view(character);
                     }
                     GameEvent::CharacterUpdateWeight(char_id) => {
                         let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
@@ -327,6 +328,11 @@ impl Server {
                     GameEvent::CharacterHotkeyRemove(char_id, hotkey_index) => {
                         let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
                         server_ref.character_service().hotkey_remove(character, hotkey_index);
+                    }
+                    GameEvent::CharacterCameraViewUpdate(char_id, view) => {
+                        if let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) {
+                            server_ref.character_service().update_camera_view(character, view);
+                        }
                     }
                     GameEvent::CharacterRestoreAllHpAndSP(char_id) => {
                         let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();

@@ -32,6 +32,7 @@ use crate::server::model::events::persistence_event::PersistenceEvent::SaveChara
 use crate::server::model::events::persistence_event::{
     IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
 };
+use crate::server::model::camera_view::CameraView;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
 use crate::server::model::map_item::{MapItem, MapItemType};
@@ -1241,6 +1242,16 @@ impl CharacterService {
                 )))
                 .unwrap_or_else(|_| error!("Failed to send notification reload client side status to client"));
         }
+    }
+
+    pub fn update_camera_view(&self, character: &mut Character, view: CameraView) {
+        let _ = (character, view);
+        todo!()
+    }
+
+    pub fn reload_client_side_camera_view(&self, character: &Character) {
+        let _ = character;
+        todo!()
     }
 
     pub fn hotkey_remove(&self, character: &mut Character, index: usize) {
