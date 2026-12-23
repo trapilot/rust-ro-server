@@ -43,7 +43,7 @@ impl PgRepository {
 
     pub async fn new_pg(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
         let connection_url = format!(
-            "postgresql://{}:{}@{}:{}/{}?keepalives=1&keepalives_idle=7200",
+            "postgresql://{}:{}@{}:{}/{}", //?keepalives=1&keepalives_idle=7200
             configuration.username,
             configuration.password.as_ref().unwrap(),
             configuration.host,
