@@ -19,7 +19,7 @@ use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, Char
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::model::hotkey::Hotkey;
-use crate::server::model::map::Map;
+use crate::server::model::map::{Map, RANDOM_CELL};
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::request::Request;
 use crate::server::model::status::StatusFromDb;
@@ -365,12 +365,13 @@ pub fn handle_select_char(server: &Server, context: Request) {
         });
 
     let char_id: u32 = char_model.char_id as u32;
-    let last_x: u16 = char_model.last_x as u16;
-    let last_y: u16 = char_model.last_y as u16;
     let mut last_map: String = char_model.last_map.clone();
     if last_map.is_empty() {
         last_map = "prontera".to_string();
     }
+    let (last_map, last_x, last_y) = resolve_login_position(&last_map, char_model.last_x as u16, char_model.last_y as u16, |name| {
+        GlobalConfigService::instance().try_get_map(name).is_some()
+    });
 
     let mut character = Character::new(
         char_model.name.clone(),
@@ -580,8 +581,12 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
 
 const FALLBACK_MAP: &str = "new_1-1";
 
-fn resolve_login_position(_last_map: &str, _x: u16, _y: u16, _known: impl Fn(&str) -> bool) -> (String, u16, u16) {
-    todo!()
+fn resolve_login_position(last_map: &str, x: u16, y: u16, known: impl Fn(&str) -> bool) -> (String, u16, u16) {
+    if known(&Map::name_without_ext(last_map)) {
+        return (last_map.to_string(), x, y);
+    }
+    warn!("Last map {last_map} of character is unknown, using {FALLBACK_MAP}");
+    (FALLBACK_MAP.to_string(), RANDOM_CELL.0, RANDOM_CELL.1)
 }
 
 #[cfg(test)]

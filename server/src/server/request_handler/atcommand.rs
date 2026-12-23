@@ -127,9 +127,9 @@ fn client_map_name(city_name: &str) -> &str {
         "juno" => "yuno",
         "kunlun" => "gornyun",
         "luoyang" => "louyang",
-        "novice" => "new1-1",
-        "startpoint" => "new1-1",
-        "beginning" => "new1-1",
+        "novice" => "new_1-1",
+        "startpoint" => "new_1-1",
+        "beginning" => "new_1-1",
         "prison" => "sec_pri",
         "jail" => "sec_pri",
         "rael" => "rachel",
@@ -390,8 +390,14 @@ mod tests {
     fn go_alias_novice_should_target_existing_map() {
         for alias in ["novice", "startpoint", "beginning"] {
             let map = client_map_name(alias);
-            let mcache = Path::new("..").join(file_paths::map::CACHE_DIR).join(format!("{map}{}", file_paths::map::CACHE_EXT));
-            assert!(mcache.exists(), "@go {alias} targets {map} but {} does not exist", mcache.display());
+            let mcache = Path::new("..")
+                .join(file_paths::map::CACHE_DIR)
+                .join(format!("{map}{}", file_paths::map::CACHE_EXT));
+            assert!(
+                mcache.exists(),
+                "@go {alias} targets {map} but {} does not exist",
+                mcache.display()
+            );
         }
     }
 }
