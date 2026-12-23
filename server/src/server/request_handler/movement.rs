@@ -5,6 +5,7 @@ use packets::packets::{PacketCzRequestMove, PacketCzRequestMove2};
 
 use crate::server::model::events::game_event::CharacterMovement;
 use crate::server::model::events::game_event::GameEvent::CharacterMove;
+use crate::server::model::map::Map;
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::path_search_client_side_algorithm;
 use crate::server::model::position::PositionPacket;
@@ -50,6 +51,22 @@ pub fn handle_char_move(server: &Server, context: Request) {
         destination.x,
         destination.y,
     );
+    if path.is_empty() && (current_position.x, current_position.y) != (destination.x, destination.y) {
+        let map_state = map_instance.state();
+        let cells = map_state.cells();
+        let (x_size, y_size) = (map_instance.x_size(), map_instance.y_size());
+        warn!(
+            "Empty path for char {} on {}: from {},{} (walkable: {}) to {},{} (walkable: {})",
+            character.char_id,
+            character.current_map_name(),
+            current_position.x,
+            current_position.y,
+            Map::is_walkable_cell(cells, x_size, y_size, current_position.x, current_position.y),
+            destination.x,
+            destination.y,
+            Map::is_walkable_cell(cells, x_size, y_size, destination.x, destination.y),
+        );
+    }
     let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
     let canmove_tick = character.get_canmove_tick();
     let start_at = if tick < canmove_tick {

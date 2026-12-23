@@ -82,3 +82,32 @@ pub fn create_named_map_instance(
         task_queue,
     )
 }
+
+pub fn create_named_map_instance_with_cells(
+    name: &str,
+    x_size: u16,
+    y_size: u16,
+    cells: Vec<u16>,
+    client_notification_channel: SyncSender<Notification>,
+    task_queue: Arc<TasksQueue<MapEvent>>,
+) -> MapInstance {
+    let map: &'static Map = Box::leak(Box::new(Map::new(
+        x_size,
+        y_size,
+        x_size as i32 * y_size as i32,
+        name.to_string(),
+        format!("{name}.gat"),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+    )));
+    MapInstance::from_map(
+        Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value())),
+        map,
+        0,
+        cells,
+        client_notification_channel,
+        MapItems::new(0),
+        task_queue,
+    )
+}
