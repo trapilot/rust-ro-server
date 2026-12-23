@@ -7039,3 +7039,16 @@ struct PACKET_ZC_CAMERA_VIEW {
   int indoorPitch
   int indoorDistance
  }
+0x0f02
+struct PACKET_CZ_REQ_MOB_STATUS {
+  short PacketId
+  unsigned long GID
+ }
+0x0f03
+struct PACKET_ZC_MOB_STATUS {
+  short PacketId
+  unsigned long GID
+  short level
+  unsigned long hp
+  unsigned long maxHP
+ }

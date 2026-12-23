@@ -11618,6 +11618,30 @@ pub struct PacketZcCameraView {
 }
 
 #[derive(Clone)]
+pub struct PacketCzReqMobStatus {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub gid: u32,
+    pub gid_raw: [u8; 4],
+}
+
+#[derive(Clone)]
+pub struct PacketZcMobStatus {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub packet_id_raw: [u8; 2],
+    pub gid: u32,
+    pub gid_raw: [u8; 4],
+    pub level: i16,
+    pub level_raw: [u8; 2],
+    pub hp: u32,
+    pub hp_raw: [u8; 4],
+    pub max_hp: u32,
+    pub max_hp_raw: [u8; 4],
+}
+
+#[derive(Clone)]
 pub struct ServerAddr {
     pub raw: Vec<u8>,
     pub ip: u32,

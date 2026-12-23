@@ -66,6 +66,8 @@ mod tests {
     use crate::server::model::map_item::{MapItem, MapItemType};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::map_instance_service::{clamp_mob_level, mob_status_packet};
+    use crate::server::state::mob::Mob;
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, has_sent_notification, task_queue_contains_event_at_tick,
     };
@@ -302,6 +304,128 @@ mod tests {
             }),
             delayed_tick(10, MAP_LOOP_TICK_RATE)
         );
+    }
+
+    fn sent_mob_statuses(context: &super::MapInstanceServiceTestContext) -> Vec<(u16, u16, packets::packets::PacketZcMobStatus)> {
+        let packetver = GlobalConfigService::instance().packetver();
+        let notifications = context.test_context.received_notification().lock().unwrap().clone();
+        notifications
+            .iter()
+            .filter_map(|notification| match notification {
+                crate::server::model::events::client_notification::Notification::Area(area) => {
+                    let packet = packets::packets_parser::parse(area.serialized_packet(), packetver);
+                    let status = packet.as_any().downcast_ref::<packets::packets::PacketZcMobStatus>()?.clone();
+                    match area.range_type {
+                        crate::server::model::events::client_notification::AreaNotificationRangeType::Fov { x, y, .. } => {
+                            Some((x, y, status))
+                        }
+                        _ => None,
+                    }
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn attack_mob_with_damage(damage: u32, present: bool, known: bool) -> (super::MapInstanceServiceTestContext, Mob) {
+        let context = super::before_each_with_latch(0);
+        let mut map_instance_state = create_empty_map_instance_state();
+        let mob_item_id = 82322;
+        let mut mob = create_mob(mob_item_id, "PORING");
+        mob.status.set_max_hp(1000);
+        mob.status.set_hp(1000);
+        let expected_mob = mob.clone();
+        if !present {
+            mob.set_to_remove();
+        }
+        if known {
+            map_instance_state.insert_item(MapItem::new(mob_item_id, mob.mob_id, MapItemType::Mob));
+            map_instance_state.mobs_mut().insert(mob_item_id, mob);
+        }
+        context.map_instance_service.mob_being_attacked(
+            &mut map_instance_state,
+            Damage {
+                target_id: mob_item_id,
+                attacker_id: 150000,
+                damage,
+                attacked_at: get_tick(),
+                damage_motion: 480,
+            },
+            Arc::new(<TasksQueue<MapEvent>>::new()),
+            get_tick(),
+        );
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(100));
+        (context, expected_mob)
+    }
+
+    #[test]
+    fn mob_status_packet_from_mob() {
+        let _context = before_each();
+        let mut mob = create_mob(82322, "PORING");
+        mob.status.set_hp(1234);
+        mob.status.set_max_hp(5000);
+
+        let packet = mob_status_packet(&mob, 12, GlobalConfigService::instance().packetver());
+
+        assert_eq!(packet.gid, 82322);
+        assert_eq!(packet.level, 12);
+        assert_eq!(packet.hp, 1234);
+        assert_eq!(packet.max_hp, 5000);
+        assert_eq!(packet.raw.len(), 16);
+    }
+
+    #[test]
+    fn mob_status_packet_clamps_level() {
+        assert_eq!(clamp_mob_level(i32::MAX), i16::MAX);
+        assert_eq!(clamp_mob_level(12), 12);
+        assert_eq!(clamp_mob_level(-5), 0);
+    }
+
+    #[test]
+    fn mob_status_broadcast_after_damage() {
+        let (context, mob) = attack_mob_with_damage(300, true, true);
+
+        let sent = sent_mob_statuses(&context);
+
+        assert_eq!(sent.len(), 1);
+        let (x, y, packet) = &sent[0];
+        assert_eq!((*x, *y), (mob.x, mob.y));
+        assert_eq!(packet.gid, mob.id);
+        assert_eq!(packet.hp, 700);
+        assert_eq!(packet.max_hp, 1000);
+        assert_eq!(
+            packet.level as i32,
+            GlobalConfigService::instance().get_mob(mob.mob_id as i32).level
+        );
+    }
+
+    #[test]
+    fn mob_status_broadcast_on_lethal_damage() {
+        let (context, _) = attack_mob_with_damage(5000, true, true);
+
+        let sent = sent_mob_statuses(&context);
+
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].2.hp, 0);
+    }
+
+    #[test]
+    fn mob_status_no_broadcast_on_zero_damage() {
+        let (context, _) = attack_mob_with_damage(0, true, true);
+
+        assert!(sent_mob_statuses(&context).is_empty());
+    }
+
+    #[test]
+    fn mob_status_no_broadcast_for_missing_mob() {
+        let (absent, _) = attack_mob_with_damage(300, true, false);
+        let (removed, _) = attack_mob_with_damage(300, false, true);
+
+        assert!(sent_mob_statuses(&absent).is_empty());
+        assert!(sent_mob_statuses(&removed).is_empty());
     }
 
     #[test]

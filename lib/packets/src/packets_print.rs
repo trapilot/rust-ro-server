@@ -18864,6 +18864,48 @@ impl Display for PacketZcCameraView {
     }
 }
 
+impl Debug for PacketCzReqMobStatus {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketCzReqMobStatus")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("gid[2, 6]", &format!("{:02X?}", &self.gid_raw))
+        .finish()
+    }
+}
+
+impl Display for PacketCzReqMobStatus {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id_raw[0], &self.packet_id_raw[1]));
+        fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
+        write!(f, "PacketCzReqMobStatus\n {}", fields.join(",\n "))
+    }
+}
+
+impl Debug for PacketZcMobStatus {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PacketZcMobStatus")
+            .field("packet_id[0, 2]", &format!("{:02X?}", &self.packet_id_raw))
+            .field("gid[2, 6]", &format!("{:02X?}", &self.gid_raw))
+            .field("level[6, 8]", &format!("{:02X?}", &self.level_raw))
+            .field("hp[8, 12]", &format!("{:02X?}", &self.hp_raw))
+            .field("max_hp[12, 16]", &format!("{:02X?}", &self.max_hp_raw))
+        .finish()
+    }
+}
+
+impl Display for PacketZcMobStatus {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id_raw[0], &self.packet_id_raw[1]));
+        fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
+        fields.push(format!("level(short as i16)[6, 8]: {}", &self.level));
+        fields.push(format!("hp(unsigned long as u32)[8, 12]: {}", &self.hp));
+        fields.push(format!("max_hp(unsigned long as u32)[12, 16]: {}", &self.max_hp));
+        write!(f, "PacketZcMobStatus\n {}", fields.join(",\n "))
+    }
+}
+
 impl Debug for ServerAddr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ServerAddr")
