@@ -244,6 +244,12 @@ impl Character {
         }
     }
 
+    pub fn request_attack(&mut self, target_id: u32, repeat: bool) {
+        if !self.is_attacking() {
+            self.set_attack(target_id, repeat, 0);
+        }
+    }
+
     /// Can use skill from: Idle, Moving (not from Dead, Sitting, Attacking)
     pub fn set_skill_in_use(&mut self, target_id: Option<u32>, start_skill_tick: u128, skill: Box<dyn Skill>) {
         let skill_id = skill.id();
