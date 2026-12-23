@@ -14,7 +14,7 @@ pub struct MapProxy {}
 impl MapProxy {
     pub(crate) fn new(config: &ProxyConfig) -> Proxy<MapProxy> {
         Proxy {
-            name: "map".to_string(),
+            name: "Map".to_string(),
             local_port: config.local_map_server_port,
             target: SocketAddr::new(
                 IpAddr::from_str(&config.remote_map_server_ip).unwrap(),
