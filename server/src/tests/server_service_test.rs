@@ -614,7 +614,7 @@ mod tests {
                 GameEvent::CharacterClearFov(150000),
                 GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
                     char_id: 150000,
-                    map_name: "Prontera".to_string(),
+                    map_name: "Prontera.gat".to_string(),
                     instance_id: 0,
                 }),
                 GameEvent::CharacterChangeMap(CharacterChangeMap {
@@ -639,7 +639,7 @@ mod tests {
 
         assert!(!scheduled);
         assert!(drain(&context.server_task_queue).is_empty());
-        assert_eq!(server_state.get_character_unsafe(150000).current_map_name(), "Prontera");
+        assert_eq!(server_state.get_character_unsafe(150000).current_map_name(), "Prontera.gat");
     }
 
     #[test]
