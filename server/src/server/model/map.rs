@@ -46,11 +46,37 @@ impl Map {
     }
 
     pub fn is_walkable_cell(cells: &[u16], x_size: u16, y_size: u16, x: u16, y: u16) -> bool {
-        todo!()
+        x < x_size
+            && y < y_size
+            && cells
+                .get(coordinate::get_cell_index_of(x, y, x_size))
+                .is_some_and(|cell| cell & CellType::Walkable.as_flag() != 0)
     }
 
     pub fn find_nearest_walkable_cell(cells: &[u16], x_size: u16, y_size: u16, x: u16, y: u16) -> Option<(u16, u16)> {
-        todo!()
+        if x_size == 0 || y_size == 0 {
+            return None;
+        }
+        let x = x.min(x_size - 1) as i32;
+        let y = y.min(y_size - 1) as i32;
+        let walkable = |cx: i32, cy: i32| {
+            (0..x_size as i32).contains(&cx)
+                && (0..y_size as i32).contains(&cy)
+                && Self::is_walkable_cell(cells, x_size, y_size, cx as u16, cy as u16)
+        };
+        for radius in 0..=x_size.max(y_size) as i32 {
+            for dy in -radius..=radius {
+                let step = if dy.abs() == radius { 1 } else { (2 * radius).max(1) };
+                let mut dx = -radius;
+                while dx <= radius {
+                    if walkable(x + dx, y + dy) {
+                        return Some(((x + dx) as u16, (y + dy) as u16));
+                    }
+                    dx += step;
+                }
+            }
+        }
+        None
     }
 
     pub fn find_random_walkable_cell(cells: &Vec<u16>, x_size: u16) -> (u16, u16) {

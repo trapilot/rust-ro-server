@@ -214,8 +214,19 @@ impl ServerService {
         let (x, y) = if x == RANDOM_CELL.0 && y == RANDOM_CELL.1 {
             let walkable_cell = Map::find_random_walkable_cell(map_instance.state().cells(), map_instance.x_size());
             (walkable_cell.0, walkable_cell.1)
-        } else {
+        } else if Map::is_walkable_cell(map_instance.state().cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
             (x, y)
+        } else {
+            match Map::find_nearest_walkable_cell(map_instance.state().cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
+                Some((nx, ny)) => {
+                    warn!("Char {char_id} warp target {x},{y} on {map_name} is not walkable, moved to {nx},{ny}");
+                    (nx, ny)
+                }
+                None => {
+                    warn!("Map {map_name} has no walkable cell, keeping warp target {x},{y} of char {char_id}");
+                    (x, y)
+                }
+            }
         };
 
         self.server_task_queue.add_to_index(
