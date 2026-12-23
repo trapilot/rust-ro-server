@@ -1,4 +1,4 @@
-use models::enums::EnumWithStringValue;
+use models::enums::{EnumWithMaskValueU32, EnumWithStringValue};
 use models::enums::element::Element;
 use models::enums::mob::{MobMode, MobRace};
 use serde::{Deserialize, Serialize};
@@ -136,7 +136,11 @@ impl<'r> FromRow<'r, PgRow> for MobModel {
         model.set_race(row.get("race"));
         model.set_element(row.get("element"));
         model.set_element_level(row.try_get::<i16, _>("element_level").unwrap_or(0) as i8);
-        let ai_type = row.try_get::<String, _>("ai").ok().and_then(|s| s.parse::<i32>().ok()).unwrap_or(1);
+        let ai_type = row
+            .try_get::<String, _>("ai")
+            .ok()
+            .and_then(|s| s.parse::<i32>().ok())
+            .unwrap_or(1);
         let mode = MobMode::from_ai_type(ai_type);
         model.set_mode(mode as i16);
         model.set_speed(row.try_get::<i32, _>("walk_speed").unwrap_or(0));

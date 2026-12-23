@@ -5,7 +5,7 @@ use models::enums::EnumWithNumberValue;
 use models::enums::class::JobName;
 use models::enums::skill_enums::SkillEnum;
 use models::status::KnownSkill;
-use packets::packets::{Packet, PacketZcSkillInfoList, SKILLINFO};
+use packets::packets::{Packet, PacketZcSkillinfoList, SKILLINFO};
 
 use crate::server::model::events::client_notification::{CharNotification, Notification};
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -39,22 +39,18 @@ impl SkillTreeService {
             .filter(|s| s.value.to_name().starts_with("NV") && s.value.is_platinium())
             .cloned()
             .collect::<Vec<KnownSkill>>();
-        match maybe_novice_basic {
-            None => {
-                platinium_novice_skills.extend(vec![KnownSkill {
-                    value: SkillEnum::NvBasic,
-                    level: 0,
-                }]);
-                return platinium_novice_skills;
-            }
-            Some(novice_basic) if novice_basic.level < 9 => {
-                platinium_novice_skills.extend(vec![KnownSkill {
-                    value: SkillEnum::NvBasic,
-                    level: novice_basic.level,
-                }]);
-                return platinium_novice_skills;
-            }
-            Some(_) => {}
+        if maybe_novice_basic.is_none() {
+            platinium_novice_skills.extend(vec![KnownSkill {
+                value: SkillEnum::NvBasic,
+                level: 0,
+            }]);
+            return platinium_novice_skills;
+        } else if maybe_novice_basic.unwrap().level < 9 {
+            platinium_novice_skills.extend(vec![KnownSkill {
+                value: SkillEnum::NvBasic,
+                level: maybe_novice_basic.unwrap().level,
+            }]);
+            return platinium_novice_skills;
         }
         Self::available_skills_in_tree(character, skilltree.tree(), &mut skills);
         for (_, parent_skills) in skilltree.parent_skills().iter() {
@@ -93,9 +89,9 @@ impl SkillTreeService {
                 None
             })
             .collect::<Vec<SKILLINFO>>();
-        let mut packet_zc_skillinfo_list = PacketZcSkillInfoList::new(self.configuration_service.packetver());
+        let mut packet_zc_skillinfo_list = PacketZcSkillinfoList::new(self.configuration_service.packetver());
         packet_zc_skillinfo_list.set_packet_length(
-            (PacketZcSkillInfoList::base_len(self.configuration_service.packetver())
+            (PacketZcSkillinfoList::base_len(self.configuration_service.packetver())
                 + (skills_info.len() * SKILLINFO::base_len(self.configuration_service.packetver()))) as i16,
         );
         packet_zc_skillinfo_list.set_skill_list(skills_info);
@@ -108,7 +104,7 @@ impl SkillTreeService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_skillinfo_list to client"));
     }
 
-    fn available_skills_in_tree(character: &Character, skilltree: &[SkillInTree], skills: &mut Vec<KnownSkill>) {
+    fn available_skills_in_tree(character: &Character, skilltree: &Vec<SkillInTree>, skills: &mut Vec<KnownSkill>) {
         for skill_in_tree in skilltree.iter() {
             let skill = SkillEnum::from_name(skill_in_tree.name());
             let level = character

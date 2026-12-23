@@ -1,21 +1,22 @@
 use std::collections::HashMap;
-use std::sync::Arc;
 
+use models::enums::EnumWithMaskValueU16;
+use models::enums::cell::CellType;
 use models::item::DroppedItem;
 
 use crate::server::model::map_instance::MapInstanceKey;
-use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItems, ToMapItem};
+use crate::server::model::map_item::{MapItem, MapItems, MapItemSnapshot, ToMapItem};
 use crate::server::state::mob::Mob;
 use crate::util::coordinate;
 use crate::util::hasher::NoopHasherU32;
 
-#[derive(Setters)]
+#[derive(SettersAll)]
 pub struct MapInstanceState {
     key: MapInstanceKey,
     x_size: u16,
     y_size: u16,
     // index in this array will give x and y position of the cell.
-    cells: Arc<[u16]>,
+    cells: Vec<u16>,
     mobs: HashMap<u32, Mob, NoopHasherU32>,
     map_items: MapItems,
     dropped_items: hashbrown::HashMap<u32, DroppedItem, NoopHasherU32>,
@@ -23,10 +24,7 @@ pub struct MapInstanceState {
     /// Character snapshots for mob AI targeting (updated via UpdateMobsFov)
     characters: Vec<MapItemSnapshot>,
 
-    #[set]
     mob_movement_paused: bool,
-    /// Map instance loop thread only.
-    pub status_rng: fastrand::Rng,
 }
 
 pub struct MobSpawnTrack {
@@ -58,7 +56,7 @@ impl MapInstanceState {
         key: MapInstanceKey,
         x_size: u16,
         y_size: u16,
-        cells: impl Into<Arc<[u16]>>,
+        cells: Vec<u16>,
         map_items: MapItems,
         mob_spawns_tracks: HashMap<u32, MobSpawnTrack>,
     ) -> MapInstanceState {
@@ -66,14 +64,13 @@ impl MapInstanceState {
             key,
             x_size,
             y_size,
-            cells: cells.into(),
+            cells,
             mobs: Default::default(),
             map_items,
             dropped_items: Default::default(),
             mob_spawns_tracks,
             characters: Vec::new(),
             mob_movement_paused: false,
-            status_rng: fastrand::Rng::new(),
         }
     }
 
@@ -82,9 +79,16 @@ impl MapInstanceState {
         coordinate::get_cell_index_of(x, y, self.x_size())
     }
 
-    pub fn mob_and_status_rng_mut(&mut self, mob_id: u32) -> Option<(&mut Mob, &mut fastrand::Rng)> {
-        let mob = self.mobs.get_mut(&mob_id)?;
-        Some((mob, &mut self.status_rng))
+    pub fn is_warp_cell(&self, x: u16, y: u16) -> bool {
+        if self.cells().is_empty() {
+            warn!("Cannot call is_warp_cell as cells are not initialized, returning false");
+            return false;
+        }
+        let i = self.get_cell_index_of(x, y);
+        match self.cells().get(i) {
+            Some(value) => (value & CellType::Warp.as_flag()) == CellType::Warp.as_flag(),
+            None => false,
+        }
     }
 
     pub fn insert_item(&mut self, map_item: MapItem) {
@@ -129,7 +133,7 @@ impl MapInstanceState {
         self.dropped_items().get(&dropped_item_id)
     }
 
-    pub(crate) fn dropped_items(&self) -> &hashbrown::HashMap<u32, DroppedItem, NoopHasherU32> {
+    fn dropped_items(&self) -> &hashbrown::HashMap<u32, DroppedItem, NoopHasherU32> {
         &self.dropped_items
     }
 
@@ -176,12 +180,12 @@ impl MapInstanceState {
         &self.key
     }
 
-    pub fn cells(&self) -> &[u16] {
+    pub fn cells(&self) -> &Vec<u16> {
         &self.cells
     }
 
-    pub(crate) fn cells_arc(&self) -> Arc<[u16]> {
-        self.cells.clone()
+    pub fn cells_mut(&mut self) -> &mut Vec<u16> {
+        &mut self.cells
     }
 
     pub fn x_size(&self) -> u16 {

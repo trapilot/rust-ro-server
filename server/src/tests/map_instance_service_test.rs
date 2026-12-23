@@ -53,8 +53,8 @@ mod tests {
     use std::collections::HashMap;
     use std::mem;
     use std::sync::Arc;
+    use std::time::Duration;
 
-    use models::enums::element::Element;
     use models::item::DroppedItem;
     use movement::position::Position;
     use packets::packets::PacketZcItemDisappear;
@@ -71,7 +71,6 @@ mod tests {
     };
     use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
     use crate::tests::common::mob_helper::create_mob;
-    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::tests::map_instance_service_test::before_each;
     use crate::util::tick::{delayed_tick, get_tick};
     use crate::{assert_eq_with_variance, assert_sent_packet_in_current_packetver, assert_task_queue_contains_event_at_tick};
@@ -88,7 +87,7 @@ mod tests {
         map_instance_state.mobs_mut().insert(mob_item_id, mob);
         // When
         context.map_instance_service.mob_die(&mut map_instance_state, mob_item_id, 0);
-        assert!(!map_instance_state.get_mob(mob_item_id).unwrap().is_present());
+        assert_eq!(map_instance_state.get_mob(mob_item_id).unwrap().is_present(), false);
         context.map_instance_service.remove_dead_mobs(&mut map_instance_state);
         // Then
         assert_eq!(
@@ -231,7 +230,6 @@ mod tests {
                 damage: 10,
                 attacked_at: get_tick(),
                 damage_motion: 480,
-                element: Element::Neutral,
             },
             map_instance_tasks_queue,
             get_tick(),
@@ -260,7 +258,6 @@ mod tests {
                 damage: max_hp + 10,
                 attacked_at: get_tick(),
                 damage_motion: 480,
-                element: Element::Neutral,
             },
             map_instance_tasks_queue,
             get_tick(),
@@ -291,7 +288,6 @@ mod tests {
                 damage: max_hp + 10,
                 attacked_at: get_tick() + 10,
                 damage_motion: 480,
-                element: Element::Neutral,
             },
             map_instance_tasks_queue.clone(),
             get_tick(),
@@ -328,251 +324,21 @@ mod tests {
         context
             .map_instance_service
             .remove_dropped_item_from_map(&mut map_instance_state, clover.map_item_id);
-        context.map_instance_service.notify_item_removed(clover.map_item_id);
         // Then
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(
-                50,
-                50,
-                vec![SentPacket::with_id(PacketZcItemDisappear::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_fov(50, 50, vec![SentPacket::with_id(PacketZcItemDisappear::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue.clone(),
             GameEvent::MapNotifyItemRemoved(clover.map_item_id),
             0
         );
-    }
-}
-
-#[cfg(test)]
-#[cfg(not(feature = "integration_tests"))]
-mod mobs_movement_tests {
-    use movement::path::PathNode;
-
-    use crate::server::model::movement::{Movable, Movement};
-    use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack};
-    use crate::server::state::mob::Mob;
-    use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
-    use crate::tests::common::mob_helper::create_mob;
-    use crate::tests::map_instance_service_test::before_each;
-
-    const T: u128 = 1_000_000;
-    const SPEED: u16 = 150;
-    const MOB_A: u32 = 82001;
-    const MOB_B: u32 = 82002;
-    const MOB_C: u32 = 82003;
-
-    fn mob_at(id: u32, x: u16, y: u16) -> Mob {
-        let mut mob = create_mob(id, "PORING");
-        mob.x = x;
-        mob.y = y;
-        mob.status.set_speed(SPEED);
-        mob
-    }
-
-    // Movements are stored as a stack: the next step is the last element.
-    fn straight_path(cells: &[(u16, u16)], move_at: u128) -> Vec<Movement> {
-        cells.iter().rev().map(|(x, y)| Movement::new(*x, *y, move_at)).collect()
-    }
-
-    fn moving_mob(id: u32, x: u16, y: u16, cells: &[(u16, u16)], move_at: u128) -> Mob {
-        let mut mob = mob_at(id, x, y);
-        mob.movements = straight_path(cells, move_at);
-        assert!(mob.transition_to_moving());
-        mob
-    }
-
-    fn path_node(x: u16, y: u16, is_diagonal: bool) -> PathNode {
-        PathNode {
-            id: 0,
-            parent_id: 0,
-            x,
-            y,
-            g_cost: 0,
-            f_cost: 0,
-            is_open: false,
-            is_diagonal,
-        }
-    }
-
-    fn state_with(mobs: Vec<Mob>) -> MapInstanceState {
-        let mut state = create_empty_map_instance_state();
-        mobs.into_iter().for_each(|mob| state.insert_mob(mob));
-        state
-    }
-
-    fn cell_of(state: &MapInstanceState, id: u32) -> (u16, u16) {
-        let mob = state.get_mob(id).unwrap();
-        (mob.x, mob.y)
-    }
-
-    #[test]
-    fn s2_mob_moves_one_cell_per_movement_delay() {
-        // Given
-        let context = before_each();
-        let mut state = state_with(vec![moving_mob(MOB_A, 10, 10, &[(11, 10), (12, 10), (13, 10)], T)]);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T - 1);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (10, 10));
-        assert_eq!(state.get_mob(MOB_A).unwrap().movements().len(), 3);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (11, 10));
-        let mob = state.get_mob(MOB_A).unwrap();
-        assert_eq!(mob.last_moved_at, T);
-        assert_eq!(mob.peek_movement().unwrap().move_at(), T + 150);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T + 149);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (11, 10));
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T + 150);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (12, 10));
-    }
-
-    #[test]
-    fn s3_diagonal_step_uses_diagonal_delay() {
-        // Given
-        let context = before_each();
-        let mut mob = mob_at(MOB_A, 90, 90);
-        mob.movements = Movement::from_path(vec![path_node(91, 90, false), path_node(92, 91, true)], T);
-        assert!(mob.transition_to_moving());
-        let mut state = state_with(vec![mob]);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (91, 90));
-        assert_eq!(state.get_mob(MOB_A).unwrap().peek_movement().unwrap().move_at(), T + 214);
-    }
-
-    #[test]
-    fn s4_mob_becomes_idle_when_path_is_complete() {
-        // Given
-        let context = before_each();
-        let mut state = state_with(vec![moving_mob(MOB_A, 10, 10, &[(11, 10)], T)]);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (11, 10));
-        let mob = state.get_mob(MOB_A).unwrap();
-        assert!(!mob.is_moving());
-        assert!(mob.is_idle());
-    }
-
-    #[test]
-    fn s5_dead_mob_is_removed_before_movement() {
-        // Given
-        let context = before_each();
-        let mut dead = moving_mob(MOB_A, 10, 10, &[(11, 10)], T);
-        dead.set_to_remove();
-        let mut state = state_with(vec![dead, moving_mob(MOB_B, 20, 20, &[(21, 20), (22, 20)], T)]);
-        let mut spawn_track = MobSpawnTrack::default(0);
-        spawn_track.increment_spawn();
-        state.mob_spawns_tracks_mut().insert(0, spawn_track);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T);
-        // Then
-        assert!(state.get_mob(MOB_A).is_none());
-        assert!(state.get_map_item(MOB_A).is_none());
-        assert_eq!(cell_of(&state, MOB_B), (21, 20));
-        assert_eq!(state.mob_spawns_tracks().get(&0).unwrap().spawned_amount, 1);
-    }
-
-    #[test]
-    fn s6_flinch_blocks_movement_until_boundary_tick() {
-        // Given
-        let context = before_each();
-        let mut mob = mob_at(MOB_A, 10, 10);
-        mob.transition_to_flinching(T);
-        let until = T + mob.damage_motion as u128;
-        mob.movements = straight_path(&[(11, 10), (12, 10)], T);
-        let mut state = state_with(vec![mob]);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, until - 1);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (10, 10));
-        let mob = state.get_mob(MOB_A).unwrap();
-        assert_eq!(mob.movements().len(), 2);
-        assert!(mob.is_flinching());
-        // When
-        context.map_instance_service.mobs_movement(&mut state, until);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (11, 10));
-        assert!(!state.get_mob(MOB_A).unwrap().is_flinching());
-    }
-
-    #[test]
-    fn s7_mobs_movement_ignores_pause_flag() {
-        // Given
-        let context = before_each();
-        let mut state = state_with(vec![moving_mob(MOB_A, 10, 10, &[(11, 10), (12, 10)], T)]);
-        state.set_mob_movement_paused(true);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (11, 10));
-    }
-
-    #[test]
-    fn s8_idle_or_not_yet_due_mobs_are_untouched() {
-        // Given
-        let context = before_each();
-        let mut state = state_with(vec![mob_at(MOB_A, 10, 10), moving_mob(MOB_B, 20, 20, &[(21, 20)], T + 1)]);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T);
-        // Then
-        assert_eq!(cell_of(&state, MOB_A), (10, 10));
-        assert_eq!(cell_of(&state, MOB_B), (20, 20));
-        let idle = state.get_mob(MOB_A).unwrap();
-        assert!(idle.is_idle());
-        assert_eq!(idle.last_moved_at, 0);
-        let waiting = state.get_mob(MOB_B).unwrap();
-        assert!(!waiting.is_idle());
-        assert_eq!(waiting.movements().len(), 1);
-        assert_eq!(waiting.last_moved_at, 0);
-    }
-
-    #[test]
-    fn s11_empty_state_does_not_panic() {
-        // Given
-        let context = before_each();
-        let mut state = create_empty_map_instance_state();
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T);
-        // Then
-        assert!(state.mobs().is_empty());
-    }
-
-    #[test]
-    fn s12_all_dead_mobs_are_removed() {
-        // Given
-        let context = before_each();
-        let mobs = [MOB_A, MOB_B, MOB_C]
-            .into_iter()
-            .map(|id| {
-                let mut mob = moving_mob(id, 10, 10, &[(11, 10)], T);
-                mob.set_to_remove();
-                mob
-            })
-            .collect();
-        let mut state = state_with(mobs);
-        // When
-        context.map_instance_service.mobs_movement(&mut state, T);
-        // Then
-        assert!(state.mobs().is_empty());
-        for id in [MOB_A, MOB_B, MOB_C] {
-            assert!(state.get_map_item(id).is_none());
-        }
     }
 }

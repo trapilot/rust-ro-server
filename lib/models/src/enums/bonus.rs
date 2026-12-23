@@ -34,13 +34,13 @@ pub enum BonusType {
     Atk(i16),
     AtkBaneAgainstRace(MobRace, i16),
     Def(i16),
-    VitDefPercentage(i16),
+    VitDefPercentage(i8),
     DefPercentage(i8),
     Mdef(i16),
     Matk(i16),
     MatkBasedOnStaffPercentage(i8),
     MatkPercentage(i8),
-    AtkPercentage(i16),
+    AtkPercentage(i8),
     PerfectHitPercentage(i8),
     ElementWeapon(Element),
     ElementDefense(Element),
@@ -52,8 +52,8 @@ pub enum BonusType {
     NaturalSpRecoveryPercentage(i8),
     HpRecoveryMaxSpPercentage(f32),
     SpRecoveryMaxSpPercentage(f32),
-    HpRegenFromItemPercentage(i16),
-    SpRegenFromItemPercentage(i16),
+    HpRegenFromItemPercentage(i8),
+    SpRegenFromItemPercentage(i8),
     HpRegenFromItemIDPercentage(u32, i8),
     HpRegenFromHerbPercentage(i8),
     HpRegenFromFruitPercentage(i8),
@@ -96,7 +96,7 @@ pub enum BonusType {
     IgnoreMDefClassPercentage(MobClass, i8),
     PhysicalDamageAgainstMobIdPercentage(u32, i8),
     DamageUsingElementPercentage(Element, i8),
-    MasteryDamageUsingWeaponType(WeaponType, i16),
+    MasteryDamageUsingWeaponType(WeaponType, i8),
 
     // Only when attacking with ranged weapon
     IncreaseDamageAgainstClassBaseOnDef(MobClass),
@@ -127,7 +127,7 @@ pub enum BonusType {
     PhysicalAttackReflectChancePercentage(i8),
     PhysicalAttackBlockChancePercentage(i8),
     SplashRadius(i8),
-    SpeedPercentage(i16),
+    SpeedPercentage(i8),
     VisionDistance(i8),
     EnableFullHpSpRecoverOnResurrect,
     EnableSeeHidden,
@@ -174,9 +174,6 @@ pub enum BonusType {
     SkillIdSuccessPercentage(u32, f32),
     AutospellSkillIdChancePercentage(u32, f32),
     DoubleCastSkillIdChancePercentage(u32, i8),
-    StatusRateBonusPercentage(StatusEffect, f32),
-    StatusDurationReductionPercentage(StatusEffect, f32),
-    ChanceToInflictStatusWhenHitPercentage(StatusEffect, f32),
 }
 
 impl Eq for BonusType {}
@@ -201,7 +198,8 @@ impl BonusType {
             BonusType::Flee(flee) => status_snapshot.set_flee(status_snapshot.flee() + { *flee }),
             BonusType::Crit(crit) => status_snapshot.set_crit(status_snapshot.crit() + { *crit }),
             BonusType::Aspd(aspd) => status_snapshot.set_aspd(status_snapshot.aspd() + *aspd as f32),
-            BonusType::Maxhp(_) | BonusType::Maxsp(_) => {}
+            BonusType::Maxhp(hp) => status_snapshot.set_hp(status_snapshot.hp() + *hp as u32),
+            BonusType::Maxsp(sp) => status_snapshot.set_sp(status_snapshot.sp() + *sp as u32),
             BonusType::MatkPercentage(matk_percentage) => {
                 status_snapshot.set_matk_item_modifier(status_snapshot.matk_item_modifier() + (*matk_percentage as f32 / 100.0))
             }
@@ -406,9 +404,9 @@ impl BonusType {
             BonusType::SkillIdSuccessPercentage(..) => 142usize,
             BonusType::AutospellSkillIdChancePercentage(..) => 143usize,
             BonusType::DoubleCastSkillIdChancePercentage(..) => 144usize,
-            BonusType::StatusRateBonusPercentage(..) => 145usize,
-            BonusType::StatusDurationReductionPercentage(..) => 146usize,
-            BonusType::ChanceToInflictStatusWhenHitPercentage(..) => 147usize,
+            _ => {
+                panic!("Value can\'t be found for enum {:?}", self);
+            }
         }
     }
 
@@ -568,11 +566,6 @@ impl BonusType {
             BonusType::SkillIdSuccessPercentage(skill_id, val) => (self.id() as i32, *skill_id as i32, (*val * 100.0) as i32),
             BonusType::AutospellSkillIdChancePercentage(skill_id, val) => (self.id() as i32, *skill_id as i32, (*val * 100.0) as i32),
             BonusType::DoubleCastSkillIdChancePercentage(skill_id, val) => (self.id() as i32, *skill_id as i32, *val as i32),
-            BonusType::StatusRateBonusPercentage(status, val) => (self.id() as i32, status.value() as i32, (*val * 100.0) as i32),
-            BonusType::StatusDurationReductionPercentage(status, val) => (self.id() as i32, status.value() as i32, (*val * 100.0) as i32),
-            BonusType::ChanceToInflictStatusWhenHitPercentage(status, val) => {
-                (self.id() as i32, status.value() as i32, (*val * 100.0) as i32)
-            }
         }
     }
 
@@ -600,13 +593,13 @@ impl BonusType {
             20 => Some(BonusType::Atk(val1 as i16)),
             21 => Some(BonusType::AtkBaneAgainstRace(MobRace::from_value(val1 as usize), val2 as i16)),
             22 => Some(BonusType::Def(val1 as i16)),
-            23 => Some(BonusType::VitDefPercentage(val1 as i16)),
+            23 => Some(BonusType::VitDefPercentage(val1 as i8)),
             24 => Some(BonusType::DefPercentage(val1 as i8)),
             25 => Some(BonusType::Mdef(val1 as i16)),
             26 => Some(BonusType::Matk(val1 as i16)),
             27 => Some(BonusType::MatkBasedOnStaffPercentage(val1 as i8)),
             28 => Some(BonusType::MatkPercentage(val1 as i8)),
-            29 => Some(BonusType::AtkPercentage(val1 as i16)),
+            29 => Some(BonusType::AtkPercentage(val1 as i8)),
             30 => Some(BonusType::PerfectHitPercentage(val1 as i8)),
             31 => Some(BonusType::ElementWeapon(Element::from_value(val1 as usize))),
             32 => Some(BonusType::ElementDefense(Element::from_value(val1 as usize))),
@@ -618,8 +611,8 @@ impl BonusType {
             38 => Some(BonusType::NaturalSpRecoveryPercentage(val1 as i8)),
             39 => Some(BonusType::HpRecoveryMaxSpPercentage(val1 as f32 / 100.0)),
             40 => Some(BonusType::SpRecoveryMaxSpPercentage(val1 as f32 / 100.0)),
-            41 => Some(BonusType::HpRegenFromItemPercentage(val1 as i16)),
-            42 => Some(BonusType::SpRegenFromItemPercentage(val1 as i16)),
+            41 => Some(BonusType::HpRegenFromItemPercentage(val1 as i8)),
+            42 => Some(BonusType::SpRegenFromItemPercentage(val1 as i8)),
             43 => Some(BonusType::HpRegenFromItemIDPercentage(val1 as u32, val2 as i8)),
             44 => Some(BonusType::HpRegenFromHerbPercentage(val1 as i8)),
             45 => Some(BonusType::HpRegenFromFruitPercentage(val1 as i8)),
@@ -717,7 +710,7 @@ impl BonusType {
             )),
             84 => Some(BonusType::MasteryDamageUsingWeaponType(
                 WeaponType::from_value(val1 as usize),
-                val2 as i16,
+                val2 as i8,
             )),
             85 => Some(BonusType::IncreaseDamageAgainstClassBaseOnDef(MobClass::from_value(
                 val1 as usize,
@@ -766,7 +759,7 @@ impl BonusType {
             106 => Some(BonusType::PhysicalAttackReflectChancePercentage(val1 as i8)),
             107 => Some(BonusType::PhysicalAttackBlockChancePercentage(val1 as i8)),
             108 => Some(BonusType::SplashRadius(val1 as i8)),
-            109 => Some(BonusType::SpeedPercentage(val1 as i16)),
+            109 => Some(BonusType::SpeedPercentage(val1 as i8)),
             110 => Some(BonusType::VisionDistance(val1 as i8)),
             111 => Some(BonusType::EnableFullHpSpRecoverOnResurrect),
             112 => Some(BonusType::EnableSeeHidden),
@@ -802,18 +795,6 @@ impl BonusType {
             142 => Some(BonusType::SkillIdSuccessPercentage(val1 as u32, val2 as f32 / 100.0)),
             143 => Some(BonusType::AutospellSkillIdChancePercentage(val1 as u32, val2 as f32 / 100.0)),
             144 => Some(BonusType::DoubleCastSkillIdChancePercentage(val1 as u32, val2 as i8)),
-            145 => Some(BonusType::StatusRateBonusPercentage(
-                StatusEffect::from_value(val1 as usize),
-                val2 as f32 / 100.0,
-            )),
-            146 => Some(BonusType::StatusDurationReductionPercentage(
-                StatusEffect::from_value(val1 as usize),
-                val2 as f32 / 100.0,
-            )),
-            147 => Some(BonusType::ChanceToInflictStatusWhenHitPercentage(
-                StatusEffect::from_value(val1 as usize),
-                val2 as f32 / 100.0,
-            )),
             _ => None,
         }
     }
@@ -824,8 +805,6 @@ mod tests {
     use crate::enums::EnumStackable;
     use crate::enums::bonus::BonusType;
     use crate::enums::element::Element;
-    use crate::enums::mob::{MobClass, MobRace};
-    use crate::enums::status::StatusEffect;
 
     #[test]
     fn test_merge_bonus() {
@@ -858,8 +837,8 @@ mod tests {
         let damage_fire = BonusType::PhysicalDamageAgainstElementPercentage(Element::Fire, 5);
         let bonuses = vec![str1, str2, damage_water1, damage_water2, damage_fire];
 
-        let _merged_bonus = BonusType::merge_enums(&bonuses);
-        let bonuses_ref: Vec<&BonusType> = bonuses.iter().collect();
+        let merged_bonus = BonusType::merge_enums(&bonuses);
+        let bonuses_ref: Vec<&BonusType> = bonuses.iter().map(|b| b).collect();
         assert_eq!(
             *BonusType::get_enum(&BonusType::Str(0), &bonuses_ref).unwrap(),
             BonusType::Str(13)
@@ -879,142 +858,5 @@ mod tests {
             ),
             None
         );
-    }
-
-    fn merged_debug(bonuses: &[BonusType]) -> String {
-        format!("{:?}", BonusType::merge_enums(&bonuses.to_vec()))
-    }
-
-    fn debug(bonuses: &[BonusType]) -> String {
-        format!("{bonuses:?}")
-    }
-
-    #[test]
-    fn bonus_f32_merge_sums_unkeyed() {
-        let merged = merged_debug(&[BonusType::Crit(10.0), BonusType::Crit(2.5)]);
-        assert_eq!(merged, debug(&[BonusType::Crit(12.5)]));
-    }
-
-    #[test]
-    fn bonus_f32_merge_sums_per_status_effect() {
-        let merged = merged_debug(&[
-            BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 20.0),
-            BonusType::ResistanceToStatusPercentage(StatusEffect::Blind, 5.0),
-            BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 10.5),
-        ]);
-        let expected = [
-            BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 30.5),
-            BonusType::ResistanceToStatusPercentage(StatusEffect::Blind, 5.0),
-        ];
-        assert_eq!(merged, debug(&expected));
-    }
-
-    #[test]
-    fn bonus_f32_merge_sums_per_skill_id() {
-        let merged = merged_debug(&[
-            BonusType::SkillIdSuccessPercentage(378, 3.0),
-            BonusType::SkillIdSuccessPercentage(378, 0.5),
-            BonusType::SkillIdSuccessPercentage(1, 0.5),
-        ]);
-        let expected = [
-            BonusType::SkillIdSuccessPercentage(378, 3.5),
-            BonusType::SkillIdSuccessPercentage(1, 0.5),
-        ];
-        assert_eq!(merged, debug(&expected));
-    }
-
-    #[test]
-    fn bonus_f32_merge_mixes_signs() {
-        let slowed = merged_debug(&[BonusType::AspdPercentage(-25.0), BonusType::AspdPercentage(30.0)]);
-        assert_eq!(slowed, debug(&[BonusType::AspdPercentage(5.0)]));
-        let cancelled = merged_debug(&[BonusType::AspdPercentage(10.0), BonusType::AspdPercentage(-10.0)]);
-        assert_eq!(cancelled, debug(&[BonusType::AspdPercentage(0.0)]));
-    }
-
-    #[test]
-    fn bonus_f32_every_variant_stacks() {
-        let table: [fn() -> BonusType; 17] = [
-            || BonusType::Crit(1.5),
-            || BonusType::AspdPercentage(1.5),
-            || BonusType::HpRecoveryMaxSpPercentage(1.5),
-            || BonusType::SpRecoveryMaxSpPercentage(1.5),
-            || BonusType::ChanceToInflictStatusComaOnAttackOnClassPercentage(MobClass::Boss, 1.5),
-            || BonusType::ChanceToInflictStatusComaOnAttackOnRacePercentage(MobRace::All, 1.5),
-            || BonusType::ChanceToInflictStatusToSelfOnAttackPercentage(StatusEffect::Stun, 1.5),
-            || BonusType::ChanceToInflictStatusToPartyOnAttackPercentage(StatusEffect::Stun, 1.5),
-            || BonusType::ChanceToInflictStatusOnAttackPercentage(StatusEffect::Stun, 1.5),
-            || BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 1.5),
-            || BonusType::BreakArmorPercentage(1.5),
-            || BonusType::BreakSelfWeaponPercentage(1.5),
-            || BonusType::SkillIdSuccessPercentage(7, 1.5),
-            || BonusType::AutospellSkillIdChancePercentage(7, 1.5),
-            || BonusType::StatusRateBonusPercentage(StatusEffect::Stun, 1.5),
-            || BonusType::StatusDurationReductionPercentage(StatusEffect::Stun, 1.5),
-            || BonusType::ChanceToInflictStatusWhenHitPercentage(StatusEffect::Stun, 1.5),
-        ];
-        for make in table {
-            let merged = BonusType::merge_enums(&vec![make(), make()]);
-            assert_eq!(merged.len(), 1, "{merged:?}");
-            let refs: Vec<&BonusType> = merged.iter().collect();
-            assert_eq!(BonusType::get_enum_value(&make(), &refs), Some(3.0), "{merged:?}");
-        }
-    }
-
-    #[test]
-    fn bonus_f32_get_enum_value() {
-        let merged = [
-            BonusType::Crit(12.5),
-            BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 30.5),
-        ];
-        let refs: Vec<&BonusType> = merged.iter().collect();
-        assert_eq!(BonusType::get_enum_value(&BonusType::Crit(0.0), &refs), Some(12.5));
-        let stun = BonusType::ResistanceToStatusPercentage(StatusEffect::Stun, 0.0);
-        assert_eq!(BonusType::get_enum_value(&stun, &refs), Some(30.5));
-        let blind = BonusType::ResistanceToStatusPercentage(StatusEffect::Blind, 0.0);
-        assert_eq!(BonusType::get_enum_value(&blind, &refs), None);
-        assert_eq!(BonusType::get_enum_value(&BonusType::Crit(0.0), &vec![]), None);
-    }
-
-    #[test]
-    fn bonus_f32_other_variants_unchanged() {
-        let strength = merged_debug(&[BonusType::Str(10), BonusType::Str(3)]);
-        assert_eq!(strength, debug(&[BonusType::Str(13)]));
-
-        let weapon_elements = vec![BonusType::ElementWeapon(Element::Fire), BonusType::ElementWeapon(Element::Water)];
-        let merged = BonusType::merge_enums(&weapon_elements);
-        assert_eq!(debug(&merged), debug(&[BonusType::ElementWeapon(Element::Fire)]));
-        let refs: Vec<&BonusType> = merged.iter().collect();
-        assert_eq!(
-            BonusType::get_enum_value(&BonusType::ElementWeapon(Element::Fire), &refs),
-            Some(0.0)
-        );
-
-        let regen = merged_debug(&[BonusType::DisableHpRegen, BonusType::DisableHpRegen]);
-        assert_eq!(regen, debug(&[BonusType::DisableHpRegen]));
-        assert_eq!(merged_debug(&[BonusType::Crit(7.5)]), debug(&[BonusType::Crit(7.5)]));
-        assert_eq!(merged_debug(&[]), debug(&[]));
-    }
-
-    fn round_trip(id: i32, val1: i32) -> (i32, i32, i32) {
-        BonusType::deserialize_from_sc_data(id, val1, 0).unwrap().serialize_to_sc_data()
-    }
-
-    #[test]
-    fn wide_pct_sc_data_round_trip_speed() {
-        assert_eq!(round_trip(109, 200), (109, 200, 0));
-    }
-
-    #[test]
-    fn wide_pct_sc_data_round_trip_atk_vitdef_item_regen() {
-        assert_eq!(round_trip(29, 300), (29, 300, 0));
-        assert_eq!(round_trip(23, 150), (23, 150, 0));
-        assert_eq!(round_trip(41, 200), (41, 200, 0));
-        assert_eq!(round_trip(42, 200), (42, 200, 0));
-    }
-
-    #[test]
-    fn wide_pct_sc_data_round_trip_negative() {
-        assert_eq!(round_trip(109, -45), (109, -45, 0));
-        assert_eq!(round_trip(29, -128), (29, -128, 0));
     }
 }

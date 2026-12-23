@@ -1,62 +1,59 @@
 use std::collections::HashSet;
 use std::io;
 use std::io::Write;
-use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
+use std::sync::Arc;
 
-use configuration::configuration::MoveModeConfig;
-use models::enums::EnumWithNumberValue;
+use futures::task::Spawn;
 use models::enums::action::ActionType;
-use models::enums::class::{JOB_BASE_MASK, JobName};
+use models::enums::class::{JobName, JOB_BASE_MASK};
 use models::enums::client_effect_icon::ClientEffectIcon;
 use models::enums::effect::Effect;
 use models::enums::look::LookType;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusTypes;
-use models::status::{KnownSkill, Status};
+use models::enums::EnumWithNumberValue;
 use movement::position::Position;
+use models::status::{KnownSkill, Status, StatusSnapshot};
 use packets::packets::{
-    Packet, PacketZcAttackRange, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongParChange, PacketZcMsgStateChange,
-    PacketZcMsgStateChangeNoTimer, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyStandEntry, PacketZcNotifyStandEntryNoHp,
-    PacketZcNotifyVanish, PacketZcNpcAckMapMove, PacketZcParChange, PacketZcShortcutKeyList, PacketZcSpriteChange, PacketZcStatusChangeAck,
-    PacketZcStatusValues, PacketZcStopMove, ShortCutKey,
+    Packet, PacketZcAttackRange, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongparChange, PacketZcMsgStateChange,
+    PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyPlayermove,
+    PacketZcNotifyStandentry5, PacketZcNotifyStandentry7, PacketZcNotifyVanish, PacketZcNpcackMapmove, PacketZcParChange,
+    PacketZcShortcutKeyListV2, PacketZcSpriteChange2, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopmove, ShortCutKey,
 };
+use tokio::runtime::Runtime;
 
 use crate::repository::model::item_model::InventoryItemModel;
-use crate::server::PLAYER_FOV;
+use crate::repository::CharacterRepository;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
 use crate::server::model::events::persistence_event::PersistenceEvent::SaveCharacterPosition;
 use crate::server::model::events::persistence_event::{
-    CharacterSaveSnapshot, IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
+    IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
 };
-use crate::server::model::fov_grid::FovGrid;
 use crate::server::model::hotkey::Hotkey;
-use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
-use crate::server::model::map_instance_view::MapInstanceView;
 use crate::server::model::map_item::{MapItem, MapItemType};
-use crate::server::model::move_mode::{Posture, StepOutcome};
 use crate::server::model::movement::Movable;
+use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::service::status_effect_notification::{
-    EFST_MIN_REMAIN_MS, StoreChange, active_efsts, character_unit_options, efst_on_packet, move_mode_packet, opt1_of, opt2_of, opts_of,
-    posture_packet, stamina_packet, state_change_packet, status_change_packets,
-};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
+use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::server::ServerState;
-use crate::util::packet::{NotifyAct, build_notify_act, chain_packets, chain_packets_raws_by_value};
+use crate::server::PLAYER_FOV;
+use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::{get_tick, get_tick_client};
 
 pub struct CharacterService {
-    pub(super) client_notification_sender: SyncSender<Notification>,
-    pub(super) persistence_event_sender: SyncSender<PersistenceEvent>,
-    pub(super) configuration_service: &'static GlobalConfigService,
+    client_notification_sender: SyncSender<Notification>,
+    persistence_event_sender: SyncSender<PersistenceEvent>,
+    repository: Arc<dyn CharacterRepository + Sync>,
+    configuration_service: &'static GlobalConfigService,
     skill_tree_service: SkillTreeService,
     server_task_queue: Arc<TasksQueue<GameEvent>>,
     status_service: &'static StatusService,
@@ -66,6 +63,7 @@ impl CharacterService {
     pub fn new(
         client_notification_sender: SyncSender<Notification>,
         persistence_event_sender: SyncSender<PersistenceEvent>,
+        repository: Arc<dyn CharacterRepository + Sync>,
         configuration_service: &'static GlobalConfigService,
         skill_tree_service: SkillTreeService,
         status_service: &'static StatusService,
@@ -74,6 +72,7 @@ impl CharacterService {
         Self {
             client_notification_sender,
             persistence_event_sender,
+            repository,
             configuration_service,
             skill_tree_service,
             server_task_queue,
@@ -82,28 +81,16 @@ impl CharacterService {
     }
 
     pub fn max_weight(&self, character: &Character) -> u32 {
-        Self::max_weight_with(self.configuration_service, character)
-    }
-
-    fn max_weight_with(configuration_service: &GlobalConfigService, character: &Character) -> u32 {
-        let base_weight = configuration_service.get_job_config(character.status.job).base_weight();
+        let base_weight = self.configuration_service.get_job_config(character.status.job).base_weight();
         base_weight + (character.status.str * 300) as u32
     }
 
     pub fn can_carry_weight(&self, character: &Character, additional_weight: u32) -> bool {
-        Self::can_carry_weight_with(self.configuration_service, character, additional_weight)
-    }
-
-    pub fn can_carry_weight_with(configuration_service: &GlobalConfigService, character: &Character, additional_weight: u32) -> bool {
-        (Self::max_weight_with(configuration_service, character) as f32 * 0.9) as u32 > (character.weight() + additional_weight)
+        (self.max_weight(character) as f32 * 0.9) as u32 > (character.weight() + additional_weight)
     }
 
     pub fn print(&self, character: &Character) {
-        Self::print_character(self.status_service, self.configuration_service, character);
-    }
-
-    pub fn print_character(status_service: &StatusService, configuration_service: &GlobalConfigService, character: &Character) {
-        let status_snapshot = status_service.to_snapshot(&character.status);
+        let status_snapshot = self.status_service.to_snapshot(&character.status);
         let mut stdout = io::stdout();
         writeln!(
             stdout,
@@ -122,13 +109,7 @@ impl CharacterService {
         writeln!(stdout, "  hp: {}/{}", status_snapshot.hp(), status_snapshot.max_hp()).unwrap();
         writeln!(stdout, "  sp: {}/{}", status_snapshot.sp(), status_snapshot.max_sp()).unwrap();
         writeln!(stdout, "  zeny: {}", status_snapshot.zeny()).unwrap();
-        writeln!(
-            stdout,
-            "  weight: {}/{}",
-            character.weight(),
-            Self::max_weight_with(configuration_service, character)
-        )
-        .unwrap();
+        writeln!(stdout, "  weight: {}/{}", character.weight(), self.max_weight(character)).unwrap();
         writeln!(stdout, "Inventory:").unwrap();
         type PredicateClosure = Box<dyn Fn(&(usize, &InventoryItemModel)) -> bool>;
         let mut inventory_print = |predicate: PredicateClosure| {
@@ -171,13 +152,9 @@ impl CharacterService {
     }
 
     pub fn change_map(&self, new_map_instance_key: &MapInstanceKey, new_position: Position, character: &mut Character) {
-        self.end_posture(character);
-        if Self::is_mount_forbidden(self.move_mode_config(), new_map_instance_key) {
-            self.set_mounted(character, false);
-        }
         character.set_current_map_with_key(new_map_instance_key.clone());
         character.movements = vec![];
-        let mut packet_zc_npcack_mapmove = PacketZcNpcAckMapMove::new(self.configuration_service.packetver());
+        let mut packet_zc_npcack_mapmove = PacketZcNpcackMapmove::new(self.configuration_service.packetver());
 
         let mut new_current_map: [char; 16] = [0 as char; 16];
         new_map_instance_key.map_name().fill_char_array(new_current_map.as_mut());
@@ -222,7 +199,7 @@ impl CharacterService {
     }
 
     pub fn change_sprite(&self, character: &Character, look_type: LookType, look_value: u16, look_value2: u16) {
-        let mut packet_zc_sprite_change = PacketZcSpriteChange::new(self.configuration_service.packetver());
+        let mut packet_zc_sprite_change = PacketZcSpriteChange2::new(self.configuration_service.packetver());
         packet_zc_sprite_change.set_gid(character.char_id);
         packet_zc_sprite_change.set_atype(look_type.value() as u8);
         packet_zc_sprite_change.set_value(look_value);
@@ -246,18 +223,27 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification send_area_notification_around_characters to client"));
     }
 
-    pub fn update_zeny(&self, zeny_update: CharacterZeny, character: &mut Character) {
-        let zeny = zeny_update.zeny;
-        self.persistence_event_sender
-            .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
-                char_id: zeny_update.char_id,
-                value: zeny,
-                db_column: "zeny".to_string(),
-            }))
-            .expect("Fail to send persistence notification");
+    pub fn update_zeny(&self, runtime: &Runtime, zeny_update: CharacterZeny, character: &mut Character) {
+        let zeny = if let Some(zeny) = zeny_update.zeny {
+            self.persistence_event_sender
+                .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
+                    char_id: zeny_update.char_id,
+                    value: zeny,
+                    db_column: "zeny".to_string(),
+                }))
+                .expect("Fail to send persistence notification");
+            zeny
+        } else {
+            runtime.block_on(async {
+                self.repository
+                    .character_zeny_fetch(zeny_update.char_id)
+                    .await
+                    .expect("failed to fetch zeny") as u32
+            })
+        };
         character.change_zeny(zeny);
 
-        let mut packet_zc_longpar_change = PacketZcLongParChange::new(self.configuration_service.packetver());
+        let mut packet_zc_longpar_change = PacketZcLongparChange::new(self.configuration_service.packetver());
         packet_zc_longpar_change.set_amount(character.get_zeny() as i32);
         packet_zc_longpar_change.set_var_id(StatusTypes::Zeny.value() as u16);
         packet_zc_longpar_change.fill_raw();
@@ -288,30 +274,12 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_status_change(status update) to client"));
     }
 
-    pub fn notify_status_area(&self, character: &Character, packets: Vec<Vec<u8>>) {
-        for packet in packets {
-            self.client_notification_sender
-                .send(Notification::Area(AreaNotification::from_character(character, packet)))
-                .unwrap_or_else(|_| error!("Failed to send status effect notification to area"));
-        }
-    }
-
-    pub fn notify_status_self(&self, character: &Character, packets: Vec<Vec<u8>>) {
-        for packet in packets {
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(character.char_id, packet)))
-                .unwrap_or_else(|_| error!("Failed to send status effect notification to character"));
-        }
-    }
-
-    /// Apply damage to character and send HP update. Returns true if character
-    /// died. TODO damage should be an enum we should now attack kind
-    /// (physical, magic, range, etc) and element
+    /// Apply damage to character and send HP update. Returns true if character died.
+    /// TODO damage should be an enum we should now attack kind (physical, magic, range, etc) and element
     pub fn take_damage(&self, character: &mut Character, damage: u32) -> bool {
         let current_hp = character.status.hp();
-        // TODO this is very simplistic, we should use status snapshot to calculate
-        // actual damage
-        let new_hp = current_hp.saturating_sub(damage);
+        // TODO this is very simplistic, we should use status snapshot to calculate actual damage
+        let new_hp = if damage >= current_hp { 0 } else { current_hp - damage };
         character.status.set_hp(new_hp);
 
         let mut packet_hp_change = PacketZcParChange::new(self.configuration_service.packetver());
@@ -325,241 +293,52 @@ impl CharacterService {
             )))
             .unwrap_or_else(|_| error!("Failed to send notification packet_status_change(damage) to client"));
 
-        let died = new_hp == 0;
-        if died {
-            self.end_posture(character);
-            self.set_mounted(character, false);
-            let opts_before = opts_of(&character.status_effects);
-            let removed = character.status_effects.clear_all();
-            let packets = status_change_packets(
-                &self.configuration_service.config().game.status_effect,
-                self.configuration_service.packetver(),
-                character.char_id,
-                character_unit_options(character),
-                opts_before,
-                &character.status_effects,
-                StoreChange::Removed(&removed),
-                0,
-            );
-            self.notify_status_area(character, packets);
-        }
-        died
-    }
-
-    /// Unlike a hit, must not stop the character or break a cast.
-    pub fn take_dot_damage(&self, character: &mut Character, damage: u32) -> bool {
-        self.take_damage(character, damage)
-    }
-
-    pub fn set_pk_mode(&self, character: &mut Character, on: bool) {
-        if character.move_mode.pk_mode == on {
-            return;
-        }
-        character.move_mode.pk_mode = on;
-        self.notify_unit_options(character);
-    }
-
-    pub fn set_posture(&self, character: &mut Character, posture: Posture) {
-        match posture {
-            Posture::Standing => self.end_posture(character),
-            Posture::Meditating => self.start_meditation(character),
-            Posture::Transferring => {}
-        }
-    }
-
-    fn start_meditation(&self, character: &mut Character) {
-        if character.move_mode.posture == Posture::Meditating || !Self::can_start_posture(character) {
-            return;
-        }
-        self.start_posture(character, Posture::Meditating);
-    }
-
-    pub(super) fn can_start_posture(character: &mut Character) -> bool {
-        // A hit or map change mid-walk leaves the action at Moving with no path left.
-        character.update_movement_complete();
-        let effects = &character.status_effects;
-        let controlled = !effects.can_move() || !effects.can_attack() || !effects.can_use_skill();
-        let free = character.is_idle() || character.is_sitting();
-        character.status.hp() > 0 && !character.move_mode.mounted && !character.is_moving() && !controlled && free
-    }
-
-    pub(super) fn start_posture(&self, character: &mut Character, posture: Posture) {
-        if character.is_sitting() {
-            self.stand(character);
-        }
-        character.transition_to_sitting();
-        character.move_mode.posture = posture;
-        self.notify_posture(character);
-    }
-
-    /// The single place a posture is interrupted.
-    pub fn end_posture(&self, character: &mut Character) {
-        if character.move_mode.posture == Posture::Standing {
-            return;
-        }
-        character.move_mode.posture = Posture::Standing;
-        character.transition_to_standing();
-        self.notify_posture(character);
-    }
-
-    fn notify_posture(&self, character: &Character) {
-        self.notify_status_area(character, vec![self.posture_packet(character)]);
-    }
-
-    fn posture_packet(&self, character: &Character) -> Vec<u8> {
-        posture_packet(
-            self.configuration_service.packetver(),
-            character.char_id,
-            character.move_mode.posture,
-        )
-    }
-
-    pub fn set_mounted(&self, character: &mut Character, mount: bool) {
-        self.set_mounted_with(self.move_mode_config(), character, mount);
-    }
-
-    pub fn set_mounted_with(&self, cfg: &MoveModeConfig, character: &mut Character, mount: bool) {
-        if character.move_mode.mounted == mount || (mount && !Self::can_mount(cfg, character)) {
-            return;
-        }
-        if mount {
-            self.end_posture(character);
-        }
-        character.move_mode.mounted = mount;
-        self.notify_unit_options(character);
-    }
-
-    fn can_mount(cfg: &MoveModeConfig, character: &Character) -> bool {
-        let has_mount_item = cfg.mount_required_item_ids.is_empty()
-            || character
-                .inventory_iter()
-                .any(|(_, item)| cfg.mount_required_item_ids.contains(&item.item_id));
-        character.status.hp() > 0 && !Self::is_mount_forbidden(cfg, &character.map_instance_key) && has_mount_item
-    }
-
-    fn is_mount_forbidden(cfg: &MoveModeConfig, map: &MapInstanceKey) -> bool {
-        let map_name = map.map_without_ext();
-        cfg.mount_forbidden_maps
-            .iter()
-            .any(|forbidden| forbidden.strip_suffix(MAP_EXT).unwrap_or(forbidden) == map_name)
-    }
-
-    pub fn on_character_step(&self, character: &mut Character) -> StepOutcome {
-        let outcome = character.move_mode.on_step(self.move_mode_config());
-        self.notify_stamina_outcome(character, outcome);
-        outcome
-    }
-
-    pub fn regen_stamina(&self, character: &mut Character, tick: u128) {
-        // A slowed step can outlast the regen interval, so `last_moved_at` alone is not
-        // "standing".
-        let last_moved_at = if character.is_moving() { tick } else { character.last_moved_at };
-        let outcome = character.move_mode.regen(self.move_mode_config(), tick, last_moved_at);
-        self.notify_stamina_outcome(character, outcome);
-    }
-
-    pub fn send_move_mode_to_self(&self, character: &Character) {
-        self.notify_status_self(
-            character,
-            vec![self.stamina_packet(character), self.move_mode_packet(character)],
-        );
-    }
-
-    fn notify_stamina_outcome(&self, character: &Character, outcome: StepOutcome) {
-        if outcome.stamina_changed {
-            self.notify_status_self(character, vec![self.stamina_packet(character)]);
-        }
-        if outcome.walking_changed {
-            self.notify_status_area(character, vec![self.move_mode_packet(character)]);
-        }
-    }
-
-    fn notify_unit_options(&self, character: &Character) {
-        let state = state_change_packet(
-            self.configuration_service.packetver(),
-            character.char_id,
-            opts_of(&character.status_effects),
-            character_unit_options(character),
-        );
-        self.notify_status_area(character, vec![state, self.move_mode_packet(character)]);
-    }
-
-    fn stamina_packet(&self, character: &Character) -> Vec<u8> {
-        stamina_packet(
-            self.configuration_service.packetver(),
-            character.move_mode.stamina,
-            self.move_mode_config().max_stamina,
-        )
-    }
-
-    fn move_mode_packet(&self, character: &Character) -> Vec<u8> {
-        move_mode_packet(
-            self.configuration_service.packetver(),
-            character.char_id,
-            &character.move_mode,
-            character.move_mode.speed_percent(self.move_mode_config()),
-        )
-    }
-
-    fn move_mode_config(&self) -> &'static MoveModeConfig {
-        &self.configuration_service.config().game.move_mode
+        new_hp == 0
     }
 
     pub fn sit(&self, character: &mut Character) {
         if !character.transition_to_sitting() {
             return;
         }
-        let mut packet_zc_msg_state_change = PacketZcMsgStateChange::new(self.configuration_service.packetver());
+        let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new(self.configuration_service.packetver());
         packet_zc_msg_state_change.set_aid(character.char_id);
         packet_zc_msg_state_change.set_index(ClientEffectIcon::Sit as i16);
         packet_zc_msg_state_change.set_remain_ms(9999);
         packet_zc_msg_state_change.set_state(true);
         packet_zc_msg_state_change.fill_raw();
-        let packet_zc_notify_act = build_notify_act(
-            self.configuration_service.packetver(),
-            NotifyAct {
-                gid: character.char_id,
-                target_gid: character.char_id,
-                action: ActionType::Sit.value() as u8,
-                ..Default::default()
-            },
-        );
+        let mut packet_zc_notify_act3 = PacketZcNotifyAct::new(self.configuration_service.packetver());
+        packet_zc_notify_act3.set_target_gid(character.char_id);
+        packet_zc_notify_act3.set_action(ActionType::Sit.value() as u8);
+        packet_zc_notify_act3.set_gid(character.char_id);
+        packet_zc_notify_act3.fill_raw();
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
                 character.char_id,
-                chain_packets_raws_by_value(vec![packet_zc_msg_state_change.raw, packet_zc_notify_act]),
+                chain_packets(vec![&packet_zc_msg_state_change, &packet_zc_notify_act3]),
             )))
-            .unwrap_or_else(|_| error!("Failed to send notification PacketZcMsgStateChange(sit) to client"));
+            .unwrap_or_else(|_| error!("Failed to send notification PacketZcMsgStateChange2(sit) to client"));
     }
 
     pub fn stand(&self, character: &mut Character) {
-        if character.move_mode.posture != Posture::Standing {
-            self.end_posture(character);
-            return;
-        }
         if !character.transition_to_standing() {
             return;
         }
-        let mut packet_zc_msg_state_change = PacketZcMsgStateChangeNoTimer::new(self.configuration_service.packetver());
+        let mut packet_zc_msg_state_change = PacketZcMsgStateChange::new(self.configuration_service.packetver());
         packet_zc_msg_state_change.set_aid(character.char_id);
         packet_zc_msg_state_change.set_index(ClientEffectIcon::Sit as i16);
         packet_zc_msg_state_change.set_state(false);
         packet_zc_msg_state_change.fill_raw();
-        let packet_zc_notify_act = build_notify_act(
-            self.configuration_service.packetver(),
-            NotifyAct {
-                gid: character.char_id,
-                target_gid: character.char_id,
-                action: ActionType::Stand.value() as u8,
-                ..Default::default()
-            },
-        );
+        let mut packet_zc_notify_act3 = PacketZcNotifyAct::new(self.configuration_service.packetver());
+        packet_zc_notify_act3.set_target_gid(character.char_id);
+        packet_zc_notify_act3.set_action(ActionType::Stand.value() as u8);
+        packet_zc_notify_act3.set_gid(character.char_id);
+        packet_zc_notify_act3.fill_raw();
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
                 character.char_id,
-                chain_packets_raws_by_value(vec![packet_zc_msg_state_change.raw, packet_zc_notify_act]),
+                chain_packets(vec![&packet_zc_msg_state_change, &packet_zc_notify_act3]),
             )))
-            .unwrap_or_else(|_| error!("Failed to send notification PacketZcMsgStateChangeNoTimer(stand) to client"));
+            .unwrap_or_else(|_| error!("Failed to send notification PacketZcMsgStateChange(stand) to client"));
     }
 
     pub fn regen_hp(&self, character: &mut Character, tick: u128) {
@@ -572,7 +351,7 @@ impl CharacterService {
             && character_status.hp() < character_status.max_hp()
         {
             let hp_regen = self.status_service.character_regen_hp(&character_status);
-            let hp = (character_status.hp() + hp_regen).min(character_status.max_hp());
+            let hp = character_status.hp() + hp_regen;
             character.status.set_hp(hp);
             character.last_regen_hp_at = tick;
             let mut packet_status_hp_change = PacketZcParChange::new(self.configuration_service.packetver());
@@ -598,7 +377,7 @@ impl CharacterService {
             && character_status.sp() < character_status.max_sp()
         {
             let sp_regen = self.status_service.character_regen_sp(&character_status);
-            let sp = (character_status.sp() + sp_regen).min(character_status.max_sp());
+            let sp = character_status.sp() + sp_regen;
             character.status.set_sp(sp);
             character.last_regen_sp_at = tick;
             let mut packet_status_sp_change = PacketZcParChange::new(self.configuration_service.packetver());
@@ -614,17 +393,31 @@ impl CharacterService {
         }
     }
 
-    pub fn save_snapshot(&self, character: &Character, tick: u128) -> CharacterSaveSnapshot {
-        CharacterSaveSnapshot {
-            char_id: character.char_id,
-            account_id: character.account_id,
-            status: character.status.clone(),
-            status_snapshot: self.status_service.to_snapshot_cached(&character.status, tick),
-            x: character.x() as i16,
-            y: character.y() as i16,
-            map_name: character.map_instance_key.map_without_ext().chars().take(11).collect(),
-            temporary_bonuses: character.status.temporary_bonuses.clone(),
-            hotkeys: character.hotkeys.clone(),
+    pub async fn save_characters_state(&self, characters: Vec<&Character>, tick: u128) {
+        let character_statuses = characters
+            .iter()
+            .map(|c| self.status_service.to_snapshot_cached(&c.status, tick))
+            .collect::<Vec<StatusSnapshot>>();
+        self.repository
+            .characters_update(
+                characters.iter().map(|c| &c.status).collect(),
+                character_statuses,
+                characters.iter().map(|c| c.char_id as i32).collect(),
+                characters.iter().map(|c| c.x() as i16).collect(),
+                characters.iter().map(|c| c.y() as i16).collect(),
+                characters
+                    .iter()
+                    .map(|c| c.map_instance_key.map_without_ext().chars().take(11).collect())
+                    .collect(),
+            )
+            .await
+            .unwrap();
+
+        for character in characters {
+            self.repository
+                .character_save_temporary_bonus(character.char_id, character.account_id, &character.status.temporary_bonuses)
+                .await
+                .unwrap_or_else(|_| error!("Failed to save temporary bonuses for character {}", character.char_id));
         }
     }
 
@@ -635,6 +428,25 @@ impl CharacterService {
                 self.weight_update_packets(character),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification notify_weight to client"));
+    }
+
+    pub fn load_temporary_bonuses_from_db(&self, runtime: &Runtime, character: &mut Character) {
+        let result = runtime.block_on(async {
+            self.repository
+                .character_load_temporary_bonus(character.char_id, character.account_id)
+                .await
+        });
+        info!("load_temporary_bonuses_from_db");
+        match result {
+            Ok(loaded_bonuses) => {
+                for bonus in loaded_bonuses.iter() {
+                    character.status.temporary_bonuses.add(*bonus);
+                }
+            }
+            Err(e) => {
+                error!("Failed to load temporary bonuses for character {}: {:?}", character.char_id, e);
+            }
+        }
     }
 
     fn weight_update_packets(&self, character: &Character) -> Vec<u8> {
@@ -929,17 +741,11 @@ impl CharacterService {
     }
 
     pub fn gain_base_exp(&self, character: &mut Character, gain_exp: u32) {
-        let gain_exp = (gain_exp as f32 * self.configuration_service.config().game.base_exp_rate).ceil() as u32;
-        self.add_base_exp(character, gain_exp);
-    }
-
-    pub(super) fn add_base_exp(&self, character: &mut Character, mut gain_exp: u32) {
         let mut gained_level = 0;
-        let mut status_copy = Status {
-            base_exp: character.status.base_exp,
-            base_level: character.status.base_level,
-            ..Default::default()
-        };
+        let mut gain_exp = (gain_exp as f32 * self.configuration_service.config().game.base_exp_rate).ceil() as u32;
+        let mut status_copy = Status::default();
+        status_copy.base_exp = character.status.base_exp;
+        status_copy.base_level = character.status.base_level;
         loop {
             let next_level_requirement = self.next_base_level_required_exp(&status_copy);
             if next_level_requirement == u32::MAX {
@@ -968,18 +774,12 @@ impl CharacterService {
     }
 
     pub fn gain_job_exp(&self, character: &mut Character, gain_exp: u32) {
-        let gain_exp = (gain_exp as f32 * self.configuration_service.config().game.job_exp_rate).ceil() as u32;
-        self.add_job_exp(character, gain_exp);
-    }
-
-    pub(super) fn add_job_exp(&self, character: &mut Character, mut gain_exp: u32) {
         let mut gained_level = 0;
-        let mut status_copy = Status {
-            job_exp: character.status.job_exp,
-            job: character.status.job,
-            job_level: character.status.job_level,
-            ..Default::default()
-        };
+        let mut gain_exp = (gain_exp as f32 * self.configuration_service.config().game.job_exp_rate).ceil() as u32;
+        let mut status_copy = Status::default();
+        status_copy.job_exp = character.status.job_exp;
+        status_copy.job = character.status.job;
+        status_copy.job_level = character.status.job_level;
         loop {
             let next_level_requirement = self.next_job_level_required_exp(&status_copy);
             if next_level_requirement == u32::MAX {
@@ -1397,7 +1197,7 @@ impl CharacterService {
             if icons.contains(&icon) {
                 continue;
             }
-            let mut packet_zc_msg_state_change = PacketZcMsgStateChange::new(self.configuration_service.packetver());
+            let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new(self.configuration_service.packetver());
             packet_zc_msg_state_change.set_aid(character.char_id);
             packet_zc_msg_state_change.set_index(icon as i16);
             packet_zc_msg_state_change.set_remain_ms(temporary_bonus.remaining_ms(get_tick()));
@@ -1417,7 +1217,7 @@ impl CharacterService {
     }
 
     pub fn reload_client_side_hotkeys(&self, character: &Character) {
-        let mut packet_zc_shortcut_key_list_v2 = PacketZcShortcutKeyList::new(self.configuration_service.packetver());
+        let mut packet_zc_shortcut_key_list_v2 = PacketZcShortcutKeyListV2::new(self.configuration_service.packetver());
         let mut shortcuts: Vec<ShortCutKey> = Vec::with_capacity(38);
         for _ in 0..38 {
             shortcuts.push(ShortCutKey::new(self.configuration_service.packetver()));
@@ -1452,21 +1252,17 @@ impl CharacterService {
         character.hotkeys.push(new_hotkey);
     }
 
-    /// Mobs and dropped items are only read from `view`: the loop may publish a
-    /// newer one, without them, while this runs.
-    pub fn load_units_in_fov(
-        &self,
-        server_state: &ServerState,
-        character: &mut Character,
-        view: &MapInstanceView,
-        fov_grid: &FovGrid,
-        tick: u128,
-    ) {
-        let new_map_view: HashSet<MapItem> = fov_grid
-            .query_manhattan(character.x(), character.y(), PLAYER_FOV)
-            .map(|(item, ..)| item)
-            .filter(|item| item.id() != character.char_id)
-            .collect();
+    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, map_instance_state: &MapInstanceState) {
+        let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
+        for (_, item) in map_instance_state.map_items().iter() {
+            if let Some(position) = server_state.map_item_x_y(item, character.current_map_name(), character.current_map_instance()) {
+                if item.id() != character.char_id && manhattan_distance(character.x(), character.y(), position.x, position.y) <= PLAYER_FOV
+                {
+                    // info!("seeing {}", item.object_type());
+                    new_map_view.insert(*item);
+                }
+            }
+        }
 
         let mut packets = vec![];
         for map_item in new_map_view.iter() {
@@ -1475,12 +1271,14 @@ impl CharacterService {
                 let map_item_name = server_state
                     .map_item_name(map_item, character.current_map_name(), character.current_map_instance())
                     .unwrap_or(default_name);
-                let position = Self::position_in_view(server_state, character, view, map_item).unwrap();
+                let position = server_state
+                    .map_item_x_y(map_item, character.current_map_name(), character.current_map_instance())
+                    .unwrap();
                 debug!("See map_item {} at {},{}", map_item.object_type(), position.x(), position.y());
                 let mut name = [0 as char; 24];
                 map_item_name.fill_char_array(name.as_mut());
                 if matches!(map_item.object_type(), MapItemType::DroppedItem) {
-                    if let Some(item) = view.get_dropped_item(map_item.id()) {
+                    if let Some(item) = map_instance_state.get_dropped_item(map_item.id()) {
                         let mut packet_zc_item_entry = PacketZcItemEntry::new(self.configuration_service.packetver());
                         packet_zc_item_entry.set_itid(item.item_id as u16);
                         packet_zc_item_entry.set_itaid(item.map_item_id);
@@ -1493,11 +1291,11 @@ impl CharacterService {
                         packets.extend(packet_zc_item_entry.raw);
                     }
                 } else if matches!(map_item.object_type(), MapItemType::Mob) {
-                    if let Some(mob) = view.get_mob(map_item.id()) {
-                        let mut packet_zc_notify_standentry = PacketZcNotifyStandEntry::new(self.configuration_service.packetver());
+                    if let Some(mob) = map_instance_state.get_mob(map_item.id()) {
+                        let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new(self.configuration_service.packetver());
                         packet_zc_notify_standentry.set_job(map_item.client_item_class());
                         packet_zc_notify_standentry
-                            .set_packet_length(PacketZcNotifyStandEntry::base_len(self.configuration_service.packetver()) as i16);
+                            .set_packet_length(PacketZcNotifyStandentry7::base_len(self.configuration_service.packetver()) as i16);
                         // packet_zc_notify_standentry.set_name(name);
                         packet_zc_notify_standentry.set_pos_dir(position.to_pos());
                         packet_zc_notify_standentry.set_objecttype(map_item.object_type_value() as u8);
@@ -1507,14 +1305,12 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_speed(mob.status.speed() as i16);
                         packet_zc_notify_standentry.set_hp(mob.status.hp());
                         packet_zc_notify_standentry.set_max_hp(mob.status.max_hp());
-                        packet_zc_notify_standentry.set_body_state(mob.body_state);
-                        packet_zc_notify_standentry.set_health_state(mob.health_state);
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
-                        if let Some(next_step) = mob.next_step {
+                        if mob.is_moving() {
                             let mut packet_zc_notify_move = PacketZcNotifyMove::new(self.configuration_service.packetver());
                             packet_zc_notify_move.set_gid(mob.id);
-                            packet_zc_notify_move.move_data = mob.position().to_move_data(&next_step);
+                            packet_zc_notify_move.move_data = mob.position().to_move_data(mob.movements.first().unwrap().position());
                             // packet_zc_notify_move.move_data =
                             // mob_movement.from.to_move_data(&mob_movement.to);
                             packet_zc_notify_move.set_move_start_time(get_tick_client());
@@ -1525,19 +1321,18 @@ impl CharacterService {
                                     "A moving mob appeared! {} moving from {} to {}.",
                                     mob.id,
                                     mob.position(),
-                                    next_step
+                                    mob.movements.first().unwrap().position()
                                 );
                             }
                             packets.extend(packet_zc_notify_move.raw);
                         }
-                        self.push_active_efsts(&mut packets, mob.id, &mob.efsts, tick);
                     }
                 } else if matches!(map_item.object_type(), MapItemType::Character) {
                     if let Some(other_character) = server_state.get_character(map_item.id()) {
-                        let mut packet_zc_notify_standentry = PacketZcNotifyStandEntry::new(self.configuration_service.packetver());
+                        let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new(self.configuration_service.packetver());
                         packet_zc_notify_standentry.set_job(map_item.client_item_class());
                         packet_zc_notify_standentry
-                            .set_packet_length(PacketZcNotifyStandEntry::base_len(self.configuration_service.packetver()) as i16);
+                            .set_packet_length(PacketZcNotifyStandentry7::base_len(self.configuration_service.packetver()) as i16);
                         packet_zc_notify_standentry.set_pos_dir(position.to_pos());
                         packet_zc_notify_standentry.set_objecttype(0_u8);
                         packet_zc_notify_standentry.set_aid(map_item.id());
@@ -1566,22 +1361,8 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_x_size(5);
                         packet_zc_notify_standentry.set_y_size(5);
                         packet_zc_notify_standentry.set_sex(other_character.sex);
-                        packet_zc_notify_standentry.set_body_state(opt1_of(&other_character.status_effects));
-                        packet_zc_notify_standentry.set_health_state(opt2_of(&other_character.status_effects));
-                        let options = character_unit_options(other_character);
-                        packet_zc_notify_standentry.set_effect_state(options.effect_state);
-                        packet_zc_notify_standentry.set_is_pkmode_on(options.pk_mode);
                         packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
                         packets.extend(packet_zc_notify_standentry.raw);
-                        packets.extend(self.move_mode_packet(other_character));
-                        if other_character.move_mode.posture != Posture::Standing {
-                            packets.extend(self.posture_packet(other_character));
-                        }
-                        let efsts = active_efsts(
-                            &self.configuration_service.config().game.status_effect,
-                            &other_character.status_effects,
-                        );
-                        self.push_active_efsts(&mut packets, map_item.id(), &efsts, tick);
                         // if other_character.is_moving() {
                         //     let mut packet_zc_notify_move =
                         // PacketZcNotifyMove::new(self.configuration_service.
@@ -1608,10 +1389,10 @@ impl CharacterService {
                         // }
                     }
                 } else {
-                    let mut packet_zc_notify_standentry = PacketZcNotifyStandEntry::new(self.configuration_service.packetver());
+                    let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new(self.configuration_service.packetver());
                     packet_zc_notify_standentry.set_job(map_item.client_item_class());
                     packet_zc_notify_standentry
-                        .set_packet_length(PacketZcNotifyStandEntry::base_len(self.configuration_service.packetver()) as i16);
+                        .set_packet_length(PacketZcNotifyStandentry7::base_len(self.configuration_service.packetver()) as i16);
                     // packet_zc_notify_standentry.set_name(name);
                     packet_zc_notify_standentry.set_pos_dir(position.to_pos());
                     packet_zc_notify_standentry.set_objecttype(map_item.object_type_value() as u8);
@@ -1631,7 +1412,8 @@ impl CharacterService {
         let mut packets = vec![];
         for map_item in character.map_view.iter() {
             if !new_map_view.contains(map_item) {
-                if let Some(position) = Self::position_in_view(server_state, character, view, map_item) {
+                if let Some(position) = server_state.map_item_x_y(map_item, character.current_map_name(), character.current_map_instance())
+                {
                     debug!(
                         "Vanish map_item {} at {},{}",
                         map_item.object_type(),
@@ -1658,13 +1440,6 @@ impl CharacterService {
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_notify_vanish(load unit in fov) to client"));
         }
         character.map_view = new_map_view;
-    }
-
-    fn position_in_view(server_state: &ServerState, character: &Character, view: &MapInstanceView, map_item: &MapItem) -> Option<Position> {
-        match map_item.object_type() {
-            MapItemType::Mob | MapItemType::DroppedItem => view.position_of(map_item),
-            _ => server_state.map_item_x_y(map_item, character.current_map_name(), character.current_map_instance()),
-        }
     }
 
     fn send_status_update_and_defer_db_update(&self, char_id: u32, status_type: StatusTypes, new_value: u32) {
@@ -1736,9 +1511,9 @@ impl CharacterService {
     }
 
     pub fn character_join_map_effect(&self, character: &Character) {
-        let mut packet_zc_notify_newentry3 = PacketZcNotifyStandEntryNoHp::new(GlobalConfigService::instance().packetver());
+        let mut packet_zc_notify_newentry3 = PacketZcNotifyStandentry5::new(GlobalConfigService::instance().packetver());
         packet_zc_notify_newentry3
-            .set_packet_length(PacketZcNotifyStandEntryNoHp::base_len(GlobalConfigService::instance().packetver()) as i16);
+            .set_packet_length(PacketZcNotifyStandentry5::base_len(GlobalConfigService::instance().packetver()) as i16);
         packet_zc_notify_newentry3.set_job(character.status.job as i16);
         packet_zc_notify_newentry3.set_sex(character.sex);
         packet_zc_notify_newentry3.set_pos_dir(
@@ -1769,29 +1544,13 @@ impl CharacterService {
         }
         packet_zc_notify_newentry3.set_x_size(5);
         packet_zc_notify_newentry3.set_y_size(5);
-        let options = character_unit_options(character);
-        packet_zc_notify_newentry3.set_effect_state(options.effect_state);
-        packet_zc_notify_newentry3.set_is_pkmode_on(options.pk_mode);
         packet_zc_notify_newentry3.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
-        let mut packets = packet_zc_notify_newentry3.raw;
-        packets.extend(self.move_mode_packet(character));
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::from_character_exclude_self(
-                character, packets,
+                character,
+                packet_zc_notify_newentry3.raw,
             )))
             .unwrap_or_else(|_| error!("Failed to send area notification for character notify new entry to client"));
-    }
-
-    fn push_active_efsts(&self, packets: &mut Vec<u8>, unit_id: u32, efsts: &[(i16, u128, [i32; 3])], tick: u128) {
-        for (index, expires_at, val) in efsts {
-            if expires_at.saturating_sub(tick) < EFST_MIN_REMAIN_MS {
-                continue;
-            }
-            let packetver = self.configuration_service.packetver();
-            if let Some(packet) = efst_on_packet(packetver, unit_id, *index, *expires_at, *val, tick) {
-                packets.extend(packet);
-            }
-        }
     }
 
     pub fn cancel_movement(&self, character: &mut Character, tick: u128) {
@@ -1818,7 +1577,7 @@ impl CharacterService {
 
         character.clear_movement();
 
-        let mut packet_zc_stop_move = PacketZcStopMove::new(GlobalConfigService::instance().packetver());
+        let mut packet_zc_stop_move = PacketZcStopmove::new(GlobalConfigService::instance().packetver());
         packet_zc_stop_move.set_x_pos(character.x as i16);
         packet_zc_stop_move.set_y_pos(character.y as i16);
         packet_zc_stop_move.set_aid(character.char_id);
@@ -1828,6 +1587,6 @@ impl CharacterService {
                 character,
                 std::mem::take(packet_zc_stop_move.raw_mut()),
             )))
-            .expect("Failed to send notification event with PacketZcNotifyPlayerMove");
+            .expect("Failed to send notification event with PacketZcNotifyPlayermove");
     }
 }

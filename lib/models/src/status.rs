@@ -109,7 +109,6 @@ pub struct StatusSnapshot {
 }
 
 impl StatusSnapshot {
-    #[allow(clippy::too_many_arguments)]
     pub fn new_for_mob(
         mob_id: u32,
         hp: u32,

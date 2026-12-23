@@ -12,150 +12,96 @@ use crate::{Condition, PacketId, PacketStructDefinition, StructDefinition, Struc
 
 lazy_static! {
     pub static ref TYPES_MAP: HashMap<&'static str, Type> = HashMap::from([
-        (
-            "char",
-            Type {
-                name: "i8".to_string(),
-                cname: "char".to_string(),
-                length: Some(1)
-            }
-        ),
-        (
-            "unsigned char",
-            Type {
-                name: "u8".to_string(),
-                cname: "unsigned char".to_string(),
-                length: Some(1)
-            }
-        ),
-        (
-            "unsigned byte",
-            Type {
-                name: "u8".to_string(),
-                cname: "unsigned char".to_string(),
-                length: Some(1)
-            }
-        ),
-        (
-            "rust char",
-            Type {
-                name: "char".to_string(),
-                cname: "char".to_string(),
-                length: Some(1)
-            }
-        ),
-        (
-            "short",
-            Type {
-                name: "i16".to_string(),
-                cname: "short".to_string(),
-                length: Some(2)
-            }
-        ),
-        (
-            "unsigned short",
-            Type {
-                name: "u16".to_string(),
-                cname: "unsigned short".to_string(),
-                length: Some(2)
-            }
-        ),
-        (
-            "int",
-            Type {
-                name: "i32".to_string(),
-                cname: "int".to_string(),
-                length: Some(4)
-            }
-        ),
-        (
-            "unsigned int",
-            Type {
-                name: "u32".to_string(),
-                cname: "unsigned int".to_string(),
-                length: Some(4)
-            }
-        ),
-        (
-            "long",
-            Type {
-                name: "i32".to_string(),
-                cname: "long".to_string(),
-                length: Some(4)
-            }
-        ),
-        (
-            "unsigned long",
-            Type {
-                name: "u32".to_string(),
-                cname: "unsigned long".to_string(),
-                length: Some(4)
-            }
-        ),
-        (
-            "int64",
-            Type {
-                name: "i64".to_string(),
-                cname: "int64".to_string(),
-                length: Some(8)
-            }
-        ),
-        (
-            "unsigned int64",
-            Type {
-                name: "u64".to_string(),
-                cname: "unsigned int64".to_string(),
-                length: Some(8)
-            }
-        ),
-        (
-            "bool",
-            Type {
-                name: "bool".to_string(),
-                cname: "bool".to_string(),
-                length: Some(1)
-            }
-        ),
-        (
-            "string",
-            Type {
-                name: "String".to_string(),
-                cname: "char[]".to_string(),
-                length: None
-            }
-        ),
-        (
-            "struct",
-            Type {
-                name: "Struct".to_string(),
-                cname: "struct".to_string(),
-                length: None
-            }
-        ),
-        (
-            "array of struct",
-            Type {
-                name: "Vec".to_string(),
-                cname: "[]".to_string(),
-                length: None
-            }
-        ),
-        (
-            "array of struct with size",
-            Type {
-                name: "Vec".to_string(),
-                cname: "[]".to_string(),
-                length: Some(1)
-            }
-        ),
-        (
-            "array",
-            Type {
-                name: "Array".to_string(),
-                cname: "[]".to_string(),
-                length: None
-            }
-        ),
+        ("char", Type {
+            name: "i8".to_string(),
+            cname: "char".to_string(),
+            length: Some(1)
+        }),
+        ("unsigned char", Type {
+            name: "u8".to_string(),
+            cname: "unsigned char".to_string(),
+            length: Some(1)
+        }),
+        ("unsigned byte", Type {
+            name: "u8".to_string(),
+            cname: "unsigned char".to_string(),
+            length: Some(1)
+        }),
+        ("rust char", Type {
+            name: "char".to_string(),
+            cname: "char".to_string(),
+            length: Some(1)
+        }),
+        ("short", Type {
+            name: "i16".to_string(),
+            cname: "short".to_string(),
+            length: Some(2)
+        }),
+        ("unsigned short", Type {
+            name: "u16".to_string(),
+            cname: "unsigned short".to_string(),
+            length: Some(2)
+        }),
+        ("int", Type {
+            name: "i32".to_string(),
+            cname: "int".to_string(),
+            length: Some(4)
+        }),
+        ("unsigned int", Type {
+            name: "u32".to_string(),
+            cname: "unsigned int".to_string(),
+            length: Some(4)
+        }),
+        ("long", Type {
+            name: "i32".to_string(),
+            cname: "long".to_string(),
+            length: Some(4)
+        }),
+        ("unsigned long", Type {
+            name: "u32".to_string(),
+            cname: "unsigned long".to_string(),
+            length: Some(4)
+        }),
+        ("int64", Type {
+            name: "i64".to_string(),
+            cname: "int64".to_string(),
+            length: Some(8)
+        }),
+        ("unsigned int64", Type {
+            name: "u64".to_string(),
+            cname: "unsigned int64".to_string(),
+            length: Some(8)
+        }),
+        ("bool", Type {
+            name: "bool".to_string(),
+            cname: "bool".to_string(),
+            length: Some(1)
+        }),
+        ("string", Type {
+            name: "String".to_string(),
+            cname: "char[]".to_string(),
+            length: None
+        }),
+        ("struct", Type {
+            name: "Struct".to_string(),
+            cname: "struct".to_string(),
+            length: None
+        }),
+        ("array of struct", Type {
+            name: "Vec".to_string(),
+            cname: "[]".to_string(),
+            length: None
+        }),
+        ("array of struct with size", Type {
+            name: "Vec".to_string(),
+            cname: "[]".to_string(),
+            length: Some(1)
+        }),
+        ("array", Type {
+            name: "Array".to_string(),
+            cname: "[]".to_string(),
+            length: None
+        }),
     ]);
     static ref STRUCT_REGEX: Regex = Regex::new(r"struct\s([^\s]*)\s.*").unwrap();
     static ref NESTED_STRUCT_REGEX: Regex = Regex::new(r"struct\s([^\s]*)\s([^\s\[]*)\[?(\d+)?\]?[^/]*(?://\sSize\s(\d+))?").unwrap();
@@ -168,7 +114,7 @@ lazy_static! {
     static ref CONDITION_REGEX: Regex = Regex::new(r"#V\s([A-Z]{2,5})\s(\d{8})(?:\s(\d{8}))?").unwrap();
 }
 
-pub fn parse(packet_db_path: &Path) -> (Vec<PacketStructDefinition<'_>>, Vec<StructDefinition<'_>>) {
+pub fn parse(packet_db_path: &Path) -> (Vec<PacketStructDefinition>, Vec<StructDefinition>) {
     let file = File::open(packet_db_path).unwrap();
     let reader = io::BufReader::new(file);
     let mut packets: Vec<PacketStructDefinition> = Vec::new();
@@ -209,7 +155,7 @@ pub fn parse(packet_db_path: &Path) -> (Vec<PacketStructDefinition<'_>>, Vec<Str
             }));
             current_structure_def += 1;
         } else if line_content.contains("struct") {
-            // start of "main" struct. matching: struct PACKET_HC_ACCEPT_MAKE_CHAR_NEO_UNION
+            // start of "main" struct. matching: struct PACKET_HC_ACCEPT_MAKECHAR_NEO_UNION
             // {
             let name = STRUCT_REGEX.captures(line_content.as_str()).unwrap().get(1).unwrap();
             structs_for_packet.push(RefCell::new(StructDefinition {
@@ -284,7 +230,9 @@ fn get_field_for_nested_struct<'a>(line: String, position: i16) -> StructField<'
     if let Some(length_match) = length_match {
         length = length_match.as_str().parse::<i16>().unwrap();
     }
-    let array_count = nested_struct_matches.get(3).map(|c| c.as_str().parse::<i16>().unwrap());
+    let array_count = nested_struct_matches
+        .get(3)
+        .map(|c| c.as_str().parse::<i16>().unwrap());
     StructField {
         name: get_field_name(&name),
         position,
@@ -319,8 +267,8 @@ fn get_field<'a>(field_line: String, position: i16) -> StructField<'a> {
     let name = get_field_name(&field_line);
     let mut length: i16 = -1;
     let mut sub_type = None;
-    if let Some(type_length) = field_type.length {
-        length = type_length;
+    if field_type.length.is_some() {
+        length = field_type.length.unwrap();
     } else if field_type.name == "String" {
         length = get_string_field_length(&field_line);
     }
@@ -431,12 +379,7 @@ fn get_condition(line: &str) -> Condition {
             "LTE" => Condition::LTE(condition_matches.get(2).unwrap().as_str().parse::<u32>().unwrap()),
             "RANGE" => Condition::Range(
                 condition_matches.get(2).unwrap().as_str().parse::<u32>().unwrap(),
-                condition_matches
-                    .get(3)
-                    .expect("RANGE condition needs a second date")
-                    .as_str()
-                    .parse::<u32>()
-                    .unwrap(),
+                condition_matches.get(3).expect("RANGE condition needs a second date").as_str().parse::<u32>().unwrap(),
             ),
             _ => panic!("Packet version condition should match regex"),
         }

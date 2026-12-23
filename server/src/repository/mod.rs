@@ -3,7 +3,6 @@ mod hotkey_repository;
 pub mod inventory_repository;
 pub mod item_repository;
 mod login_repository;
-mod mentorship_repository;
 pub mod mob_repository;
 pub mod model;
 pub mod persistence_error;
@@ -23,10 +22,8 @@ use crate::repository::model::char_model::{CharInsertModel, CharSelectModel, Cha
 use crate::repository::model::item_model::{GetItemModel, InventoryItemModel, ItemBuySellModel, ItemModel};
 use crate::repository::model::mob_model::MobModel;
 use crate::server::model::events::game_event::CharacterRemoveItem;
-use crate::server::model::events::inventory_tx::InsertedInventoryRow;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
 use crate::server::model::hotkey::Hotkey;
-use crate::server::model::mentorship::{DailyUsage, Mentorship};
 use crate::server::script::Value;
 
 pub struct PgRepository {
@@ -35,13 +32,13 @@ pub struct PgRepository {
 }
 
 impl PgRepository {
-    fn pool_options(configuration: &DatabaseConfig) -> PgPoolOptions {
+    fn pool_options() -> PgPoolOptions {
         PgPoolOptions::new()
-            .min_connections(configuration.min_connections.min(configuration.max_connections))
-            .max_connections(configuration.max_connections)
+            .min_connections(10)
+            .max_connections(10)
             .idle_timeout(Some(Duration::from_secs(60 * 60)))
             .max_lifetime(Some(Duration::from_secs(120 * 60)))
-            .acquire_timeout(Duration::from_millis(configuration.acquire_timeout_ms))
+            .acquire_timeout(Duration::from_secs(5))
     }
 
     pub async fn new_pg(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
@@ -53,7 +50,7 @@ impl PgRepository {
             configuration.port,
             configuration.db
         );
-        let pool = Self::pool_options(configuration).connect(&connection_url).await.unwrap();
+        let pool = Self::pool_options().connect(&connection_url).await.unwrap();
         PgRepository { runtime, pool }
     }
 
@@ -67,7 +64,7 @@ impl PgRepository {
             configuration.port,
             configuration.db
         );
-        let pool = Self::pool_options(configuration).connect_lazy(&connection_url).unwrap();
+        let pool = Self::pool_options().connect_lazy(&connection_url).unwrap();
         PgRepository { runtime, pool }
     }
 }
@@ -82,49 +79,14 @@ pub trait Repository:
     + ScriptVariableRepository
     + LoginRepository
     + HotKeyRepository
-    + MentorshipRepository
 {
 }
 
 impl Repository for PgRepository {}
 
 #[async_trait]
-pub trait MentorshipRepository {
-    async fn load_mentorships(&self) -> Result<Vec<(u32, Mentorship)>, Error> {
-        todo!()
-    }
-    async fn load_mentorship_usages(&self) -> Result<Vec<(u32, DailyUsage)>, Error> {
-        todo!()
-    }
-    async fn save_mentorship(&self, _disciple_id: u32, _mentor_id: u32) -> Result<(), Error> {
-        todo!()
-    }
-    async fn delete_mentorship(&self, _disciple_id: u32) -> Result<(), Error> {
-        todo!()
-    }
-    async fn save_mentorship_usage(&self, _char_id: u32, _day: i32, _used_ticks: u32) -> Result<(), Error> {
-        todo!()
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct LoginRow {
-    pub account_id: u32,
-    pub user_pass: String,
-    pub group_id: i16,
-    pub state: i32,
-    pub unban_time: i32,
-}
-
-#[async_trait]
 pub trait LoginRepository {
-    async fn find_login(&self, _username: String) -> Result<Option<LoginRow>, Error> {
-        todo!()
-    }
-    async fn update_password_hash(&self, _account_id: u32, _hash: String) -> Result<(), Error> {
-        todo!()
-    }
-    async fn verify_password(&self, _account_id: u32, _password: String) -> Result<bool, Error> {
+    async fn login(&self, _username: String, _password: String) -> Result<u32, Error> {
         todo!()
     }
 }
@@ -143,15 +105,7 @@ pub trait CharacterRepository {
     async fn characters_info(&self, _account_id: u32) -> Vec<CharacterInfoNeoUnionWrapped> {
         todo!()
     }
-    /// Every `char_num` the account already owns, including characters queued
-    /// for deletion (they still hold their slot in the database).
-    async fn used_char_nums(&self, _account_id: u32) -> Vec<i16> {
-        todo!()
-    }
-    async fn character_delete_reserved(&self, _account_id: u32, _char_id: u32) -> Result<bool, Error> {
-        todo!()
-    }
-    async fn character_delete_cancel(&self, _account_id: u32, _char_id: u32) -> Result<bool, Error> {
+    async fn character_delete_reserved(&self, _account_id: u32, _char_id: u32) -> Result<(), Error> {
         todo!()
     }
     async fn character_save_position(&self, _char_id: u32, _map_name: String, _x: u16, _y: u16) -> Result<(), Error> {
@@ -183,7 +137,7 @@ pub trait CharacterRepository {
     }
     async fn characters_update(
         &self,
-        _character_statuses: Vec<&Status>,
+        statuses: Vec<&Status>,
         _statuses: Vec<StatusSnapshot>,
         _char_ids: Vec<i32>,
         _x: Vec<i16>,
@@ -211,17 +165,13 @@ pub trait CharacterRepository {
 
 #[async_trait]
 pub trait InventoryRepository {
-    async fn character_inventory_update_add(
-        &self,
-        _inventory_update_items: &[InventoryItemUpdate],
-        _zeny: Option<(u32, i32)>,
-    ) -> Result<Vec<InsertedInventoryRow>, Error> {
+    async fn character_inventory_update_add(&self, _inventory_update_items: &[InventoryItemUpdate], _buy: bool) -> Result<(), Error> {
         todo!()
     }
     async fn character_inventory_update_remove(
         &self,
         _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-        _zeny: Option<(u32, i32)>,
+        _sell: bool,
     ) -> Result<(), Error> {
         todo!()
     }
@@ -263,9 +213,6 @@ pub trait ItemRepository: Sync + Send {
         todo!()
     }
     async fn get_item_script(&self, _id: i32) -> Result<String, Error> {
-        todo!()
-    }
-    async fn get_all_item_scripts(&self) -> Result<Vec<(i32, String)>, Error> {
         todo!()
     }
     async fn get_weight(&self, _ids: Vec<i32>) -> Result<Vec<(i32, i32)>, Error> {

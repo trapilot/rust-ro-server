@@ -7,7 +7,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
-use crate::tests::common::{TestContext, create_mpsc};
+use crate::tests::common::{create_mpsc, TestContext};
 
 pub struct StatusServiceTestContext {
     test_context: TestContext,
@@ -41,11 +41,14 @@ fn before_each_with_latch(latch_size: usize) -> StatusServiceTestContext {
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
+    #[macro_use]
+    use crate::format_result;
     use std::fs::File;
-    use std::io::{Seek, Write};
+    use std::io::{Seek, SeekFrom, Write};
     use std::mem;
     use std::path::Path;
 
+    use criterion::Criterion;
     use models::enums::bonus::BonusType;
     use models::enums::class::JobName;
     use models::enums::element::Element;
@@ -54,16 +57,16 @@ mod tests {
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use models::item::{WearGear, WearWeapon};
     use models::status::StatusSnapshot;
-    use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus, TemporaryStatusBonuses};
+    use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus};
 
     use super::*;
     use crate::tests::common::character_helper::{
         create_character, equip_item_from_id_with_cards, equip_item_from_name, equip_item_from_name_with_cards,
         equip_item_with_cards_and_refinement,
     };
+    use crate::tests::common::fixtures::battle_fixture::{BattleFixture, Equipment};
     use crate::tests::common::fixtures::TestResult;
-    use crate::tests::common::fixtures::battle_fixture::BattleFixture;
-    use crate::{eq_with_variance, format_result, status_snapshot};
+    use crate::{eq_with_variance, status_snapshot};
 
     #[test]
     fn test_right_hand_weapon_type_is_returning_the_right_hand_weapon_when_character_has_one() {
@@ -527,293 +530,6 @@ mod tests {
         assert_eq!(status_snapshot.speed(), 112);
     }
 
-    fn temporary_bonus(bonus: BonusType, source: SkillEnum) -> TemporaryStatusBonus {
-        TemporaryStatusBonus::with_duration(bonus, StatusBonusFlag::Default.as_flag(), 0, 10000, source.id() as u16)
-    }
-
-    fn close(actual: f32, expected: f32) {
-        assert!((actual - expected).abs() < 0.05, "{actual} != {expected}");
-    }
-
-    #[test]
-    fn bonus_f32_crit_stacks_in_snapshot() {
-        let context = before_each();
-        let mut character = create_character();
-        let base_crit = status_snapshot!(context, character).crit();
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::Crit(10.0), SkillEnum::AlBlessing));
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::Crit(2.5), SkillEnum::AlIncagi));
-        let snapshot = status_snapshot!(context, character);
-        close(snapshot.crit(), base_crit + 12.5);
-    }
-
-    #[test]
-    fn bonus_f32_aspd_rate_stacks_in_snapshot() {
-        let context = before_each();
-        let mut character = create_character();
-        let base_aspd = status_snapshot!(context, character).aspd();
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::AspdPercentage(10.0), SkillEnum::AlBlessing));
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::AspdPercentage(20.0), SkillEnum::AlIncagi));
-        let snapshot = status_snapshot!(context, character);
-        close(snapshot.aspd(), base_aspd + (200.0 - base_aspd) * 0.30);
-    }
-
-    #[test]
-    fn bonus_f32_same_source_refresh_does_not_stack() {
-        let context = before_each();
-        let mut character = create_character();
-        let base_crit = status_snapshot!(context, character).crit();
-        character
-            .status
-            .temporary_bonuses
-            .merge(TemporaryStatusBonuses::new(vec![temporary_bonus(
-                BonusType::Crit(10.0),
-                SkillEnum::AlBlessing,
-            )]));
-        character
-            .status
-            .temporary_bonuses
-            .merge(TemporaryStatusBonuses::new(vec![temporary_bonus(
-                BonusType::Crit(10.0),
-                SkillEnum::AlBlessing,
-            )]));
-        let snapshot = status_snapshot!(context, character);
-        close(snapshot.crit(), base_crit + 10.0);
-    }
-
-    #[test]
-    fn maxhp_flat_bonus_raises_max_hp_not_current_hp() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        character.status.hp = 100;
-        let base_max_hp = status_snapshot!(context, character).max_hp();
-        // When
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::Maxhp(500), SkillEnum::AlBlessing));
-        let snapshot = status_snapshot!(context, character);
-        // Then
-        assert_eq!(snapshot.max_hp(), base_max_hp + 500);
-        assert_eq!(snapshot.hp(), 100);
-    }
-
-    #[test]
-    fn maxsp_flat_bonus_raises_max_sp_not_current_sp() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        character.status.sp = 10;
-        let base_max_sp = status_snapshot!(context, character).max_sp();
-        // When
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::Maxsp(200), SkillEnum::AlBlessing));
-        let snapshot = status_snapshot!(context, character);
-        // Then
-        assert_eq!(snapshot.max_sp(), base_max_sp + 200);
-        assert_eq!(snapshot.sp(), 10);
-    }
-
-    #[test]
-    fn maxhp_flat_bonus_applies_before_percentage() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        let base_max_hp = status_snapshot!(context, character).max_hp();
-        // When
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::Maxhp(500), SkillEnum::AlBlessing));
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::MaxhpPercentage(10), SkillEnum::AlIncagi));
-        let snapshot = status_snapshot!(context, character);
-        // Then
-        let expected = ((base_max_hp + 500) as f32 * (1.0 + 10_f32 / 100.0)).floor() as u32;
-        assert_eq!(snapshot.max_hp(), expected);
-    }
-
-    #[test]
-    fn snapshot_clamps_stored_hp_to_max_hp() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        character.status.hp = 10190;
-        // When
-        let snapshot = status_snapshot!(context, character);
-        // Then
-        assert!(snapshot.max_hp() < 10190);
-        assert_eq!(snapshot.hp(), snapshot.max_hp());
-    }
-
-    #[test]
-    fn snapshot_clamps_stored_sp_to_max_sp() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        character.status.sp = 2940;
-        // When
-        let snapshot = status_snapshot!(context, character);
-        // Then
-        assert!(snapshot.max_sp() < 2940);
-        assert_eq!(snapshot.sp(), snapshot.max_sp());
-    }
-
-    #[test]
-    fn negative_maxhp_bonus_keeps_max_hp_at_least_one() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        character.status.hp = 100;
-        // When
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::Maxhp(-1_000_000), SkillEnum::AlBlessing));
-        let snapshot = status_snapshot!(context, character);
-        // Then
-        assert!(snapshot.max_hp() >= 1);
-        assert!(snapshot.hp() <= snapshot.max_hp());
-    }
-
-    #[test]
-    fn faith_level_2_grants_flat_400_max_hp() {
-        let faith = skills::skill_enums::to_object(SkillEnum::CrTrust, 2).unwrap();
-        let bonuses: Vec<BonusType> = faith.bonuses_to_self(0).iter().map(|b| *b.bonus()).collect();
-        assert!(bonuses.contains(&BonusType::Maxhp(400)), "{bonuses:?}");
-        assert!(
-            !bonuses.iter().any(|b| matches!(b, BonusType::MaxhpPercentage(_))),
-            "{bonuses:?}"
-        );
-    }
-
-    fn skill_bonuses(skill: SkillEnum, level: u8) -> Vec<BonusType> {
-        let skill = skills::skill_enums::to_object(skill, level).unwrap();
-        skill.bonuses_to_self(0).iter().map(|b| *b.bonus()).collect()
-    }
-
-    fn sc_value_of(skill: SkillEnum, level: u8, is_variant: fn(&BonusType) -> bool) -> i32 {
-        let bonuses = skill_bonuses(skill, level);
-        let matching: Vec<&BonusType> = bonuses.iter().filter(|b| is_variant(b)).collect();
-        assert_eq!(matching.len(), 1, "{skill:?} lv{level}: {bonuses:?}");
-        matching[0].serialize_to_sc_data().1
-    }
-
-    fn is_atk_percentage(b: &BonusType) -> bool {
-        matches!(b, BonusType::AtkPercentage(_))
-    }
-
-    fn is_speed_percentage(b: &BonusType) -> bool {
-        matches!(b, BonusType::SpeedPercentage(_))
-    }
-
-    #[test]
-    fn wide_pct_edp_atk_percentage() {
-        assert_eq!(sc_value_of(SkillEnum::AscEdp, 2, is_atk_percentage), 150);
-        assert_eq!(sc_value_of(SkillEnum::AscEdp, 5, is_atk_percentage), 300);
-    }
-
-    #[test]
-    fn wide_pct_run_chasewalk_speed() {
-        assert_eq!(sc_value_of(SkillEnum::TkRun, 1, is_speed_percentage), 200);
-        assert_eq!(sc_value_of(SkillEnum::StChasewalk, 1, is_speed_percentage), 170);
-        assert_eq!(sc_value_of(SkillEnum::StChasewalk, 5, is_speed_percentage), 190);
-    }
-
-    #[test]
-    fn wide_pct_lesson_speed() {
-        assert_eq!(sc_value_of(SkillEnum::DcDancinglesson, 10, is_speed_percentage), 400);
-        assert_eq!(sc_value_of(SkillEnum::BaMusicallesson, 4, is_speed_percentage), 160);
-    }
-
-    #[test]
-    fn wide_pct_pushcart_negative_speed() {
-        assert_eq!(sc_value_of(SkillEnum::McPushcart, 1, is_speed_percentage), -45);
-    }
-
-    #[test]
-    fn wide_pct_edp_lv5_multiplies_bonus_atk_by_4() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::Atk(100), SkillEnum::AlBlessing));
-        let base_bonus_atk = status_snapshot!(context, character).bonus_atk();
-        // When
-        let edp = skill_bonuses(SkillEnum::AscEdp, 5).into_iter().find(is_atk_percentage).unwrap();
-        character.status.temporary_bonuses.add(temporary_bonus(edp, SkillEnum::AscEdp));
-        let boosted_bonus_atk = status_snapshot!(context, character).bonus_atk();
-        // Then
-        assert_eq!(boosted_bonus_atk, (base_bonus_atk as f32 * 4.0).floor() as u16);
-    }
-
-    #[test]
-    fn wide_pct_speed_200_does_not_underflow() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        let run = skill_bonuses(SkillEnum::TkRun, 1).into_iter().find(is_speed_percentage).unwrap();
-        character.status.temporary_bonuses.add(temporary_bonus(run, SkillEnum::TkRun));
-        // When
-        let snapshot = status_snapshot!(context, character);
-        // Then
-        assert!(snapshot.speed() >= 1, "speed {}", snapshot.speed());
-    }
-
-    #[test]
-    fn negative_maxhp_percentage_keeps_max_hp_at_least_one() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        character.status.hp = 100;
-        // When
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::MaxhpPercentage(-112), SkillEnum::AlBlessing));
-        let snapshot = status_snapshot!(context, character);
-        // Then
-        assert!(snapshot.max_hp() >= 1, "max_hp {}", snapshot.max_hp());
-        assert!(snapshot.hp() >= 1, "hp {}", snapshot.hp());
-    }
-
-    #[test]
-    fn hp_does_not_grow_across_snapshot_roundtrip() {
-        // Given
-        let context = before_each();
-        let mut character = create_character();
-        character.status.hp = 100;
-        character
-            .status
-            .temporary_bonuses
-            .add(temporary_bonus(BonusType::Maxhp(500), SkillEnum::AlBlessing));
-        // When
-        for _ in 0..3 {
-            let snapshot = context.status_service.to_snapshot(&character.status);
-            character.status.hp = snapshot.hp();
-        }
-        // Then
-        assert_eq!(character.status.hp, 100);
-    }
-
     #[test]
     fn test_cast_time_reduction() {
         // Given
@@ -973,11 +689,9 @@ mod tests {
         // When
         for scenarii in scenario {
             let mut character = create_character();
-            equip_item_from_name_with_cards(
-                &mut character,
-                "Coat_",
-                vec![GlobalConfigService::instance().get_item_id_from_name(scenarii.card) as i16],
-            );
+            equip_item_from_name_with_cards(&mut character, "Coat_", vec![
+                GlobalConfigService::instance().get_item_id_from_name(scenarii.card) as i16,
+            ]);
             let status_snapshot = status_snapshot!(context, character);
             // Then
             assert_eq!(*status_snapshot.element(), scenarii.expected_element);
@@ -990,10 +704,9 @@ mod tests {
         // venatu Card
     }
 
-    // #[test]
-    #[bench]
-    // fn fullstuff_bench() {
-    fn fullstuff_bench(bencher: &mut test::Bencher) {
+    #[test]
+    #[ignore = "benchmark: cargo test --release --features unit_tests -- --ignored fullstuff_bench --nocapture"]
+    fn fullstuff_bench() {
         let id = "ve5tmv";
         let context = before_each();
         let fixture_file = "src/tests/common/fixtures/data/fullstuff.json";
@@ -1007,7 +720,7 @@ mod tests {
                 e.cards().iter().map(|c| c.item_id()).collect::<Vec<i16>>(),
             );
         });
-        let character_status = &mut character.status;
+        let mut character_status = &mut character.status;
         let job = JobName::from_string(scenarii.job().as_str());
         character_status.job = job.value() as u32;
         character_status.job_level = scenarii.job_level();
@@ -1019,8 +732,8 @@ mod tests {
         character_status.luk = scenarii.base_luk();
         character_status.base_level = scenarii.base_level();
 
-        bencher.iter(|| {
-            context.status_service.to_snapshot(character_status);
+        Criterion::default().bench_function("fullstuff_to_snapshot", |b| {
+            b.iter(|| context.status_service.to_snapshot(&character_status));
         });
     }
 
@@ -1029,6 +742,7 @@ mod tests {
         let context = before_each();
         let _packetver = GlobalConfigService::instance().packetver();
         let scenario = crate::tests::common::fixtures::battle_fixture::BattleFixture::load(fixture_file);
+        let mut i = -1;
 
         let mut results: Vec<TestResult> = Vec::with_capacity(scenario.len());
         // When
@@ -1039,6 +753,7 @@ mod tests {
                 }
             }
             // println!("{}",scenarii.id());
+            i += 1;
             let mut character = create_character();
             scenarii.all_equipments().iter().for_each(|e| {
                 equip_item_from_id_with_cards(
@@ -1048,7 +763,7 @@ mod tests {
                 );
             });
 
-            let character_status = &mut character.status;
+            let mut character_status = &mut character.status;
             let job = JobName::from_string(scenarii.job().as_str());
             character_status.job = job.value() as u32;
             character_status.job_level = scenarii.job_level();
@@ -1060,7 +775,7 @@ mod tests {
             character_status.luk = scenarii.base_luk();
             character_status.base_level = scenarii.base_level();
 
-            let status_snapshot = context.status_service.to_snapshot(character_status);
+            let status_snapshot = context.status_service.to_snapshot(&character_status);
             let result = TestResult {
                 id: scenarii.id().clone(),
                 job: job.as_str().to_string(),
@@ -1072,6 +787,7 @@ mod tests {
                 status: mem::take(character_status),
                 actual_combat_result: None,
             };
+            let mut passed = false;
             results.push(result);
         }
         if test_id.is_some() {
@@ -1101,7 +817,7 @@ mod tests {
             let mut equipped_gears = result.status.equipped_weapons().iter().collect::<Vec<&WearWeapon>>();
             equipped_gears.sort_by(|a, b| a.item_id.cmp(&b.item_id));
             equipped_gears.iter().for_each(|weapon| {
-                let item = GlobalConfigService::instance().get_item(weapon.item_id());
+                let item = GlobalConfigService::instance().get_item(weapon.item_id() as i32);
                 if weapon.card0() > 0 {
                     let card = GlobalConfigService::instance().get_item(weapon.card0() as i32);
                     let mut bonuses = vec![];
@@ -1112,7 +828,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(*b);
+                                actual_bonuses.push(b.clone());
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -1126,7 +842,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(*b);
+                                actual_bonuses.push(b.clone());
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -1141,7 +857,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(*b);
+                                actual_bonuses.push(b.clone());
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -1152,7 +868,7 @@ mod tests {
             let mut equipped_gears = result.status.equipped_gears().iter().collect::<Vec<&WearGear>>();
             equipped_gears.sort_by(|a, b| a.item_id.cmp(&b.item_id));
             equipped_gears.iter().for_each(|equipment| {
-                let item = GlobalConfigService::instance().get_item(equipment.item_id());
+                let item = GlobalConfigService::instance().get_item(equipment.item_id() as i32);
                 if equipment.card0() > 0 {
                     let card = GlobalConfigService::instance().get_item(equipment.card0() as i32);
                     let mut bonuses = vec![];
@@ -1163,7 +879,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(*b);
+                                actual_bonuses.push(b.clone());
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -1177,7 +893,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(*b);
+                                actual_bonuses.push(b.clone());
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -1192,7 +908,7 @@ mod tests {
                         bonuses
                             .iter()
                             .map(|b| {
-                                actual_bonuses.push(*b);
+                                actual_bonuses.push(b.clone());
                                 format!("<li>*{:?}*</li>", b)
                             })
                             .collect::<Vec<String>>()
@@ -1201,8 +917,8 @@ mod tests {
                 }
             });
 
-            let mut fixture_equipments = result.expected.all_equipments().to_vec();
-            fixture_equipments.sort_by_key(|a| a.item_id());
+            let mut fixture_equipments = result.expected.all_equipments().iter().cloned().collect::<Vec<&Equipment>>();
+            fixture_equipments.sort_by(|a, b| a.item_id().cmp(&b.item_id()));
             fixture_equipments.iter().for_each(|e| {
                 fixtures_bonuses_desc.push(format!(
                     "{}<ul>{}</ul>",
@@ -1210,7 +926,7 @@ mod tests {
                     e.bonuses()
                         .iter()
                         .map(|b| {
-                            expected_bonuses.push(b.0);
+                            expected_bonuses.push(b.0.clone());
                             format!("<li>*{:?}*</li>", b.0)
                         })
                         .collect::<Vec<String>>()
@@ -1223,7 +939,7 @@ mod tests {
                         c.bonuses()
                             .iter()
                             .map(|b| {
-                                expected_bonuses.push(b.0);
+                                expected_bonuses.push(b.0.clone());
                                 format!("<li>*{:?}*</li>", b.0)
                             })
                             .collect::<Vec<String>>()
@@ -1266,7 +982,7 @@ mod tests {
 
             let mut found_count = 0;
             for bonus in expected_bonuses.iter() {
-                if let Some(index) = actual_bonuses.iter().position(|actual_bonus| *actual_bonus == *bonus) {
+                if let Some(index) = actual_bonuses.iter().position(|actual_bonus| actual_bonus.clone() == bonus.clone()) {
                     found_count += 1;
                     actual_bonuses.swap_remove(index);
                 }
@@ -1376,12 +1092,12 @@ mod tests {
             }
         }
         markdown_rows_failed.iter().for_each(|r| {
-            result_file.write_all(r.as_bytes()).unwrap();
+            result_file.write(r.as_bytes()).unwrap();
         });
         markdown_rows_passed.iter().for_each(|r| {
-            result_file.write_all(r.as_bytes()).unwrap();
+            result_file.write(r.as_bytes()).unwrap();
         });
-        result_file.rewind().unwrap();
+        result_file.seek(SeekFrom::Start(0));
         result_file
             .write_all(format!("{}/{} tests passed\n", passed_count, results.len()).as_bytes())
             .unwrap();

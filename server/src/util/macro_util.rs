@@ -25,15 +25,33 @@ macro_rules! cast {
 }
 
 #[macro_export]
+macro_rules! socket_send_deprecated {
+    ($tcp_stream:expr, $data:expr) => {{
+        let mut tcp_stream_guard = $tcp_stream.write().unwrap();
+        warn!("socket_deprecated: to rewrite");
+        tcp_stream_guard.write_all($data).unwrap();
+        tcp_stream_guard.flush().unwrap();
+    }};
+}
+#[macro_export]
 macro_rules! socket_send {
     ($context:expr, $packet:expr) => {
-        $context.send_packet(std::mem::take($packet.raw_mut()))
+        $context
+            .response_sender()
+            .send($crate::server::model::response::Response::new(
+                $context.socket(),
+                std::mem::take($packet.raw_mut()),
+            ))
+            .unwrap();
     };
 }
 #[macro_export]
 macro_rules! socket_send_raw {
     ($context:expr, $data:expr) => {
-        $context.send_packet($data)
+        $context
+            .response_sender()
+            .send($crate::server::model::response::Response::new($context.socket(), $data))
+            .unwrap();
     };
 }
 

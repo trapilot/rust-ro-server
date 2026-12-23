@@ -286,11 +286,6 @@ pub enum StatusEffect {
     StripShoes,
     StripWeapon,
     StripAll,
-    Slow,
-    Root,
-    Weaken,
-    ResistDown,
-    StatDown,
     #[mask_all]
     AllStatusEffect,
 }

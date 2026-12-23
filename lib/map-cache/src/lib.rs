@@ -3,20 +3,16 @@
 //! `map_cache.dat`. Loads one map per call and holds no cache; caching is the
 //! consumer's policy.
 
+use flate2::read::ZlibDecoder;
+use models::enums::cell::CellType;
+use models::enums::EnumWithMaskValueU16;
 use std::fmt::{Display, Formatter};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use flate2::Compression;
-use flate2::read::ZlibDecoder;
-use flate2::write::ZlibEncoder;
-use models::enums::EnumWithMaskValueU16;
-use models::enums::cell::CellType;
-
 const MCACHE_EXT: &str = ".mcache";
 const MCACHE_HEADER_LEN: usize = 26;
-const MCACHE_VERSION: i16 = 1;
 /// u32 file size + u16 map count, padded to 8 on disk by struct alignment.
 const RATHENA_HEADER_LEN: usize = 8;
 /// 12-byte NUL-padded name + i16 xs + i16 ys + i32 compressed length.
@@ -49,7 +45,11 @@ pub enum MapCacheError {
     NotFound(String),
     Corrupt(PathBuf, String),
     ChecksumMismatch(String),
-    SizeMismatch { map: String, expected: usize, actual: usize },
+    SizeMismatch {
+        map: String,
+        expected: usize,
+        actual: usize,
+    },
 }
 
 impl Display for MapCacheError {
@@ -63,22 +63,31 @@ impl Display for MapCacheError {
             MapCacheError::ChecksumMismatch(map) => {
                 write!(f, "checksum mismatch for map {map}")
             }
-            MapCacheError::SizeMismatch { map, expected, actual } => {
-                write!(f, "map {map} decoded to {actual} cells where its header promises {expected}")
-            }
+            MapCacheError::SizeMismatch {
+                map,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "map {map} decoded to {actual} cells where its header promises {expected}"
+            ),
         }
     }
 }
 
 impl std::error::Error for MapCacheError {}
 
-/// One byte per cell in, `CellType` flags out. Walkable ground values 2, 4 and
-/// 6 should not appear in a cache file, but Hercules writes them as ground.
+/// One byte per cell in, `CellType` flags out. Walkable ground values 2, 4 and 6
+/// should not appear in a cache file, but Hercules writes them as ground.
 pub fn decode_cells(raw: &[u8]) -> Vec<u16> {
     raw.iter()
         .map(|cell| match cell {
             0 | 2 | 4 | 6 => CellType::Walkable.as_flag() | CellType::Shootable.as_flag(),
-            3 => CellType::Walkable.as_flag() | CellType::Shootable.as_flag() | CellType::Water.as_flag(),
+            3 => {
+                CellType::Walkable.as_flag()
+                    | CellType::Shootable.as_flag()
+                    | CellType::Water.as_flag()
+            }
             5 => CellType::Shootable.as_flag(),
             _ => 0,
         })
@@ -96,7 +105,10 @@ pub fn read_mcache(dir: &Path, map_name: &str) -> Result<MapCells, MapCacheError
         }
     })?;
     if raw.len() < MCACHE_HEADER_LEN {
-        return Err(MapCacheError::Corrupt(path, "shorter than its header".to_string()));
+        return Err(MapCacheError::Corrupt(
+            path,
+            "shorter than its header".to_string(),
+        ));
     }
     let checksum = &raw[2..18];
     let xs = i16::from_le_bytes([raw[18], raw[19]]);
@@ -121,41 +133,6 @@ pub fn read_mcache(dir: &Path, map_name: &str) -> Result<MapCells, MapCacheError
     })
 }
 
-/// Inverse of `read_mcache`: one raw GAT type byte per cell, row-major.
-pub fn write_mcache(dir: &Path, map_name: &str, x_size: i16, y_size: i16, cells: &[u8]) -> Result<(), MapCacheError> {
-    let path = dir.join(format!("{map_name}{MCACHE_EXT}"));
-    if x_size <= 0 || y_size <= 0 {
-        return Err(MapCacheError::Corrupt(
-            path,
-            format!("implausible dimensions {x_size}x{y_size}"),
-        ));
-    }
-    let expected = x_size as usize * y_size as usize;
-    if cells.len() != expected {
-        return Err(MapCacheError::SizeMismatch {
-            map: map_name.to_string(),
-            expected,
-            actual: cells.len(),
-        });
-    }
-    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
-    encoder
-        .write_all(cells)
-        .map_err(|e| MapCacheError::Corrupt(path.clone(), format!("zlib: {e}")))?;
-    let compressed = encoder
-        .finish()
-        .map_err(|e| MapCacheError::Corrupt(path.clone(), format!("zlib: {e}")))?;
-
-    let mut out = Vec::with_capacity(MCACHE_HEADER_LEN + compressed.len());
-    out.extend_from_slice(&MCACHE_VERSION.to_le_bytes());
-    out.extend_from_slice(&md5::compute(&compressed).0);
-    out.extend_from_slice(&x_size.to_le_bytes());
-    out.extend_from_slice(&y_size.to_le_bytes());
-    out.extend_from_slice(&(cells.len() as i32).to_le_bytes());
-    out.extend_from_slice(&compressed);
-    std::fs::write(&path, out).map_err(|e| MapCacheError::Io(path, e))
-}
-
 pub struct MapCacheEntry {
     pub name: String,
     pub xs: u16,
@@ -168,7 +145,12 @@ pub fn read_rathena_cache(path: &Path, map_name: &str) -> Result<MapCells, MapCa
     for (name, xs, ys, data) in rathena_records(&raw, path)? {
         if name == map_name {
             let cells = inflate_cells(map_name, path, &raw[data], xs as usize * ys as usize)?;
-            return Ok(MapCells { name, xs, ys, cells });
+            return Ok(MapCells {
+                name,
+                xs,
+                ys,
+                cells,
+            });
         }
     }
     Err(MapCacheError::NotFound(map_name.to_string()))
@@ -216,9 +198,10 @@ fn read_rathena_file(path: &Path) -> Result<Vec<u8>, MapCacheError> {
     Ok(raw)
 }
 
-type RathenaRecord = (String, u16, u16, Range<usize>);
-
-fn rathena_records(raw: &[u8], path: &Path) -> Result<Vec<RathenaRecord>, MapCacheError> {
+fn rathena_records(
+    raw: &[u8],
+    path: &Path,
+) -> Result<Vec<(String, u16, u16, Range<usize>)>, MapCacheError> {
     let count = u16::from_le_bytes([raw[4], raw[5]]) as usize;
     let mut records = Vec::with_capacity(count);
     let mut offset = RATHENA_HEADER_LEN;
@@ -235,10 +218,20 @@ fn rathena_records(raw: &[u8], path: &Path) -> Result<Vec<RathenaRecord>, MapCac
             .next()
             .and_then(|bytes| std::str::from_utf8(bytes).ok())
             .map(str::to_string)
-            .ok_or_else(|| MapCacheError::Corrupt(path.to_path_buf(), format!("record {index} has a non-utf8 map name")))?;
+            .ok_or_else(|| {
+                MapCacheError::Corrupt(
+                    path.to_path_buf(),
+                    format!("record {index} has a non-utf8 map name"),
+                )
+            })?;
         let xs = i16::from_le_bytes([raw[offset + 12], raw[offset + 13]]);
         let ys = i16::from_le_bytes([raw[offset + 14], raw[offset + 15]]);
-        let len = i32::from_le_bytes([raw[offset + 16], raw[offset + 17], raw[offset + 18], raw[offset + 19]]);
+        let len = i32::from_le_bytes([
+            raw[offset + 16],
+            raw[offset + 17],
+            raw[offset + 18],
+            raw[offset + 19],
+        ]);
         if xs <= 0 || ys <= 0 || len < 0 || end + len as usize > raw.len() {
             return Err(MapCacheError::Corrupt(
                 path.to_path_buf(),
@@ -251,7 +244,12 @@ fn rathena_records(raw: &[u8], path: &Path) -> Result<Vec<RathenaRecord>, MapCac
     Ok(records)
 }
 
-fn inflate_cells(map_name: &str, path: &Path, compressed: &[u8], expected: usize) -> Result<Vec<u16>, MapCacheError> {
+fn inflate_cells(
+    map_name: &str,
+    path: &Path,
+    compressed: &[u8],
+    expected: usize,
+) -> Result<Vec<u16>, MapCacheError> {
     let mut decoded = Vec::with_capacity(expected);
     ZlibDecoder::new(compressed)
         .read_to_end(&mut decoded)
@@ -269,6 +267,9 @@ fn inflate_cells(map_name: &str, path: &Path, compressed: &[u8], expected: usize
 #[cfg(test)]
 mod tests {
     use super::*;
+    use flate2::write::ZlibEncoder;
+    use flate2::Compression;
+    use std::io::Write;
 
     /// 4x2 map: ground, gap, water, wall on the first row.
     const RAW_CELLS: [u8; 8] = [0, 5, 3, 1, 0, 0, 0, 0];
@@ -331,13 +332,22 @@ mod tests {
         let mut bytes = mcache_bytes(&RAW_CELLS, 4, 2);
         std::fs::write(dir.join("tiny.mcache"), &bytes).unwrap();
         assert_payload(&read_mcache(&dir, "tiny").unwrap());
-        assert!(matches!(read_mcache(&dir, "absent"), Err(MapCacheError::NotFound(_))));
+        assert!(matches!(
+            read_mcache(&dir, "absent"),
+            Err(MapCacheError::NotFound(_))
+        ));
 
         bytes[2] ^= 0xFF;
         std::fs::write(dir.join("tampered.mcache"), &bytes).unwrap();
-        assert!(matches!(read_mcache(&dir, "tampered"), Err(MapCacheError::ChecksumMismatch(_))));
+        assert!(matches!(
+            read_mcache(&dir, "tampered"),
+            Err(MapCacheError::ChecksumMismatch(_))
+        ));
 
-        let concatenated = rathena_bytes(&[("filler", 1, 1, &[0]), ("tiny", 4, 2, &RAW_CELLS)]);
+        let concatenated = rathena_bytes(&[
+            ("filler", 1, 1, &[0]),
+            ("tiny", 4, 2, &RAW_CELLS),
+        ]);
         let cache_path = dir.join("map_cache.dat");
         std::fs::write(&cache_path, &concatenated).unwrap();
         assert_payload(&read_rathena_cache(&cache_path, "tiny").unwrap());
@@ -355,99 +365,23 @@ mod tests {
             Err(MapCacheError::Corrupt(..))
         ));
 
-        assert_payload(&MapCacheSource::PerMap(dir.clone()).load("tiny").unwrap());
+        assert_payload(
+            &MapCacheSource::PerMap(dir.clone())
+                .load("tiny")
+                .unwrap(),
+        );
 
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    fn scratch_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("map-cache-test-{name}"));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    fn bordered_cells(size: usize) -> Vec<u8> {
-        (0..size * size)
-            .map(|i| {
-                let (x, y) = (i % size, i / size);
-                u8::from(x == 0 || y == 0 || x == size - 1 || y == size - 1)
-            })
-            .collect()
-    }
-
-    #[test]
-    fn write_then_read_round_trips_cells() {
-        let dir = scratch_dir("round-trip");
-        let raw = bordered_cells(64);
-
-        write_mcache(&dir, "roundtrip", 64, 64, &raw).unwrap();
-
-        let map = read_mcache(&dir, "roundtrip").unwrap();
-        assert_eq!((map.xs, map.ys), (64, 64));
-        assert_eq!(map.cells, decode_cells(&raw));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn write_rejects_cell_count_mismatch_without_creating_a_file() {
-        let dir = scratch_dir("size-mismatch");
-
-        let too_short = write_mcache(&dir, "short", 4, 4, &[0; 15]);
-        let too_long = write_mcache(&dir, "long", 4, 4, &[0; 17]);
-
-        assert!(too_short.is_err());
-        assert!(too_long.is_err());
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn write_rejects_non_positive_dimensions_without_creating_a_file() {
-        let dir = scratch_dir("bad-dimensions");
-
-        assert!(write_mcache(&dir, "zero", 0, 0, &[]).is_err());
-        assert!(write_mcache(&dir, "negative", -2, -2, &[]).is_err());
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    fn committed_pre_re_map(name: &str) -> MapCells {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/maps/pre-re");
-        read_mcache(&dir, name).unwrap()
-    }
-
-    #[test]
-    fn committed_tanthu_map_matches_payon_terrain() {
-        let tanthu = committed_pre_re_map("tanthu");
-        let payon = committed_pre_re_map("payon");
-
-        assert_eq!((tanthu.xs, tanthu.ys), (300, 360));
-        assert!(tanthu.cells == payon.cells, "tanthu cells differ from payon cells");
-    }
-
-    #[test]
-    fn tanthu_spawn_cell_is_walkable() {
-        let tanthu = committed_pre_re_map("tanthu");
-
-        let [ground, wall] = decode_cells(&[0, 1])[..] else {
-            unreachable!()
-        };
-
-        for y in 232..=234 {
-            for x in 161..=163 {
-                assert_eq!(tanthu.cell(x, y), ground, "({x},{y}) must be plain ground");
-            }
-        }
-        assert_eq!(tanthu.cell(32, 32), wall, "the old flat-map spawn is blocked terrain");
     }
 
     /// The payloads come from different GAT revisions, so a small drift per map
-    /// is data, not a decoder bug; a decoder bug shows up as massive
-    /// disagreement.
+    /// is data, not a decoder bug; a decoder bug shows up as massive disagreement.
     #[test]
     fn cross_validates_real_containers_when_paths_are_set() {
-        let (Ok(mcache_dir), Ok(rathena_path)) = (std::env::var("RUST_RO_MCACHE_DIR"), std::env::var("RATHENA_MAP_CACHE")) else {
+        let (Ok(mcache_dir), Ok(rathena_path)) = (
+            std::env::var("RUST_RO_MCACHE_DIR"),
+            std::env::var("RATHENA_MAP_CACHE"),
+        ) else {
             return;
         };
         let dir = Path::new(&mcache_dir);
@@ -474,14 +408,20 @@ mod tests {
                 identical += 1;
                 continue;
             }
-            let diff = ours.cells.iter().zip(&theirs.cells).filter(|(a, b)| a != b).count() as f64 / ours.cells.len() as f64;
+            let diff = ours
+                .cells
+                .iter()
+                .zip(&theirs.cells)
+                .filter(|(a, b)| a != b)
+                .count() as f64
+                / ours.cells.len() as f64;
             if diff > worst.1 {
                 worst = (entry.name.clone(), diff);
             }
         }
         println!(
-            "cross-validated {shared} shared maps: {identical} identical, {} with dimension mismatches {dim_mismatches:?}, worst drift \
-             {:.3}% on {}",
+            "cross-validated {shared} shared maps: {identical} identical, \
+             {} with dimension mismatches {dim_mismatches:?}, worst drift {:.3}% on {}",
             dim_mismatches.len(),
             worst.1 * 100.0,
             worst.0

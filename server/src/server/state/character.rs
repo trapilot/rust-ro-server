@@ -1,13 +1,13 @@
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use accessor::Setters;
 use models::enums::item::ItemType;
 use models::enums::look::LookType;
 use models::item::EquippedItem;
-use models::status::Status;
 use movement::position::Position;
+use models::status::Status;
 use skills::Skill;
 
 use crate::repository::model::item_model::{InventoryItemModel, ItemModel};
@@ -15,11 +15,8 @@ use crate::server::model::action::{Attack, PendingSkill, SkillInUse};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
-use crate::server::model::move_mode::MoveMode;
 use crate::server::model::movement::{Movable, Movement};
-use crate::server::model::status_effect::ActiveStatusEffects;
 use crate::server::script::ScriptGlobalVariableStore;
-use crate::server::service::global_config_service::GlobalConfigService;
 
 pub struct CharacterTiming {
     /// Tick when character can move again
@@ -72,9 +69,15 @@ pub enum CharacterAction {
     /// Character is moving
     Moving,
     /// Character is attacking a target
-    Attacking { target_id: u32, repeat: bool },
+    Attacking {
+        target_id: u32,
+        repeat: bool,
+    },
     /// Character is casting/using a skill
-    UsingSkill { target_id: Option<u32>, skill_id: u32 },
+    UsingSkill {
+        target_id: Option<u32>,
+        skill_id: u32,
+    },
     /// Character is sitting
     Sitting,
     /// Character is dead
@@ -131,7 +134,7 @@ pub struct Character {
     /// tick of the game loop.
     pub map_view: HashSet<MapItem>,
     /// Some script can store global variable for the character
-    pub script_variable_store: Arc<Mutex<ScriptGlobalVariableStore>>,
+    pub script_variable_store: Mutex<ScriptGlobalVariableStore>,
 
     pub last_moved_at: u128,
     pub last_regen_hp_at: u128,
@@ -142,8 +145,6 @@ pub struct Character {
     pub sex: u8,
     pub timing: CharacterTiming,
     pub action: CharacterAction,
-    pub status_effects: ActiveStatusEffects,
-    pub move_mode: MoveMode,
 }
 
 type InventoryIter<'a> = Box<dyn Iterator<Item = (usize, &'a InventoryItemModel)> + 'a>;
@@ -163,7 +164,6 @@ impl Movable for Character {
 }
 
 impl Character {
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         name: String,
         char_id: u32,
@@ -200,8 +200,6 @@ impl Character {
             sex,
             timing: CharacterTiming::new(),
             action: CharacterAction::Idle,
-            status_effects: Default::default(),
-            move_mode: MoveMode::new(&GlobalConfigService::instance().config().game.move_mode),
         }
     }
 
@@ -301,8 +299,7 @@ impl Character {
         self.pending_skill.as_ref().unwrap()
     }
 
-    /// Check if character can move at the given tick (atomic check for movement
-    /// thread)
+    /// Check if character can move at the given tick (atomic check for movement thread)
     pub fn can_move(&self, tick: u128) -> bool {
         tick >= self.timing.get_canmove_tick()
     }
@@ -575,7 +572,7 @@ impl Character {
 
     pub fn add_in_inventory(&mut self, item: InventoryItemModel) -> usize {
         if let Some(position) = self.inventory.iter().position(|e| e.is_none()) {
-            self.inventory[position] = Some(item);
+            let _ = std::mem::replace(&mut self.inventory[position], Some(item));
             position
         } else {
             self.inventory.push(Some(item));
@@ -692,7 +689,7 @@ impl Character {
         self.inventory_iter().filter(|(_, item)| !item.item_type().is_equipment()).collect()
     }
 
-    pub(crate) fn inventory_iter(&self) -> InventoryIter<'_> {
+    pub(crate) fn inventory_iter(&self) -> InventoryIter {
         Box::new(
             self.inventory
                 .iter()
@@ -712,13 +709,10 @@ impl ToMapItem for Character {
 
 impl ToMapItemSnapshot for Character {
     fn to_map_item_snapshot(&self) -> MapItemSnapshot {
-        MapItemSnapshot::new(
-            self.to_map_item(),
-            Position {
-                x: self.x,
-                y: self.y,
-                dir: self.dir,
-            },
-        )
+        MapItemSnapshot::new(self.to_map_item(), Position {
+            x: self.x,
+            y: self.y,
+            dir: self.dir,
+        })
     }
 }

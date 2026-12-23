@@ -26,19 +26,12 @@ pub struct GlobalConfigService {
 }
 
 impl GlobalConfigService {
-    // static mut singleton kept as is, refactoring is out of scope for PL-51
-    #[allow(static_mut_refs)]
     pub fn instance() -> &'static GlobalConfigService {
-        unsafe { SERVICE_INSTANCE.as_ref().unwrap() }
+        unsafe { (*&raw const SERVICE_INSTANCE).as_ref().unwrap() }
     }
 
-    /// # Safety
-    /// The caller must ensure no other reference to the service is alive while
-    /// the returned one is used.
-    // static mut singleton kept as is, refactoring is out of scope for PL-51
-    #[allow(static_mut_refs)]
     pub unsafe fn instance_mut() -> &'static mut GlobalConfigService {
-        SERVICE_INSTANCE.as_mut().unwrap()
+        unsafe { (*&raw mut SERVICE_INSTANCE).as_mut().unwrap() }
     }
 
     pub fn init(
@@ -77,22 +70,6 @@ impl GlobalConfigService {
                 maps,
             });
         });
-    }
-
-    #[cfg(all(test, not(feature = "integration_tests")))]
-    pub(crate) fn leaked_copy_with(&self, configuration: Config) -> &'static GlobalConfigService {
-        Box::leak(Box::new(GlobalConfigService {
-            configuration,
-            items: Default::default(),
-            items_name_id: Default::default(),
-            mobs: Default::default(),
-            mobs_name_id: Default::default(),
-            jobs: self.jobs.clone(),
-            jobs_skills_tree: vec![],
-            skills: Default::default(),
-            skills_name_id: Default::default(),
-            maps: Default::default(),
-        }))
     }
 
     pub fn packetver(&self) -> u32 {

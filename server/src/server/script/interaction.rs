@@ -1,6 +1,6 @@
 use packets::packets::{
-    PacketZcCloseDialog, PacketZcMenuList, PacketZcNotifyPlayerChat, PacketZcNpcChat, PacketZcOpenEditDlg, PacketZcOpenEditDlgStr,
-    PacketZcSayDialog, PacketZcShowImage, PacketZcWaitDialog,
+    PacketZcCloseDialog, PacketZcMenuList, PacketZcNotifyPlayerchat, PacketZcNpcChat, PacketZcOpenEditdlg, PacketZcOpenEditdlgstr,
+    PacketZcSayDialog, PacketZcShowImage2, PacketZcWaitDialog,
 };
 use rathena_script_lang_interpreter::lang::call_frame::CallFrame;
 use rathena_script_lang_interpreter::lang::thread::Thread;
@@ -10,7 +10,6 @@ use rathena_script_lang_interpreter::lang::value::{Native, Value};
 use crate::packets::packets::Packet;
 use crate::server::model::events::game_event::{CharacterRemoveItem, CharacterRemoveItems, GameEvent};
 use crate::server::script::{PlayerInteractionScriptHandler, VM_THREAD_CONSTANT_INDEX_CHAR_ID, VM_THREAD_CONSTANT_INDEX_NPC_ID};
-use crate::server::service::character::character_service::CharacterService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::string::StringUtil;
 
@@ -22,10 +21,10 @@ impl PlayerInteractionScriptHandler {
                 .iter()
                 .map(|text| text.string_value().unwrap().clone())
                 .collect::<Vec<String>>()
-                .join("\n");
+                .join("\n")
+                .null_terminated();
             packet_dialog.naid = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_NPC_ID);
-            packet_dialog.packet_length =
-                (PacketZcSayDialog::base_len(self.server.packetver()) as i16 + packet_dialog.msg.len() as i16) + 1_i16;
+            packet_dialog.packet_length = PacketZcSayDialog::base_len(self.server.packetver()) as i16 + packet_dialog.msg.len() as i16;
             packet_dialog.fill_raw();
             self.send_packet_to_char(
                 execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
@@ -54,7 +53,7 @@ impl PlayerInteractionScriptHandler {
         } else if native.name.eq("input") {
             let variable_name = params[0].string_value().unwrap();
             if variable_name.ends_with('$') {
-                let mut packet_zc_open_editdlgstr = PacketZcOpenEditDlgStr::new(GlobalConfigService::instance().packetver());
+                let mut packet_zc_open_editdlgstr = PacketZcOpenEditdlgstr::new(GlobalConfigService::instance().packetver());
                 packet_zc_open_editdlgstr.naid = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_NPC_ID);
                 packet_zc_open_editdlgstr.fill_raw();
                 self.send_packet_to_char(
@@ -62,7 +61,7 @@ impl PlayerInteractionScriptHandler {
                     &mut packet_zc_open_editdlgstr,
                 );
             } else {
-                let mut packet_zc_open_editdlg = PacketZcOpenEditDlg::new(GlobalConfigService::instance().packetver());
+                let mut packet_zc_open_editdlg = PacketZcOpenEditdlg::new(GlobalConfigService::instance().packetver());
                 packet_zc_open_editdlg.naid = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_NPC_ID);
                 packet_zc_open_editdlg.fill_raw();
                 self.send_packet_to_char(
@@ -98,10 +97,11 @@ impl PlayerInteractionScriptHandler {
                 65280
             };
             let mut packet_zc_npc_chat = PacketZcNpcChat::new(GlobalConfigService::instance().packetver());
-            packet_zc_npc_chat.set_msg(message.to_string());
+            packet_zc_npc_chat.set_msg(message.null_terminated());
             packet_zc_npc_chat.set_color(color_rgb);
             packet_zc_npc_chat.set_account_id(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID));
-            packet_zc_npc_chat.set_packet_length((PacketZcNpcChat::base_len(self.server.packetver()) + message.len() + 1) as i16);
+            packet_zc_npc_chat
+                .set_packet_length((PacketZcNpcChat::base_len(self.server.packetver()) + packet_zc_npc_chat.msg.len()) as i16);
             packet_zc_npc_chat.fill_raw();
             packet_zc_npc_chat.pretty_debug();
             self.send_packet_to_char(
@@ -114,7 +114,7 @@ impl PlayerInteractionScriptHandler {
             let position = params[1].number_value().unwrap();
             let mut file_name_array: [char; 64] = [0 as char; 64];
             file_name.fill_char_array(file_name_array.as_mut());
-            let mut packet_zc_show_image2 = PacketZcShowImage::new(GlobalConfigService::instance().packetver());
+            let mut packet_zc_show_image2 = PacketZcShowImage2::new(GlobalConfigService::instance().packetver());
             packet_zc_show_image2.set_image_name(file_name_array);
             packet_zc_show_image2.set_atype(position as u8);
             packet_zc_show_image2.fill_raw();
@@ -264,16 +264,21 @@ impl PlayerInteractionScriptHandler {
                                 .unwrap_or(&(*id, 0_i16))
                                 .1 as i32)
                     });
-                let can_carry = self
+                let character_ref = self
                     .server
-                    .with_character(
-                        execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
-                        move |character| {
-                            CharacterService::can_carry_weight_with(GlobalConfigService::instance(), character, items_total_weight as u32)
-                        },
-                    )
-                    .unwrap_or(false);
-                execution_thread.push_constant_on_stack(value::Value::new_number(if can_carry { 1 } else { 0 }));
+                    .state()
+                    .get_character_unsafe(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID));
+                execution_thread.push_constant_on_stack(value::Value::new_number(
+                    if self
+                        .server
+                        .character_service()
+                        .can_carry_weight(character_ref, items_total_weight as u32)
+                    {
+                        1
+                    } else {
+                        0
+                    },
+                ));
             });
             return true;
         } else if native.name.eq("select") {
@@ -285,10 +290,11 @@ impl PlayerInteractionScriptHandler {
         } else if native.name.eq("message") {
             let _char_name = params[0].string_value().unwrap();
             let message = params[1].string_value().unwrap();
-            let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerChat::new(GlobalConfigService::instance().packetver());
-            packet_zc_notify_playerchat.set_msg(message.to_string());
-            packet_zc_notify_playerchat
-                .set_packet_length((PacketZcNotifyPlayerChat::base_len(self.server.packetver()) + message.len() + 1) as i16);
+            let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerchat::new(GlobalConfigService::instance().packetver());
+            packet_zc_notify_playerchat.set_msg(message.null_terminated());
+            packet_zc_notify_playerchat.set_packet_length(
+                (PacketZcNotifyPlayerchat::base_len(self.server.packetver()) + packet_zc_notify_playerchat.msg.len()) as i16,
+            );
             packet_zc_notify_playerchat.fill_raw();
             self.send_packet_to_char(
                 execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
@@ -300,7 +306,7 @@ impl PlayerInteractionScriptHandler {
         false
     }
 
-    fn handle_menu(&self, execution_thread: &Thread, params: &[value::Value]) -> Option<usize> {
+    fn handle_menu(&self, execution_thread: &Thread, params: &Vec<value::Value>) -> Option<usize> {
         let menu_str = params
             .iter()
             .map(|p| {
@@ -316,9 +322,9 @@ impl PlayerInteractionScriptHandler {
             .join(":");
         let mut packet_zc_menu_list = PacketZcMenuList::new(GlobalConfigService::instance().packetver());
         packet_zc_menu_list.naid = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_NPC_ID);
-        packet_zc_menu_list.msg = menu_str;
+        packet_zc_menu_list.msg = menu_str.null_terminated();
         packet_zc_menu_list.packet_length =
-            (PacketZcMenuList::base_len(self.server.packetver()) as i16 + packet_zc_menu_list.msg.len() as i16) + 1_i16;
+            PacketZcMenuList::base_len(self.server.packetver()) as i16 + packet_zc_menu_list.msg.len() as i16;
         packet_zc_menu_list.fill_raw();
         self.send_packet_to_char(
             execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),

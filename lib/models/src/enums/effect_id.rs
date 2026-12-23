@@ -1,8 +1,8 @@
 // Auto-generated from rathena `e_special_effects` (src/map/script.hpp).
 #![allow(dead_code, non_camel_case_types, clippy::enum_clike_unportable_variant)]
 
-use crate::enums::skill_enums::SkillEnum;
 use crate::enums::*;
+use crate::enums::skill_enums::SkillEnum;
 
 #[derive(WithNumberValue, WithStringValue, Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum EffectId {
@@ -2483,6 +2483,7 @@ pub enum EffectId {
     #[value_string = "EF_DECAGILITYBUF"]
     Decagilitybuf,
 }
+
 
 impl EffectId {
     pub fn from_skill(skill_id: SkillEnum) -> Option<Self> {

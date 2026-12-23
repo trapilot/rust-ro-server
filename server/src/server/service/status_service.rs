@@ -1,4 +1,4 @@
-use std::sync::{Arc, Once};
+use std::sync::{Arc, OnceLock};
 
 use base64::Engine;
 use base64::engine::general_purpose;
@@ -15,8 +15,7 @@ use crate::repository::model::item_model::ItemModel;
 use crate::server::script::item_script_handler::DynamicItemScriptHandler;
 use crate::server::service::global_config_service::GlobalConfigService;
 
-static mut SERVICE_INSTANCE: Option<StatusService> = None;
-static SERVICE_INSTANCE_INIT: Once = Once::new();
+static SERVICE_INSTANCE: OnceLock<StatusService> = OnceLock::new();
 
 #[allow(dead_code)]
 pub struct StatusService {
@@ -32,20 +31,16 @@ impl StatusService {
         }
     }
 
-    // static mut singleton kept as is, refactoring is out of scope for PL-51
-    #[allow(static_mut_refs)]
     pub fn instance() -> &'static StatusService {
-        unsafe { SERVICE_INSTANCE.as_ref().unwrap() }
+        SERVICE_INSTANCE.get().unwrap()
     }
 
     pub fn init(configuration_service: &'static GlobalConfigService, item_script_vm: Arc<Vm>) {
-        SERVICE_INSTANCE_INIT.call_once(|| unsafe {
-            SERVICE_INSTANCE = Some(StatusService::new(configuration_service, item_script_vm));
-        });
+        let _ = SERVICE_INSTANCE.set(StatusService::new(configuration_service, item_script_vm));
     }
 
     #[inline(always)]
-    pub fn to_snapshot_cached(&self, status: &Status, _tick: u128) -> StatusSnapshot {
+    pub fn to_snapshot_cached(&self, status: &Status, tick: u128) -> StatusSnapshot {
         self.to_snapshot(status)
     }
 
@@ -56,14 +51,14 @@ impl StatusService {
         let job_config = self.configuration_service.get_job_config(snapshot.job());
         let index_for_job_level = (status.job_level.max(1) - 1) as usize;
         let index_for_base_level = (status.base_level.max(1) - 1).min(99) as usize; // TODO if we want to scale some stats after lvl 99, need to remove min(99) and implement formula
-        if let Some(bonus) = job_config.bonus_stats().get(index_for_job_level) {
+        job_config.bonus_stats().get(index_for_job_level).map(|bonus| {
             snapshot.set_bonus_str(*bonus.get("str").unwrap_or(&0_i16));
             snapshot.set_bonus_agi(*bonus.get("agi").unwrap_or(&0_i16));
             snapshot.set_bonus_dex(*bonus.get("dex").unwrap_or(&0_i16));
             snapshot.set_bonus_vit(*bonus.get("vit").unwrap_or(&0_i16));
             snapshot.set_bonus_int(*bonus.get("int").unwrap_or(&0_i16));
             snapshot.set_bonus_luk(*bonus.get("luk").unwrap_or(&0_i16));
-        }
+        });
         let mut bonuses: Vec<BonusType> = vec![];
 
         for equipment in status.equipped_weapons().iter() {
@@ -124,16 +119,6 @@ impl StatusService {
             (job_config.base_sp()[index_for_base_level] as f32 * (1.0 + snapshot.int() as f32 / 100.0) * hp_rebirth_modifier).floor()
                 as u32,
         );
-        let flat_max_hp: i64 = bonuses
-            .iter()
-            .map(|b| if let BonusType::Maxhp(v) = b { *v as i64 } else { 0 })
-            .sum();
-        let flat_max_sp: i64 = bonuses
-            .iter()
-            .map(|b| if let BonusType::Maxsp(v) = b { *v as i64 } else { 0 })
-            .sum();
-        snapshot.set_max_hp((snapshot.max_hp() as i64 + flat_max_hp).clamp(1, u32::MAX as i64) as u32);
-        snapshot.set_max_sp((snapshot.max_sp() as i64 + flat_max_sp).clamp(1, u32::MAX as i64) as u32);
         // TODO 1 + YourLUK*0.3 + Critical Increasing Cards)*CritModifier - TargetLUK/5
         snapshot.set_crit(Self::truncate(snapshot.crit() + (1.0 + snapshot.luk() as f32 * 0.3), 1));
         snapshot.set_hit((snapshot.hit() + status.base_level as i16 + snapshot.dex() as i16).max(0));
@@ -151,10 +136,6 @@ impl StatusService {
         snapshot.set_atk_left_side(self.status_atk_left_side(&snapshot));
         self.set_status_atk_right_side(&mut snapshot);
         bonuses.iter().for_each(|bonus| bonus.add_percentage_bonus_to_status(&mut snapshot));
-        snapshot.set_max_hp(snapshot.max_hp().max(1));
-        snapshot.set_max_sp(snapshot.max_sp().max(1));
-        snapshot.set_hp(snapshot.hp().min(snapshot.max_hp()));
-        snapshot.set_sp(snapshot.sp().min(snapshot.max_sp()));
         snapshot.set_bonuses(bonuses.iter().map(|b| StatusBonus::new(*b)).collect::<Vec<StatusBonus>>());
         snapshot
     }
@@ -375,8 +356,10 @@ impl StatusService {
         // var HPR = Math.max( 1, Math.floor(MAX_HP / 200) );
         // HPR += Math.floor( VIT / 5 );
         // HPR = Math.floor( HPR * (1 + HPR_MOD * 0.01) );
+        let hp_regen =
+            1.0_f32.max((status_snapshot.max_hp() as f32 / 200.0).floor()) as u32 + (status_snapshot.vit() as f32 / 5.0).floor() as u32;
         // TODO hp_regen bonus
-        1.0_f32.max((status_snapshot.max_hp() as f32 / 200.0).floor()) as u32 + (status_snapshot.vit() as f32 / 5.0).floor() as u32
+        hp_regen
     }
 
     pub fn character_regen_sp(&self, status_snapshot: &StatusSnapshot) -> u32 {
@@ -389,7 +372,7 @@ impl StatusService {
         // SPR = Math.floor( SPR * (1 + SPR_MOD * 0.01) );
         let mut sp_regen =
             1 + (status_snapshot.max_sp() as f32 / 100.0).floor() as u32 + (status_snapshot.int() as f32 / 6.0).floor() as u32;
-        if status_snapshot.int() > 120 {
+        if (status_snapshot.int() > 120) {
             sp_regen += ((status_snapshot.int() as f32 / 2.0) - 56.0).floor() as u32;
         }
         // TODO sp_regen bonus

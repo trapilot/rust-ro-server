@@ -7,24 +7,14 @@
     "log_level_module_override": [],
     "log_level": "info",
     "trace_packet": false,
-    "packetver": 20120229,
-    "port": 6901,
-    "max_connections": 2000,
-    "max_connections_per_ip": 16,
-    "idle_timeout_secs": 120,
-    "write_timeout_ms": 500,
-    "max_recv_buffer": 65536,
-    "outbound_queue_capacity": 1024,
-    "handoff_timeout_secs": 60
+    "packetver": 20111102,
+    "port": 6901
   },
   "database": {
     "db": "ragnarok",
     "host": "localhost",
     "port": 5433,
-    "username": "ragnarok",
-    "max_connections": 20,
-    "min_connections": 5,
-    "acquire_timeout_ms": 5000
+    "username": "ragnarok"
   },
   "game": {
     "default_char_speed": 150,
@@ -33,8 +23,6 @@
     "drop_rate_mvp": 1.0,
     "max_base_level": 99,
     "max_inventory": 100,
-    "max_character_slots": 20,
-    "autosave_interval_secs": 300,
     "mob_density": 1.0,
     "mob_move_frequency_when_player_around": 0.8,
     "mob_move_frequency_when_no_player_around": 0.1,
@@ -48,11 +36,6 @@
   },
   "maps": {
     "cities": [
-      {
-        "name": "tanthu",
-        "x": 162,
-        "y": 233
-      },
       {
         "name": "prontera",
         "x": 156,
@@ -188,22 +171,9 @@
         "x": 223,
         "y": 184
       }
-    ],
-    "starting_maps": [
-      {
-        "name": "tanthu",
-        "x": 162,
-        "y": 233
-      },
-      {
-        "name": "new_1-1",
-        "x": 53,
-        "y": 111
-      }
     ]
   },
   "proxy": {
-    "enabled": false,
     "local_char_server_port": 6123,
     "local_map_server_port": 6124,
     "remote_char_server_ip": "127.0.0.1",
