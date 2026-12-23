@@ -6,7 +6,7 @@ use packets::packets::{
     PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg, PacketCzInputEditdlgstr, PacketCzItemPickup,
     PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPlayerChat,
     PacketCzReqDisconnect2, PacketCzReqItemcomposition, PacketCzReqItemcompositionList, PacketCzReqNextScript, PacketCzReqTakeoffEquip,
-    PacketCzReqEmotion, PacketCzReqWearEquip, PacketCzReqname, PacketCzReqnameall2, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestMove2,
+    PacketCzReqWearEquip, PacketCzReqname, PacketCzReqnameall2, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestMove2,
     PacketCzRequestTime, PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkilllevel, PacketCzUseItem,
     PacketCzUseSkill, PacketUnknown, PacketZcNotifyTime,
 };
@@ -17,7 +17,6 @@ use crate::server::model::request::Request;
 use crate::server::request_handler::action::action::{handle_action, handle_pickup_item};
 use crate::server::request_handler::action::character::{handle_player_skill_allocation, handle_player_status_change};
 use crate::server::request_handler::action::camera::handle_camera_view_save;
-use crate::server::request_handler::action::emotion::handle_emotion;
 use crate::server::request_handler::action::hotkey::handle_shortcut_change;
 use crate::server::request_handler::action::item::{
     handle_player_card_composition_list, handle_player_drop_item, handle_player_equip_item, handle_player_slot_card,
@@ -161,10 +160,6 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     if context.packet().as_any().downcast_ref::<PacketCzRequestAct>().is_some() {
         debug!("PacketCzRequestAct");
         return handle_action(server.as_ref(), context);
-    }
-    if context.packet().as_any().downcast_ref::<PacketCzReqEmotion>().is_some() {
-        debug!("PacketCzReqEmotion");
-        return handle_emotion(server.as_ref(), context);
     }
     if context.packet().as_any().downcast_ref::<PacketCzItemPickup>().is_some() {
         debug!("PacketCzItemPickup");

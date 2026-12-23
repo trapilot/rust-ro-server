@@ -20,8 +20,6 @@
   "game": {
     "default_char_speed": 150,
     "player_fov": 20,
-    "emotion_min_basic_skill_level": 2,
-    "emotion_cooldown_ms": 1000,
     "atcommand_symbol": "@",
     "new_char": {
       "zeny": 10000,

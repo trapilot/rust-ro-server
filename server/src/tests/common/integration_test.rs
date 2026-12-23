@@ -167,7 +167,6 @@ pub async fn character_join_game() -> u32 {
         account_id: char_model.account_id as u32,
         map_instance_key: MapInstanceKey::new("prt_fild09".to_string(), 0),
         last_moved_at: 0,
-        last_emotion_at: 0,
         last_regen_hp_at: 0,
         last_regen_sp_at: 0,
         hotkeys: vec![],

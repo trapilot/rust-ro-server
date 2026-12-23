@@ -345,11 +345,6 @@ impl Server {
                         let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
                         server_ref.character_service().stand(character);
                     }
-                    GameEvent::CharacterEmotion(character_emotion) => {
-                        if let Some(character) = server_state_mut.characters_mut().get_mut(&character_emotion.char_id) {
-                            server_ref.character_service().emotion(character, character_emotion.emote_type, tick);
-                        }
-                    }
                     GameEvent::CharacterCancelMove(char_id) => {
                         let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
                         server_ref.character_service().cancel_movement(character, tick);

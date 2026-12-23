@@ -31,7 +31,6 @@ pub enum GameEvent {
     CharacterAttack(CharacterAttack),
     CharacterSit(u32),
     CharacterStand(u32),
-    CharacterEmotion(CharacterEmotion),
     CharacterUseSkill(CharacterUseSkill),
     CharacterDamage(Damage),
     CharacterUpdateClientSideStats(u32),
@@ -131,12 +130,6 @@ pub struct CharacterRemoveItem {
     pub index: usize,
     pub amount: i16,
     pub price: i32,
-}
-
-#[derive(Debug, PartialEq, Clone)]
-pub struct CharacterEmotion {
-    pub char_id: u32,
-    pub emote_type: u8,
 }
 
 #[derive(Debug, PartialEq, Clone)]
