@@ -282,7 +282,7 @@ impl CharacterRepository for PgRepository {
 
         // Use UNNEST to perform the bulk update
         let query = r#"
-        UPDATE ragnarok."char" AS c
+        UPDATE char AS c
         SET
             class = u.class,
             base_level = u.base_level,
@@ -405,7 +405,7 @@ impl CharacterRepository for PgRepository {
         account_id: u32,
         temporary_bonuses: &TemporaryStatusBonuses,
     ) -> Result<(), Error> {
-        sqlx::query("DELETE FROM ragnarok.status_bonus WHERE char_id = $1")
+        sqlx::query("DELETE FROM status_bonus WHERE char_id = $1")
             .bind(char_id as i32)
             .execute(&self.pool)
             .await
@@ -469,7 +469,7 @@ impl CharacterRepository for PgRepository {
         }
 
         let query = r#"
-        INSERT INTO ragnarok.status_bonus (account_id, char_id, remaining_ms, bonus_type, flag, source, source_val1, bonus_val1, bonus_val2)
+        INSERT INTO status_bonus (account_id, char_id, remaining_ms, bonus_type, flag, source, source_val1, bonus_val1, bonus_val2)
         SELECT * FROM UNNEST($1::INTEGER[], $2::INTEGER[], $3::INTEGER[], $4::TEXT[], $5::INTEGER[], $6::TEXT[], $7::INTEGER[], $8::INTEGER[], $9::INTEGER[])
         "#;
 
@@ -493,7 +493,7 @@ impl CharacterRepository for PgRepository {
 
     async fn character_load_temporary_bonus(&self, char_id: u32, account_id: u32) -> Result<TemporaryStatusBonuses, Error> {
         let query = r#"
-        DELETE FROM ragnarok.status_bonus 
+        DELETE FROM status_bonus 
         WHERE char_id = $1 AND account_id = $2
         RETURNING remaining_ms, bonus_type, flag, source, source_val1, bonus_val1, bonus_val2
         "#;
