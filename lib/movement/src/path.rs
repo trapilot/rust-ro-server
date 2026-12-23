@@ -324,16 +324,22 @@ fn add_neighbor(
     }
 }
 
-pub fn reach_cell_distance(_dx: i32, _dy: i32) -> i32 {
-    todo!()
+pub fn reach_cell_distance(dx: i32, dy: i32) -> i32 {
+    (((dx * dx + dy * dy) as f64).sqrt() - 0.1).max(0.0) as i32
 }
 
-pub fn in_attack_range(_px: i32, _py: i32, _tx: i32, _ty: i32, _range: i32) -> bool {
-    todo!()
+pub fn in_attack_range(px: i32, py: i32, tx: i32, ty: i32, range: i32) -> bool {
+    reach_cell_distance(px - tx, py - ty) <= range.max(0)
 }
 
-pub fn truncate_path_to_range(_path: Vec<PathNode>, _target_x: u16, _target_y: u16, _range: i32) -> Vec<PathNode> {
-    todo!()
+pub fn truncate_path_to_range(mut path: Vec<PathNode>, target_x: u16, target_y: u16, range: i32) -> Vec<PathNode> {
+    let first_in_range = path
+        .iter()
+        .position(|node| in_attack_range(node.x as i32, node.y as i32, target_x as i32, target_y as i32, range));
+    if let Some(index) = first_in_range {
+        path.truncate(index + 1);
+    }
+    path
 }
 
 #[cfg(test)]
@@ -359,7 +365,16 @@ mod tests {
 
     #[test]
     fn reach_cell_distance_matches_client_formula() {
-        let cases = [(0, 0, 0), (1, 0, 0), (1, 1, 1), (2, 0, 1), (2, 1, 2), (3, 4, 4), (6, 6, 8), (-6, -6, 8)];
+        let cases = [
+            (0, 0, 0),
+            (1, 0, 0),
+            (1, 1, 1),
+            (2, 0, 1),
+            (2, 1, 2),
+            (3, 4, 4),
+            (6, 6, 8),
+            (-6, -6, 8),
+        ];
         for (dx, dy, expected) in cases {
             assert_eq!(reach_cell_distance(dx, dy), expected, "dx={dx} dy={dy}");
         }
