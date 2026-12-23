@@ -119,6 +119,24 @@ pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlay
     socket_send!(context, packet_zc_notify_playerchat);
 }
 
+fn client_map_name(city_name: &str) -> &str {
+    match city_name {
+        // To match client side name
+        "morroc" => "old_moc",
+        "lutie" => "xmas",
+        "juno" => "yuno",
+        "kunlun" => "gornyun",
+        "luoyang" => "louyang",
+        "novice" => "new1-1",
+        "startpoint" => "new1-1",
+        "beginning" => "new1-1",
+        "prison" => "sec_pri",
+        "jail" => "sec_pri",
+        "rael" => "rachel",
+        other => other,
+    }
+}
+
 pub fn handle_go(server: &Server, session: Arc<Session>, args: Vec<&str>) -> String {
     let cities_len = server.configuration.maps.cities.len();
     let cleaned_arg = args[0].trim();
@@ -152,21 +170,7 @@ pub fn handle_go(server: &Server, session: Arc<Session>, args: Vec<&str>) -> Str
     }
     let mut city = maybe_city.unwrap().clone();
 
-    match city.name.as_str() {
-        // To match client side name
-        "morroc" => city.name = "old_moc".to_string(),
-        "lutie" => city.name = "xmas".to_string(),
-        "juno" => city.name = "yuno".to_string(),
-        "kunlun" => city.name = "gornyun".to_string(),
-        "luoyang" => city.name = "louyang".to_string(),
-        "novice" => city.name = "new1-1".to_string(),
-        "startpoint" => city.name = "new1-1".to_string(),
-        "beginning" => city.name = "new1-1".to_string(),
-        "prison" => city.name = "sec_pri".to_string(),
-        "jail" => city.name = "sec_pri".to_string(),
-        "rael" => city.name = "rachel".to_string(),
-        _ => (),
-    }
+    city.name = client_map_name(&city.name).to_string();
 
     server
         .server_service()
@@ -374,4 +378,20 @@ pub fn handle_heal(server: &Server, session: Arc<Session>, args: Vec<&str>) -> S
     }
     server.add_to_next_tick(GameEvent::CharacterRestoreAllHpAndSP(session.char_id()));
     "Restored all HP and SP".to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::client_map_name;
+
+    #[test]
+    fn go_alias_novice_should_target_existing_map() {
+        for alias in ["novice", "startpoint", "beginning"] {
+            let map = client_map_name(alias);
+            let mcache = Path::new("..").join(file_paths::map::CACHE_DIR).join(format!("{map}{}", file_paths::map::CACHE_EXT));
+            assert!(mcache.exists(), "@go {alias} targets {map} but {} does not exist", mcache.display());
+        }
+    }
 }

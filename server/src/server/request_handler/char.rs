@@ -578,6 +578,33 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
     accept_enter_neo_union
 }
 
+const FALLBACK_MAP: &str = "new_1-1";
+
+fn resolve_login_position(_last_map: &str, _x: u16, _y: u16, _known: impl Fn(&str) -> bool) -> (String, u16, u16) {
+    todo!()
+}
+
+#[cfg(test)]
+mod login_position_tests {
+    use super::{FALLBACK_MAP, resolve_login_position};
+    use crate::server::model::map::RANDOM_CELL;
+
+    #[test]
+    fn resolve_login_position_should_fallback_when_map_unknown() {
+        let result = resolve_login_position("new_1-2", 100, 9, |_| false);
+
+        assert_eq!(result, (FALLBACK_MAP.to_string(), RANDOM_CELL.0, RANDOM_CELL.1));
+        assert_eq!(FALLBACK_MAP, "new_1-1");
+    }
+
+    #[test]
+    fn resolve_login_position_should_keep_known_map() {
+        let result = resolve_login_position("prontera", 156, 179, |map| map == "prontera");
+
+        assert_eq!(result, ("prontera".to_string(), 156, 179));
+    }
+}
+
 #[cfg(test)]
 mod delete_char_tests {
     use packets::packets::{Packet, PacketChDeleteChar3Reserved};

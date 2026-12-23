@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::convert::TryInto;
 use std::fs;
 use std::fs::File;
@@ -74,6 +74,13 @@ impl MapLoader {
         maps
     }
 
+    pub fn drop_warps_to_unknown_maps(
+        _warps: HashMap<String, Vec<Warp>>,
+        _known_maps: &HashSet<String>,
+    ) -> (HashMap<String, Vec<Warp>>, Vec<(String, String)>) {
+        todo!()
+    }
+
     // This method is called each time a new instance is created. If we load this
     // during boot it comes with 2 drawback:
     // - It slow done startup (yet it can be improved)
@@ -89,6 +96,108 @@ impl MapLoader {
             format!("{map_name}{MAP_EXT}")
         } else {
             map_name.to_string()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::{HashMap, HashSet};
+    use std::fs::{self, File};
+    use std::path::Path;
+
+    use super::MapLoader;
+    use crate::server::boot::NpcLoaderTrait;
+    use crate::server::boot::warps_loader::WarpLoader;
+    use crate::server::model::warp::Warp;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::tests::common::before_all;
+
+    fn warp(source: &str, dest: &str) -> Warp {
+        let mut warp = Warp::new();
+        warp.set_map_name(source.to_string());
+        warp.set_dest_map_name(dest.to_string());
+        warp
+    }
+
+    fn warps_of(entries: &[(&str, &str)]) -> HashMap<String, Vec<Warp>> {
+        let mut warps: HashMap<String, Vec<Warp>> = HashMap::new();
+        for (source, dest) in entries {
+            warps.entry(source.to_string()).or_default().push(warp(source, dest));
+        }
+        warps
+    }
+
+    fn known(names: &[&str]) -> HashSet<String> {
+        names.iter().map(|name| name.to_string()).collect()
+    }
+
+    fn collect_txt_files(dir: &Path, files: &mut Vec<std::path::PathBuf>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                collect_txt_files(&path, files);
+            } else if path.extension().is_some_and(|ext| ext == "txt") {
+                files.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn drop_warps_to_unknown_maps_should_keep_known_destinations() {
+        let warps = warps_of(&[("prontera", "prt_fild08"), ("prt_fild08", "prontera")]);
+
+        let (kept, dropped) = MapLoader::drop_warps_to_unknown_maps(warps, &known(&["prontera", "prt_fild08"]));
+
+        assert_eq!(kept.get("prontera").map(Vec::len), Some(1));
+        assert_eq!(kept.get("prt_fild08").map(Vec::len), Some(1));
+        assert!(dropped.is_empty());
+    }
+
+    #[test]
+    fn drop_warps_to_unknown_maps_should_drop_unknown_destinations() {
+        let warps = warps_of(&[("new_1-1", "new_1-2"), ("new_1-1", "new_1-1")]);
+
+        let (kept, dropped) = MapLoader::drop_warps_to_unknown_maps(warps, &known(&["new_1-1"]));
+
+        let kept_dest: Vec<&str> = kept["new_1-1"].iter().map(|warp| warp.dest_map_name.as_str()).collect();
+        assert_eq!(kept_dest, vec!["new_1-1"]);
+        assert_eq!(dropped, vec![("new_1-1".to_string(), "new_1-2".to_string())]);
+    }
+
+    #[test]
+    fn drop_warps_to_unknown_maps_should_match_dest_without_ext() {
+        let warps = warps_of(&[("prt_fild08", "prontera.gat")]);
+
+        let (kept, dropped) = MapLoader::drop_warps_to_unknown_maps(warps, &known(&["prontera", "prt_fild08"]));
+
+        assert_eq!(kept.get("prt_fild08").map(Vec::len), Some(1));
+        assert!(dropped.is_empty());
+    }
+
+    #[test]
+    fn drop_warps_to_unknown_maps_should_leave_no_dangling_warp_in_config() {
+        before_all();
+        let config = GlobalConfigService::instance().config();
+        let mut files = vec![];
+        collect_txt_files(&Path::new("..").join(file_paths::script::NPC_DIR).join("pre-re/warps"), &mut files);
+        let mut warps: HashMap<String, Vec<Warp>> = HashMap::new();
+        for path in files {
+            for warp in WarpLoader::parse_npc(&File::open(path).unwrap(), config).unwrap() {
+                warps.entry(warp.map_name.clone()).or_default().push(warp);
+            }
+        }
+        let known_maps: HashSet<String> = fs::read_dir(Path::new("..").join(file_paths::map::CACHE_DIR))
+            .unwrap()
+            .map(|entry| file_paths::map::name_from_cache_file(entry.unwrap().file_name().to_str().unwrap()).to_string())
+            .collect();
+
+        let (kept, dropped) = MapLoader::drop_warps_to_unknown_maps(warps, &known_maps);
+
+        assert!(dropped.iter().any(|(source, dest)| source == "new_1-1" && dest == "new_1-2"));
+        for warp in kept.values().flatten() {
+            let dest = crate::server::model::map::Map::name_without_ext(&warp.dest_map_name);
+            assert!(known_maps.contains(&dest), "warp {} -> {} still dangling", warp.map_name, dest);
         }
     }
 }

@@ -156,7 +156,8 @@ mod tests {
     use packets::packets::{PacketZcMsgStateChange, PacketZcMsgStateChange2};
 
     use crate::server::Server;
-    use crate::server::model::events::game_event::CharacterUseSkill;
+    use crate::server::model::events::game_event::{CharacterChangeMap, CharacterRemoveFromMap, CharacterUseSkill, GameEvent};
+    use crate::server::state::server::ServerState;
     use crate::server::model::events::map_event::MapEvent;
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::tasks_queue::TasksQueue;
@@ -165,9 +166,9 @@ mod tests {
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
     use crate::tests::common::character_helper::create_character;
-    use crate::tests::common::map_instance_helper::create_empty_map_instance;
+    use crate::tests::common::map_instance_helper::{create_empty_map_instance, create_named_map_instance};
     use crate::tests::common::server_helper::create_empty_server_state;
-    use crate::tests::server_service_test::before_each;
+    use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
     use crate::util::tick::get_tick;
     use crate::{assert_sent_packet_in_current_packetver, assert_vec_equals, status_snapshot};
 
@@ -577,5 +578,98 @@ mod tests {
                 1
             )])
         );
+    }
+
+    fn drain(queue: &TasksQueue<GameEvent>) -> Vec<GameEvent> {
+        let queue = queue.duplicate();
+        let mut events = vec![];
+        while let Some(tick_events) = queue.pop() {
+            events.extend(tick_events);
+        }
+        events
+    }
+
+    fn state_with_char_and_map(context: &ServerServiceTestContext, map_name: &str) -> ServerState {
+        let mut server_state = create_empty_server_state();
+        server_state.insert_character(create_character());
+        let instance = create_named_map_instance(map_name, context.client_notification_sender.clone(), Arc::new(TasksQueue::new()));
+        server_state.map_instances_mut().entry(map_name.to_string()).or_default().push(Arc::new(instance));
+        server_state
+    }
+
+    #[test]
+    fn schedule_warp_should_enqueue_change_map_when_map_exists() {
+        let context = before_each();
+        let mut server_state = state_with_char_and_map(&context, "prt_fild09");
+
+        let scheduled = context
+            .server
+            .server_service()
+            .schedule_warp_to_walkable_cell(&mut server_state, "prt_fild09", 100, 50, 150000);
+
+        assert!(scheduled);
+        assert_eq!(
+            drain(&context.server_task_queue),
+            vec![
+                GameEvent::CharacterClearFov(150000),
+                GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
+                    char_id: 150000,
+                    map_name: "Prontera".to_string(),
+                    instance_id: 0,
+                }),
+                GameEvent::CharacterChangeMap(CharacterChangeMap {
+                    char_id: 150000,
+                    new_map_name: "prt_fild09".to_string(),
+                    new_instance_id: 0,
+                    new_position: Some(Position { x: 100, y: 50, dir: 3 }),
+                }),
+            ]
+        );
+    }
+
+    #[test]
+    fn schedule_warp_should_ignore_unknown_map_without_panic() {
+        let context = before_each();
+        let mut server_state = state_with_char_and_map(&context, "prt_fild09");
+
+        let scheduled = context
+            .server
+            .server_service()
+            .schedule_warp_to_walkable_cell(&mut server_state, "new_1-2", 100, 9, 150000);
+
+        assert!(!scheduled);
+        assert!(drain(&context.server_task_queue).is_empty());
+        assert_eq!(server_state.get_character_unsafe(150000).current_map_name(), "Prontera");
+    }
+
+    #[test]
+    fn schedule_warp_should_normalize_map_name_in_change_map_event() {
+        let context = before_each();
+        let mut server_state = state_with_char_and_map(&context, "prt_fild09");
+
+        let scheduled = context
+            .server
+            .server_service()
+            .schedule_warp_to_walkable_cell(&mut server_state, "prt_fild09.gat", 100, 50, 150000);
+
+        assert!(scheduled);
+        let change_map = drain(&context.server_task_queue)
+            .into_iter()
+            .find_map(|event| match event {
+                GameEvent::CharacterChangeMap(change_map) => Some(change_map),
+                _ => None,
+            })
+            .expect("a CharacterChangeMap event");
+        assert_eq!(change_map.new_map_name, "prt_fild09");
+    }
+
+    #[test]
+    fn try_get_map_should_return_none_for_unknown_map() {
+        before_each();
+
+        let config = GlobalConfigService::instance();
+
+        assert!(config.try_get_map("new_1-2").is_none());
+        assert!(config.try_get_map("prt_fixture").is_some());
     }
 }
