@@ -19,7 +19,7 @@ use packets::packets::{
     Packet, PacketZcAttackRange, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongparChange, PacketZcMsgStateChange,
     PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyPlayermove,
     PacketZcNotifyStandentry5, PacketZcNotifyStandentry7, PacketZcNotifyVanish, PacketZcNpcackMapmove, PacketZcParChange,
-    PacketZcShortcutKeyListV2, PacketZcSpriteChange2, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopmove, ShortCutKey,
+    PacketZcCameraView, PacketZcShortcutKeyListV2, PacketZcSpriteChange2, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopmove, ShortCutKey,
 };
 use tokio::runtime::Runtime;
 
@@ -1245,13 +1245,30 @@ impl CharacterService {
     }
 
     pub fn update_camera_view(&self, character: &mut Character, view: CameraView) {
-        let _ = (character, view);
-        todo!()
+        character.camera_view = Some(view);
+        self.persistence_event_sender
+            .send(PersistenceEvent::SaveCameraView {
+                char_id: character.char_id,
+                view,
+            })
+            .unwrap_or_else(|_| error!("Failed to send persistence event save camera view"));
     }
 
     pub fn reload_client_side_camera_view(&self, character: &Character) {
-        let _ = character;
-        todo!()
+        let Some(view) = character.camera_view else {
+            return;
+        };
+        let mut packet = PacketZcCameraView::new(self.configuration_service.packetver());
+        packet.set_outdoor_yaw(view.outdoor_yaw);
+        packet.set_outdoor_pitch(view.outdoor_pitch);
+        packet.set_outdoor_distance(view.outdoor_distance);
+        packet.set_indoor_yaw(view.indoor_yaw);
+        packet.set_indoor_pitch(view.indoor_pitch);
+        packet.set_indoor_distance(view.indoor_distance);
+        packet.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(character.char_id, packet.raw)))
+            .unwrap_or_else(|_| error!("Failed to send notification camera view to client"));
     }
 
     pub fn hotkey_remove(&self, character: &mut Character, index: usize) {

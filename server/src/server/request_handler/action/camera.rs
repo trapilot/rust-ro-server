@@ -13,8 +13,18 @@ pub fn handle_camera_view_save(server: &Server, context: Request) {
 }
 
 fn camera_view_update_event(char_id: Option<u32>, packet: &PacketCzCameraViewSave) -> Option<GameEvent> {
-    let _ = (char_id, packet);
-    todo!()
+    let char_id = char_id?;
+    Some(GameEvent::CharacterCameraViewUpdate(
+        char_id,
+        CameraView {
+            outdoor_yaw: packet.outdoor_yaw,
+            outdoor_pitch: packet.outdoor_pitch,
+            outdoor_distance: packet.outdoor_distance,
+            indoor_yaw: packet.indoor_yaw,
+            indoor_pitch: packet.indoor_pitch,
+            indoor_distance: packet.indoor_distance,
+        },
+    ))
 }
 
 #[cfg(test)]

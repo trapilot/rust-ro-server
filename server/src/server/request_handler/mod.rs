@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use packets::packets::{
-    PacketCaLogin, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved, PacketChDeleteChar4Reserved, PacketChEnter,
+    PacketCaLogin, PacketCzCameraViewSave, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved, PacketChDeleteChar4Reserved, PacketChEnter,
     PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketChSelectChar, PacketCzAckSelectDealtype, PacketCzBlockingPlayCancel,
     PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg, PacketCzInputEditdlgstr, PacketCzItemPickup,
     PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPlayerChat,
@@ -16,6 +16,7 @@ use crate::server::Server;
 use crate::server::model::request::Request;
 use crate::server::request_handler::action::action::{handle_action, handle_pickup_item};
 use crate::server::request_handler::action::character::{handle_player_skill_allocation, handle_player_status_change};
+use crate::server::request_handler::action::camera::handle_camera_view_save;
 use crate::server::request_handler::action::hotkey::handle_shortcut_change;
 use crate::server::request_handler::action::item::{
     handle_player_card_composition_list, handle_player_drop_item, handle_player_equip_item, handle_player_slot_card,
@@ -264,6 +265,11 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     if context.packet().as_any().downcast_ref::<PacketCzShortcutKeyChange>().is_some() {
         debug!("PacketCzShortcutKeyChange");
         return handle_shortcut_change(server.as_ref(), context);
+    }
+
+    if context.packet().as_any().downcast_ref::<PacketCzCameraViewSave>().is_some() {
+        debug!("PacketCzCameraViewSave");
+        return handle_camera_view_save(server.as_ref(), context);
     }
 
     if context.packet().as_any().downcast_ref::<PacketCzRequestTime>().is_some() {
