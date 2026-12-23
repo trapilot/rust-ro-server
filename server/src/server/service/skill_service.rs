@@ -19,6 +19,7 @@ use crate::server::service::battle_service::BattleService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
+use crate::util::tick::get_tick_client;
 
 #[allow(dead_code)]
 pub struct SkillService {
@@ -192,7 +193,7 @@ impl SkillService {
                 target_id = target.map_item().id();
                 packet_zc_notify_skill2.set_target_id(target_id);
                 packet_zc_notify_skill2.set_damage(damage);
-                packet_zc_notify_skill2.set_start_time(0);
+                packet_zc_notify_skill2.set_start_time(get_tick_client());
 
                 attack_motion = self.status_service.attack_motion(source_status) as i32;
                 packet_zc_notify_skill2.set_attack_mt(attack_motion);

@@ -310,6 +310,7 @@ impl CharacterService {
         packet_zc_notify_act3.set_target_gid(character.char_id);
         packet_zc_notify_act3.set_action(ActionType::Sit.value() as u8);
         packet_zc_notify_act3.set_gid(character.char_id);
+        packet_zc_notify_act3.set_start_time(get_tick_client());
         packet_zc_notify_act3.fill_raw();
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
@@ -332,6 +333,7 @@ impl CharacterService {
         packet_zc_notify_act3.set_target_gid(character.char_id);
         packet_zc_notify_act3.set_action(ActionType::Stand.value() as u8);
         packet_zc_notify_act3.set_gid(character.char_id);
+        packet_zc_notify_act3.set_start_time(get_tick_client());
         packet_zc_notify_act3.fill_raw();
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(

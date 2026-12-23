@@ -46,7 +46,7 @@ use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
-use crate::util::tick::get_tick;
+use crate::util::tick::{get_tick, get_tick_client};
 
 #[allow(dead_code)]
 pub struct ServerService {
@@ -626,6 +626,7 @@ impl ServerService {
                 let mut packet_zc_notify_act = PacketZcNotifyAct::new(self.configuration_service.packetver());
                 packet_zc_notify_act.set_gid(character.char_id);
                 packet_zc_notify_act.set_action(ActionType::Itempickup.value() as u8);
+                packet_zc_notify_act.set_start_time(get_tick_client());
                 packet_zc_notify_act.fill_raw();
                 self.client_notification_sender
                     .send(Notification::Area(AreaNotification::new(
