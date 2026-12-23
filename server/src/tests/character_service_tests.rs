@@ -94,6 +94,7 @@ mod tests {
         IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
     };
     use crate::server::model::map_instance::MapInstanceKey;
+    use crate::server::model::map_item::ToMapItem;
     use crate::server::model::movement::Movement;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
@@ -103,7 +104,8 @@ mod tests {
         SentPacket,
     };
     use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
-    use crate::tests::common::map_instance_helper::create_empty_map_instance;
+    use crate::tests::common::map_instance_helper::{create_empty_map_instance, create_empty_map_instance_state};
+    use crate::tests::common::server_helper::create_empty_server_state;
     use crate::tests::common::mocked_repository;
     use crate::util::tick::get_tick;
     use crate::{
@@ -1374,6 +1376,36 @@ mod tests {
         // When
 
         // Then
+    }
+
+    #[test]
+    fn load_units_in_fov_uses_configured_player_fov() {
+        // Given
+        let context = before_each(mocked_repository());
+        let fov = GlobalConfigService::instance().config().game.player_fov;
+        let mut observer = create_character();
+        let mut at_limit = create_character();
+        at_limit.char_id = observer.char_id + 1;
+        at_limit.update_position(observer.x() + fov, observer.y());
+        let mut beyond_limit = create_character();
+        beyond_limit.char_id = observer.char_id + 2;
+        beyond_limit.update_position(observer.x() + fov + 1, observer.y());
+        let at_limit_item = at_limit.to_map_item();
+        let beyond_limit_item = beyond_limit.to_map_item();
+        let mut server_state = create_empty_server_state();
+        let mut map_instance_state = create_empty_map_instance_state();
+        for other in [at_limit, beyond_limit] {
+            map_instance_state.map_items_mut().insert(other.char_id, other.to_map_item());
+            server_state.insert_character(other);
+        }
+        // When
+        context
+            .character_service
+            .load_units_in_fov(&server_state, &mut observer, &map_instance_state);
+        // Then
+        assert_eq!(fov, 20);
+        assert!(observer.map_view.contains(&at_limit_item));
+        assert!(!observer.map_view.contains(&beyond_limit_item));
     }
 
     #[test]
