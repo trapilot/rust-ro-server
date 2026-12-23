@@ -43,11 +43,33 @@ pub struct ServerConfig {
     pub port: u16,
     pub enable_visual_debugger: bool,
     pub packetver: u32,
+    #[serde(default)]
+    pub simulator_replay_restart_delay_ms: u64,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct MapPosition {
+    pub map: String,
+    pub x: u16,
+    pub y: u16,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct NewCharConfig {
+    pub zeny: u32,
+    pub start: MapPosition,
+    pub save: MapPosition,
 }
 
 #[derive(Deserialize, Debug, SettersAll, Clone)]
 pub struct GameConfig {
     pub default_char_speed: u16,
+    #[serde(default)]
+    pub new_char: NewCharConfig,
+    #[serde(default)]
+    pub player_fov: u16,
+    #[serde(default)]
+    pub atcommand_symbol: char,
     pub max_inventory: u16,
     pub max_base_level: u32,
     pub mob_density: f32,
@@ -1082,7 +1104,88 @@ impl Config {
 mod tests {
     use std::fs;
 
-    use crate::configuration::{GameConfig, SkillsConfig};
+    use crate::configuration::{Config, GameConfig, MapPosition, NewCharConfig, ServerConfig, SkillsConfig};
+
+    const GAME_CONFIG_REQUIRED: &str = r#""default_char_speed": 150, "max_inventory": 100, "max_base_level": 99, "mob_density": 1.0,
+            "mob_move_frequency_when_player_around": 0.8, "mob_move_frequency_when_no_player_around": 0.1,
+            "mob_spawn_refresh_frequency": 1.0, "mob_action_refresh_frequency": 2.0, "drop_rate": 1.0,
+            "drop_rate_mvp": 1.0, "drop_rate_card": 1.0, "base_exp_rate": 1.0, "job_exp_rate": 1.0,
+            "max_stat_level": 99, "mob_dropped_item_locked_to_owner_duration_in_secs": 30,
+            "player_dropped_item_locked_to_owner_duration_in_secs": 60"#;
+
+    fn game_config_json(extra: &str) -> String {
+        format!("{{ {GAME_CONFIG_REQUIRED}{extra} }}")
+    }
+
+    fn start_position() -> MapPosition {
+        MapPosition {
+            map: "new_1-1".to_string(),
+            x: 53,
+            y: 111,
+        }
+    }
+
+    #[test]
+    fn game_config_new_keys_default_to_legacy_values() {
+        let config: GameConfig = serde_json::from_str(&game_config_json("")).unwrap();
+
+        assert_eq!(config.new_char.zeny, 10000);
+        assert_eq!(config.new_char.start, start_position());
+        assert_eq!(config.new_char.save, start_position());
+        assert_eq!(config.player_fov, 20);
+        assert_eq!(config.atcommand_symbol, '@');
+    }
+
+    #[test]
+    fn game_config_reads_new_keys() {
+        let extra = r#", "player_fov": 15, "atcommand_symbol": "!",
+            "new_char": {"zeny": 500, "start": {"map": "prontera", "x": 150, "y": 151}, "save": {"map": "izlude", "x": 10, "y": 20}}"#;
+        let config: GameConfig = serde_json::from_str(&game_config_json(extra)).unwrap();
+
+        assert_eq!(config.player_fov, 15);
+        assert_eq!(config.atcommand_symbol, '!');
+        assert_eq!(config.new_char.zeny, 500);
+        assert_eq!(config.new_char.start, MapPosition { map: "prontera".to_string(), x: 150, y: 151 });
+        assert_eq!(config.new_char.save, MapPosition { map: "izlude".to_string(), x: 10, y: 20 });
+    }
+
+    #[test]
+    fn game_config_rejects_multi_char_atcommand_symbol() {
+        let result = serde_json::from_str::<GameConfig>(&game_config_json(r#", "atcommand_symbol": "@@""#));
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn server_config_simulator_delay_defaults_to_200() {
+        let json = r#"{
+            "log_level": "info", "trace_packet": false, "log_level_module_override": [], "accounts": [2000000],
+            "port": 6900, "enable_visual_debugger": false, "packetver": 20111102
+        }"#;
+        let config: ServerConfig = serde_json::from_str(json).unwrap();
+
+        assert_eq!(config.simulator_replay_restart_delay_ms, 200);
+    }
+
+    #[test]
+    fn config_template_contains_new_keys_with_defaults() {
+        let template = fs::read_to_string(file_paths::at("../..", "config.template.json")).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&template).unwrap();
+        let game = &value["game"];
+        let game_defaults: GameConfig = serde_json::from_str(&game_config_json("")).unwrap();
+
+        let config: Config = serde_json::from_str(&template).unwrap();
+
+        assert!(game.get("new_char").is_some(), "template is missing game.new_char");
+        assert!(game.get("player_fov").is_some(), "template is missing game.player_fov");
+        assert!(game.get("atcommand_symbol").is_some(), "template is missing game.atcommand_symbol");
+        assert!(value["server"].get("simulator_replay_restart_delay_ms").is_some());
+        assert_eq!(config.game.new_char, NewCharConfig::default());
+        assert_eq!(config.game.new_char, game_defaults.new_char);
+        assert_eq!(config.game.player_fov, 20);
+        assert_eq!(config.game.atcommand_symbol, '@');
+        assert_eq!(config.server.simulator_replay_restart_delay_ms, 200);
+    }
 
     #[test]
     fn game_config_char_delete_delay_defaults_to_zero() {
