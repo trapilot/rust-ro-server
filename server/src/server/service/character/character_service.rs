@@ -16,7 +16,7 @@ use models::enums::EnumWithNumberValue;
 use movement::position::Position;
 use models::status::{KnownSkill, Status, StatusSnapshot};
 use packets::packets::{
-    Packet, PacketZcAckTouseskill, PacketZcAttackRange, PacketZcEmotion, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongparChange, PacketZcMsgStateChange,
+    Packet, PacketZcAttackRange, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongparChange, PacketZcMsgStateChange,
     PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyPlayermove,
     PacketZcNotifyStandentry5, PacketZcNotifyStandentry7, PacketZcNotifyVanish, PacketZcNpcackMapmove, PacketZcParChange,
     PacketZcCameraView, PacketZcShortcutKeyListV2, PacketZcSpriteChange2, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopmove, ShortCutKey,
@@ -48,9 +48,6 @@ use crate::server::state::server::ServerState;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::{get_tick, get_tick_client};
-
-// Client maps wire value 1 to msgstringtable 160; UseSkillFailureClientSideType is 1-based, so its NoEmotion would send 2
-const EMOTION_FAILURE_CLIENT_SIDE_TYPE: u32 = 1;
 
 pub struct CharacterService {
     client_notification_sender: SyncSender<Notification>,
@@ -321,39 +318,6 @@ impl CharacterService {
                 chain_packets(vec![&packet_zc_msg_state_change, &packet_zc_notify_act3]),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification PacketZcMsgStateChange2(sit) to client"));
-    }
-
-    pub fn emotion(&self, character: &mut Character, emote_type: u8, now: u128) {
-        let game_config = &self.configuration_service.config().game;
-        let basic_skill_level = character
-            .status
-            .known_skills
-            .iter()
-            .find(|skill| skill.value == SkillEnum::NvBasic)
-            .map_or(0, |skill| skill.level);
-        if basic_skill_level < game_config.emotion_min_basic_skill_level {
-            let mut packet_zc_ack_touseskill = PacketZcAckTouseskill::new(self.configuration_service.packetver());
-            packet_zc_ack_touseskill.set_skid(SkillEnum::NvBasic.id() as u16);
-            packet_zc_ack_touseskill.set_num(EMOTION_FAILURE_CLIENT_SIDE_TYPE);
-            packet_zc_ack_touseskill.set_result(false);
-            packet_zc_ack_touseskill.set_cause(0);
-            packet_zc_ack_touseskill.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(character.char_id, packet_zc_ack_touseskill.raw)))
-                .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckTouseskill(emotion) to client"));
-            return;
-        }
-        if character.last_emotion_at != 0 && now < character.last_emotion_at + game_config.emotion_cooldown_ms as u128 {
-            return;
-        }
-        character.last_emotion_at = now;
-        let mut packet_zc_emotion = PacketZcEmotion::new(self.configuration_service.packetver());
-        packet_zc_emotion.set_gid(character.char_id);
-        packet_zc_emotion.set_atype(emote_type);
-        packet_zc_emotion.fill_raw();
-        self.client_notification_sender
-            .send(Notification::Area(AreaNotification::from_character(character, packet_zc_emotion.raw)))
-            .unwrap_or_else(|_| error!("Failed to send notification PacketZcEmotion to client"));
     }
 
     pub fn stand(&self, character: &mut Character) {
