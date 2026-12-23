@@ -53,6 +53,10 @@ pub async fn before_all() -> Arc<Server> {
                     "/db/alter_itemdb_add_script_compilation_result_column.sql",
                 ))
                 .with_volume((
+                    env::current_dir().unwrap().join(file_paths::at_str("..", "db/add_status_bonus_table.sql")).to_str().unwrap(),
+                    "/db/add_status_bonus_table.sql",
+                ))
+                .with_volume((
                     env::current_dir().unwrap().join(file_paths::at_str("..", file_paths::db::TEST_ACCOUNT)).to_str().unwrap(),
                     "/db/test_account.sql",
                 ))
@@ -166,6 +170,7 @@ pub async fn character_join_game() -> u32 {
         last_regen_hp_at: 0,
         last_regen_sp_at: 0,
         hotkeys: vec![],
+        camera_view: None,
         sex: 1,
         timing: CharacterTiming::new(),
         action: CharacterAction::Idle,

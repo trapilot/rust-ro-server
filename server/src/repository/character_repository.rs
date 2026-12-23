@@ -82,6 +82,7 @@ impl CharacterRepository for PgRepository {
             "skill",
             "skillcooldown",
             "hotkey",
+            "char_camera",
             "char_reg_num",
             "char_reg_str",
             "sc_data",

@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod battle_service_test;
 #[cfg(test)]
+mod camera_view_repository_integration_test;
+#[cfg(test)]
 mod character_service_tests;
 #[cfg(test)]
 pub mod common;

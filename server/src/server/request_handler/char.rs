@@ -356,6 +356,14 @@ pub fn handle_select_char(server: &Server, context: Request) {
         .runtime()
         .block_on(async { server.repository.load_hotkeys(char_model.char_id as u32).await.unwrap() });
 
+    let camera_view = server
+        .runtime()
+        .block_on(async { server.repository.load_camera_view(char_model.char_id as u32).await })
+        .unwrap_or_else(|error| {
+            error!("Failed to load camera view of char {}: {error}", char_model.char_id);
+            None
+        });
+
     let char_id: u32 = char_model.char_id as u32;
     let last_x: u16 = char_model.last_x as u16;
     let last_y: u16 = char_model.last_y as u16;
@@ -364,7 +372,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
         last_map = "prontera".to_string();
     }
 
-    let character = Character::new(
+    let mut character = Character::new(
         char_model.name.clone(),
         char_id,
         session_id,
@@ -376,6 +384,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
         if char_model.sex == "M" { 1 } else { 0 },
         hotkeys,
     );
+    character.camera_view = camera_view;
     let char_id = character.char_id;
     let mut map_name = [0 as char; 16];
     character.current_map_name().fill_char_array(map_name.as_mut());
