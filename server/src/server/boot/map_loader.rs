@@ -14,6 +14,8 @@ use crate::server::model::mob_spawn::MobSpawn;
 use crate::server::model::script::Script;
 use crate::server::model::warp::Warp;
 
+type WarpsBySourceMap = HashMap<String, Vec<Warp>>;
+
 pub struct MapLoader;
 
 struct Header {
@@ -87,10 +89,10 @@ impl MapLoader {
     }
 
     pub fn drop_warps_to_unknown_maps(
-        warps: HashMap<String, Vec<Warp>>,
+        warps: WarpsBySourceMap,
         known_maps: &HashSet<String>,
-    ) -> (HashMap<String, Vec<Warp>>, Vec<(String, String)>) {
-        let mut kept: HashMap<String, Vec<Warp>> = HashMap::new();
+    ) -> (WarpsBySourceMap, Vec<(String, String)>) {
+        let mut kept = WarpsBySourceMap::new();
         let mut dropped = vec![];
         for (source_map, source_warps) in warps {
             for warp in source_warps {
