@@ -4,8 +4,8 @@ use crate::server::Server;
 use crate::server::model::request::Request;
 use crate::server::request_handler::atcommand::handle_atcommand;
 
-pub(crate) fn is_atcommand(_msg: &str, _char_name: &str, _symbol: char) -> bool {
-    false
+pub(crate) fn is_atcommand(msg: &str, char_name: &str, symbol: char) -> bool {
+    msg.starts_with(&format!("{char_name} : {symbol}"))
 }
 
 pub fn handle_chat(server: &Server, context: Request) {
@@ -13,8 +13,7 @@ pub fn handle_chat(server: &Server, context: Request) {
     let char_id = context.session().char_id();
     let character = server.state().get_character_unsafe(char_id);
     debug!("Received chat from {}: {:?}", character.name, packet_player_chat.msg);
-    if packet_player_chat.msg.starts_with(format!("{} : @", character.name).as_str()) {
-        // TODO make symbol configurable
+    if is_atcommand(&packet_player_chat.msg, &character.name, server.configuration.game.atcommand_symbol) {
         handle_atcommand(server, context, packet_player_chat);
     }
 }
