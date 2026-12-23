@@ -332,6 +332,7 @@ mod tests {
         let mut map_instance_state = create_empty_map_instance_state();
         let mob_item_id = 82322;
         let mut mob = create_mob(mob_item_id, "PORING");
+        mob.status.set_max_hp(1000);
         mob.status.set_hp(1000);
         let expected_mob = mob.clone();
         if !present {
