@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-enum_macro = { path = "../enum_macro" }
+enum-macro = { path = "../enum-macro" }
 accessor = { path = "../accessor" }
 tracing = {workspace = true}
 movement = { path = "../movement" }
