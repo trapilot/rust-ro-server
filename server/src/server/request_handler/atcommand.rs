@@ -22,6 +22,10 @@ use crate::util::packet::chain_packets;
 lazy_static! {
     static ref COMMAND_REGEX: Regex = Regex::new(r"^([@#!])([^\s]*)\s?(.*)?").unwrap();
 }
+pub(crate) fn parse_atcommand(_text: &str, _symbol: char) -> Option<(String, Vec<String>)> {
+    None
+}
+
 pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlayerChat) {
     let index_of_colon = packet.msg.find(':').unwrap();
     let command_txt = &packet.msg[index_of_colon + 1..packet.msg.len()].trim();
@@ -384,7 +388,46 @@ pub fn handle_heal(server: &Server, session: Arc<Session>, args: Vec<&str>) -> S
 mod tests {
     use std::path::Path;
 
-    use super::client_map_name;
+    use super::{client_map_name, parse_atcommand};
+
+    fn strings(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| value.to_string()).collect()
+    }
+
+    #[test]
+    fn parse_atcommand_splits_command_and_args() {
+        let parsed = parse_atcommand("Bob : @warp prontera 150 150", '@');
+
+        assert_eq!(parsed, Some(("warp".to_string(), strings(&["prontera", "150", "150"]))));
+    }
+
+    #[test]
+    fn parse_atcommand_without_args() {
+        let parsed = parse_atcommand("Bob : @go", '@');
+
+        assert_eq!(parsed, Some(("go".to_string(), strings(&[""]))));
+    }
+
+    #[test]
+    fn parse_atcommand_rejects_missing_symbol_or_command() {
+        assert_eq!(parse_atcommand("Bob : hello", '@'), None);
+        assert_eq!(parse_atcommand("Bob : @", '@'), None);
+        assert_eq!(parse_atcommand("Bob : @go", '!'), None);
+    }
+
+    #[test]
+    fn parse_atcommand_trims_nul() {
+        let parsed = parse_atcommand("Bob : @go 1 2\0\0", '@');
+
+        assert_eq!(parsed, Some(("go".to_string(), strings(&["1", "2"]))));
+    }
+
+    #[test]
+    fn parse_atcommand_uses_custom_symbol() {
+        let parsed = parse_atcommand("Bob : !heal", '!');
+
+        assert_eq!(parsed, Some(("heal".to_string(), strings(&[""]))));
+    }
 
     #[test]
     fn go_alias_novice_should_target_existing_map() {
