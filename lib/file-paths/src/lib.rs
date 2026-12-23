@@ -15,15 +15,22 @@ macro_rules! paths {
 }
 
 pub fn all_static_paths() -> Vec<&'static str> {
-    Vec::new()
+    const MODULES: &[&[&str]] = &[
+        config::ALL,
+        script::ALL,
+        map::ALL,
+        db::ALL,
+        tools::ALL,
+    ];
+    MODULES.iter().flat_map(|m| m.iter().copied()).collect()
 }
 
 pub fn at(root: impl AsRef<Path>, rel: &str) -> PathBuf {
-    todo!()
+    root.as_ref().join(rel)
 }
 
 pub fn at_str(root: &str, rel: &str) -> String {
-    todo!()
+    at(root, rel).to_string_lossy().into_owned()
 }
 
 pub mod config {
@@ -61,15 +68,15 @@ pub mod map {
     }
 
     pub fn cache_file_name(map_name: &str) -> String {
-        todo!()
+        format!("{map_name}{CACHE_EXT}")
     }
 
     pub fn cache_file(dir: &Path, map_name: &str) -> PathBuf {
-        todo!()
+        dir.join(cache_file_name(map_name))
     }
 
     pub fn name_from_cache_file(file_name: &str) -> &str {
-        todo!()
+        file_name.strip_suffix(CACHE_EXT).unwrap_or(file_name)
     }
 }
 
@@ -91,7 +98,7 @@ pub mod tools {
 
 pub mod debug {
     pub fn session_dump(session_id: impl std::fmt::Display) -> String {
-        todo!()
+        format!("target/session_{session_id}.json")
     }
 }
 
