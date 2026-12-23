@@ -1002,3 +1002,63 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod act_start_time_tests {
+    use std::time::Duration;
+
+    use models::enums::skill_enums::SkillEnum;
+    use models::status::KnownSkill;
+    use movement::position::Position;
+    use packets::packets::PacketZcNotifySkill2;
+
+    use crate::cast;
+    use crate::server::model::map_item::{MapItemSnapshot, ToMapItem};
+    use crate::status_snapshot;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::mob_helper::create_mob;
+    use crate::tests::skill_service_test::before_each;
+    use crate::util::tick::get_tick_client;
+    use crate::GlobalConfigService;
+
+    #[test]
+    fn test_skill_damage_notify_should_carry_start_time() {
+        // Given
+        let context = before_each();
+        let packetver = GlobalConfigService::instance().packetver();
+        let mut character = create_character();
+        let mob_item_id = 82322;
+        let mob = create_mob(mob_item_id, "PORING");
+        let target = MapItemSnapshot {
+            map_item: mob.to_map_item(),
+            position: Position {
+                x: character.x + 1,
+                y: character.y + 1,
+                dir: 0,
+            },
+        };
+        let known_skill = KnownSkill {
+            value: SkillEnum::SmBash,
+            level: 10,
+        };
+        character.set_skill_in_use(Some(mob_item_id), 0, known_skill.into());
+        let source_status = status_snapshot!(context, character);
+        let tick_before_call = get_tick_client();
+        // When
+        let used = context
+            .skill_service
+            .do_use_skill(&mut character, Some(target), source_status, Some(&mob.status), 1);
+        // Then
+        assert!(used.is_some());
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let packets = context
+            .test_context
+            .get_sent_packet(vec![PacketZcNotifySkill2::packet_id(packetver)], packetver);
+        let packet = cast!(packets[0], PacketZcNotifySkill2);
+        assert!(packet.start_time >= tick_before_call, "start_time {} < {}", packet.start_time, tick_before_call);
+    }
+}
