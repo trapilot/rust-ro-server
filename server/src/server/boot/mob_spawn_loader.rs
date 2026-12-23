@@ -15,8 +15,6 @@ use crate::server::boot::{NpcLoader, NpcLoaderTrait};
 use crate::server::model::mob_spawn::{MobSpawn, MobType};
 
 static PARALLEL_EXECUTIONS: usize = 1;
-// TODO add a conf for this
-static MOB_CONF_FILE: &str = "scripts_monsters.conf";
 
 pub struct MobSpawnLoader;
 impl NpcLoaderTrait<MobSpawn> for MobSpawnLoader {
@@ -94,7 +92,7 @@ impl MobSpawnLoader {
         thread::spawn(move || {
             let start = Instant::now();
             let npc_loader = NpcLoader {
-                conf_file: File::open(Path::new(config_root_path).join(MOB_CONF_FILE)).unwrap(),
+                conf_file: File::open(Path::new(config_root_path).join(file_paths::script::MONSTERS_CONF)).unwrap(),
                 root_path: config_root_path.to_string(),
                 parallel_execution: PARALLEL_EXECUTIONS,
             };

@@ -96,7 +96,7 @@ impl SessionRecord {
         if self.entries.lock().unwrap().is_empty() {
             return;
         }
-        let mut file = File::create(format!("target/session_{}.json", self.session_id)).unwrap();
+        let mut file = File::create(file_paths::debug::session_dump(self.session_id)).unwrap();
         file.write_all(&serde_json::to_string_pretty(self).unwrap().as_bytes()).unwrap();
     }
 

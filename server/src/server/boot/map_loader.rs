@@ -16,7 +16,6 @@ use crate::server::model::warp::Warp;
 
 pub struct MapLoader;
 
-static MAPCACHE_EXT: &str = ".mcache";
 struct Header {
     #[allow(dead_code)]
     pub version: i16,
@@ -40,7 +39,7 @@ impl MapLoader {
         for path in paths {
             let _start = Instant::now();
             let path = path.as_ref().unwrap();
-            let map_name = path.file_name().to_str().unwrap().replace(MAPCACHE_EXT, "");
+            let map_name = file_paths::map::name_from_cache_file(path.file_name().to_str().unwrap()).to_string();
             let file = File::open(path.path()).unwrap_or_else(|_| panic!("Can't open file for map: {map_name}"));
             let mut reader = BufReader::new(file);
             let mut buf = [0_u8; 26];

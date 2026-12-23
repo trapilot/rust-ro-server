@@ -77,10 +77,11 @@ lazy_static! {
 }
 fn main() {
     let max_base_level = 99;
-    let path = Path::new("./").join("config/job.json");
+    let path = file_paths::at(".", file_paths::config::JOB);
     if !path.exists() {
         return panic!(
-            "config/job.json file does not exists at {}",
+            "{} file does not exists at {}",
+            file_paths::config::JOB,
             env::current_dir().unwrap().join(path).to_str().unwrap()
         );
     }

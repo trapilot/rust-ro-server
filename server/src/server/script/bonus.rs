@@ -626,10 +626,10 @@ mod tests {
         let compilation_result = Compiler::compile_script(
             "test".to_string(),
             script,
-            "../native_functions_list.txt",
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
             rathena_script_lang_interpreter::lang::compiler::DebugFlag::None.value(),
         );
-        let vm = Arc::new(Vm::new("../native_functions_list.txt", DebugFlag::None.value()));
+        let vm = Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value()));
         // When
         let script_handler = BonusScriptHandler {
             bonuses: RwLock::new(vec![]),
@@ -651,10 +651,10 @@ mod tests {
         let compilation_result = Compiler::compile_script(
             "test".to_string(),
             script,
-            "../native_functions_list.txt",
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
             rathena_script_lang_interpreter::lang::compiler::DebugFlag::All.value(),
         );
-        let vm = Arc::new(Vm::new("../native_functions_list.txt", DebugFlag::All.value()));
+        let vm = Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::All.value()));
         // When
         let script_handler = BonusScriptHandler {
             bonuses: RwLock::new(vec![]),
@@ -676,10 +676,10 @@ mod tests {
         let compilation_result = Compiler::compile_script(
             "test".to_string(),
             script,
-            "../native_functions_list.txt",
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
             rathena_script_lang_interpreter::lang::compiler::DebugFlag::None.value(),
         );
-        let vm = Arc::new(Vm::new("../native_functions_list.txt", DebugFlag::None.value()));
+        let vm = Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value()));
         // When
         let script_handler = BonusScriptHandler {
             bonuses: RwLock::new(vec![]),

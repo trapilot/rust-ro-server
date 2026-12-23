@@ -58,7 +58,7 @@ impl ItemService {
                 let compilation_result = Compiler::compile_script(
                     format!("item_script_{item_id}"),
                     script.as_str(),
-                    "native_functions_list.txt",
+                    file_paths::script::NATIVE_FUNCTIONS,
                     DebugFlag::None.value(),
                 );
                 if compilation_result.is_err() {
@@ -226,11 +226,11 @@ mod tests {
     #[test]
     fn test_initialize_items_with_static_bonus() {
         // Given
-        let mut item_models = serde_json::from_str::<ItemModels>(&fs::read_to_string("../config/items.json").unwrap())
+        let mut item_models = serde_json::from_str::<ItemModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::ITEMS)).unwrap())
             .unwrap()
             .items;
         // When
-        ItemService::convert_script_into_bonuses(&mut item_models, "../native_functions_list.txt");
+        ItemService::convert_script_into_bonuses(&mut item_models, &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS));
         // Then
         let mantis_card = item_models.iter().find(|i| i.name_aegis == "Mantis_Card").unwrap();
         assert!(matches!(mantis_card.bonuses[0], BonusType::Str(3)));

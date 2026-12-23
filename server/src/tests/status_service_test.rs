@@ -33,7 +33,7 @@ fn before_each_with_latch(latch_size: usize) -> StatusServiceTestContext {
         ),
         status_service: StatusService::new(
             GlobalConfigService::instance(),
-            create_script_vm("../native_functions_list.txt"),
+            create_script_vm(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS)),
         ),
     }
 }

@@ -28,7 +28,6 @@ set GRF_DATA_PATH to this folder.
 static PARALLEL_EXECUTIONS: usize = 100;
 static NO_WATER: f32 = 1000000.0;
 static GRF_DATA_PATH: &str = "D:\\ragnarok\\kRO_client\\data"; // source .gat/.rsw
-static MAP_CACHE_PATH: &str = "config/maps/pre-re"; // destination
 
 struct Counter {
     pub value: u32,
@@ -161,7 +160,7 @@ async fn main() {
                 tile_cursor += 20;
                 cells.push(cell_type as u8);
             }
-            let map_cache_path = Path::join(Path::new(MAP_CACHE_PATH), format!("{map_name}.mcache"));
+            let map_cache_path = file_paths::map::cache_file(Path::new(file_paths::map::CACHE_DIR), &map_name);
             let mut map_cache_file = File::create(map_cache_path).unwrap();
 
             let mut zip_encoder = ZlibEncoder::new(Vec::new(), Compression::default());

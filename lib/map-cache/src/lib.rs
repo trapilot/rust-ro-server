@@ -11,7 +11,6 @@ use std::io::Read;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-const MCACHE_EXT: &str = ".mcache";
 const MCACHE_HEADER_LEN: usize = 26;
 /// u32 file size + u16 map count, padded to 8 on disk by struct alignment.
 const RATHENA_HEADER_LEN: usize = 8;
@@ -96,7 +95,7 @@ pub fn decode_cells(raw: &[u8]) -> Vec<u16> {
 
 /// Container A: one `{map_name}.mcache` per map, md5-verified.
 pub fn read_mcache(dir: &Path, map_name: &str) -> Result<MapCells, MapCacheError> {
-    let path = dir.join(format!("{map_name}{MCACHE_EXT}"));
+    let path = file_paths::map::cache_file(dir, map_name);
     let raw = std::fs::read(&path).map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
             MapCacheError::NotFound(map_name.to_string())
@@ -330,7 +329,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
 
         let mut bytes = mcache_bytes(&RAW_CELLS, 4, 2);
-        std::fs::write(dir.join("tiny.mcache"), &bytes).unwrap();
+        std::fs::write(dir.join(file_paths::map::cache_file_name("tiny")), &bytes).unwrap();
         assert_payload(&read_mcache(&dir, "tiny").unwrap());
         assert!(matches!(
             read_mcache(&dir, "absent"),
@@ -338,7 +337,7 @@ mod tests {
         ));
 
         bytes[2] ^= 0xFF;
-        std::fs::write(dir.join("tampered.mcache"), &bytes).unwrap();
+        std::fs::write(dir.join(file_paths::map::cache_file_name("tampered")), &bytes).unwrap();
         assert!(matches!(
             read_mcache(&dir, "tampered"),
             Err(MapCacheError::ChecksumMismatch(_))

@@ -769,10 +769,11 @@ pub struct JobSkillTree {
 
 impl Config {
     pub fn load(root: &str) -> Result<Config, String> {
-        let path = Path::new(root).join(Path::new("config.json"));
+        let path = file_paths::at(root, file_paths::config::CONFIG);
         if !path.exists() {
             return Err(format!(
-                "config.json file does not exists at {}",
+                "{} file does not exists at {}",
+                file_paths::config::CONFIG,
                 env::current_dir().unwrap().join(path).to_str().unwrap()
             ));
         }
@@ -802,12 +803,12 @@ impl Config {
             .server
             .log_level_module_override
             .insert(0, config.server.log_level.clone().unwrap());
-        let file_path = "./config/status_point_reward.json";
-        Self::set_config_status_point_rewards(&mut config, file_path).unwrap();
-        let file_path = "./config/status_point_raising_cost.json";
-        Self::set_config_status_point_raising_cost(&mut config, file_path).unwrap();
-        let file_path = "./config/exp.json";
-        Self::set_exp_requirements(&mut config, file_path).unwrap();
+        let file_path = file_paths::at_str(root, file_paths::config::STATUS_POINT_REWARD);
+        Self::set_config_status_point_rewards(&mut config, &file_path).unwrap();
+        let file_path = file_paths::at_str(root, file_paths::config::STATUS_POINT_RAISING_COST);
+        Self::set_config_status_point_raising_cost(&mut config, &file_path).unwrap();
+        let file_path = file_paths::at_str(root, file_paths::config::EXP);
+        Self::set_exp_requirements(&mut config, &file_path).unwrap();
 
         Ok(config)
     }
@@ -852,10 +853,11 @@ impl Config {
     }
 
     pub fn load_jobs_config(root: &str) -> Result<Vec<JobConfig>, String> {
-        let path = Path::new(root).join("config/job.json");
+        let path = file_paths::at(root, file_paths::config::JOB);
         if !path.exists() {
             return Err(format!(
-                "config/job.json file does not exists at {}",
+                "{} file does not exists at {}",
+                file_paths::config::JOB,
                 env::current_dir().unwrap().join(path).to_str().unwrap()
             ));
         }
@@ -976,10 +978,11 @@ impl Config {
     }
 
     pub fn load_jobs_skill_tree(root: &str) -> Result<Vec<JobSkillTree>, String> {
-        let path = Path::new(root).join("config/skill_tree.json");
+        let path = file_paths::at(root, file_paths::config::SKILL_TREE);
         if !path.exists() {
             return Err(format!(
-                "config/job.json file does not exists at {}",
+                "{} file does not exists at {}",
+                file_paths::config::SKILL_TREE,
                 env::current_dir().unwrap().join(path).to_str().unwrap()
             ));
         }
@@ -1010,10 +1013,11 @@ impl Config {
     }
 
     pub fn load_skills_config(root: &str) -> Result<HashMap<u32, SkillConfig>, String> {
-        let path = Path::new(root).join("config/skill.json");
+        let path = file_paths::at(root, file_paths::config::SKILL);
         if !path.exists() {
             return Err(format!(
-                "config/skill.json file does not exists at {}",
+                "{} file does not exists at {}",
+                file_paths::config::SKILL,
                 env::current_dir().unwrap().join(path).to_str().unwrap()
             ));
         }
@@ -1080,7 +1084,7 @@ mod tests {
 
     #[test]
     fn test_deserialize_skill_config() {
-        let json = fs::read_to_string("../../config/skill.json").unwrap();
+        let json = fs::read_to_string(file_paths::at("../..", file_paths::config::SKILL)).unwrap();
         let mut config_deserializer = serde_json::Deserializer::from_str(&json);
         let result: Result<SkillsConfig, _> = serde_path_to_error::deserialize(&mut config_deserializer);
         match result {

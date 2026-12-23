@@ -12,3 +12,4 @@ serde_path_to_error = "0.1"
 
 accessor = { path = "../accessor" }
 models = { path = "../models" }
+file-paths = { path = "../file-paths" }

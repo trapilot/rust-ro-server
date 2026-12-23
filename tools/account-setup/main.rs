@@ -83,10 +83,11 @@ fn main() {
         NoTls,
     );
     let mut client = client.unwrap();
-    let path = Path::new("./tools/account-setup/characters.json");
+    let path = Path::new(file_paths::tools::ACCOUNT_SETUP_CHARACTERS);
     if !path.exists() {
         panic!(
-            "tools/account-setup/characters.json file does not exists at {}",
+            "{} file does not exists at {}",
+            file_paths::tools::ACCOUNT_SETUP_CHARACTERS,
             path.to_str().unwrap()
         );
     }
@@ -104,9 +105,9 @@ fn main() {
     }
     let mut characters = result.unwrap();
 
-    let path = Path::new("./config/items.json");
+    let path = Path::new(file_paths::config::ITEMS);
     if !path.exists() {
-        panic!("config/items.json file does not exists at {}", path.to_str().unwrap());
+        panic!("{} file does not exists at {}", file_paths::config::ITEMS, path.to_str().unwrap());
     }
     let json = fs::read_to_string(path).unwrap();
     let mut config_deserializer = serde_json::Deserializer::from_str(&json);
