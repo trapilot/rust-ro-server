@@ -79,11 +79,6 @@ impl Cli {
                 .expect("output is not valid utf8")
                 .trim()
                 .to_string();
-            #[cfg(feature = "watchdog")]
-            if self.inner.command == env::Command::Remove {
-                crate::watchdog::register(container_id.clone());
-            }
-
             self.inner.register_container_started(container_id.clone());
 
             self.block_until_ready(&container_id, image.ready_conditions());
@@ -746,6 +741,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "needs the simple_web_server image built from upstream testimages (not vendored)"]
     fn should_not_delete_container_and_reuse_it_if_cli_is_create_with_reuse() {
 
         let container1 = {
@@ -775,7 +771,6 @@ mod tests {
 
     #[test]
     fn should_wait_for_at_least_one_second_before_fetching_logs() {
-        let _ = pretty_env_logger::try_init();
         let docker = Cli::default();
 
         let before_run = Instant::now();

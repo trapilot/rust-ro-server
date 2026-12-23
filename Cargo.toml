@@ -2,21 +2,15 @@
 resolver = "2"
 members = [
     "server",
-    "tools"
+    "tools",
+    "lib/vendor/rathena-script-lang-interpreter",
+    "lib/vendor/antlr-rust",
+    "lib/vendor/testcontainers",
 ]
 
 [workspace.package]
 edition = "2024"
 rust-version = "1.100.1"
-
-[patch.crates-io]
-
-testcontainers = {git = "https://github.com/nmeylan/testcontainers-rs", rev = "9c2e0812c47160950f2cc85b0b612e3e5aed7ab0"}
-#sqlx = {path = "C:\\dev\\sqlx"}
-
-[patch."https://github.com/nmeylan/rathena-script-lang-interpreter"]
-#rathena_script_lang_interpreter = {path = "C:\\dev\\ragnarok\\ragnarok-script-interpreter"}
-#rathena_script_lang_interpreter = {path = "/home/nmeylan/dev/ragnarok/ragnarok-script-interpreter"}
 
 [profile.dev]
 opt-level = 0

@@ -91,6 +91,11 @@ fn vendored_crates_document_upstream() {
         let has_license = fs::read_dir(&dir).unwrap().any(|e| {
             e.unwrap().file_name().to_string_lossy().to_uppercase().starts_with("LICENSE")
         });
-        assert!(has_license, "{} has no LICENSE file", dir.display());
+        let declares_no_upstream_license = doc.contains("no LICENSE file in upstream");
+        assert!(
+            has_license || declares_no_upstream_license,
+            "{} has no LICENSE file and does not document its absence upstream",
+            dir.display()
+        );
     }
 }

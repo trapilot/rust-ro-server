@@ -5,9 +5,7 @@ use std::{env, fs, thread};
 use configuration::configuration::DatabaseConfig;
 use models::status::KnownSkill;
 use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
-use testcontainers::RunnableImage;
-use testcontainers_modules::postgres::Postgres;
-use testcontainers_modules::testcontainers::clients::Cli;
+use testcontainers::{RunnableImage, clients::Cli, images::postgres::Postgres};
 use tokio::runtime::Runtime;
 
 use crate::MAP_DIR;
