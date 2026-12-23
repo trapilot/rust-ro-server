@@ -3,11 +3,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use configuration::configuration::CityConfig;
-use lazy_static::lazy_static;
 use models::enums::class::JobName;
 use models::enums::{EnumWithNumberValue, EnumWithStringValue};
 use packets::packets::{Packet, PacketCzPlayerChat, PacketZcNotifyPlayerchat};
-use regex_lite::Regex;
 
 use crate::load_scripts;
 use crate::server::Server;
@@ -19,33 +17,28 @@ use crate::server::script::Value;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::packet::chain_packets;
 
-lazy_static! {
-    static ref COMMAND_REGEX: Regex = Regex::new(r"^([@#!])([^\s]*)\s?(.*)?").unwrap();
+pub(crate) fn parse_atcommand(text: &str, symbol: char) -> Option<(String, Vec<String>)> {
+    let (_, after_colon) = text.split_once(':')?;
+    let body = after_colon.trim().strip_prefix(symbol)?;
+    let command_end = body.find(char::is_whitespace).unwrap_or(body.len());
+    let command = &body[..command_end];
+    if command.is_empty() {
+        return None;
+    }
+    let mut rest = body[command_end..].chars();
+    rest.next();
+    let args = rest.as_str().split(' ').map(|arg| arg.trim_matches('\0').to_string()).collect();
+    Some((command.to_string(), args))
 }
+
 pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlayerChat) {
-    let index_of_colon = packet.msg.find(':').unwrap();
-    let command_txt = &packet.msg[index_of_colon + 1..packet.msg.len()].trim();
-    debug!("Received atcommand: {}", command_txt);
-    let maybe_captures = COMMAND_REGEX.captures(command_txt);
-    if maybe_captures.is_none() {
+    let symbol = server.configuration.game.atcommand_symbol;
+    let Some((command, args)) = parse_atcommand(&packet.msg, symbol) else {
         return;
-    }
-    let captures = maybe_captures.unwrap();
-    if captures.len() < 2 {
-        return;
-    }
-    let symbol = captures.get(1).unwrap().as_str();
-    let command = captures.get(2).unwrap().as_str();
-    let mut args = Vec::<&str>::new();
-    if captures.len() > 2 {
-        args = captures
-            .get(3)
-            .unwrap()
-            .as_str()
-            .split(' ')
-            .map(|arg| arg.trim_matches(char::from(0)))
-            .collect();
-    }
+    };
+    debug!("Received atcommand: {} {:?}", command, args);
+    let command = command.as_str();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerchat::new(GlobalConfigService::instance().packetver());
     // let mut packets = vec![];
     match command {
@@ -384,7 +377,46 @@ pub fn handle_heal(server: &Server, session: Arc<Session>, args: Vec<&str>) -> S
 mod tests {
     use std::path::Path;
 
-    use super::client_map_name;
+    use super::{client_map_name, parse_atcommand};
+
+    fn strings(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| value.to_string()).collect()
+    }
+
+    #[test]
+    fn parse_atcommand_splits_command_and_args() {
+        let parsed = parse_atcommand("Bob : @warp prontera 150 150", '@');
+
+        assert_eq!(parsed, Some(("warp".to_string(), strings(&["prontera", "150", "150"]))));
+    }
+
+    #[test]
+    fn parse_atcommand_without_args() {
+        let parsed = parse_atcommand("Bob : @go", '@');
+
+        assert_eq!(parsed, Some(("go".to_string(), strings(&[""]))));
+    }
+
+    #[test]
+    fn parse_atcommand_rejects_missing_symbol_or_command() {
+        assert_eq!(parse_atcommand("Bob : hello", '@'), None);
+        assert_eq!(parse_atcommand("Bob : @", '@'), None);
+        assert_eq!(parse_atcommand("Bob : @go", '!'), None);
+    }
+
+    #[test]
+    fn parse_atcommand_trims_nul() {
+        let parsed = parse_atcommand("Bob : @go 1 2\0\0", '@');
+
+        assert_eq!(parsed, Some(("go".to_string(), strings(&["1", "2"]))));
+    }
+
+    #[test]
+    fn parse_atcommand_uses_custom_symbol() {
+        let parsed = parse_atcommand("Bob : !heal", '!');
+
+        assert_eq!(parsed, Some(("heal".to_string(), strings(&[""]))));
+    }
 
     #[test]
     fn go_alias_novice_should_target_existing_map() {

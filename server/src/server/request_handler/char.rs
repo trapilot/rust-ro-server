@@ -3,6 +3,7 @@ use std::net::Shutdown::Both;
 use std::sync::{Arc, Mutex};
 
 use byteorder::{LittleEndian, WriteBytesExt};
+use configuration::configuration::GameConfig;
 use movement::position::Position;
 use models::status::KnownSkill;
 use packets::packets::{
@@ -89,117 +90,7 @@ pub fn handle_char_enter(server: &Server, context: Request) {
 }
 
 pub fn handle_make_char(server: &Server, context: Request) {
-    let mut char_model: Option<CharInsertModel> = None;
-    if context.packet().as_any().downcast_ref::<PacketChMakeChar3>().is_some() {
-        let vit = 1;
-        let max_hp = 40 * (100 + vit as i32) / 100;
-        let int = 1;
-        let max_sp = 40 * (100 + int as i32) / 100;
-        let packet_make_char = cast!(context.packet(), PacketChMakeChar3);
-        let name = packet_make_char.name.iter().filter(|c| **c != '\0').collect();
-        char_model = Some(CharInsertModel {
-            account_id: context.session().account_id as i32,
-            char_num: packet_make_char.char_num as i16,
-            name,
-            class: 0,
-            zeny: 10000, // make this configurable
-            status_point: 48,
-            str: 1,
-            agi: 1,
-            vit,
-            int,
-            dex: 1,
-            luk: 1,
-            max_hp,
-            hp: max_hp,
-            max_sp,
-            sp: max_sp,
-            hair: packet_make_char.head,
-            hair_color: packet_make_char.head_pal as i32,
-            last_map: "new_1-1".to_string(), // make this configurable
-            last_x: 53,
-            last_y: 111,
-            save_map: "new_1-1".to_string(), // make this configurable
-            save_x: 53,
-            save_y: 111,
-            sex: if packet_make_char.sex == 1 {
-                "M".to_string()
-            } else {
-                "F".to_string()
-            },
-            inventory_slots: context.configuration().game.max_inventory as i32,
-        });
-    } else if context.packet().as_any().downcast_ref::<PacketChMakeChar2>().is_some() {
-        let packet_make_char = cast!(context.packet(), PacketChMakeChar2);
-        let vit = 5_i16;
-        let max_hp = 40 * (100 + vit as i32) / 100;
-        let int = 5;
-        let max_sp = 40 * (100 + int as i32) / 100;
-        let name = packet_make_char.name.iter().filter(|c| **c != '\0').collect();
-        char_model = Some(CharInsertModel {
-            account_id: context.session().account_id as i32,
-            char_num: packet_make_char.char_num as i16,
-            name,
-            class: 0,
-            zeny: 10000, // make this configurable
-            status_point: 48,
-            str: 5_i16,
-            agi: 5_i16,
-            vit,
-            int,
-            dex: 5_i16,
-            luk: 5_i16,
-            max_hp,
-            hp: max_hp,
-            max_sp,
-            sp: max_sp,
-            hair: packet_make_char.head,
-            hair_color: packet_make_char.head_pal as i32,
-            last_map: "new_1-1".to_string(), // make this configurable
-            last_x: 53,
-            last_y: 111,
-            save_map: "new_1-1".to_string(), // make this configurable
-            save_x: 53,
-            save_y: 111,
-            sex: "M".to_string(), // TODO use account sex
-            inventory_slots: context.configuration().game.max_inventory as i32,
-        });
-    } else if context.packet().as_any().downcast_ref::<PacketChMakeChar>().is_some() {
-        let packet_make_char = cast!(context.packet(), PacketChMakeChar);
-        let vit = packet_make_char.vit as i16;
-        let max_hp = 40 * (100 + vit as i32) / 100;
-        let int = packet_make_char.int as i16;
-        let max_sp = 40 * (100 + int as i32) / 100;
-        let name = packet_make_char.name.iter().filter(|c| **c != '\0').collect();
-        char_model = Some(CharInsertModel {
-            account_id: context.session().account_id as i32,
-            char_num: packet_make_char.char_num as i16,
-            name,
-            class: 0,
-            zeny: 10000, // make this configurable
-            status_point: 48,
-            str: packet_make_char.str as i16,
-            agi: packet_make_char.agi as i16,
-            vit,
-            int,
-            dex: packet_make_char.dex as i16,
-            luk: packet_make_char.luk as i16,
-            max_hp,
-            hp: max_hp,
-            max_sp,
-            sp: max_sp,
-            hair: packet_make_char.head,
-            hair_color: packet_make_char.head_pal as i32,
-            last_map: "new_1-1".to_string(), // make this configurable
-            last_x: 53,
-            last_y: 111,
-            save_map: "new_1-1".to_string(), // make this configurable
-            save_x: 53,
-            save_y: 111,
-            sex: "M".to_string(), // TODO use account sex
-            inventory_slots: context.configuration().game.max_inventory as i32,
-        });
-    }
+    let char_model = char_insert_model_from_packet(context.packet(), context.session().account_id, &context.configuration().game);
     if char_model.is_none() {
         error!("Char model is not initialized, probably packet was not recognized");
         return;
@@ -212,6 +103,10 @@ pub fn handle_make_char(server: &Server, context: Request) {
         // TODO add default stuff
         let created_char: CharacterInfoNeoUnionWrapped = server.repository.character_info(char_model.account_id, name).await?;
         Ok::<CharacterInfoNeoUnion, sqlx::Error>(created_char.data)
+    });
+    let created_char = created_char.map(|mut info| {
+        apply_game_config_to_char_info(&mut info, &server.configuration.game);
+        info
     });
     let created_char = match created_char {
         Ok(created_char) => created_char,
@@ -551,6 +446,7 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
             .iter()
             .map(|wrapped| {
                 let mut character_info = wrapped.data.clone();
+                apply_game_config_to_char_info(&mut character_info, &server.configuration.game);
                 if character_info.head_bottom > 0 {
                     character_info.head_bottom = GlobalConfigService::instance()
                         .get_item(character_info.head_bottom as i32)
@@ -577,6 +473,56 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
     accept_enter_neo_union.set_premium_end_slot(12);
     accept_enter_neo_union.set_total_slot_num(12);
     accept_enter_neo_union
+}
+
+pub(crate) fn char_insert_model_from_packet(packet: &dyn Packet, account_id: u32, game: &GameConfig) -> Option<CharInsertModel> {
+    let (char_num, name, hair, hair_color, stats, sex) = if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar3>() {
+        let sex = if packet.sex == 1 { "M" } else { "F" };
+        (packet.char_num, packet.name, packet.head, packet.head_pal, [1_i16; 6], sex)
+    } else if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar2>() {
+        (packet.char_num, packet.name, packet.head, packet.head_pal, [5_i16; 6], "M") // TODO use account sex
+    } else if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar>() {
+        let stats = [packet.str, packet.agi, packet.vit, packet.int, packet.dex, packet.luk].map(i16::from);
+        (packet.char_num, packet.name, packet.head, packet.head_pal, stats, "M") // TODO use account sex
+    } else {
+        return None;
+    };
+    let [str, agi, vit, int, dex, luk] = stats;
+    let max_hp = 40 * (100 + vit as i32) / 100;
+    let max_sp = 40 * (100 + int as i32) / 100;
+    let new_char = &game.new_char;
+    Some(CharInsertModel {
+        account_id: account_id as i32,
+        char_num: char_num as i16,
+        name: name.iter().filter(|c| **c != '\0').collect(),
+        class: 0,
+        zeny: new_char.zeny as i32,
+        status_point: 48,
+        str,
+        agi,
+        vit,
+        int,
+        dex,
+        luk,
+        max_hp,
+        hp: max_hp,
+        max_sp,
+        sp: max_sp,
+        hair,
+        hair_color: hair_color as i32,
+        last_map: new_char.start.map.clone(),
+        last_x: new_char.start.x as i16,
+        last_y: new_char.start.y as i16,
+        save_map: new_char.save.map.clone(),
+        save_x: new_char.save.x as i16,
+        save_y: new_char.save.y as i16,
+        sex: sex.to_string(),
+        inventory_slots: game.max_inventory as i32,
+    })
+}
+
+pub(crate) fn apply_game_config_to_char_info(info: &mut CharacterInfoNeoUnion, game: &GameConfig) {
+    info.speed = game.default_char_speed;
 }
 
 const FALLBACK_MAP: &str = "new_1-1";
@@ -681,5 +627,129 @@ mod delete_char_tests {
             .downcast_ref::<PacketChDeleteChar3Reserved>()
             .expect("0x0827 must parse as PacketChDeleteChar3Reserved");
         assert_eq!(reserved.gid, 150004);
+    }
+}
+
+#[cfg(test)]
+mod make_char_tests {
+    use configuration::configuration::{GameConfig, MapPosition, NewCharConfig};
+    use packets::packets::{CharacterInfoNeoUnion, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketCzPlayerChat};
+
+    use super::{apply_game_config_to_char_info, char_insert_model_from_packet};
+    use crate::repository::model::char_model::CharInsertModel;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::tests::common;
+
+    const PACKETVER: u32 = 20120307;
+
+    fn game_config() -> GameConfig {
+        common::before_all();
+        let mut game = GlobalConfigService::instance().config().game.clone();
+        game.max_inventory = 77;
+        game.default_char_speed = 150;
+        game.new_char = NewCharConfig {
+            zeny: 500,
+            start: MapPosition {
+                map: "prontera".to_string(),
+                x: 150,
+                y: 151,
+            },
+            save: MapPosition {
+                map: "izlude".to_string(),
+                x: 10,
+                y: 20,
+            },
+        };
+        game
+    }
+
+    fn name_chars(name: &str) -> [char; 24] {
+        let mut chars = ['\0'; 24];
+        for (i, c) in name.chars().enumerate() {
+            chars[i] = c;
+        }
+        chars
+    }
+
+    fn assert_config_driven(model: &CharInsertModel) {
+        assert_eq!(model.account_id, 2000000);
+        assert_eq!(model.name, "Bob");
+        assert_eq!(model.zeny, 500);
+        assert_eq!((model.last_map.as_str(), model.last_x, model.last_y), ("prontera", 150, 151));
+        assert_eq!((model.save_map.as_str(), model.save_x, model.save_y), ("izlude", 10, 20));
+        assert_eq!(model.inventory_slots, 77);
+    }
+
+    #[test]
+    fn make_char3_uses_new_char_config() {
+        let mut packet = PacketChMakeChar3::new(PACKETVER);
+        packet.set_name(name_chars("Bob"));
+        packet.set_char_num(2);
+        packet.set_sex(1);
+
+        let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
+
+        assert_config_driven(&model);
+        assert_eq!(
+            (model.str, model.agi, model.vit, model.int, model.dex, model.luk),
+            (1, 1, 1, 1, 1, 1)
+        );
+        assert_eq!(model.char_num, 2);
+        assert_eq!(model.sex, "M");
+    }
+
+    #[test]
+    fn make_char2_uses_new_char_config() {
+        let mut packet = PacketChMakeChar2::new(PACKETVER);
+        packet.set_name(name_chars("Bob"));
+
+        let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
+
+        assert_config_driven(&model);
+        assert_eq!(
+            (model.str, model.agi, model.vit, model.int, model.dex, model.luk),
+            (5, 5, 5, 5, 5, 5)
+        );
+    }
+
+    #[test]
+    fn make_char_uses_new_char_config() {
+        let mut packet = PacketChMakeChar::new(PACKETVER);
+        packet.set_name(name_chars("Bob"));
+        packet.set_str(9);
+        packet.set_agi(8);
+        packet.set_vit(7);
+        packet.set_int(6);
+        packet.set_dex(5);
+        packet.set_luk(4);
+
+        let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
+
+        assert_config_driven(&model);
+        assert_eq!(
+            (model.str, model.agi, model.vit, model.int, model.dex, model.luk),
+            (9, 8, 7, 6, 5, 4)
+        );
+        assert_eq!(model.max_hp, 40 * (100 + 7) / 100);
+        assert_eq!(model.max_sp, 40 * (100 + 6) / 100);
+    }
+
+    #[test]
+    fn make_char_unknown_packet_returns_none() {
+        let packet = PacketCzPlayerChat::new(PACKETVER);
+
+        assert!(char_insert_model_from_packet(&packet, 2000000, &game_config()).is_none());
+    }
+
+    #[test]
+    fn char_info_speed_comes_from_config() {
+        let mut info = CharacterInfoNeoUnion::new(PACKETVER);
+        info.speed = 0;
+        let mut game = game_config();
+        game.default_char_speed = 150;
+
+        apply_game_config_to_char_info(&mut info, &game);
+
+        assert_eq!(info.speed, 150);
     }
 }
