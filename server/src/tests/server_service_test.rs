@@ -175,7 +175,7 @@ mod tests {
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
     use crate::tests::common::character_helper::create_character;
-    use crate::server::state::character::Character;
+    use crate::server::state::character::{Character, CharacterAction};
     use crate::tests::common::mob_helper::create_mob_at_position;
     use crate::tests::common::map_instance_helper::{create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells};
     use crate::tests::common::server_helper::create_empty_server_state;
@@ -915,5 +915,69 @@ mod tests {
         context.server.server_service().character_attack(&server_state, 1000, &mut character);
 
         assert!(queued_character_moves(&context).is_empty());
+    }
+
+    #[test]
+    fn request_attack_should_start_attack_when_idle() {
+        let mut character = create_character();
+
+        character.request_attack(MOB_ID, true);
+
+        assert!(character.is_attacking());
+        assert_eq!(character.attack().target, MOB_ID);
+        assert_eq!(character.attack().last_attack_tick, 0);
+    }
+
+    #[test]
+    fn request_attack_should_switch_target_and_keep_attack_timing() {
+        let mut character = create_character();
+        character.set_attack(MOB_ID, true, 0);
+        character.update_last_attack_tick(5000);
+        character.update_last_attack_motion(400);
+
+        character.request_attack(MOB_ID + 1, true);
+
+        let attack = character.attack();
+        assert_eq!(attack.target, MOB_ID + 1);
+        assert_eq!(attack.last_attack_tick, 5000);
+        assert_eq!(attack.last_attack_motion, 400);
+        assert!(matches!(character.action, CharacterAction::Attacking { target_id, repeat: true } if target_id == MOB_ID + 1));
+    }
+
+    #[test]
+    fn request_attack_same_target_should_keep_attack_timing() {
+        let mut character = create_character();
+        character.set_attack(MOB_ID, true, 0);
+        character.update_last_attack_tick(5000);
+
+        character.request_attack(MOB_ID, true);
+
+        assert_eq!(character.attack().target, MOB_ID);
+        assert_eq!(character.attack().last_attack_tick, 5000);
+    }
+
+    #[test]
+    fn request_attack_should_not_enter_attacking_when_sitting() {
+        let mut character = create_character();
+        character.action = CharacterAction::Sitting;
+
+        character.request_attack(MOB_ID, true);
+
+        assert!(!character.is_attacking());
+    }
+
+    #[test]
+    fn character_attack_should_chase_new_target_after_switch() {
+        let context = before_each();
+        let server_state = state_with_mob(&context, 20, 10, &[]);
+        let mut character = attacking_character(10, 10, 1);
+        character.set_attack(MOB_ID + 1, true, 0);
+
+        character.request_attack(MOB_ID, true);
+        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+
+        let moves = queued_character_moves(&context);
+        assert_eq!(moves.len(), 1);
+        assert_eq!((moves[0].destination.x, moves[0].destination.y), (18, 10));
     }
 }
