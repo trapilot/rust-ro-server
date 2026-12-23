@@ -1,7 +1,7 @@
 use packets::packets::PacketCzReqEmotion;
 
 use crate::server::Server;
-use crate::server::model::events::game_event::GameEvent;
+use crate::server::model::events::game_event::{CharacterEmotion, GameEvent};
 use crate::server::model::request::Request;
 
 pub fn handle_emotion(server: &Server, context: Request) {
@@ -9,8 +9,11 @@ pub fn handle_emotion(server: &Server, context: Request) {
     server.add_to_next_tick(emotion_event(context.session().char_id(), packet));
 }
 
-pub fn emotion_event(_char_id: u32, _packet: &PacketCzReqEmotion) -> GameEvent {
-    todo!()
+pub fn emotion_event(char_id: u32, packet: &PacketCzReqEmotion) -> GameEvent {
+    GameEvent::CharacterEmotion(CharacterEmotion {
+        char_id,
+        emote_type: packet.atype,
+    })
 }
 
 #[cfg(test)]

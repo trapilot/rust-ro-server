@@ -55,6 +55,14 @@ fn default_player_fov() -> u16 {
     20
 }
 
+fn default_emotion_min_basic_skill_level() -> u8 {
+    2
+}
+
+fn default_emotion_cooldown_ms() -> u32 {
+    1000
+}
+
 fn default_atcommand_symbol() -> char {
     '@'
 }
@@ -102,9 +110,9 @@ pub struct GameConfig {
     pub player_fov: u16,
     #[serde(default = "default_atcommand_symbol")]
     pub atcommand_symbol: char,
-    #[serde(default)]
+    #[serde(default = "default_emotion_min_basic_skill_level")]
     pub emotion_min_basic_skill_level: u8,
-    #[serde(default)]
+    #[serde(default = "default_emotion_cooldown_ms")]
     pub emotion_cooldown_ms: u32,
     pub max_inventory: u16,
     pub max_base_level: u32,
