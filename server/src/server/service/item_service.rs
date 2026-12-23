@@ -5,7 +5,7 @@ use std::sync::mpsc::SyncSender;
 use base64::Engine;
 use base64::engine::general_purpose;
 use models::enums::bonus::BonusType;
-use packets::packets::{Packet, PacketZcUseItemAck};
+use packets::packets::{Packet, PacketZcUseItemAck2};
 use rathena_script_lang_interpreter::lang::chunk::ClassFile;
 use rathena_script_lang_interpreter::lang::chunk::OpCode::{CallNative, LoadConstant, LoadGlobal, LoadValue};
 use rathena_script_lang_interpreter::lang::compiler::{Compiler, DebugFlag};
@@ -52,41 +52,25 @@ impl ItemService {
         }
     }
 
-    pub fn preload_item_scripts(&self, runtime: &Runtime) {
-        let scripts = match runtime.block_on(self.repository.get_all_item_scripts()) {
-            Ok(scripts) => scripts,
-            Err(e) => {
-                error!("Failed to load item scripts: {e}");
-                return;
-            }
-        };
-        let native_functions_path = if std::path::Path::new("native_functions_list.txt").exists() {
-            "native_functions_list.txt"
-        } else {
-            "../native_functions_list.txt"
-        };
-        let mut cache = self.item_script_cache.borrow_mut();
-        for (item_id, script) in scripts {
-            match Compiler::compile_script(
-                format!("item_script_{item_id}"),
-                script.as_str(),
-                native_functions_path,
-                DebugFlag::None.value(),
-            ) {
-                Ok(mut compiled) => {
-                    if let Some(class_file) = compiled.pop() {
-                        cache.insert(item_id as u32, class_file);
-                    }
+    pub fn get_item_script(&self, item_id: i32, runtime: &Runtime) -> Option<MyRef<ClassFile>> {
+        if !self.item_script_cache.borrow().contains_key(&(item_id as u32)) {
+            if let Ok(script) = runtime.block_on(async { self.repository.get_item_script(item_id).await }) {
+                let compilation_result = Compiler::compile_script(
+                    format!("item_script_{item_id}"),
+                    script.as_str(),
+                    "native_functions_list.txt",
+                    DebugFlag::None.value(),
+                );
+                if compilation_result.is_err() {
+                    error!("Failed to compile item script for item id: {}, due to", item_id);
+                    compilation_result.err().unwrap().iter().for_each(|e| error!("{}", e));
+                    return None;
                 }
-                Err(errors) => {
-                    error!("Failed to compile item script for item id: {}", item_id);
-                    errors.iter().for_each(|e| error!("{}", e));
-                }
+                self.item_script_cache
+                    .borrow_mut()
+                    .insert(item_id as u32, compilation_result.unwrap().pop().unwrap());
             }
         }
-    }
-
-    pub fn get_item_script(&self, item_id: i32) -> Option<MyRef<'_, ClassFile>> {
         if self.item_script_cache.borrow().contains_key(&(item_id as u32)) {
             return Some(MyRef::map(self.item_script_cache.borrow(), |scripts| {
                 scripts.get(&(item_id as u32)).unwrap()
@@ -96,13 +80,13 @@ impl ItemService {
     }
 
     #[metrics::elapsed]
-    pub fn use_item(&self, server_ref: &Server, character_user_item: CharacterUseItem, character: &mut Character) {
+    pub fn use_item(&self, server_ref: &Server, runtime: &Runtime, character_user_item: CharacterUseItem, character: &mut Character) {
         if let Some(item) = character.get_item_from_inventory(character_user_item.index) {
             if item.item_type().is_consumable() {
                 // TODO check if char can use (class restriction, level restriction)
                 //TODO rework, this is deprecated, items script are now compiled. In addition
                 // it is not efficient to instantiate PlayerScriptHandler each time
-                let maybe_script_ref = self.get_item_script(item.item_id);
+                let maybe_script_ref = self.get_item_script(item.item_id, runtime);
                 if maybe_script_ref.is_some() {
                     let script = maybe_script_ref.as_ref().unwrap();
                     let (tx, _rx) = mpsc::channel(1);
@@ -114,7 +98,7 @@ impl ItemService {
                         Box::new(PlayerScriptHandler::instance()),
                         vec![0, character.char_id, character.account_id],
                     );
-                    let mut packet_zc_use_item_ack = PacketZcUseItemAck::new(self.configuration_service.packetver());
+                    let mut packet_zc_use_item_ack = PacketZcUseItemAck2::new(self.configuration_service.packetver());
                     packet_zc_use_item_ack.set_aid(character_user_item.char_id);
                     packet_zc_use_item_ack.set_index(character_user_item.index as u16);
                     let item_inventory_id = item.id;
@@ -155,7 +139,6 @@ impl ItemService {
         // bonus + 50%
     }
 
-    #[allow(clippy::ptr_arg)] // a different type would change this public signature
     pub fn convert_script_into_bonuses(items: &mut Vec<ItemModel>, native_function_file_path: &str) -> (i32, i32) {
         let vm = Arc::new(Vm::new(
             native_function_file_path,

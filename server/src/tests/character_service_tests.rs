@@ -15,7 +15,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
-use crate::tests::common::{TestContext, create_mpsc, test_script_vm};
+use crate::tests::common::{create_mpsc, test_script_vm, TestContext};
 
 struct CharacterServiceTestContext {
     test_context: TestContext,
@@ -30,11 +30,11 @@ impl CharacterServiceTestContext {
     }
 }
 
-fn before_each(_character_repository: Arc<dyn CharacterRepository + Sync>) -> CharacterServiceTestContext {
-    before_each_with_latch(_character_repository, 0)
+fn before_each(character_repository: Arc<dyn CharacterRepository + Sync>) -> CharacterServiceTestContext {
+    before_each_with_latch(character_repository, 0)
 }
 
-fn before_each_with_latch(_character_repository: Arc<dyn CharacterRepository + Sync>, latch_size: usize) -> CharacterServiceTestContext {
+fn before_each_with_latch(character_repository: Arc<dyn CharacterRepository + Sync>, latch_size: usize) -> CharacterServiceTestContext {
     common::before_all();
     let (client_notification_sender, client_notification_receiver) = create_mpsc::<Notification>();
     let (persistence_event_sender, persistence_event_receiver) = create_mpsc::<PersistenceEvent>();
@@ -52,6 +52,7 @@ fn before_each_with_latch(_character_repository: Arc<dyn CharacterRepository + S
         character_service: CharacterService::new(
             client_notification_sender.clone(),
             persistence_event_sender,
+            character_repository,
             GlobalConfigService::instance(),
             SkillTreeService::new(client_notification_sender.clone(), GlobalConfigService::instance()),
             StatusService::instance(),
@@ -65,47 +66,43 @@ fn before_each_with_latch(_character_repository: Arc<dyn CharacterRepository + S
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
+    use std::sync::atomic::AtomicBool;
+    use std::sync::atomic::Ordering::Relaxed;
     use std::sync::Arc;
-    use std::thread;
     use std::time::Duration;
 
+    use async_trait::async_trait;
     use models::enums::class::JobName;
     use models::enums::look::LookType;
     use models::enums::skill_enums::SkillEnum;
     use models::enums::status::StatusTypes;
     use models::enums::{EnumWithNumberValue, EnumWithStringValue};
-    use models::item::DroppedItem;
-    use models::status::KnownSkill;
     use movement::position::Position;
+    use models::status::KnownSkill;
     use packets::packets::{
-        PacketZcItemEntry, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyStandEntry, PacketZcNotifyVanish,
-        PacketZcParChange, PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck,
+        PacketZcLongparChange, PacketZcNotifyEffect, PacketZcParChange, PacketZcSkillinfoList, PacketZcSpriteChange2,
+        PacketZcStatusChangeAck,
     };
+    use sqlx::Error;
 
-    use crate::server::model::events::client_notification::Notification;
+    use crate::repository::CharacterRepository;
     use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny};
     use crate::server::model::events::map_event::{MapEvent, MobDropItems};
     use crate::server::model::events::persistence_event::{
         IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
     };
-    use crate::server::model::fov_grid::FovGrid;
     use crate::server::model::map_instance::MapInstanceKey;
-    use crate::server::model::map_item::ToMapItem;
     use crate::server::model::movement::Movement;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
-    use crate::server::service::status_service::StatusService;
-    use crate::tests::character_service_tests::{GameEvent, before_each};
+    use crate::tests::character_service_tests::{before_each, GameEvent};
     use crate::tests::common::assert_helper::{
-        NotificationExpectation, SentPacket, has_sent_notification, has_sent_persistence_event, task_queue_contains_event,
-        task_queue_contains_event_at_tick,
+        has_sent_notification, has_sent_persistence_event, task_queue_contains_event, task_queue_contains_event_at_tick, NotificationExpectation,
+        SentPacket,
     };
     use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
     use crate::tests::common::map_instance_helper::create_empty_map_instance;
-    use crate::tests::common::mob_helper::create_mob_at_position;
-    use crate::tests::common::server_helper::create_empty_server_state;
-    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
-    use crate::tests::common::{create_mpsc, mocked_repository};
+    use crate::tests::common::mocked_repository;
     use crate::util::tick::get_tick;
     use crate::{
         assert_sent_packet_in_current_packetver, assert_sent_persistence_event, assert_task_queue_contains_event,
@@ -122,7 +119,7 @@ mod tests {
             expected_max_weight: u32,
         }
         // Note that client side display weight values / 10.
-        let expectations = [
+        let expectations = vec![
             WeightExpectation {
                 job: "Novice",
                 str: 1,
@@ -230,15 +227,19 @@ mod tests {
             .character_service
             .change_map(&map_instance_key, Position { x: 120, y: 120, dir: 0 }, &mut character);
         // Then
-        context.test_context.wait_for_persistence_event(
-            &PersistenceEvent::SaveCharacterPosition(SavePositionUpdate {
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
+        assert_sent_persistence_event!(
+            context,
+            PersistenceEvent::SaveCharacterPosition(SavePositionUpdate {
                 char_id: character.char_id,
                 account_id: character.account_id,
                 map_name: "geffen.gat".to_string(),
                 x: 120,
-                y: 120,
-            }),
-            Duration::from_secs(2),
+                y: 120
+            })
         );
     }
 
@@ -275,7 +276,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_eq!(10, character.get_look(LookType::Hair));
         assert_sent_persistence_event!(
             context,
@@ -303,16 +304,12 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(
-                character.x,
-                character.y,
-                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
+                PacketZcSpriteChange2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
     }
 
@@ -327,16 +324,12 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(
-                character.x,
-                character.y,
-                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
+                PacketZcSpriteChange2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
     }
 
@@ -347,15 +340,17 @@ mod tests {
         let mut character = create_character();
         let character_zeny = CharacterZeny {
             char_id: character.char_id,
-            zeny: 100,
+            zeny: Some(100),
         };
         // When
-        context.character_service.update_zeny(character_zeny, &mut character);
+        context
+            .character_service
+            .update_zeny(context.runtime(), character_zeny, &mut character);
         // Then
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_eq!(character.status.zeny, 100);
         assert_sent_persistence_event!(
             context,
@@ -367,12 +362,9 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcLongParChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcLongparChange::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
     }
     #[test]
@@ -386,19 +378,51 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_eq!(character.status.hp, 150);
         assert_eq!(character.status.sp, 175);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                    2
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                2
+            )])
         );
+    }
+
+    #[test]
+    fn test_update_zeny_should_fetch_zeny_when_zeny_amount_is_not_specified() {
+        // Given
+        struct MockedCharacterRepository {
+            called_fetch_zeny: AtomicBool,
+        }
+        #[async_trait]
+        impl CharacterRepository for MockedCharacterRepository {
+            async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {
+                self.called_fetch_zeny.store(true, Relaxed);
+                Ok(50)
+            }
+        }
+        let mocked_character_repository = Arc::new(MockedCharacterRepository {
+            called_fetch_zeny: AtomicBool::new(false),
+        });
+        let context = before_each(mocked_character_repository.clone());
+        let mut character = create_character();
+        let character_zeny = CharacterZeny {
+            char_id: character.char_id,
+            zeny: None,
+        };
+        // When
+        context
+            .character_service
+            .update_zeny(context.runtime(), character_zeny, &mut character);
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        assert_eq!(character.status.zeny, 50);
+        assert!(mocked_character_repository.called_fetch_zeny.load(Relaxed));
     }
 
     #[test]
@@ -445,7 +469,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(5, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(5, Duration::from_millis(200));
         assert_sent_persistence_event!(
             context,
             PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
@@ -464,22 +488,15 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcParChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcParChange::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(
-                character.x,
-                character.y,
-                vec![SentPacket::with_id(PacketZcNotifyEffect::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
+                PacketZcNotifyEffect::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
     }
 
@@ -812,7 +829,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(5, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(5, Duration::from_millis(200));
         assert_sent_persistence_event!(
             context,
             PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
@@ -831,22 +848,15 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcParChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcParChange::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(
-                character.x,
-                character.y,
-                vec![SentPacket::with_id(PacketZcNotifyEffect::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
+                PacketZcNotifyEffect::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
     }
 
@@ -1166,6 +1176,10 @@ mod tests {
         // When
         context.character_service.change_job(&mut character, JobName::Assassin, false);
         // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_eq!(character.status.job, JobName::Assassin.value() as u32);
     }
 
@@ -1184,16 +1198,13 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(5, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(5, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcSkillinfoList::packet_id(GlobalConfigService::instance().packetver()),
+                1
+            )])
         );
     }
 
@@ -1262,8 +1273,6 @@ mod tests {
         // When
         for scenarii in scenario {
             context.test_context.reset_increment_latch();
-            context.test_context.clear_persistence_events();
-            context.test_context.clear_sent_packet();
             let mut character = create_character();
             character.status.job = scenarii.from_job as u32;
             character.status.job_level = scenarii.job_level;
@@ -1286,7 +1295,7 @@ mod tests {
             context
                 .test_context
                 .increment_latch()
-                .wait_expected_count_with_timeout(6, LATCH_TIMEOUT);
+                .wait_expected_count_with_timeout(6, Duration::from_millis(200));
             assert_sent_persistence_event!(
                 context,
                 PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
@@ -1305,13 +1314,10 @@ mod tests {
             // Platinium skill are not reset
             assert_sent_packet_in_current_packetver!(
                 context,
-                NotificationExpectation::of_char(
-                    character.char_id,
-                    vec![SentPacket::with_count(
-                        PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
-                        1
-                    )]
-                )
+                NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                    PacketZcSkillinfoList::packet_id(GlobalConfigService::instance().packetver()),
+                    1
+                )])
             );
         }
     }
@@ -1324,13 +1330,18 @@ mod tests {
         // When
         context.character_service.change_job(&mut character, JobName::Assassin, false);
         // Then
-        let expected_event = PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
-            char_id: character.char_id,
-            db_column: "class".to_string(),
-            value: JobName::Assassin.value() as u32,
-        });
-        context.test_context.wait_for_persistence_event(&expected_event, LATCH_TIMEOUT);
-        assert_sent_persistence_event!(context, expected_event);
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        assert_sent_persistence_event!(
+            context,
+            PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
+                char_id: character.char_id,
+                db_column: "class".to_string(),
+                value: JobName::Assassin.value() as u32,
+            })
+        );
     }
 
     #[test]
@@ -1341,168 +1352,36 @@ mod tests {
         // When
         context.character_service.change_job(&mut character, JobName::Assassin, false);
         // Then
-        context.test_context.wait_for_sent_packet(
-            PacketZcSpriteChange::packet_id(GlobalConfigService::instance().packetver()),
-            GlobalConfigService::instance().packetver(),
-            LATCH_TIMEOUT,
-        );
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(
-                character.x,
-                character.y,
-                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
+                PacketZcSpriteChange2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
     }
 
-    const FOV_MOB: u32 = 87001;
-    const FOV_ITEM: u32 = 87002;
-    const FAR_MOB: u32 = 87003;
-
-    fn fov_dropped_item() -> DroppedItem {
-        DroppedItem {
-            map_item_id: FOV_ITEM,
-            item_id: 501,
-            location: Position { x: 50, y: 45, dir: 0 },
-            sub_location: Position { x: 3, y: 3, dir: 0 },
-            owner_id: None,
-            dropped_at: 0,
-            amount: 1,
-            is_identified: true,
-        }
-    }
-
-    // PL-52 S11. The instance is deliberately left out of the server state, so
-    // everything seen has to come from the view given to load_units_in_fov.
     #[test]
     fn test_load_units_in_fov_should_add_new_item_in_character_map_view() {
         // Given
-        let context = before_each(mocked_repository());
-        let server_state = create_empty_server_state();
-        let mut character = create_character();
-        character.update_position(50, 50);
-        let (map_sender, map_receiver) = create_mpsc::<Notification>();
-        thread::spawn(move || map_receiver.iter().for_each(drop));
-        let map_instance = create_empty_map_instance(map_sender, Arc::new(TasksQueue::new()));
-        let mut walking_mob = create_mob_at_position(FOV_MOB, "PORING", 55, 50);
-        walking_mob.movements = vec![Movement::new(57, 50, 0), Movement::new(56, 50, 0)];
-        {
-            let mut state = map_instance.state_mut();
-            state.insert_mob(walking_mob);
-            state.insert_mob(create_mob_at_position(FAR_MOB, "PORING", 99, 99));
-            state.insert_dropped_item(fov_dropped_item());
-        }
-        map_instance.publish_view();
+        let _context = before_each(mocked_repository());
+
         // When
-        context.character_service.load_units_in_fov(
-            &server_state,
-            &mut character,
-            map_instance.view().as_ref(),
-            &FovGrid::of_instance(&server_state, &map_instance, map_instance.view().as_ref()),
-            0,
-        );
+
         // Then
-        let mut seen: Vec<u32> = character.map_view.iter().map(|item| item.id()).collect();
-        seen.sort_unstable();
-        assert_eq!(seen, vec![FOV_MOB, FOV_ITEM]);
-        let packetver = GlobalConfigService::instance().packetver();
-        context
-            .test_context
-            .wait_for_sent_packet(PacketZcItemEntry::packet_id(packetver), packetver, LATCH_TIMEOUT);
-        assert_sent_packet_in_current_packetver!(
-            context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![
-                    SentPacket::with_count(PacketZcNotifyStandEntry::packet_id(packetver), 1),
-                    SentPacket::with_count(PacketZcItemEntry::packet_id(packetver), 1),
-                    SentPacket::with_count(PacketZcNotifyMove::packet_id(packetver), 1),
-                ]
-            )
-        );
     }
 
-    #[test]
-    fn load_units_in_fov_same_packets_with_grid() {
-        // Given
-        let context = before_each(mocked_repository());
-        let server_state = create_empty_server_state();
-        let mut character = create_character();
-        character.update_position(50, 50);
-        let (map_sender, map_receiver) = create_mpsc::<Notification>();
-        thread::spawn(move || map_receiver.iter().for_each(drop));
-        let map_instance = create_empty_map_instance(map_sender, Arc::new(TasksQueue::new()));
-        {
-            let mut state = map_instance.state_mut();
-            state.insert_mob(create_mob_at_position(FOV_MOB, "PORING", 55, 50));
-            state.insert_mob(create_mob_at_position(FAR_MOB, "PORING", 99, 99));
-            state.insert_dropped_item(fov_dropped_item());
-        }
-        map_instance.publish_view();
-        let view = map_instance.view();
-        let mut seen_without_item = create_character();
-        seen_without_item.update_position(50, 50);
-        // When the grid holds only the mob, the item is not seen
-        let grid_without_item = FovGrid::build([(create_mob_at_position(FOV_MOB, "PORING", 55, 50).to_map_item(), 55, 50)]);
-        context
-            .character_service
-            .load_units_in_fov(&server_state, &mut seen_without_item, view.as_ref(), &grid_without_item, 0);
-        context.character_service.load_units_in_fov(
-            &server_state,
-            &mut character,
-            view.as_ref(),
-            &FovGrid::of_instance(&server_state, &map_instance, view.as_ref()),
-            0,
-        );
-        // Then
-        let ids = |character: &crate::server::state::character::Character| {
-            let mut ids: Vec<u32> = character.map_view.iter().map(|item| item.id()).collect();
-            ids.sort_unstable();
-            ids
-        };
-        assert_eq!(ids(&seen_without_item), vec![FOV_MOB]);
-        assert_eq!(ids(&character), vec![FOV_MOB, FOV_ITEM]);
-    }
-
-    // PL-52 S11
     #[test]
     fn test_load_units_in_fov_should_remove_out_of_fov_item_from_character_map_view() {
         // Given
-        let context = before_each(mocked_repository());
-        let server_state = create_empty_server_state();
-        let mut character = create_character();
-        character.update_position(50, 50);
-        let (map_sender, map_receiver) = create_mpsc::<Notification>();
-        thread::spawn(move || map_receiver.iter().for_each(drop));
-        let map_instance = create_empty_map_instance(map_sender, Arc::new(TasksQueue::new()));
-        let far_mob = create_mob_at_position(FAR_MOB, "PORING", 99, 99);
-        character.map_view.insert(far_mob.to_map_item());
-        map_instance.state_mut().insert_mob(far_mob);
-        map_instance.publish_view();
+        let _context = before_each(mocked_repository());
+
         // When
-        context.character_service.load_units_in_fov(
-            &server_state,
-            &mut character,
-            map_instance.view().as_ref(),
-            &FovGrid::of_instance(&server_state, &map_instance, map_instance.view().as_ref()),
-            0,
-        );
+
         // Then
-        assert!(character.map_view.is_empty());
-        let packetver = GlobalConfigService::instance().packetver();
-        context
-            .test_context
-            .wait_for_sent_packet(PacketZcNotifyVanish::packet_id(packetver), packetver, LATCH_TIMEOUT);
-        assert_sent_packet_in_current_packetver!(
-            context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(PacketZcNotifyVanish::packet_id(packetver), 1)]
-            )
-        );
     }
 
     #[test]
@@ -1835,7 +1714,7 @@ mod tests {
         character.status.str = 99;
         character.status.vit = 99;
         // When
-        let result = context.character_service.should_reset_stats(&character);
+        let result = context.character_service.should_reset_stats(&mut character);
         // Then
         assert!(result);
     }
@@ -1850,7 +1729,7 @@ mod tests {
         character.status.vit = 9;
         character.status.agi = 9;
         // When
-        let result = context.character_service.should_reset_stats(&character);
+        let result = context.character_service.should_reset_stats(&mut character);
         // Then
         assert!(!result);
     }
@@ -2076,7 +1955,7 @@ mod tests {
             character.status.known_skills = scenarii.skills;
             character.status.skill_point = scenarii.skill_points as u32;
             // When
-            let result = context.character_service.should_reset_skills(&character);
+            let result = context.character_service.should_reset_skills(&mut character);
             // Then
             assert_eq!(
                 result,
@@ -2102,7 +1981,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_persistence_event!(
             context,
             PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
@@ -2113,12 +1992,9 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcParChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcParChange::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
     }
 
@@ -2133,7 +2009,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(8, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(8, Duration::from_millis(200));
         assert_sent_persistence_event!(
             context,
             PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
@@ -2192,13 +2068,10 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                1
+            )])
         );
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,
@@ -2288,7 +2161,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(4, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(4, Duration::from_millis(200));
         assert_sent_persistence_event!(
             context,
             PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
@@ -2307,13 +2180,10 @@ mod tests {
         // Platinium skill are not reset
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcSkillinfoList::packet_id(GlobalConfigService::instance().packetver()),
+                1
+            )])
         );
     }
 
@@ -2527,7 +2397,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_persistence_event!(
             context,
             PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
@@ -2570,7 +2440,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(4, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(4, Duration::from_millis(200));
         assert_sent_persistence_event!(
             context,
             PersistenceEvent::IncreaseSkillLevel(IncreaseSkillLevel {
@@ -2589,23 +2459,17 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                1
+            )])
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcSkillInfoList::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcSkillinfoList::packet_id(GlobalConfigService::instance().packetver()),
+                1
+            )])
         );
     }
 
@@ -2648,7 +2512,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_eq!(character.status.base_exp, 110);
         assert_sent_persistence_event!(
             context,
@@ -2660,13 +2524,10 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                1
+            )])
         );
     }
 
@@ -2782,7 +2643,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_eq!(character.status.job_exp, 70);
         assert_sent_persistence_event!(
             context,
@@ -2794,13 +2655,10 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcParChange::packet_id(GlobalConfigService::instance().packetver()),
+                1
+            )])
         );
     }
 
@@ -3051,27 +2909,23 @@ mod tests {
         let context = before_each(mocked_repository());
         let mut character_state = create_character();
         // When
-        context.character_service.character_increase_stat(
-            &mut character_state,
-            CharacterUpdateStat {
+        context
+            .character_service
+            .character_increase_stat(&mut character_state, CharacterUpdateStat {
                 char_id: 150000,
                 stat_id: StatusTypes::Str.value() as u16,
                 change_amount: 1,
-            },
-        );
+            });
         // Then
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(3, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(3, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character_state.char_id,
-                vec![SentPacket::with_id(PacketZcStatusChangeAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character_state.char_id, vec![SentPacket::with_id(
+                PacketZcStatusChangeAck::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
     }
 
@@ -3203,72 +3057,5 @@ mod tests {
         character_state.last_regen_sp_at = 8000;
         context.character_service.regen_sp(&mut character_state, 12200);
         assert_eq!(character_state.status.sp, 100);
-    }
-    fn regen_packet_value(context: &crate::tests::character_service_tests::CharacterServiceTestContext) -> i32 {
-        let notifications = context.test_context.received_notification();
-        let notifications = notifications.lock().unwrap();
-        let Some(Notification::Char(notification)) = notifications.last() else {
-            panic!("no char notification was sent");
-        };
-        let raw = notification.serialized_packet();
-        i32::from_le_bytes(raw[raw.len() - 4..].try_into().unwrap())
-    }
-
-    #[test]
-    fn regen_hp_caps_at_max_hp() {
-        // Given
-        let context = before_each(mocked_repository());
-        let mut character_state = create_character();
-        character_state.status.vit = 20;
-        let max_hp = StatusService::instance().to_snapshot(&character_state.status).max_hp();
-        character_state.status.hp = max_hp - 1;
-        character_state.last_moved_at = 8000;
-        character_state.last_regen_hp_at = 8000;
-        // When
-        context.character_service.regen_hp(&mut character_state, 14200);
-        // Then
-        context
-            .test_context
-            .increment_latch()
-            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
-        assert_eq!(character_state.status.hp, max_hp);
-        assert_eq!(regen_packet_value(&context), max_hp as i32);
-    }
-
-    #[test]
-    fn regen_sp_caps_at_max_sp() {
-        // Given
-        let context = before_each(mocked_repository());
-        let mut character_state = create_character();
-        character_state.status.int = 30;
-        let max_sp = StatusService::instance().to_snapshot(&character_state.status).max_sp();
-        character_state.status.sp = max_sp - 1;
-        character_state.last_moved_at = 8000;
-        character_state.last_regen_sp_at = 8000;
-        // When
-        context.character_service.regen_sp(&mut character_state, 16200);
-        // Then
-        context
-            .test_context
-            .increment_latch()
-            .wait_expected_count_with_timeout(1, LATCH_TIMEOUT);
-        assert_eq!(character_state.status.sp, max_sp);
-        assert_eq!(regen_packet_value(&context), max_sp as i32);
-    }
-
-    #[test]
-    fn regen_hp_never_raises_hp_above_max() {
-        // Given
-        let context = before_each(mocked_repository());
-        let mut character_state = create_character();
-        let max_hp = StatusService::instance().to_snapshot(&character_state.status).max_hp();
-        character_state.status.hp = max_hp + 50;
-        character_state.last_moved_at = 8000;
-        character_state.last_regen_hp_at = 8000;
-        // When
-        context.character_service.regen_hp(&mut character_state, 14200);
-        // Then
-        assert!(character_state.status.hp <= max_hp + 50);
-        assert!(context.test_context.received_notification().lock().unwrap().is_empty());
     }
 }

@@ -1,23 +1,12 @@
-use std::fmt::{Debug, Formatter};
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
-use std::sync::{Arc, Mutex, PoisonError};
-
 use models::enums::class::JobName;
 use models::enums::look::LookType;
-use models::status::Status;
-use models::status_bonus::TemporaryStatusBonuses;
 use movement::position::Position;
 
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
-use crate::server::model::events::inventory_tx::InventoryTxDone;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
-use crate::server::model::mentorship::MentorshipAction;
-use crate::server::model::move_mode::Posture;
 use crate::server::model::movement::Movement;
-use crate::server::model::status_effect::{StatusEffectApplication, StatusInflictRequest};
-use crate::server::state::server::ServerState;
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum GameEvent {
@@ -27,10 +16,10 @@ pub enum GameEvent {
     CharacterClearFov(u32),
     CharacterJoinGame(u32),
     CharacterMove(CharacterMovement),
+    CharacterCancelMove(u32),
     CharacterChangeMap(CharacterChangeMap),
     CharacterUpdateLook(CharacterLook),
     CharacterUpdateZeny(CharacterZeny),
-    InventoryTxDone(InventoryTxDone),
     CharacterUpdateWeight(u32),
     CharacterAddItems(CharacterAddItems),
     CharacterSellItems(CharacterRemoveItems),
@@ -41,15 +30,8 @@ pub enum GameEvent {
     CharacterAttack(CharacterAttack),
     CharacterSit(u32),
     CharacterStand(u32),
-    CharacterSetPkMode(CharacterSetPkMode),
-    CharacterSetMount(CharacterSetMount),
-    CharacterSetPosture(CharacterSetPosture),
-    CharacterMentorshipRequest(CharacterMentorshipRequest),
-    CharacterMentorshipReply(CharacterMentorshipReply),
     CharacterUseSkill(CharacterUseSkill),
     CharacterDamage(Damage),
-    CharacterApplyStatusEffect(CharacterApplyStatusEffect),
-    CharacterInflictStatus(StatusInflictRequest),
     CharacterUpdateClientSideStats(u32),
     CharacterChangeLevel(CharacterChangeLevel),
     CharacterChangeJobLevel(CharacterChangeJobLevel),
@@ -68,136 +50,6 @@ pub enum GameEvent {
     CharacterRestoreAllHpAndSP(u32),
     CharacterRequestCardCompositionList(CharacterEquipItem),
     CharacterSlotCard(CharacterSlotCard),
-    CharacterWarp(CharacterWarp),
-    CharacterEnterServer(CharacterEnterServer),
-    LoopBarrier(LoopBarrier),
-    StateQuery(StateQuery),
-    PrepareEnter { account_id: u32, barrier: LoopBarrier },
-}
-
-#[derive(Debug, PartialEq, Clone, Copy)]
-pub struct CharacterApplyStatusEffect {
-    pub char_id: u32,
-    pub application: StatusEffectApplication,
-}
-
-/// The arguments of `Character::new`. `Character` itself is not `Send`, so the
-/// game loop builds it.
-pub struct NewCharacter {
-    pub name: String,
-    pub char_id: u32,
-    pub account_id: u32,
-    pub status: Status,
-    pub x: u16,
-    pub y: u16,
-    pub dir: u16,
-    pub map_name: String,
-    pub sex: u8,
-    pub hotkeys: Vec<Hotkey>,
-    pub inventory: Vec<InventoryItemModel>,
-    pub temporary_bonuses: TemporaryStatusBonuses,
-}
-
-#[derive(Clone)]
-pub struct CharacterEnterServer {
-    pub char_id: u32,
-    character: Arc<Mutex<Option<NewCharacter>>>,
-    ack: SyncSender<()>,
-}
-
-impl CharacterEnterServer {
-    pub fn new(new_character: NewCharacter) -> (Self, Receiver<()>) {
-        let (ack, ack_receiver) = sync_channel(1);
-        let event = Self {
-            char_id: new_character.char_id,
-            character: Arc::new(Mutex::new(Some(new_character))),
-            ack,
-        };
-        (event, ack_receiver)
-    }
-
-    pub fn cancel_handle(&self) -> EnterServerCancel {
-        EnterServerCancel {
-            character: self.character.clone(),
-        }
-    }
-
-    /// `None` once a clone of this event has taken it.
-    pub(crate) fn take(&self) -> Option<NewCharacter> {
-        self.character.lock().unwrap_or_else(PoisonError::into_inner).take()
-    }
-
-    /// Never blocks the game loop, the handler may have stopped waiting.
-    pub(crate) fn acknowledge(&self) {
-        self.ack.try_send(()).ok();
-    }
-}
-
-impl PartialEq for CharacterEnterServer {
-    fn eq(&self, other: &Self) -> bool {
-        self.char_id == other.char_id && Arc::ptr_eq(&self.character, &other.character)
-    }
-}
-
-impl Debug for CharacterEnterServer {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CharacterEnterServer").field("char_id", &self.char_id).finish()
-    }
-}
-
-/// Withdraws a queued `CharacterEnterServer`. It holds no ack sender, so a
-/// dropped event still disconnects the receiver.
-pub struct EnterServerCancel {
-    character: Arc<Mutex<Option<NewCharacter>>>,
-}
-
-impl EnterServerCancel {
-    /// `false` when the game loop already took the character.
-    pub(crate) fn cancel(&self) -> bool {
-        self.character.lock().unwrap_or_else(PoisonError::into_inner).take().is_some()
-    }
-}
-
-/// Acknowledged by the game loop once everything queued for earlier ticks has
-/// run.
-#[derive(Clone)]
-pub struct LoopBarrier {
-    ack: SyncSender<()>,
-    token: Arc<()>,
-}
-
-impl LoopBarrier {
-    pub fn new() -> (Self, Receiver<()>) {
-        let (ack, ack_receiver) = sync_channel(1);
-        let barrier = Self { ack, token: Arc::new(()) };
-        (barrier, ack_receiver)
-    }
-
-    /// Never blocks the game loop, the handler may have stopped waiting.
-    pub(crate) fn acknowledge(&self) {
-        self.ack.try_send(()).ok();
-    }
-}
-
-impl PartialEq for LoopBarrier {
-    fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.token, &other.token)
-    }
-}
-
-impl Debug for LoopBarrier {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("LoopBarrier").finish()
-    }
-}
-
-/// `x`/`y` may be `RANDOM_CELL`.
-#[derive(Debug, PartialEq, Clone)]
-pub struct CharacterWarp {
-    pub char_id: u32,
-    pub map_name: String,
-    pub x: u16,
-    pub y: u16,
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -233,42 +85,9 @@ pub struct CharacterLook {
 }
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct CharacterSetPkMode {
-    pub char_id: u32,
-    pub on: bool,
-}
-
-#[derive(Debug, PartialEq, Clone)]
-pub struct CharacterSetMount {
-    pub char_id: u32,
-    pub mount: bool,
-}
-
-#[derive(Debug, PartialEq, Clone)]
-pub struct CharacterSetPosture {
-    pub char_id: u32,
-    pub posture: Posture,
-}
-
-#[derive(Debug, PartialEq, Clone)]
-pub struct CharacterMentorshipRequest {
-    pub char_id: u32,
-    pub action: MentorshipAction,
-    pub target_id: u32,
-}
-
-#[derive(Debug, PartialEq, Clone)]
-pub struct CharacterMentorshipReply {
-    pub char_id: u32,
-    pub action: MentorshipAction,
-    pub inviter_id: u32,
-    pub accept: bool,
-}
-
-#[derive(Debug, PartialEq, Clone)]
 pub struct CharacterZeny {
     pub char_id: u32,
-    pub zeny: u32,
+    pub zeny: Option<u32>,
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -386,57 +205,4 @@ pub struct CharacterSlotCard {
     pub char_id: u32,
     pub card_index: usize,
     pub equip_index: usize,
-}
-
-impl GameEvent {
-    pub fn inventory_gated_char_id(&self) -> Option<u32> {
-        match self {
-            GameEvent::CharacterAddItems(event) => Some(event.char_id),
-            GameEvent::CharacterPickUpItem(event) => Some(event.char_id),
-            GameEvent::CharacterDropItem(event) => Some(event.char_id),
-            GameEvent::CharacterSellItems(event) => Some(event.char_id),
-            GameEvent::CharacterSlotCard(event) => Some(event.char_id),
-            GameEvent::CharacterUseItem(event) => Some(event.char_id),
-            GameEvent::CharacterEquipItem(event) => Some(event.char_id),
-            GameEvent::CharacterTakeoffEquipItem(event) => Some(event.char_id),
-            GameEvent::CharacterInitInventory(char_id) => Some(*char_id),
-            GameEvent::CharacterUpdateZeny(event) => Some(event.char_id),
-            _ => None,
-        }
-    }
-}
-
-type StateQueryFn = Box<dyn FnOnce(&ServerState) + Send>;
-
-/// Runs on the world loop against its own `ServerState`.
-#[derive(Clone)]
-pub struct StateQuery {
-    query: Arc<Mutex<Option<StateQueryFn>>>,
-}
-
-impl StateQuery {
-    pub(crate) fn new(query: impl FnOnce(&ServerState) + Send + 'static) -> Self {
-        Self {
-            query: Arc::new(Mutex::new(Some(Box::new(query)))),
-        }
-    }
-
-    pub(crate) fn run(&self, state: &ServerState) {
-        let query = self.query.lock().unwrap_or_else(PoisonError::into_inner).take();
-        if let Some(query) = query {
-            query(state);
-        }
-    }
-}
-
-impl PartialEq for StateQuery {
-    fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.query, &other.query)
-    }
-}
-
-impl Debug for StateQuery {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("StateQuery").finish()
-    }
 }

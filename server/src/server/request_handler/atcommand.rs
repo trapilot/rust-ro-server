@@ -6,7 +6,7 @@ use configuration::configuration::CityConfig;
 use lazy_static::lazy_static;
 use models::enums::class::JobName;
 use models::enums::{EnumWithNumberValue, EnumWithStringValue};
-use packets::packets::{Packet, PacketCzPlayerChat, PacketZcNotifyPlayerChat};
+use packets::packets::{Packet, PacketCzPlayerChat, PacketZcNotifyPlayerchat};
 use regex_lite::Regex;
 
 use crate::load_scripts;
@@ -16,17 +16,12 @@ use crate::server::model::map::RANDOM_CELL;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::script::Value;
-use crate::server::service::character::character_service::CharacterService;
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::service::status_service::StatusService;
+use crate::util::packet::chain_packets;
 
 lazy_static! {
     static ref COMMAND_REGEX: Regex = Regex::new(r"^([@#!])([^\s]*)\s?(.*)?").unwrap();
 }
-pub(crate) fn can_use_atcommand(group_id: i16, min_group_id: i16) -> bool {
-    group_id >= min_group_id
-}
-
 pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlayerChat) {
     let index_of_colon = packet.msg.find(':').unwrap();
     let command_txt = &packet.msg[index_of_colon + 1..packet.msg.len()].trim();
@@ -51,7 +46,7 @@ pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlay
             .map(|arg| arg.trim_matches(char::from(0)))
             .collect();
     }
-    let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerChat::new(GlobalConfigService::instance().packetver());
+    let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerchat::new(GlobalConfigService::instance().packetver());
     // let mut packets = vec![];
     match command {
         "go" => {
@@ -143,7 +138,8 @@ pub fn handle_go(server: &Server, session: Arc<Session>, args: Vec<&str>) -> Str
             "kunlun" => "gornyun".to_string(),
             "luoyang" => "louyang".to_string(),
             "new1-1" => "novice".to_string(),
-            "startpoint" | "beginning" | "tanthuthon" => "tanthu".to_string(),
+            "startpoint" => "novice".to_string(),
+            "beginning" => "novice".to_string(),
             "prison" => "jail".to_string(),
             "sec_pri" => "jail".to_string(),
             "rael" => "rachel".to_string(),
@@ -172,23 +168,35 @@ pub fn handle_go(server: &Server, session: Arc<Session>, args: Vec<&str>) -> Str
         _ => (),
     }
 
-    server.server_service().request_warp(&city.name, city.x, city.y, session.char_id());
+    server
+        .server_service()
+        .schedule_warp_to_walkable_cell(server.state_mut().as_mut(), &city.name, city.x, city.y, session.char_id());
     format!("Warping at {} {},{}", city.name.clone(), city.x, city.y)
 }
 
 pub fn handle_warp(server: &Server, session: Arc<Session>, args: Vec<&str>) -> String {
     let map_name = args[0].to_string();
-    if !GlobalConfigService::instance().maps().contains_key(&map_name) {
-        return format!("Map not found: {map_name}");
+    if GlobalConfigService::instance().maps().contains_key(&map_name) {
+        let mut x = RANDOM_CELL.0;
+        let mut y = RANDOM_CELL.1;
+        if args.len() > 2 {
+            let parse_x_res = args[1].parse::<u16>();
+            let parse_y_res = args[2].parse::<u16>();
+            if let Ok(parse_x_res) = parse_x_res {
+                x = parse_x_res;
+            }
+            if let Ok(parse_y_res) = parse_y_res {
+                y = parse_y_res;
+            }
+        }
+        server
+            .server_service()
+            .schedule_warp_to_walkable_cell(server.state_mut().as_mut(), &map_name, x, y, session.char_id());
+        let char_id = session.char_id();
+        let character = server.state().get_character_unsafe(char_id);
+        return format!("Warp to map {} at {},{}", map_name, character.x(), character.y());
     }
-    let coordinate = |index: usize| args.get(index).and_then(|arg| arg.parse::<u16>().ok());
-    // One coordinate alone would be paired with the `u16::MAX` of `RANDOM_CELL`.
-    let (x, y, destination) = match (coordinate(1), coordinate(2)) {
-        (Some(x), Some(y)) => (x, y, format!("{x},{y}")),
-        _ => (RANDOM_CELL.0, RANDOM_CELL.1, "a random cell".to_string()),
-    };
-    server.server_service().request_warp(&map_name, x, y, session.char_id());
-    format!("Warp to map {map_name} at {destination}")
+    format!("Map not found: {map_name}")
 }
 
 pub fn handle_item(server: &Server, session: Arc<Session>, args: Vec<&str>) -> String {
@@ -213,12 +221,8 @@ pub fn handle_item(server: &Server, session: Arc<Session>, args: Vec<&str>) -> S
 
 pub fn handle_inspect(server: &Server, session: Arc<Session>, _args: Vec<&str>) -> String {
     let char_id = session.char_id();
-    let printed = server.with_character(char_id, |character| {
-        CharacterService::print_character(StatusService::instance(), GlobalConfigService::instance(), character)
-    });
-    if printed.is_none() {
-        return format!("Character {char_id} is not available");
-    }
+    let character = server.state().get_character_unsafe(char_id);
+    server.character_service().print(character);
     String::new()
 }
 
@@ -355,7 +359,11 @@ pub fn handle_speed_change(server: &Server, session: Arc<Session>, args: Vec<&st
         return "@speed command accept 1 parameters but received none".to_string();
     }
     let mut speed = args[0].parse::<u16>().unwrap_or(150_u16);
-    speed = speed.clamp(50, 500);
+    if speed < 50 {
+        speed = 50;
+    } else if speed > 500 {
+        speed = 500;
+    }
     server.add_to_next_tick(GameEvent::CharacterUpdateSpeed(session.char_id(), speed));
     format!("Speed has been set at {}.", speed)
 }

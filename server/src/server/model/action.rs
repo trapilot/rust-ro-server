@@ -1,10 +1,7 @@
-use models::enums::element::Element;
 use models::enums::skill::SkillType;
 use models::enums::status::StatusEffect;
 use models::status_bonus::TemporaryStatusBonuses;
 use skills::Skill;
-
-use crate::server::model::status_effect::InflictSource;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Attack {
@@ -29,7 +26,6 @@ pub struct Damage {
     pub attacked_at: u128,
     /// Duration in ms the target cannot move after being hit (flinch/hit stun)
     pub damage_motion: u32,
-    pub element: Element,
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -90,8 +86,7 @@ pub struct SkillUsed {
     pub damage_to_target: i32,
     // When negative it heals self
     pub damage_to_self: i32,
-    pub element: Element,
-    pub status_on_hit: Vec<InflictSource>,
+    pub effects: Vec<StatusEffect>,
     pub bonuses: TemporaryStatusBonuses,
     // For offensive skills
     pub attacked_at: u128,
@@ -107,7 +102,6 @@ impl SkillUsed {
             damage: self.damage_to_target as u32,
             attacked_at: self.attacked_at,
             damage_motion: self.damage_motion,
-            element: self.element,
         }
     }
 }

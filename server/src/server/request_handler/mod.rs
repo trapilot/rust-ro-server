@@ -1,15 +1,13 @@
 use std::sync::Arc;
 
 use packets::packets::{
-    PacketBiPing, PacketCaLogin, PacketChDeleteChar, PacketChDeleteCharCancel, PacketChDeleteCharReserved, PacketChEnter, PacketChMakeChar,
-    PacketChMakeCharNoStats, PacketChMakeCharWithClass, PacketChSelectAccessibleMapName, PacketChSelectChar, PacketCzAckSelectDealType,
-    PacketCzBlockingPlayCancel, PacketCzChooseMenu, PacketCzContactNpc, PacketCzEnter, PacketCzInputEditDlg, PacketCzInputEditDlgStr,
-    PacketCzItemPickup, PacketCzItemThrow, PacketCzJxMount, PacketCzJxPkMode, PacketCzMentorship, PacketCzMentorshipReply,
-    PacketCzNotifyActorInit, PacketCzPcPurchaseItemList, PacketCzPcSellItemList, PacketCzPlayerChat, PacketCzPosture,
-    PacketCzReqDisconnect, PacketCzReqItemComposition, PacketCzReqItemCompositionList, PacketCzReqName, PacketCzReqNextScript,
-    PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime, PacketCzRestart,
-    PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkillLevel, PacketCzUseItem, PacketCzUseSkill, PacketUnknown,
-    PacketZcNotifyTime,
+    PacketCaLogin, PacketChDeleteChar4Reserved, PacketChEnter, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketChSelectChar,
+    PacketCzAckSelectDealtype, PacketCzBlockingPlayCancel, PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg,
+    PacketCzInputEditdlgstr, PacketCzItemPickup, PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzPcPurchaseItemlist,
+    PacketCzPcSellItemlist, PacketCzPlayerChat, PacketCzReqDisconnect2, PacketCzReqItemcomposition, PacketCzReqItemcompositionList,
+    PacketCzReqNextScript, PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzReqname, PacketCzReqnameall2, PacketCzRequestAct,
+    PacketCzRequestMove, PacketCzRequestMove2, PacketCzRequestTime, PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange,
+    PacketCzUpgradeSkilllevel, PacketCzUseItem, PacketCzUseSkill, PacketUnknown, PacketZcNotifyTime,
 };
 
 use crate::packets::packets::Packet;
@@ -28,14 +26,13 @@ use crate::server::request_handler::action::npc::{
 };
 use crate::server::request_handler::action::skill::handle_use_skill;
 use crate::server::request_handler::char::{
-    handle_blocking_play_cancel, handle_char_enter, handle_delete_char, handle_delete_char_cancel, handle_delete_reserved_char,
-    handle_disconnect, handle_enter_game, handle_make_char, handle_restart, handle_select_accessible_map, handle_select_char,
+    handle_blocking_play_cancel, handle_char_enter, handle_delete_reserved_char, handle_disconnect, handle_enter_game, handle_make_char,
+    handle_restart, handle_select_char,
 };
 use crate::server::request_handler::chat::handle_chat;
 use crate::server::request_handler::login::handle_login;
 use crate::server::request_handler::map::{handle_char_loaded_client_side, handle_map_item_name};
-use crate::server::request_handler::mentorship::{handle_mentorship, handle_mentorship_reply};
-use crate::server::request_handler::movement::{handle_char_move, handle_jx_mount, handle_jx_pk_mode, handle_posture};
+use crate::server::request_handler::movement::handle_char_move;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::tick::{get_tick, get_tick_client};
 
@@ -48,7 +45,6 @@ pub mod char;
 pub mod chat;
 pub mod login;
 pub mod map;
-pub mod mentorship;
 pub mod movement;
 
 pub fn handle(server: Arc<Server>, mut context: Request) {
@@ -73,65 +69,45 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     }
 
     // Enter game
-    if context.packet().as_any().downcast_ref::<PacketCzEnter>().is_some() {
-        debug!("PacketCzEnter");
+    if context.packet().as_any().downcast_ref::<PacketCzEnter2>().is_some() {
+        debug!("PacketCzEnter2");
         // A char session exist, but not yet map session
         return handle_enter_game(server.as_ref(), context);
     }
     /*
      *  Having a session is required for any packets below
      */
-    let session_id = server.ensure_session_exists(context.connection_id(), &context.socket());
+    let session_id = server.ensure_session_exists(&context.socket());
     if session_id.is_none() {
         return;
     }
     let session = server.state().get_session(session_id.unwrap());
-    server.with_recording_session(session_id.unwrap(), |session_record| {
+    if let Some(session_record) = server.get_recording_session(session_id.unwrap()) {
         session_record.record(
             get_tick(),
             context.packet().id(server.configuration.packetver()).to_owned(),
             context.packet().name().to_owned(),
             context.packet(),
         );
-    });
-    context.set_session(session);
-    // Char creation: starting map chosen by the client
-    if context
-        .packet()
-        .as_any()
-        .downcast_ref::<PacketChSelectAccessibleMapName>()
-        .is_some()
-    {
-        debug!("PacketChSelectAccessibleMapName");
-        return handle_select_accessible_map(server.as_ref(), context);
     }
+    context.set_session(session);
     // Char creation
     if context.packet().as_any().downcast_ref::<PacketChMakeChar>().is_some() {
         debug!("PacketChMakeChar");
         return handle_make_char(server.as_ref(), context);
     }
-    if context.packet().as_any().downcast_ref::<PacketChMakeCharNoStats>().is_some() {
-        debug!("PacketChMakeCharNoStats");
+    if context.packet().as_any().downcast_ref::<PacketChMakeChar2>().is_some() {
+        debug!("PacketChMakeChar2");
         return handle_make_char(server.as_ref(), context);
     }
-    if context.packet().as_any().downcast_ref::<PacketChMakeCharWithClass>().is_some() {
-        debug!("PacketChMakeCharWithClass");
+    if context.packet().as_any().downcast_ref::<PacketChMakeChar3>().is_some() {
+        debug!("PacketChMakeChar3");
         return handle_make_char(server.as_ref(), context);
     }
     // Delete char reservation
-    if context.packet().as_any().downcast_ref::<PacketChDeleteCharReserved>().is_some() {
-        debug!("PacketChDeleteCharReserved");
+    if context.packet().as_any().downcast_ref::<PacketChDeleteChar4Reserved>().is_some() {
+        debug!("PacketChDeleteChar4Reserved");
         return handle_delete_reserved_char(server.as_ref(), context);
-    }
-    // Delete char confirmation with the account password
-    if context.packet().as_any().downcast_ref::<PacketChDeleteChar>().is_some() {
-        debug!("PacketChDeleteChar");
-        return handle_delete_char(server.as_ref(), context);
-    }
-    // Cancel a pending char deletion
-    if context.packet().as_any().downcast_ref::<PacketChDeleteCharCancel>().is_some() {
-        debug!("PacketChDeleteCharCancel");
-        return handle_delete_char_cancel(server.as_ref(), context);
     }
     // Select char
     if context.packet().as_any().downcast_ref::<PacketChSelectChar>().is_some() {
@@ -144,33 +120,22 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         return handle_restart(server.as_ref(), context);
     }
     // Game menu "Exit to windows"
-    if context.packet().as_any().downcast_ref::<PacketCzReqDisconnect>().is_some() {
-        debug!("PacketCzReqDisconnect");
+    if context.packet().as_any().downcast_ref::<PacketCzReqDisconnect2>().is_some() {
+        debug!("PacketCzReqDisconnect2");
         return handle_disconnect(server.as_ref(), context);
     }
     // Player click on map cell
-    if context.packet().as_any().downcast_ref::<PacketCzJxPkMode>().is_some() {
-        return handle_jx_pk_mode(server.as_ref(), context);
-    }
-    if context.packet().as_any().downcast_ref::<PacketCzJxMount>().is_some() {
-        return handle_jx_mount(server.as_ref(), context);
-    }
-    if context.packet().as_any().downcast_ref::<PacketCzPosture>().is_some() {
-        return handle_posture(server.as_ref(), context);
-    }
-    if context.packet().as_any().downcast_ref::<PacketCzMentorship>().is_some() {
-        return handle_mentorship(server.as_ref(), context);
-    }
-    if context.packet().as_any().downcast_ref::<PacketCzMentorshipReply>().is_some() {
-        return handle_mentorship_reply(server.as_ref(), context);
+    if context.packet().as_any().downcast_ref::<PacketCzRequestMove2>().is_some() {
+        debug!("PacketCzRequestMove2");
+        return handle_char_move(server.as_ref(), context);
     }
     if context.packet().as_any().downcast_ref::<PacketCzRequestMove>().is_some() {
         debug!("PacketCzRequestMove");
         return handle_char_move(server.as_ref(), context);
     }
     // Client notify player has been loaded
-    if context.packet().as_any().downcast_ref::<PacketCzNotifyActorInit>().is_some() {
-        debug!("PacketCzNotifyActorInit");
+    if context.packet().as_any().downcast_ref::<PacketCzNotifyActorinit>().is_some() {
+        debug!("PacketCzNotifyActorinit");
         return handle_char_loaded_client_side(server.as_ref(), context);
     }
     // Client send PACKET_CZ_BLOCKING_PLAY_CANCEL after char has loaded
@@ -187,8 +152,13 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         return handle_pickup_item(server.as_ref(), context);
     }
 
-    if context.packet().as_any().downcast_ref::<PacketCzReqName>().is_some() {
-        debug!("PacketCzReqName");
+    if context.packet().as_any().downcast_ref::<PacketCzReqnameall2>().is_some() {
+        debug!("PacketCzReqnameall2");
+        return handle_map_item_name(server.as_ref(), context);
+    }
+
+    if context.packet().as_any().downcast_ref::<PacketCzReqname>().is_some() {
+        debug!("PacketCzReqname");
         return handle_map_item_name(server.as_ref(), context);
     }
 
@@ -198,8 +168,8 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     }
 
     // NPC interactions
-    if context.packet().as_any().downcast_ref::<PacketCzContactNpc>().is_some() {
-        debug!("PacketCzContactNpc");
+    if context.packet().as_any().downcast_ref::<PacketCzContactnpc>().is_some() {
+        debug!("PacketCzContactnpc");
         return handle_contact_npc(server, context);
     }
 
@@ -211,24 +181,24 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         debug!("PacketCzChooseMenu");
         return handle_player_choose_menu(context);
     }
-    if context.packet().as_any().downcast_ref::<PacketCzInputEditDlg>().is_some() {
-        debug!("PacketCzInputEditDlg");
+    if context.packet().as_any().downcast_ref::<PacketCzInputEditdlg>().is_some() {
+        debug!("PacketCzInputEditdlg");
         return handle_player_input_number(context);
     }
-    if context.packet().as_any().downcast_ref::<PacketCzInputEditDlgStr>().is_some() {
-        debug!("PacketCzInputEditDlgStr");
+    if context.packet().as_any().downcast_ref::<PacketCzInputEditdlgstr>().is_some() {
+        debug!("PacketCzInputEditdlgstr");
         return handle_player_input_string(context);
     }
-    if context.packet().as_any().downcast_ref::<PacketCzAckSelectDealType>().is_some() {
-        debug!("PacketCzAckSelectDealType");
+    if context.packet().as_any().downcast_ref::<PacketCzAckSelectDealtype>().is_some() {
+        debug!("PacketCzAckSelectDealtype");
         return handle_player_select_deal_type(context);
     }
-    if context.packet().as_any().downcast_ref::<PacketCzPcPurchaseItemList>().is_some() {
-        debug!("PacketCzPcPurchaseItemList");
+    if context.packet().as_any().downcast_ref::<PacketCzPcPurchaseItemlist>().is_some() {
+        debug!("PacketCzPcPurchaseItemlist");
         return handle_player_purchase_items(context);
     }
-    if context.packet().as_any().downcast_ref::<PacketCzPcSellItemList>().is_some() {
-        debug!("PacketCzPcSellItemList");
+    if context.packet().as_any().downcast_ref::<PacketCzPcSellItemlist>().is_some() {
+        debug!("PacketCzPcSellItemlist");
         return handle_player_sell_items(context);
     }
     // End NPC interaction
@@ -250,12 +220,12 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         debug!("PacketCzItemThrow");
         return handle_player_drop_item(server.as_ref(), context);
     }
-    if context.packet().as_any().downcast_ref::<PacketCzReqItemCompositionList>().is_some() {
-        debug!("PacketCzReqItemCompositionList");
+    if context.packet().as_any().downcast_ref::<PacketCzReqItemcompositionList>().is_some() {
+        debug!("PacketCzReqItemcompositionList");
         return handle_player_card_composition_list(server.as_ref(), context);
     }
-    if context.packet().as_any().downcast_ref::<PacketCzReqItemComposition>().is_some() {
-        debug!("PacketCzReqItemComposition");
+    if context.packet().as_any().downcast_ref::<PacketCzReqItemcomposition>().is_some() {
+        debug!("PacketCzReqItemcomposition");
         return handle_player_slot_card(server.as_ref(), context);
     }
     // End Item interaction
@@ -267,8 +237,8 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     }
     // End stats
     // Skills
-    if context.packet().as_any().downcast_ref::<PacketCzUpgradeSkillLevel>().is_some() {
-        debug!("PacketCzUpgradeSkillLevel");
+    if context.packet().as_any().downcast_ref::<PacketCzUpgradeSkilllevel>().is_some() {
+        debug!("PacketCzUpgradeSkilllevel");
         return handle_player_skill_allocation(server.as_ref(), context);
     }
     if context.packet().as_any().downcast_ref::<PacketCzUseSkill>().is_some() {
@@ -291,8 +261,11 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         return;
     }
 
-    // Keepalive (0x0187) carries nothing to act on
-    if context.packet().as_any().downcast_ref::<PacketBiPing>().is_some() {
+    if context.packet().id(GlobalConfigService::instance().packetver()) == "0x6003" // PacketCzRequestTime2
+        || context.packet().id(GlobalConfigService::instance().packetver()) == "0x187"
+    // PacketPing
+    {
+        // TODO handle those packets
         return;
     }
     context.packet().display();

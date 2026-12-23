@@ -11,5 +11,3 @@ dep.graph
 graph.png
 .vs
 .claude/settings.local.json
-/graphify-out/*
-!/graphify-out/GRAPH_REPORT.md

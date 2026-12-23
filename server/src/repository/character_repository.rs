@@ -30,54 +30,23 @@ impl CharacterRepository for PgRepository {
     }
 
     async fn characters_info(&self, account_id: u32) -> Vec<CharacterInfoNeoUnionWrapped> {
-        // Characters waiting for deletion stay listed (locked) until their date
-        // passes; expired ones are only hidden, their row is kept.
-        sqlx::query_as::<Postgres, CharacterInfoNeoUnionWrapped>(
-            "SELECT * FROM char WHERE account_id = $1 AND (delete_date = 0 OR delete_date > EXTRACT(EPOCH FROM now())::int) ORDER BY \
-             char_num",
-        )
-        .bind(account_id as i32)
-        .fetch_all(&self.pool)
-        .await
-        .unwrap_or(vec![])
-    }
-
-    async fn used_char_nums(&self, account_id: u32) -> Vec<i16> {
-        sqlx::query("SELECT char_num FROM char WHERE account_id = $1")
+        sqlx::query_as::<Postgres, CharacterInfoNeoUnionWrapped>("SELECT * FROM char WHERE account_id = $1")
             .bind(account_id as i32)
             .fetch_all(&self.pool)
             .await
-            .map(|rows| rows.iter().map(|row| row.get::<i16, _>("char_num")).collect())
             .unwrap_or(vec![])
     }
 
-    async fn character_delete_cancel(&self, account_id: u32, char_id: u32) -> Result<bool, Error> {
-        sqlx::query(
-            "UPDATE char SET delete_date = 0 WHERE account_id = $1 AND char_id = $2 AND delete_date > EXTRACT(EPOCH FROM now())::int",
-        )
-        .bind(account_id as i32)
-        .bind(char_id as i32)
-        .execute(&self.pool)
-        .await
-        .inspect_err(|e| {
-            error!("DB error: {:?}", e);
-        })
-        .map(|result| result.rows_affected() == 1)
-    }
-
-    async fn character_delete_reserved(&self, account_id: u32, char_id: u32) -> Result<bool, Error> {
-        sqlx::query(
-            "UPDATE char SET delete_date = EXTRACT(EPOCH FROM now() + INTERVAL '1 day')::int WHERE account_id = $1 AND char_id = $2 AND \
-             delete_date = 0",
-        )
-        .bind(account_id as i32)
-        .bind(char_id as i32)
-        .execute(&self.pool)
-        .await
-        .inspect_err(|e| {
-            error!("DB error: {:?}", e);
-        })
-        .map(|result| result.rows_affected() == 1)
+    async fn character_delete_reserved(&self, account_id: u32, char_id: u32) -> Result<(), Error> {
+        sqlx::query("UPDATE `char` SET delete_date = UNIX_TIMESTAMP(now() + INTERVAL 1 DAY) WHERE account_id = $1 AND char_id = $2")
+            .bind(account_id as i32)
+            .bind(char_id as i32)
+            .execute(&self.pool)
+            .await
+            .inspect_err(|e| {
+                error!("DB error: {}", e.as_database_error().unwrap());
+            })
+            .map(|_| ())
     }
 
     async fn character_save_position(&self, char_id: u32, map_name: String, x: u16, y: u16) -> Result<(), Error> {
@@ -409,7 +378,13 @@ impl CharacterRepository for PgRepository {
         for bonus in persist_bonuses {
             let (bonus_type_id, val1, val2) = bonus.bonus().serialize_to_sc_data();
             let remaining_duration = match bonus.expirency() {
-                models::status_bonus::BonusExpiry::Time(until) => (*until).saturating_sub(now),
+                models::status_bonus::BonusExpiry::Time(until) => {
+                    if *until > now {
+                        *until - now
+                    } else {
+                        0
+                    }
+                }
                 models::status_bonus::BonusExpiry::Never => 0,
                 models::status_bonus::BonusExpiry::Counter(_) => 0,
             };

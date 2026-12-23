@@ -1,4 +1,5 @@
-use std::sync::Once;
+use std::mem;
+use std::sync::OnceLock;
 use std::sync::mpsc::SyncSender;
 
 use models::enums::action::ActionType;
@@ -9,19 +10,18 @@ use models::enums::skill::SkillState;
 use models::enums::weapon::WeaponType;
 use models::enums::{EnumStackable, EnumWithMaskValueU64, EnumWithNumberValue};
 use models::status::StatusSnapshot;
+use packets::packets::PacketZcNotifyAct;
 use skills::OffensiveSkill;
 
+use crate::packets::packets::Packet;
 use crate::server::model::action::Damage;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
 use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::service::status_effect_service::weakened_damage;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
-use crate::util::packet::{NotifyAct, build_notify_act};
 
-static mut SERVICE_INSTANCE: Option<BattleService> = None;
-static SERVICE_INSTANCE_INIT: Once = Once::new();
+static SERVICE_INSTANCE: OnceLock<BattleService> = OnceLock::new();
 
 pub struct BattleService {
     client_notification_sender: SyncSender<Notification>,
@@ -56,14 +56,12 @@ impl BattleService {
         status_service: &'static StatusService,
         configuration_service: &'static GlobalConfigService,
     ) {
-        SERVICE_INSTANCE_INIT.call_once(|| unsafe {
-            SERVICE_INSTANCE = Some(BattleService::new(
-                client_notification_sender,
-                status_service,
-                configuration_service,
-                BattleResultMode::Normal,
-            ));
-        });
+        let _ = SERVICE_INSTANCE.set(BattleService::new(
+            client_notification_sender,
+            status_service,
+            configuration_service,
+            BattleResultMode::Normal,
+        ));
     }
 
     pub fn calculate_damage(
@@ -164,10 +162,10 @@ impl BattleService {
         let vitdef_lower_part = 0;
         let vitdef_higher_part = 0.max(((target_status.vit() as f32 / 20.0).floor() as i16).pow(2) - 1) as u16;
         let vitdef = match self.battle_result_mode {
-            BattleResultMode::TestMin => target_status.vit() + vitdef_higher_part, /* When mode is "min" it means when we do min damage, */
-            // so mob has the higher vitdef
-            BattleResultMode::TestMax => target_status.vit() + vitdef_lower_part, /* When mode is "max" it means when we do max damage, */
-            // so mob has the lower vitdef
+            BattleResultMode::TestMin => target_status.vit() + vitdef_higher_part, /* When mode is "min" it means when we do min damage,
+                                                                                     * so mob has the higher vitdef */
+            BattleResultMode::TestMax => target_status.vit() + vitdef_lower_part, /* When mode is "max" it means when we do max damage,
+                                                                                    * so mob has the lower vitdef */
             BattleResultMode::Normal => target_status.vit() + rng.u16(vitdef_lower_part..=vitdef_higher_part),
         };
         vitdef as f32
@@ -322,18 +320,16 @@ impl BattleService {
         // spirit ball, shouldcount spirit ball wehn casting fingeroffensive, otherwise
         // use current value
         let mut current_atk = current_atk;
-        if let Some(value) = BonusType::get_enum_value(
+        BonusType::get_enum_value(
             &BonusType::PhysicalDamageAgainstElementPercentage(*target_status.element(), 0),
             &source_status.bonuses_raw(),
-        ) {
-            current_atk = (current_atk * (100.0 + value) / 100.0).floor();
-        }
-        if let Some(value) = BonusType::get_enum_value(
+        )
+        .map(|value| current_atk = (current_atk * (100.0 + value) / 100.0).floor());
+        BonusType::get_enum_value(
             &BonusType::PhysicalDamageAgainstRacePercentage(*target_status.race(), 0),
             &source_status.bonuses_raw(),
-        ) {
-            current_atk = (current_atk * (100.0 + value) / 100.0).floor();
-        }
+        )
+        .map(|value| current_atk = (current_atk * (100.0 + value) / 100.0).floor());
         current_atk
     }
 
@@ -365,35 +361,24 @@ impl BattleService {
             character.update_last_attack_tick(tick);
             character.update_last_attack_motion(attack_motion);
         }
-        let element = self.attack_element(source_status, None);
+        let mut packet_zc_notify_act3 = PacketZcNotifyAct::new(self.configuration_service.packetver());
+        packet_zc_notify_act3.set_target_gid(attack.target);
+        packet_zc_notify_act3.set_action(ActionType::Attack.value() as u8);
+        packet_zc_notify_act3.set_gid(character.char_id);
+        packet_zc_notify_act3.set_attack_mt(attack_motion as i32 / 2);
         let (damage, target_damage_motion) = if matches!(target.map_item.object_type(), MapItemType::Mob) {
             let mob = self.configuration_service.get_mob(target.map_item.client_item_class() as i32);
-            (
-                self.calculate_damage(source_status, target_status, None),
-                mob.damage_motion as u32,
-            )
+            packet_zc_notify_act3.set_attacked_mt(mob.damage_motion);
+            (self.calculate_damage(source_status, target_status, None), mob.damage_motion as u32)
         } else {
             // Player default damage motion
             const PLAYER_DAMAGE_MOTION: u32 = 480;
+            packet_zc_notify_act3.set_attacked_mt(PLAYER_DAMAGE_MOTION as i32);
             (0, PLAYER_DAMAGE_MOTION)
         };
-        let damage = if damage > 0 {
-            weakened_damage(damage as u32, &character.status_effects) as i32
-        } else {
-            damage
-        };
-        let packet_zc_notify_act = build_notify_act(
-            self.configuration_service.packetver(),
-            NotifyAct {
-                gid: character.char_id,
-                target_gid: attack.target,
-                action: ActionType::Attack.value() as u8,
-                attack_mt: attack_motion as i32 / 2,
-                attacked_mt: target_damage_motion as i32,
-                damage,
-                count: 1,
-            },
-        );
+        packet_zc_notify_act3.set_damage(damage as i16);
+        packet_zc_notify_act3.set_count(1);
+        packet_zc_notify_act3.fill_raw();
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::new(
                 character.current_map_name().clone(),
@@ -403,7 +388,7 @@ impl BattleService {
                     y: character.y,
                     exclude_id: None,
                 },
-                packet_zc_notify_act,
+                mem::take(packet_zc_notify_act3.raw_mut()),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_notify_act3 to client"));
         if damage >= 0 {
@@ -413,7 +398,6 @@ impl BattleService {
                 damage: damage as u16 as u32,
                 attacked_at: tick + attack_motion as u128,
                 damage_motion: target_damage_motion,
-                element,
             })
         } else {
             // TODO handle heal if damage < 0
@@ -827,7 +811,9 @@ impl BattleService {
                 Element::Earth => {
                     if matches!(element, Element::Fire) {
                         2.0
-                    } else if matches!(element, Element::Earth | Element::Wind) {
+                    } else if matches!(element, Element::Earth) {
+                        0.0
+                    } else if matches!(element, Element::Wind) {
                         0.0
                     } else if matches!(element, Element::Ghost) || matches!(element, Element::Undead) {
                         0.5

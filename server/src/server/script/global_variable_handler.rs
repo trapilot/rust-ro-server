@@ -1,5 +1,3 @@
-use std::sync::{Arc, Mutex};
-
 use lazy_static::lazy_static;
 use models::enums::class::JobName;
 use models::status::Status;
@@ -12,9 +10,9 @@ use crate::server::model::events::game_event::CharacterZeny;
 use crate::server::model::events::game_event::GameEvent::CharacterUpdateZeny;
 use crate::server::script::constant::load_constant;
 use crate::server::script::{
-    GlobalVariableEntry, GlobalVariableScope, PlayerScriptHandler, ScriptGlobalVariableStore, VM_THREAD_CONSTANT_INDEX_ACCOUNT_ID,
-    VM_THREAD_CONSTANT_INDEX_CHAR_ID,
+    GlobalVariableEntry, GlobalVariableScope, PlayerScriptHandler, VM_THREAD_CONSTANT_INDEX_ACCOUNT_ID, VM_THREAD_CONSTANT_INDEX_CHAR_ID,
 };
+use crate::server::state::character::Character;
 
 lazy_static! {
     static ref CONSTANT_REGEX: Regex = Regex::new("[A-Z_]*").unwrap();
@@ -28,7 +26,8 @@ impl PlayerScriptHandler {
         match variable_scope.as_str() {
             "char_permanent" => {
                 let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-                if self.store_special_char_variable(char_id, variable_name, &value) {
+                let character = self.server.state().get_character_unsafe(char_id);
+                if self.store_special_char_variable(character, variable_name, &value) {
                     return;
                 }
                 if value.is_number() {
@@ -79,11 +78,8 @@ impl PlayerScriptHandler {
             }
             "char_temporary" => {
                 let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-                let Some(store) = self.server.script_variable_store(char_id) else {
-                    error!("Can't set temporary variable of unknown char {char_id}");
-                    return;
-                };
-                let mut script_variable_store = store.lock().unwrap();
+                let character = self.server.state().get_character_unsafe(char_id);
+                let mut script_variable_store = character.script_variable_store.lock().unwrap();
                 let value = match value {
                     Value::String(v) => crate::server::script::Value::String(v.unwrap()),
                     Value::Number(v) => crate::server::script::Value::Number(v.unwrap()),
@@ -112,14 +108,8 @@ impl PlayerScriptHandler {
                     return;
                 }
                 let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-                let special_name = variable_name.clone();
-                let special = self
-                    .server
-                    .with_character(char_id, move |character| {
-                        Self::load_special_char_variable(&character.status, &special_name)
-                    })
-                    .flatten();
-                if let Some(value) = special {
+                let character = self.server.state().get_character_unsafe(char_id);
+                if let Some(value) = Self::load_special_char_variable(&character.status, variable_name) {
                     execution_thread.push_constant_on_stack(value);
                     return;
                 }
@@ -170,12 +160,8 @@ impl PlayerScriptHandler {
             }
             "char_temporary" => {
                 let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-                let Some(store) = self.server.script_variable_store(char_id) else {
-                    error!("Can't read temporary variable of unknown char {char_id}");
-                    execution_thread.push_constant_on_stack(Value::Number(Some(0)));
-                    return;
-                };
-                let script_variable_store = store.lock().unwrap();
+                let character = self.server.state().get_character_unsafe(char_id);
+                let script_variable_store = character.script_variable_store.lock().unwrap();
                 let entry = script_variable_store.find_global_by_name_and_scope(variable_name, &GlobalVariableScope::CharTemporary);
                 if let Some(entry) = entry {
                     let value = match entry.value {
@@ -193,19 +179,16 @@ impl PlayerScriptHandler {
         }
     }
 
-    #[allow(clippy::ptr_arg)] // a different type would change this public signature
     pub fn handle_setglobalarray(&self, params: &Vec<Value>, execution_thread: &Thread) {
         let variable_name = params[0].string_value().unwrap();
         let variable_scope = params[1].string_value().unwrap();
         let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-        let temporary_store = if variable_scope == "char_temporary" {
-            self.server.script_variable_store(char_id)
+        let character = self.server.state().get_character_unsafe(char_id);
+        let mut char_temporary_mutex = if variable_scope == "char_temporary" {
+            Some(character.script_variable_store.lock().unwrap())
         } else {
             None
         };
-        let mut char_temporary_mutex = temporary_store
-            .as_ref()
-            .map(|store: &Arc<Mutex<ScriptGlobalVariableStore>>| store.lock().unwrap());
         let mut index = 2;
         loop {
             if index >= params.len() {
@@ -292,11 +275,8 @@ impl PlayerScriptHandler {
         let end_index = params[3].number_value().unwrap();
         if variable_scope == "char_temporary" {
             let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-            let Some(store) = self.server.script_variable_store(char_id) else {
-                error!("Can't remove temporary variable of unknown char {char_id}");
-                return;
-            };
-            let mut script_variable_store = store.lock().unwrap();
+            let character = self.server.state().get_character_unsafe(char_id);
+            let mut script_variable_store = character.script_variable_store.lock().unwrap();
             for i in start_index..end_index {
                 script_variable_store.remove_global_by_name_and_scope_and_index(
                     variable_name,
@@ -317,14 +297,12 @@ impl PlayerScriptHandler {
         let variable_scope = params[1].string_value().unwrap();
 
         let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-        let temporary_store = if variable_scope == "char_temporary" {
-            self.server.script_variable_store(char_id)
+        let character = self.server.state().get_character_unsafe(char_id);
+        let mut char_temporary_mutex = if variable_scope == "char_temporary" {
+            Some(character.script_variable_store.lock().unwrap())
         } else {
             None
         };
-        let mut char_temporary_mutex = temporary_store
-            .as_ref()
-            .map(|store: &Arc<Mutex<ScriptGlobalVariableStore>>| store.lock().unwrap());
 
         match variable_scope.as_str() {
             "char_permanent" => {
@@ -415,12 +393,12 @@ impl PlayerScriptHandler {
         }
     }
 
-    fn store_special_char_variable(&self, char_id: u32, special_variable_name: &str, value: &Value) -> bool {
+    fn store_special_char_variable(&self, char: &Character, special_variable_name: &str, value: &Value) -> bool {
         match special_variable_name {
             "Zeny" => {
                 self.server.add_to_next_tick(CharacterUpdateZeny(CharacterZeny {
-                    char_id,
-                    zeny: value.number_value().unwrap() as u32,
+                    char_id: char.char_id,
+                    zeny: Some(value.number_value().unwrap() as u32),
                 }));
                 true
             }

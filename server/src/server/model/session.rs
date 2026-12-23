@@ -4,7 +4,6 @@ use std::hash::Hash;
 use std::io::Write;
 use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::Instant;
 
 use packets::packets::{Packet, PacketUnknown};
 use serde::{Deserialize, Serialize};
@@ -16,21 +15,14 @@ use crate::server::state::character::Character;
 pub struct Session {
     pub char_server_socket: Option<Arc<RwLock<TcpStream>>>,
     pub map_server_socket: Option<Arc<RwLock<TcpStream>>>,
-    pub char_connection_id: Option<u64>,
-    pub map_connection_id: Option<u64>,
     pub account_id: u32,
     // random value, known as login_id1 in hercules
     pub auth_code: i32,
     // random value, known as login_id2 in hercules
     pub user_level: u32,
-    pub group_id: i16,
     pub char_id: Option<u32>,
     pub packetver: u32,
     pub is_simulated: bool,
-    /// Index in `config.maps.starting_maps` chosen by the client during
-    /// character creation. Used as the new character's spawn point.
-    pub start_map_index: Option<usize>,
-    pub handoff_started_at: Option<Instant>,
     pub script_handler_channel_sender: Mutex<Option<Sender<Vec<u8>>>>, /* TODO keep track on creation. Abort script thread after X
                                                                         * minutes + abort on new script interaction */
 }
@@ -65,7 +57,7 @@ pub struct Position {
     dir: u16,
 }
 
-const PACKET_TO_RECORDS: &[&str; 2] = &["PacketCzRequestMove", "PacketCzPlayerChat"];
+const PACKET_TO_RECORDS: &'static [&'static str; 2] = &["PacketCzRequestMove", "PacketCzPlayerChat"];
 impl SessionRecord {
     pub fn new(character: &Character, packetver: u32) -> Self {
         Self {
@@ -105,7 +97,7 @@ impl SessionRecord {
             return;
         }
         let mut file = File::create(format!("target/session_{}.json", self.session_id)).unwrap();
-        file.write_all(serde_json::to_string_pretty(self).unwrap().as_bytes()).unwrap();
+        file.write_all(&serde_json::to_string_pretty(self).unwrap().as_bytes()).unwrap();
     }
 
     pub fn format_entries(&mut self) -> &String {
@@ -151,7 +143,7 @@ impl Clone for SessionRecord {
     fn clone(&self) -> Self {
         Self {
             session_id: self.session_id,
-            char_id: self.char_id,
+            char_id: self.char_id.clone(),
             map_name: self.map_name.clone(),
             position: self.position.clone(),
             packetver: self.packetver,
@@ -189,7 +181,6 @@ impl Clone for SessionRecordEntry {
 }
 
 impl SessionRecordEntry {
-    #[allow(clippy::borrowed_box)] // a different type would change this public signature
     pub fn packet(&mut self) -> &Box<dyn Packet> {
         if let Some(ref packet) = self.packet {
             return packet;
@@ -210,17 +201,14 @@ impl SessionRecordEntry {
 }
 
 pub trait SessionsIter {
-    fn find_simulated_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32>;
+    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32>;
 }
 
 impl SessionsIter for HashMap<u32, Arc<Session>> {
-    fn find_simulated_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32> {
+    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32> {
         let map_entry_option = self.iter().find(|(_, session)| {
-            if !session.is_simulated {
-                return false;
-            }
-            if let Some(socket) = session.map_server_socket.as_ref() {
-                let map_server_socket = read_lock!(socket);
+            if session.map_server_socket.is_some() {
+                let map_server_socket = read_lock!(session.map_server_socket.as_ref().unwrap());
                 let is_map_stream = if session.is_simulated {
                     map_server_socket.peer_addr().is_ok() && map_server_socket.local_addr().unwrap() == tcp_stream.peer_addr().unwrap()
                 } else {
@@ -245,59 +233,44 @@ impl SessionsIter for HashMap<u32, Arc<Session>> {
 }
 
 impl Session {
-    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32, group_id: i16, packetver: u32) -> Session {
+    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32, packetver: u32) -> Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
-            char_connection_id: None,
-            map_connection_id: None,
             account_id,
             auth_code,
             user_level,
-            group_id,
             char_id: None,
             packetver,
             is_simulated: false,
-            start_map_index: None,
-            handoff_started_at: Some(Instant::now()),
             script_handler_channel_sender: Mutex::new(None),
         }
     }
 
-    pub fn recreate_with_char_socket(&self, char_socket: Arc<RwLock<TcpStream>>, connection_id: u64) -> Session {
+    pub fn recreate_with_char_socket(&self, char_socket: Arc<RwLock<TcpStream>>) -> Session {
         Session {
             char_server_socket: Some(char_socket),
             map_server_socket: self.map_server_socket.clone(),
-            char_connection_id: Some(connection_id),
-            map_connection_id: self.map_connection_id,
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
-            group_id: self.group_id,
             char_id: self.char_id,
             packetver: self.packetver,
             is_simulated: self.is_simulated,
-            start_map_index: self.start_map_index,
-            handoff_started_at: None,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
 
-    pub fn recreate_with_map_socket(&self, map_socket: Arc<RwLock<TcpStream>>, connection_id: u64) -> Session {
+    pub fn recreate_with_map_socket(&self, map_socket: Arc<RwLock<TcpStream>>) -> Session {
         Session {
             char_server_socket: self.char_server_socket.clone(),
             map_server_socket: Some(map_socket),
-            char_connection_id: self.char_connection_id,
-            map_connection_id: Some(connection_id),
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
-            group_id: self.group_id,
             char_id: self.char_id,
             packetver: self.packetver,
             is_simulated: false,
-            start_map_index: self.start_map_index,
-            handoff_started_at: None,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -311,17 +284,12 @@ impl Session {
         Session {
             char_server_socket: None,
             map_server_socket: Some(map_socket),
-            char_connection_id: None,
-            map_connection_id: None,
             account_id,
             auth_code: 0,
             user_level: 99,
-            group_id: 0,
             char_id: Some(char_id),
             packetver,
             is_simulated: true,
-            start_map_index: None,
-            handoff_started_at: None,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -330,17 +298,12 @@ impl Session {
         Session {
             char_server_socket: self.char_server_socket.clone(),
             map_server_socket: self.map_server_socket.clone(),
-            char_connection_id: self.char_connection_id,
-            map_connection_id: self.map_connection_id,
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
-            group_id: self.group_id,
             char_id: Some(char_id),
             packetver: self.packetver,
             is_simulated: self.is_simulated,
-            start_map_index: self.start_map_index,
-            handoff_started_at: Some(Instant::now()),
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -349,36 +312,12 @@ impl Session {
         Session {
             char_server_socket: self.char_server_socket.clone(),
             map_server_socket: None,
-            char_connection_id: self.char_connection_id,
-            map_connection_id: None,
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
-            group_id: self.group_id,
             char_id: None,
             packetver: self.packetver,
             is_simulated: self.is_simulated,
-            start_map_index: self.start_map_index,
-            handoff_started_at: None,
-            script_handler_channel_sender: Mutex::new(None),
-        }
-    }
-
-    pub fn recreate_with_start_map_index(&self, index: usize) -> Session {
-        Session {
-            char_server_socket: self.char_server_socket.clone(),
-            map_server_socket: self.map_server_socket.clone(),
-            char_connection_id: self.char_connection_id,
-            map_connection_id: self.map_connection_id,
-            account_id: self.account_id,
-            auth_code: self.auth_code,
-            user_level: self.user_level,
-            group_id: self.group_id,
-            char_id: self.char_id,
-            packetver: self.packetver,
-            is_simulated: self.is_simulated,
-            start_map_index: Some(index),
-            handoff_started_at: self.handoff_started_at,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -387,17 +326,12 @@ impl Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
-            char_connection_id: None,
-            map_connection_id: None,
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
-            group_id: self.group_id,
             char_id: self.char_id,
             packetver: self.packetver,
             is_simulated: self.is_simulated,
-            start_map_index: self.start_map_index,
-            handoff_started_at: self.handoff_started_at,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
@@ -412,14 +346,14 @@ impl Session {
 
     pub fn disconnect(&self) {
         if let Some(socket) = self.char_server_socket.as_ref() {
-            let guard = socket.read().unwrap_or_else(|poisoned| poisoned.into_inner());
-            if guard.shutdown(Shutdown::Both).is_ok() {
+            let write_guard = socket.write().unwrap();
+            if let Ok(_) = write_guard.shutdown(Shutdown::Both) {
                 debug!("Disconnected from char server");
             }
         }
         if let Some(socket) = self.map_server_socket.as_ref() {
-            let guard = socket.read().unwrap_or_else(|poisoned| poisoned.into_inner());
-            if guard.shutdown(Shutdown::Both).is_ok() {
+            let write_guard = socket.write().unwrap();
+            if let Ok(_) = write_guard.shutdown(Shutdown::Both) {
                 debug!("Disconnected from map server");
             }
         }

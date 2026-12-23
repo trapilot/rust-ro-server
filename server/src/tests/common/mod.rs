@@ -13,13 +13,11 @@ pub mod mocked_repository;
 pub mod server_helper;
 pub mod sync_helper;
 
-use std::collections::HashMap;
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
-use std::sync::{Arc, Mutex, Once};
-use std::time::{Duration, Instant};
+use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::{fs, thread};
 
-use configuration::configuration::{Config, MentorshipConfig, MoveModeConfig};
+use configuration::configuration::Config;
 use packets::packets::Packet;
 use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use tokio::runtime::Runtime;
@@ -30,7 +28,6 @@ use crate::server::Server;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::events::persistence_event::PersistenceEvent;
-use crate::server::model::map::Map;
 use crate::server::model::map_item::MapItems;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::item_service::ItemService;
@@ -39,24 +36,8 @@ use crate::setup_logger;
 use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::sync_helper::{CountDownLatch, IncrementLatch};
 
-static mut CONFIGS: Option<Config> = None;
+static CONFIGS: OnceLock<Config> = OnceLock::new();
 static INIT: Once = Once::new();
-
-// Same parsing as the sent-packet asserts: a notification can chain several
-// packets, and an empty payload makes the plain parser panic.
-fn sent_packet_ids(notifications: &[Notification], packetver: u32) -> Vec<String> {
-    notifications
-        .iter()
-        .flat_map(|notification| {
-            let bytes = match notification {
-                Notification::Char(n) => n.serialized_packet(),
-                Notification::Area(n) => n.serialized_packet(),
-            };
-            assert_helper::parse_packet(bytes, packetver)
-        })
-        .map(|packet| packet.id(packetver).to_string())
-        .collect()
-}
 
 pub struct TestContext {
     client_notification_sender: SyncSender<Notification>,
@@ -132,39 +113,6 @@ impl TestContext {
         self.received_persistence_events.clone()
     }
 
-    pub fn wait_for_persistence_event(&self, expected: &PersistenceEvent, timeout: Duration) {
-        let deadline = Instant::now() + timeout;
-        loop {
-            {
-                let events = self.received_persistence_events.lock().unwrap();
-                if events.iter().any(|event| event == expected) {
-                    return;
-                }
-                if Instant::now() >= deadline {
-                    panic!("Persistence event {expected:?} not received within {timeout:?}; received: {events:?}");
-                }
-            }
-            thread::sleep(Duration::from_millis(5));
-        }
-    }
-
-    pub fn wait_for_sent_packet(&self, packet_id: &str, packetver: u32, timeout: Duration) {
-        let deadline = Instant::now() + timeout;
-        loop {
-            {
-                let notifications = self.received_notification.lock().unwrap();
-                let received_ids = sent_packet_ids(&notifications, packetver);
-                if received_ids.iter().any(|id| id == packet_id) {
-                    return;
-                }
-                if Instant::now() >= deadline {
-                    panic!("Packet {packet_id} not sent within {timeout:?}; received packet ids: {received_ids:?}");
-                }
-            }
-            thread::sleep(Duration::from_millis(5));
-        }
-    }
-
     pub fn countdown_latch(&self) -> &CountDownLatch {
         &self.countdown_latch
     }
@@ -179,10 +127,6 @@ impl TestContext {
 
     pub fn clear_sent_packet(&self) {
         *self.received_notification.lock().unwrap() = vec![];
-    }
-
-    pub fn clear_persistence_events(&self) {
-        *self.received_persistence_events.lock().unwrap() = vec![];
     }
 
     pub fn get_sent_packet(&self, packet_ids: Vec<&str>, packetver: u32) -> Vec<Box<dyn Packet>> {
@@ -202,64 +146,20 @@ pub fn create_mpsc<T>() -> (SyncSender<T>, Receiver<T>) {
     std::sync::mpsc::sync_channel::<T>(0)
 }
 
-pub(crate) const NO_MOUNT_MAP: &str = "jx_no_mount";
-
-/// Mounted drain differs from the plain one so that tests can tell them apart.
-pub(crate) fn mentorship_config() -> MentorshipConfig {
-    MentorshipConfig {
-        mentor_min_level: 50,
-        min_level_gap: 10,
-        max_disciples: 3,
-        invite_range_cells: 9,
-        invite_timeout_ms: 30000,
-        invite_cooldown_ms: 3000,
-        transfer_range_cells: 3,
-        transfer_interval_ms: 1000,
-        disciple_exp_permyriad: 20,
-        mentor_exp_permyriad: 5,
-        disciple_daily_ticks: 3,
-        mentor_daily_ticks: 5,
-        day_utc_offset_minutes: 420,
-    }
-}
-
-pub(crate) fn move_mode_config() -> MoveModeConfig {
-    MoveModeConfig {
-        max_stamina: 100,
-        drain_per_cell: 1,
-        drain_per_cell_mounted: 2,
-        regen_per_interval: 5,
-        regen_interval_ms: 1000,
-        meditate_regen_percent: 300,
-        recover_percent: 10,
-        walk_speed_percent: -50,
-        mount_speed_percent: 30,
-        mount_required_item_ids: vec![],
-        mount_forbidden_maps: vec![NO_MOUNT_MAP.to_string()],
-    }
-}
-
 pub fn before_all() {
     INIT.call_once(|| {
-        unsafe {
-            let mut config: Config = serde_json::from_str(&fs::read_to_string("../config.template.json").unwrap()).unwrap();
-            let file_path = "../config/status_point_reward.json";
-            Config::set_config_status_point_rewards(&mut config, file_path).unwrap();
-            let file_path = "../config/status_point_raising_cost.json";
-            Config::set_config_status_point_raising_cost(&mut config, file_path).unwrap();
-            let file_path = "../config/exp.json";
-            Config::set_exp_requirements(&mut config, file_path).unwrap();
-            config.game.status_effect = Config::load_status_effect_config("../config/status_effect.json").unwrap();
-            config.game.move_mode = move_mode_config();
-            config.game.mentorship = mentorship_config();
-            config.game.mob_move_frequency_when_no_player_around = 0.95;
-            config.game.mob_spawn_refresh_frequency = 0.2;
-            config.game.mob_action_refresh_frequency = 0.2;
-            CONFIGS = Some(config);
-            // static mut singleton kept as is, refactoring is out of scope for PL-51
-            #[allow(static_mut_refs)]
-            setup_logger(CONFIGS.as_ref().unwrap());
-        }
+        let mut config: Config = serde_json::from_str(&fs::read_to_string("../config.template.json").unwrap()).unwrap();
+        let file_path = "../config/status_point_reward.json";
+        Config::set_config_status_point_rewards(&mut config, file_path).unwrap();
+        let file_path = "../config/status_point_raising_cost.json";
+        Config::set_config_status_point_raising_cost(&mut config, file_path).unwrap();
+        let file_path = "../config/exp.json";
+        Config::set_exp_requirements(&mut config, file_path).unwrap();
+        config.game.mob_move_frequency_when_no_player_around = 0.95;
+        config.game.mob_spawn_refresh_frequency = 0.2;
+        config.game.mob_action_refresh_frequency = 0.2;
+        let _ = CONFIGS.set(config);
+        setup_logger(CONFIGS.get().unwrap());
         let skills_config = Config::load_skills_config("..").unwrap();
 
         let item_models = serde_json::from_str::<ItemModels>(&fs::read_to_string("../config/items.json").unwrap());
@@ -271,29 +171,19 @@ pub fn before_all() {
 
         let job_configs = Config::load_jobs_config("..").unwrap();
         let job_skills_tree = Config::load_jobs_skill_tree("..").unwrap();
-        // static mut singleton kept as is, refactoring is out of scope for PL-51
-        #[allow(static_mut_refs)]
-        let config = unsafe { CONFIGS.clone().unwrap() };
-        crate::GlobalConfigService::init(config, items, mobs, job_configs, job_skills_tree, skills_config, test_maps());
+        let config = CONFIGS.get().unwrap().clone();
+        crate::GlobalConfigService::init(
+            config,
+            items,
+            mobs,
+            job_configs,
+            job_skills_tree,
+            skills_config,
+            Default::default(),
+        );
     });
     // unsafe { GlobalConfigService::instance_mut().set_config(CONFIGS.clone().
     // unwrap()); }
-}
-
-/// Known map names only: no cells, no instance can be built from them. The
-/// integration tests replace them with the real maps.
-fn test_maps() -> HashMap<String, Map> {
-    let prontera = Map::new(
-        100,
-        100,
-        100 * 100,
-        "prontera".to_string(),
-        "prontera.gat".to_string(),
-        Default::default(),
-        Default::default(),
-        Default::default(),
-    );
-    HashMap::from([("prontera".to_string(), prontera)])
 }
 
 pub fn mocked_repository() -> Arc<MockedRepository> {
@@ -311,19 +201,6 @@ pub struct ServerBuilder {
     tasks_queue: Arc<TasksQueue<GameEvent>>,
     server_service: ServerService,
     runtime: Arc<Runtime>,
-    persistence_event_sender: SyncSender<PersistenceEvent>,
-}
-
-pub fn acking_persistence_sender() -> SyncSender<PersistenceEvent> {
-    let (sender, receiver) = sync_channel::<PersistenceEvent>(1024);
-    thread::spawn(move || {
-        while let Ok(event) = receiver.recv() {
-            if let PersistenceEvent::Flush(flush) = event {
-                flush.acknowledge();
-            }
-        }
-    });
-    sender
 }
 
 impl ServerBuilder {
@@ -335,13 +212,7 @@ impl ServerBuilder {
             tasks_queue: Arc::new(Default::default()),
             server_service,
             runtime,
-            persistence_event_sender: acking_persistence_sender(),
         }
-    }
-
-    pub fn persistence_event_sender(mut self, persistence_event_sender: SyncSender<PersistenceEvent>) -> Self {
-        self.persistence_event_sender = persistence_event_sender;
-        self
     }
 
     pub fn map_items(mut self, map_items: MapItems) -> Self {
@@ -367,7 +238,6 @@ impl ServerBuilder {
             self.tasks_queue,
             self.server_service,
             self.runtime,
-            self.persistence_event_sender,
         )
     }
 }

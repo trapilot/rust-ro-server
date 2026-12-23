@@ -2,15 +2,8 @@ use packets::packets::CharacterInfoNeoUnion;
 use sqlx::postgres::PgRow;
 use sqlx::{Error, FromRow, Row};
 
-use crate::server::request_handler::char::DEFAULT_START_MAP;
-
 pub struct CharacterInfoNeoUnionWrapped {
     pub data: CharacterInfoNeoUnion,
-}
-
-pub(crate) fn char_list_map_name(last_map: &str) -> String {
-    let map = if last_map.is_empty() { DEFAULT_START_MAP } else { last_map };
-    format!("{map}.gat")
 }
 
 impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
@@ -30,15 +23,12 @@ impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
         character_info_neo_union.set_virtue(row.get::<i32, _>("karma"));
         character_info_neo_union.set_honor(row.get::<i32, _>("manner"));
         character_info_neo_union.set_status_point(row.get::<i16, _>("status_point") as u16);
-        let max_hp = row.get::<i32, _>("max_hp");
-        let hp = row.get::<i32, _>("hp").min(max_hp);
-        character_info_neo_union.set_hp(hp as u32);
-        character_info_neo_union.set_hp_16(hp as u16);
-        character_info_neo_union.set_maxhp(max_hp as u32);
-        character_info_neo_union.set_maxhp_16(max_hp as u16);
-        let max_sp = row.get::<i32, _>("max_sp");
-        character_info_neo_union.set_sp(row.get::<i32, _>("sp").min(max_sp) as u16);
-        character_info_neo_union.set_maxsp(max_sp as u16);
+        character_info_neo_union.set_hp(row.get::<i32, _>("hp") as u32);
+        character_info_neo_union.set_hp_16(row.get::<i32, _>("hp") as u16);
+        character_info_neo_union.set_maxhp(row.get::<i32, _>("max_hp") as u32);
+        character_info_neo_union.set_maxhp_16(row.get::<i32, _>("max_hp") as u16);
+        character_info_neo_union.set_sp(row.get::<i32, _>("sp") as u16);
+        character_info_neo_union.set_maxsp(row.get::<i32, _>("max_sp") as u16);
         character_info_neo_union.set_speed(100_u16); // TODO make this configurable SPEED
         character_info_neo_union.set_class(row.get::<i16, _>("class") as u16);
         character_info_neo_union.set_head(row.get::<i16, _>("hair") as u16);
@@ -66,7 +56,11 @@ impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
         character_info_neo_union.set_luk(row.get::<i16, _>("luk") as u8);
         character_info_neo_union.set_char_num(row.get::<i16, _>("char_num") as i8);
         character_info_neo_union.set_b_is_changed_char_name(row.get::<i16, _>("rename") as u16);
-        let last_map = char_list_map_name(&row.get::<String, _>("last_map"));
+        let mut last_map: String = row.get("last_map");
+        if last_map.is_empty() {
+            last_map = "prontera".to_string();
+        }
+        last_map += ".gat";
         let mut last_map_as_array = [0 as char; 16];
         for (i, c) in last_map.chars().enumerate() {
             last_map_as_array[i] = c;
@@ -157,5 +151,4 @@ pub struct CharSelectModel {
     pub job_level: i32,
     pub base_exp: i32,
     pub job_exp: i32,
-    pub delete_date: i32,
 }

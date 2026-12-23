@@ -10,8 +10,6 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 
 pub fn create_character() -> Character {
-    // Character::new reads the global config.
-    crate::tests::common::before_all();
     let status = Status {
         job: JobName::Novice.value() as u32,
         hp: 0,

@@ -133,7 +133,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::Agi(value as i8));
                 }
                 "badditemhealrate" => {
-                    bonus!(self, BonusType::HpRegenFromItemPercentage(value as i16));
+                    bonus!(self, BonusType::HpRegenFromItemPercentage(value as i8));
                 }
                 "ballstats" => {
                     bonus!(self, BonusType::AllStats(value as i8));
@@ -148,7 +148,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::ElementWeapon(Element::from_value(value as usize)));
                 }
                 "batkrate" => {
-                    bonus!(self, BonusType::AtkPercentage(value as i16));
+                    bonus!(self, BonusType::AtkPercentage(value as i8));
                 }
                 "bbaseatk" => {
                     bonus!(self, BonusType::Atk(value as i16));
@@ -178,7 +178,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::Def(value as i16));
                 }
                 "bdef2rate" => {
-                    bonus!(self, BonusType::VitDefPercentage(value as i16));
+                    bonus!(self, BonusType::VitDefPercentage(value as i8));
                 }
                 "bdefele" => {
                     bonus!(self, BonusType::ElementDefense(Element::from_value(value as usize)));
@@ -299,7 +299,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::PhysicalAttackReflectChancePercentage(value as i8));
                 }
                 "bspeedaddrate" | "bspeedrate" => {
-                    bonus!(self, BonusType::SpeedPercentage(value as i16));
+                    bonus!(self, BonusType::SpeedPercentage(value as i8));
                 }
                 "bsplashrange" => {
                     bonus!(self, BonusType::SplashRadius(value as i8));
@@ -361,13 +361,9 @@ impl BonusScriptHandler {
                     )
                 }
                 "badddamageclass" => {
-                    // Built but never pushed (pre-existing); pushing it would change behavior
-                    #[allow(clippy::no_effect)]
                     BonusType::PhysicalDamageAgainstMobIdPercentage(value1 as u32, value2 as i8);
                 }
                 "badddefmonster" => {
-                    // Built but never pushed (pre-existing); pushing it would change behavior
-                    #[allow(clippy::no_effect)]
                     BonusType::ResistancePhysicalAttackFromMobIdPercentage(value1 as u32, value2 as i8);
                 }
                 "baddeff" => {
@@ -391,7 +387,10 @@ impl BonusScriptHandler {
                 "baddeffwhenhit" => {
                     bonus!(
                         self,
-                        BonusType::ChanceToInflictStatusWhenHitPercentage(StatusEffect::from_value(value1 as usize), value2 as f32 / 100.0)
+                        BonusType::ChanceToInflictStatusOnAttackPercentage(
+                            StatusEffect::from_value(value1 as usize),
+                            value2 as f32 / 100.0
+                        )
                     )
                 }
                 "baddele" => {
@@ -640,8 +639,7 @@ mod tests {
             compilation_result.unwrap().pop().as_ref().unwrap(),
             Box::new(&script_handler),
             vec![],
-        )
-        .unwrap();
+        );
         // Then
         assert!(matches!(script_handler.bonuses.read().unwrap()[0], BonusType::Str(10)))
     }
@@ -666,8 +664,7 @@ mod tests {
             compilation_result.unwrap().pop().as_ref().unwrap(),
             Box::new(&script_handler),
             vec![],
-        )
-        .unwrap();
+        );
         // Then
         assert!(matches!(script_handler.bonuses.read().unwrap()[0], BonusType::Str(-10)))
     }
@@ -692,8 +689,7 @@ mod tests {
             compilation_result.unwrap().pop().as_ref().unwrap(),
             Box::new(&script_handler),
             vec![],
-        )
-        .unwrap();
+        );
         // Then
         assert!(matches!(
             script_handler.bonuses.read().unwrap()[0],

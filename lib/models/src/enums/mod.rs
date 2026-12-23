@@ -59,7 +59,6 @@ pub trait EnumWithNumberValue {
 }
 
 pub trait EnumStackable<T: PartialEq> {
-    #[allow(clippy::ptr_arg)] // taking a slice would change this public signature
     fn get_value_sum(single_enum: &T, enums: &Vec<T>) -> T;
     fn merge_enums(enums: &Vec<T>) -> Vec<T> {
         let mut merged_enums: Vec<T> = Vec::with_capacity(enums.len());
@@ -75,6 +74,5 @@ pub trait EnumStackable<T: PartialEq> {
     fn get_enum<'a>(single_enum: &T, enums: &'a Vec<&T>) -> Option<&'a T> {
         enums.iter().find(|b| **b == single_enum).copied()
     }
-    #[allow(clippy::ptr_arg)] // taking a slice would change this public signature
     fn get_enum_value(single_enum: &T, enums: &Vec<&T>) -> Option<f32>;
 }

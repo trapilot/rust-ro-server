@@ -10,7 +10,6 @@ use models::enums::skill::{
     SkillCastTimeDelayType, SkillCopyType, SkillDamageFlags, SkillDamageType, SkillFlags, SkillState, SkillTargetType, SkillType,
     SkillUnitType,
 };
-use models::enums::status::StatusEffect;
 use models::enums::unit::UnitTargetType;
 use models::enums::weapon::{AmmoType, WeaponType};
 use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
@@ -20,9 +19,6 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::bonus_type_wrapper::BonusTypeWrapper;
 use crate::serde_helper::*;
 
-pub const STATUS_EFFECT_CONFIG_PATH: &str = "./config/status_effect.json";
-pub const MOVE_MODE_CONFIG_PATH: &str = "./config/move_mode.json";
-pub const MENTORSHIP_CONFIG_PATH: &str = "./config/mentorship.json";
 const DEFAULT_LOG_LEVEL: &str = "info";
 const LOG_LEVELS: [&str; 4] = ["debug", "info", "warn", "error"];
 
@@ -33,8 +29,6 @@ pub struct Config {
     pub database: DatabaseConfig,
     pub proxy: ProxyConfig,
     pub maps: MapConfig,
-    #[serde(default)]
-    pub login: LoginConfig,
 }
 
 #[derive(Deserialize, Debug, Setters, Clone)]
@@ -49,32 +43,12 @@ pub struct ServerConfig {
     pub port: u16,
     pub enable_visual_debugger: bool,
     pub packetver: u32,
-    #[serde(default = "default_gm_min_group_id")]
-    pub gm_min_group_id: i16,
-    #[serde(default = "default_public_ip")]
-    pub public_ip: String,
-    #[serde(default = "default_max_connections")]
-    pub max_connections: usize,
-    #[serde(default = "default_max_connections_per_ip")]
-    pub max_connections_per_ip: usize,
-    #[serde(default = "default_idle_timeout_secs")]
-    pub idle_timeout_secs: u64,
-    #[serde(default = "default_write_timeout_ms")]
-    pub write_timeout_ms: u64,
-    #[serde(default = "default_max_recv_buffer")]
-    pub max_recv_buffer: usize,
-    #[serde(default = "default_outbound_queue_capacity")]
-    pub outbound_queue_capacity: usize,
-    #[serde(default = "default_handoff_timeout_secs")]
-    pub handoff_timeout_secs: u64,
 }
 
 #[derive(Deserialize, Debug, SettersAll, Clone)]
 pub struct GameConfig {
     pub default_char_speed: u16,
     pub max_inventory: u16,
-    #[serde(default = "default_max_character_slots")]
-    pub max_character_slots: u8,
     pub max_base_level: u32,
     pub mob_density: f32,
     pub mob_move_frequency_when_player_around: f32,
@@ -89,197 +63,12 @@ pub struct GameConfig {
     pub max_stat_level: u16,
     pub mob_dropped_item_locked_to_owner_duration_in_secs: u16,
     pub player_dropped_item_locked_to_owner_duration_in_secs: u16,
-    #[serde(default = "default_autosave_interval_secs")]
-    pub autosave_interval_secs: u64,
     #[serde(skip)]
     pub status_point_rewards: Vec<StatusPointReward>,
     #[serde(skip)]
     pub status_point_raising_cost: Vec<StatusPointRaisingCost>,
     #[serde(skip)]
     pub exp_requirements: ExpRequirement,
-    #[serde(skip)]
-    pub status_effect: StatusEffectConfig,
-    #[serde(skip)]
-    pub move_mode: MoveModeConfig,
-    #[serde(skip)]
-    pub mentorship: MentorshipConfig,
-}
-
-fn default_max_character_slots() -> u8 {
-    20
-}
-
-fn default_gm_min_group_id() -> i16 {
-    10
-}
-
-fn default_public_ip() -> String {
-    "127.0.0.1".to_string()
-}
-
-fn default_max_connections() -> usize {
-    2000
-}
-
-fn default_max_connections_per_ip() -> usize {
-    16
-}
-
-fn default_idle_timeout_secs() -> u64 {
-    120
-}
-
-fn default_write_timeout_ms() -> u64 {
-    500
-}
-
-fn default_outbound_queue_capacity() -> usize {
-    1024
-}
-
-fn default_handoff_timeout_secs() -> u64 {
-    60
-}
-
-fn default_max_recv_buffer() -> usize {
-    65536
-}
-
-fn default_proxy_enabled() -> bool {
-    false
-}
-
-#[derive(Deserialize, Debug, Clone)]
-#[serde(default)]
-pub struct LoginConfig {
-    pub max_failed_attempts: u32,
-    pub window_secs: u64,
-    pub lockout_secs: u64,
-    pub bcrypt_cost: u32,
-}
-
-impl Default for LoginConfig {
-    fn default() -> Self {
-        LoginConfig {
-            max_failed_attempts: 5,
-            window_secs: 60,
-            lockout_secs: 300,
-            bcrypt_cost: 10,
-        }
-    }
-}
-
-pub fn ipv4_to_wire(ip: &str) -> Option<u32> {
-    ip.parse::<std::net::Ipv4Addr>().ok().map(|ip| u32::from_le_bytes(ip.octets()))
-}
-
-#[derive(Deserialize, Default, Debug, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct StatusEffectConfig {
-    pub p_max: f32,
-    pub p_guaranteed: f32,
-    pub level_factor_per_level: f32,
-    pub level_factor_min: f32,
-    pub level_factor_max: f32,
-    pub element_counter_bonus: f32,
-    pub element_countered_malus: f32,
-    pub pvp_duration_factor: f32,
-    pub boss_duration_factor: f32,
-    pub dot_tick_ms: u32,
-    pub dot_on_hit_damage_percent: f32,
-    pub debuff_stack_cap_percent: f32,
-    pub effects: HashMap<String, StatusEffectEntry>,
-}
-
-#[derive(Deserialize, Default, Debug, Clone)]
-#[serde(rename_all = "camelCase", default)]
-pub struct StatusEffectEntry {
-    pub element: Option<String>,
-    pub rate: f32,
-    pub duration: u32,
-    pub min: u32,
-    pub max: u32,
-    pub immune: u32,
-    pub boss_immune: bool,
-    pub speed_percent: Option<i32>,
-    pub aspd_percent: Option<i32>,
-    pub break_on_element: Option<String>,
-    pub can_kill: bool,
-    pub damage_percent: Option<i32>,
-    pub max_cells: Option<u8>,
-}
-
-#[derive(Deserialize, Default, Debug, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct MoveModeConfig {
-    pub max_stamina: u16,
-    pub drain_per_cell: u16,
-    pub drain_per_cell_mounted: u16,
-    pub regen_per_interval: u16,
-    pub regen_interval_ms: u32,
-    pub meditate_regen_percent: u16,
-    pub recover_percent: u16,
-    pub walk_speed_percent: i32,
-    pub mount_speed_percent: i32,
-    pub mount_required_item_ids: Vec<i32>,
-    pub mount_forbidden_maps: Vec<String>,
-}
-
-#[derive(Deserialize, Default, Debug, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct MentorshipConfig {
-    pub mentor_min_level: u32,
-    pub min_level_gap: u32,
-    pub max_disciples: u32,
-    pub invite_range_cells: u16,
-    pub invite_timeout_ms: u32,
-    pub invite_cooldown_ms: u32,
-    pub transfer_range_cells: u16,
-    pub transfer_interval_ms: u32,
-    pub disciple_exp_permyriad: u32,
-    pub mentor_exp_permyriad: u32,
-    pub disciple_daily_ticks: u32,
-    pub mentor_daily_ticks: u32,
-    pub day_utc_offset_minutes: i32,
-}
-
-impl StatusEffectConfig {
-    pub fn entry(&self, name: &str) -> Option<&StatusEffectEntry> {
-        self.effects.get(name)
-    }
-}
-
-#[derive(Deserialize, Debug, Clone, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct SkillStatusOnHit {
-    /// 0 for every level.
-    #[serde(default)]
-    pub level: u32,
-    #[serde(deserialize_with = "deserialize_status_effect")]
-    pub effect: StatusEffect,
-    #[serde(default)]
-    pub rate: f32,
-    #[serde(default)]
-    pub duration: Option<u32>,
-    #[serde(default)]
-    pub magnitude: i32,
-    #[serde(default)]
-    pub magnitude2: i32,
-    #[serde(default)]
-    pub guaranteed: bool,
-    #[serde(default)]
-    pub element: Option<String>,
-    #[serde(default)]
-    pub stat: Option<String>,
-}
-
-/// `deserialize_string_enum` panics on an unknown name.
-fn deserialize_status_effect<'de, D>(deserializer: D) -> Result<StatusEffect, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let name: String = Deserialize::deserialize(deserializer)?;
-    StatusEffect::try_from_string(&name).map_err(serde::de::Error::custom)
 }
 
 #[derive(Deserialize, Default, Debug, SettersAll, Clone)]
@@ -338,37 +127,11 @@ pub struct DatabaseConfig {
     pub username: String,
     #[set]
     pub password: Option<String>,
-    #[serde(default = "default_db_max_connections")]
-    pub max_connections: u32,
-    #[serde(default = "default_db_min_connections")]
-    pub min_connections: u32,
-    #[serde(default = "default_db_acquire_timeout_ms")]
-    pub acquire_timeout_ms: u64,
-}
-
-fn default_db_max_connections() -> u32 {
-    20
-}
-
-fn default_db_min_connections() -> u32 {
-    5
-}
-
-fn default_db_acquire_timeout_ms() -> u64 {
-    5000
-}
-
-fn default_autosave_interval_secs() -> u64 {
-    300
 }
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct MapConfig {
     pub cities: Vec<CityConfig>,
-    /// Maps offered to the player when creating a character, in display order.
-    /// The first entry is the default starting point.
-    #[serde(default)]
-    pub starting_maps: Vec<CityConfig>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -380,8 +143,6 @@ pub struct CityConfig {
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ProxyConfig {
-    #[serde(default = "default_proxy_enabled")]
-    pub enabled: bool,
     pub remote_login_server_ip: String,
     pub remote_login_server_port: u16,
     pub remote_char_server_ip: String,
@@ -502,9 +263,9 @@ pub struct SkillConfig {
     after_cast_act_delay: Option<u32>,
     #[serde(rename = "afterCastActDelayPerLevel", deserialize_with = "deserialize_tuples_u32", default)]
     after_cast_act_delay_per_level: Option<Vec<u32>>,
-    #[serde(rename = "afterCastActDelay", skip_deserializing)]
+    #[serde(rename = "afterCastActDelay", default)]
     after_cast_walk_delay: Option<u32>,
-    #[serde(rename = "afterCastActDelayPerLevel", skip_deserializing)]
+    #[serde(rename = "afterCastActDelayPerLevel", deserialize_with = "deserialize_tuples_u32", default)]
     after_cast_walk_delay_per_level: Option<Vec<u32>>,
     #[serde(rename = "duration1", default)]
     duration1: Option<u32>,
@@ -643,7 +404,7 @@ pub struct SkillConfig {
     plant_move_per_level: Option<Vec<i32>>,
     #[serde(rename = "delaypartyInSecPerLevel", deserialize_with = "deserialize_tuples_f32", default)]
     delayparty_in_sec_per_level: Option<Vec<f32>>,
-    #[serde(rename = "delaypartyInSecPerLevel", skip_deserializing)]
+    #[serde(rename = "delaypartyInSecPerLevel", deserialize_with = "deserialize_tuples_f32", default)]
     delayuser_in_sec_per_level: Option<Vec<f32>>,
     #[serde(rename = "guardLvPerLevel", deserialize_with = "deserialize_tuples_i32", default)]
     guard_lv_per_level: Option<Vec<i32>>,
@@ -716,17 +477,6 @@ pub struct SkillConfig {
     bonus_to_target_before_hit: Vec<BonusPerLevel>,
     #[serde(rename = "effectClientIcon", deserialize_with = "deserialize_optional_string_enum", default)]
     effect_client_icon: Option<ClientEffectIcon>,
-    #[serde(rename = "statusOnHit", default)]
-    pub status_on_hit: Vec<SkillStatusOnHit>,
-}
-
-impl SkillConfig {
-    pub fn status_on_hit_for_level(&self, level: u32) -> Vec<&SkillStatusOnHit> {
-        self.status_on_hit
-            .iter()
-            .filter(|entry| entry.level == 0 || entry.level == level)
-            .collect()
-    }
 }
 
 #[derive(Deserialize, Debug, Clone, GettersAll)]
@@ -1034,13 +784,6 @@ impl Config {
             }
         }
 
-        if ipv4_to_wire(&config.server.public_ip).is_none() {
-            return Err(format!(
-                "server.public_ip \"{}\" is not a valid IPv4 address",
-                config.server.public_ip
-            ));
-        }
-
         if config.server.log_level.is_some() {
             let log_level = config.server.log_level.as_ref().unwrap();
             if !LOG_LEVELS.contains(&log_level.as_str()) {
@@ -1065,9 +808,6 @@ impl Config {
         Self::set_config_status_point_raising_cost(&mut config, file_path).unwrap();
         let file_path = "./config/exp.json";
         Self::set_exp_requirements(&mut config, file_path).unwrap();
-        config.game.status_effect = Self::load_status_effect_config(STATUS_EFFECT_CONFIG_PATH)?;
-        config.game.move_mode = Self::load_move_mode_config(MOVE_MODE_CONFIG_PATH)?;
-        config.game.mentorship = Self::load_mentorship_config(MENTORSHIP_CONFIG_PATH)?;
 
         Ok(config)
     }
@@ -1109,91 +849,6 @@ impl Config {
         }
         config.game.exp_requirements = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
         Ok(())
-    }
-
-    pub fn load_status_effect_config(file_path: &str) -> Result<StatusEffectConfig, String> {
-        let path = Path::new(file_path);
-        if !path.exists() {
-            return Err(format!(
-                "{} file does not exists at {}",
-                file_path,
-                env::current_dir().unwrap().join(path).display()
-            ));
-        }
-        let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
-        serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))
-    }
-
-    pub fn load_move_mode_config(file_path: &str) -> Result<MoveModeConfig, String> {
-        let path = Path::new(file_path);
-        if !path.exists() {
-            return Err(format!(
-                "{} file does not exists at {}",
-                file_path,
-                env::current_dir().unwrap().join(path).display()
-            ));
-        }
-        let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
-        let config: MoveModeConfig = serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
-        let invalid = |field: &str| Err(format!("Invalid {field} in {file_path}"));
-        if config.max_stamina == 0 {
-            return invalid("maxStamina");
-        }
-        if config.regen_interval_ms == 0 {
-            return invalid("regenIntervalMs");
-        }
-        if !(1..=100).contains(&config.recover_percent) {
-            return invalid("recoverPercent");
-        }
-        if config.meditate_regen_percent < 100 {
-            return invalid("meditateRegenPercent");
-        }
-        Ok(config)
-    }
-
-    pub fn load_mentorship_config(file_path: &str) -> Result<MentorshipConfig, String> {
-        let path = Path::new(file_path);
-        if !path.exists() {
-            return Err(format!(
-                "{} file does not exists at {}",
-                file_path,
-                env::current_dir().unwrap().join(path).display()
-            ));
-        }
-        let content = fs::read_to_string(path).map_err(|error| format!("Can't read {file_path}: {error}"))?;
-        let config: MentorshipConfig = serde_json::from_str(&content).map_err(|error| format!("Invalid JSON in {file_path}: {error}"))?;
-        let invalid = |field: &str| Err(format!("Invalid {field} in {file_path}"));
-        if config.max_disciples == 0 {
-            return invalid("maxDisciples");
-        }
-        if config.invite_range_cells == 0 {
-            return invalid("inviteRangeCells");
-        }
-        if config.invite_timeout_ms < 1000 {
-            return invalid("inviteTimeoutMs");
-        }
-        if config.transfer_range_cells == 0 {
-            return invalid("transferRangeCells");
-        }
-        if config.transfer_interval_ms < 1000 {
-            return invalid("transferIntervalMs");
-        }
-        if config.disciple_exp_permyriad > 10_000 {
-            return invalid("discipleExpPermyriad");
-        }
-        if config.mentor_exp_permyriad > 10_000 {
-            return invalid("mentorExpPermyriad");
-        }
-        if config.disciple_daily_ticks == 0 {
-            return invalid("discipleDailyTicks");
-        }
-        if config.mentor_daily_ticks == 0 {
-            return invalid("mentorDailyTicks");
-        }
-        if !(-720..=840).contains(&config.day_utc_offset_minutes) {
-            return invalid("dayUtcOffsetMinutes");
-        }
-        Ok(config)
     }
 
     pub fn load_jobs_config(root: &str) -> Result<Vec<JobConfig>, String> {
@@ -1362,8 +1017,7 @@ impl Config {
                 env::current_dir().unwrap().join(path).to_str().unwrap()
             ));
         }
-        let json = fs::read_to_string(&path).map_err(|error| format!("Can't read {}: {error}", path.display()))?;
-        let internal_configs: SkillsConfig = serde_json::from_str(&json).map_err(|error| format!("Invalid {}: {error}", path.display()))?;
+        let internal_configs: SkillsConfig = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
         Ok(internal_configs.skills)
     }
 
@@ -1382,7 +1036,7 @@ impl Config {
         if defined_property_fn(current_config).is_some() {
             return defined_property_fn(current_config);
         }
-        if let Some(inherit) = current_config.inherit.as_ref() {
+        return if let Some(inherit) = current_config.inherit.as_ref() {
             let inherited_config = configs
                 .jobs
                 .get(inherit)
@@ -1410,7 +1064,7 @@ impl Config {
             )
         } else {
             defined_property_fn(current_config)
-        }
+        };
     }
 
     pub fn packetver(&self) -> u32 {
@@ -1422,197 +1076,7 @@ impl Config {
 mod tests {
     use std::fs;
 
-    use models::enums::status::StatusEffect;
-
-    use crate::configuration::{
-        Config, MENTORSHIP_CONFIG_PATH, MOVE_MODE_CONFIG_PATH, STATUS_EFFECT_CONFIG_PATH, SkillConfig, SkillStatusOnHit, SkillsConfig,
-    };
-
-    #[test]
-    fn test_config_boot_paths_load() {
-        let from_crate = |path: &str| format!("../../{}", path.trim_start_matches("./"));
-        let status_effects = Config::load_status_effect_config(&from_crate(STATUS_EFFECT_CONFIG_PATH)).unwrap();
-        assert!(!status_effects.effects.is_empty());
-        Config::load_move_mode_config(&from_crate(MOVE_MODE_CONFIG_PATH)).unwrap();
-    }
-
-    #[test]
-    fn test_mentorship_config_loads() {
-        let config = Config::load_mentorship_config(&format!("../../{}", MENTORSHIP_CONFIG_PATH.trim_start_matches("./"))).unwrap();
-        assert_eq!(
-            (config.mentor_min_level, config.min_level_gap, config.max_disciples),
-            (50, 10, 3)
-        );
-        assert_eq!(
-            (config.invite_range_cells, config.invite_timeout_ms, config.invite_cooldown_ms),
-            (9, 30000, 3000)
-        );
-        assert_eq!((config.transfer_range_cells, config.transfer_interval_ms), (3, 10000));
-        assert_eq!((config.disciple_exp_permyriad, config.mentor_exp_permyriad), (20, 5));
-        assert_eq!((config.disciple_daily_ticks, config.mentor_daily_ticks), (180, 360));
-        assert_eq!(config.day_utc_offset_minutes, 420);
-    }
-
-    #[test]
-    fn test_mentorship_config_missing_file_is_err() {
-        let path = "../../config/no_such_mentorship.json";
-        let error = Config::load_mentorship_config(path).unwrap_err();
-        assert!(error.contains(path), "{error}");
-    }
-
-    #[test]
-    fn test_mentorship_config_invalid_values_are_err() {
-        fs::create_dir_all("../../target").unwrap();
-        let content = fs::read_to_string("../../config/mentorship.json").unwrap();
-        let load_with = |field: &str, value: i64| {
-            let mut json: serde_json::Value = serde_json::from_str(&content).unwrap();
-            assert!(json.get(field).is_some(), "unknown field {field}");
-            json[field] = value.into();
-            let path = format!("../../target/mentorship_{field}_{value}.json");
-            fs::write(&path, json.to_string()).unwrap();
-            (Config::load_mentorship_config(&path), path)
-        };
-        let invalid = [
-            ("maxDisciples", 0),
-            ("inviteRangeCells", 0),
-            ("transferRangeCells", 0),
-            ("discipleDailyTicks", 0),
-            ("mentorDailyTicks", 0),
-            ("inviteTimeoutMs", 999),
-            ("transferIntervalMs", 999),
-            ("discipleExpPermyriad", 10001),
-            ("mentorExpPermyriad", 10001),
-            ("dayUtcOffsetMinutes", -721),
-            ("dayUtcOffsetMinutes", 841),
-        ];
-        for (field, value) in invalid {
-            let (result, path) = load_with(field, value);
-            assert_eq!(result.unwrap_err(), format!("Invalid {field} in {path}"));
-        }
-        let boundaries = [
-            ("maxDisciples", 1),
-            ("inviteRangeCells", 1),
-            ("transferRangeCells", 1),
-            ("discipleDailyTicks", 1),
-            ("mentorDailyTicks", 1),
-            ("inviteTimeoutMs", 1000),
-            ("transferIntervalMs", 1000),
-            ("discipleExpPermyriad", 10000),
-            ("mentorExpPermyriad", 10000),
-            ("dayUtcOffsetMinutes", -720),
-            ("dayUtcOffsetMinutes", 840),
-        ];
-        for (field, value) in boundaries {
-            let (result, _) = load_with(field, value);
-            assert!(result.is_ok(), "{field}={value}: {result:?}");
-        }
-    }
-
-    #[test]
-    fn test_status_effect_config_loads() {
-        let config = Config::load_status_effect_config("../../config/status_effect.json").unwrap();
-        let mut names: Vec<&str> = config.effects.keys().map(String::as_str).collect();
-        names.sort_unstable();
-        assert_eq!(
-            names,
-            [
-                "Burning",
-                "Confuse",
-                "Freeze",
-                "Knockback",
-                "Poisoned",
-                "ResistDown",
-                "Root",
-                "Silence",
-                "Slow",
-                "StatDown",
-                "Stun",
-                "Weaken"
-            ]
-        );
-        assert_eq!(config.entry("Freeze").unwrap().break_on_element.as_deref(), Some("Fire"));
-        assert_eq!(config.entry("Knockback").unwrap().max_cells, Some(5));
-        assert!(config.entry("Poisoned").unwrap().can_kill);
-        assert_eq!(config.entry("Slow").unwrap().speed_percent, Some(-30));
-        assert!(config.entry("Curse").is_none());
-        assert_eq!(config.dot_tick_ms, 1000);
-        assert_eq!((config.p_max, config.p_guaranteed), (75.0, 100.0));
-    }
-
-    #[test]
-    fn test_rathena_status_effect_db_kept() {
-        let content = fs::read_to_string("../../config/status_effect.json").unwrap();
-        let value: serde_json::Value = serde_json::from_str(&content).unwrap();
-        assert!(value["rathenaDb"].as_array().is_some_and(|db| !db.is_empty()));
-    }
-
-    #[test]
-    fn test_status_effect_config_missing_file_is_err() {
-        let path = "../../config/no_such_status_effect.json";
-        let error = Config::load_status_effect_config(path).unwrap_err();
-        assert!(error.contains(path), "{error}");
-    }
-
-    #[test]
-    fn test_status_effect_config_invalid_json_is_err() {
-        fs::create_dir_all("../../target").unwrap();
-        let path = "../../target/status_effect_invalid.json";
-        fs::write(path, "{ \"pMax\": ").unwrap();
-        let error = Config::load_status_effect_config(path).unwrap_err();
-        assert!(error.contains(path), "{error}");
-    }
-
-    #[test]
-    fn test_move_mode_config_loads() {
-        let config = Config::load_move_mode_config("../../config/move_mode.json").unwrap();
-        assert_eq!(config.max_stamina, 100);
-        assert_eq!((config.drain_per_cell, config.drain_per_cell_mounted), (1, 1));
-        assert_eq!((config.regen_per_interval, config.regen_interval_ms), (5, 1000));
-        assert_eq!(config.recover_percent, 10);
-        assert_eq!(config.meditate_regen_percent, 300);
-        assert_eq!((config.walk_speed_percent, config.mount_speed_percent), (-50, 30));
-        assert!(config.mount_required_item_ids.is_empty());
-        assert!(config.mount_forbidden_maps.is_empty());
-    }
-
-    #[test]
-    fn test_move_mode_config_missing_file_is_err() {
-        let path = "../../config/no_such_move_mode.json";
-        let error = Config::load_move_mode_config(path).unwrap_err();
-        assert!(error.contains(path), "{error}");
-    }
-
-    #[test]
-    fn test_move_mode_config_invalid_values_are_err() {
-        fs::create_dir_all("../../target").unwrap();
-        let load_with = |name: &str, max_stamina: u16, regen_interval_ms: u32, recover_percent: u16, meditate_regen_percent: u16| {
-            let path = format!("../../target/move_mode_{name}.json");
-            let json = format!(
-                r#"{{"maxStamina":{max_stamina},"drainPerCell":1,"drainPerCellMounted":1,"regenPerInterval":5,
-                "regenIntervalMs":{regen_interval_ms},"recoverPercent":{recover_percent},"walkSpeedPercent":-50,
-                "mountSpeedPercent":30,"mountRequiredItemIds":[],"mountForbiddenMaps":[],"meditateRegenPercent":{meditate_regen_percent}}}"#
-            );
-            fs::write(&path, json).unwrap();
-            Config::load_move_mode_config(&path)
-        };
-        let load = |name: &str, max_stamina, regen_interval_ms, recover_percent| {
-            load_with(name, max_stamina, regen_interval_ms, recover_percent, 300)
-        };
-        assert!(load_with("meditate_floor", 100, 1000, 10, 100).is_ok());
-        let error = load_with("low_meditate", 100, 1000, 10, 99).unwrap_err();
-        assert!(error.contains("meditateRegenPercent"), "{error}");
-        assert!(load("valid_low", 1, 1, 1).is_ok());
-        assert!(load("valid_high", 100, 1000, 100).is_ok());
-        for (name, max_stamina, interval, percent, field) in [
-            ("zero_max", 0, 1000, 10, "maxStamina"),
-            ("zero_interval", 100, 0, 10, "regenIntervalMs"),
-            ("zero_percent", 100, 1000, 0, "recoverPercent"),
-            ("high_percent", 100, 1000, 101, "recoverPercent"),
-        ] {
-            let error = load(name, max_stamina, interval, percent).unwrap_err();
-            assert!(error.contains(field), "{name}: {error}");
-        }
-    }
+    use crate::configuration::SkillsConfig;
 
     #[test]
     fn test_deserialize_skill_config() {
@@ -1630,99 +1094,5 @@ mod tests {
                 assert!(!skill.bonus_to_target.is_empty());
             }
         }
-    }
-
-    #[test]
-    fn test_status_effect_skill_status_on_hit_loads() {
-        let skills = Config::load_skills_config("../..").unwrap();
-        let skill = |name: &str| skills.values().find(|skill| skill.name == name).unwrap();
-        let on_hit = |level, effect, rate, magnitude| SkillStatusOnHit {
-            level,
-            effect,
-            rate,
-            duration: None,
-            magnitude,
-            magnitude2: 0,
-            guaranteed: false,
-            element: None,
-            stat: None,
-        };
-        let frost_diver = skill("MG_FROSTDIVER");
-        assert_eq!(frost_diver.status_on_hit.len(), 10);
-        assert_eq!(
-            frost_diver.status_on_hit_for_level(3),
-            vec![&on_hit(3, StatusEffect::Freeze, 44.0, 0)]
-        );
-        let envenom = skill("TF_POISON");
-        assert_eq!(
-            envenom.status_on_hit_for_level(10),
-            vec![&on_hit(10, StatusEffect::Poisoned, 50.0, 50)]
-        );
-        for level in 1..=10 {
-            let rate = |base, step| (base + step * level) as f32;
-            assert_eq!(frost_diver.status_on_hit_for_level(level)[0].rate, rate(35, 3));
-            assert_eq!(envenom.status_on_hit_for_level(level)[0].rate, rate(10, 4));
-            assert_eq!(envenom.status_on_hit_for_level(level)[0].magnitude, 5 * level as i32);
-        }
-        assert!(skill("MG_FIREBOLT").status_on_hit_for_level(1).is_empty());
-
-        let json = r#"{"id": 1, "name": "X", "description": "x", "maxLevel": 2, "statusOnHit": [
-            {"effect": "Stun"},
-            {"level": 2, "effect": "Slow", "rate": 14.5, "duration": 6000, "magnitude": -5, "magnitude2": -7, "guaranteed": true}
-        ]}"#;
-        let custom: SkillConfig = serde_json::from_str(json).unwrap();
-        let every_level = on_hit(0, StatusEffect::Stun, 0.0, 0);
-        let second = SkillStatusOnHit {
-            level: 2,
-            effect: StatusEffect::Slow,
-            rate: 14.5,
-            duration: Some(6000),
-            magnitude: -5,
-            magnitude2: -7,
-            guaranteed: true,
-            element: None,
-            stat: None,
-        };
-        assert_eq!(custom.status_on_hit_for_level(1), vec![&every_level]);
-        assert_eq!(custom.status_on_hit_for_level(2), vec![&every_level, &second]);
-    }
-
-    #[test]
-    fn skill_config_debuff_entries_load() {
-        let skills = Config::load_skills_config("../..").unwrap();
-        let entries = |name: &str| {
-            let skill = skills.values().find(|skill| skill.name == name).unwrap();
-            skill.status_on_hit_for_level(10).into_iter().cloned().collect::<Vec<_>>()
-        };
-        let debuff = |effect, rate, magnitude, magnitude2, element: Option<&str>, stat: Option<&str>| SkillStatusOnHit {
-            level: 0,
-            effect,
-            rate,
-            duration: None,
-            magnitude,
-            magnitude2,
-            guaranteed: false,
-            element: element.map(str::to_string),
-            stat: stat.map(str::to_string),
-        };
-        assert_eq!(
-            entries("MG_COLDBOLT"),
-            vec![debuff(StatusEffect::ResistDown, 20.0, 10, 5, Some("Water"), None)]
-        );
-        assert_eq!(
-            entries("SM_BASH"),
-            vec![debuff(StatusEffect::StatDown, 15.0, 10, 0, None, Some("Def"))]
-        );
-    }
-
-    #[test]
-    fn test_status_effect_skill_unknown_effect_is_err() {
-        let root = "../../target/status_on_hit_unknown";
-        fs::create_dir_all(format!("{root}/config")).unwrap();
-        let json = r#"{"skills": [{"id": 1, "name": "X", "description": "x", "maxLevel": 1,
-            "statusOnHit": [{"effect": "Banana"}]}]}"#;
-        fs::write(format!("{root}/config/skill.json"), json).unwrap();
-        let error = Config::load_skills_config(root).unwrap_err();
-        assert!(error.contains("Banana"), "{error}");
     }
 }

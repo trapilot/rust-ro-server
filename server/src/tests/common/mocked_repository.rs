@@ -5,11 +5,10 @@ use sqlx::postgres::PgQueryResult;
 use crate::repository::model::char_model::CharSelectModel;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::repository::{
-    CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MentorshipRepository, MobRepository,
-    Repository, ScriptVariableRepository,
+    CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MobRepository, Repository,
+    ScriptVariableRepository,
 };
 use crate::server::model::events::game_event::CharacterRemoveItem;
-use crate::server::model::events::inventory_tx::InsertedInventoryRow;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
 
 #[derive(Default)]
@@ -18,8 +17,6 @@ pub struct MockedRepository;
 impl Repository for MockedRepository {}
 
 impl HotKeyRepository for MockedRepository {}
-
-impl MentorshipRepository for MockedRepository {}
 
 impl ItemRepository for MockedRepository {}
 
@@ -31,18 +28,14 @@ impl LoginRepository for MockedRepository {}
 
 #[async_trait]
 impl InventoryRepository for MockedRepository {
-    async fn character_inventory_update_add(
-        &self,
-        _inventory_update_items: &[InventoryItemUpdate],
-        _zeny: Option<(u32, i32)>,
-    ) -> Result<Vec<InsertedInventoryRow>, Error> {
-        Ok(Default::default())
+    async fn character_inventory_update_add(&self, _inventory_update_items: &[InventoryItemUpdate], _buy: bool) -> Result<(), Error> {
+        Ok(())
     }
 
     async fn character_inventory_update_remove(
         &self,
         _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-        _zeny: Option<(u32, i32)>,
+        _sell: bool,
     ) -> Result<(), Error> {
         Ok(())
     }

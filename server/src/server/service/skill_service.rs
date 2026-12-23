@@ -1,16 +1,13 @@
 use std::mem;
 use std::sync::mpsc::SyncSender;
 
-use models::enums::EnumWithNumberValue;
 use models::enums::client_effect_icon::ClientEffectIcon;
-use models::enums::element::Element;
 use models::enums::skill::{SkillType, UseSkillFailure, UseSkillFailureClientSideType};
 use models::enums::skill_enums::SkillEnum;
+use models::enums::EnumWithNumberValue;
 use models::item::NormalInventoryItem;
 use models::status::StatusSnapshot;
-use packets::packets::{
-    PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcMsgStateChange, PacketZcNotifySkill, PacketZcUseSkill, PacketZcUseSkillAck,
-};
+use packets::packets::{PacketZcAckTouseskill, PacketZcActionFailure, PacketZcMsgStateChange2, PacketZcNotifySkill2, PacketZcUseSkill, PacketZcUseskillAck2};
 use skills::OffensiveSkill;
 
 use crate::packets::packets::Packet;
@@ -20,7 +17,6 @@ use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
 use crate::server::service::battle_service::BattleService;
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::service::status_effect_service::{skill_sources, snapshot_bonuses, weakened_damage};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 
@@ -57,7 +53,6 @@ impl SkillService {
         self
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn start_use_skill(
         &self,
         character: &mut Character,
@@ -134,7 +129,7 @@ impl SkillService {
         skill.update_cast_time((skill.base_cast_time() as f32 * self.status_service.cast_time_reduction(source_status)).ceil() as u32);
         skill.update_after_cast_act_delay(skill.base_after_cast_act_delay());
         skill.update_after_cast_walk_delay(skill.base_after_cast_walk_delay());
-        let mut packet_zc_useskill_ack2 = PacketZcUseSkillAck::new(self.configuration_service.packetver());
+        let mut packet_zc_useskill_ack2 = PacketZcUseskillAck2::new(self.configuration_service.packetver());
         packet_zc_useskill_ack2.set_target_id(target_snapshot.map_item().id());
         packet_zc_useskill_ack2.set_skid(skill_id as u16);
         packet_zc_useskill_ack2.set_property(12); // element
@@ -187,25 +182,11 @@ impl SkillService {
         let mut target_id = character.char_id;
         let mut target_damage_motion: u32 = 0;
         let mut bonuses = Default::default();
-        let mut element = Element::Neutral;
-        let mut status_on_hit = vec![];
         match skill.skill_type() {
             SkillType::Offensive => {
                 let skill = skill.as_offensive_skill().unwrap();
                 damage = self.calculate_damage(source_status, target_status.as_ref().unwrap(), skill);
-                if damage > 0 {
-                    damage = weakened_damage(damage as u32, &character.status_effects) as i32;
-                }
-                element = self.battle_service.attack_element(source_status, Some(skill));
-                status_on_hit = skill_sources(
-                    &self.configuration_service.config().game.status_effect,
-                    &self
-                        .configuration_service
-                        .get_skill_config(skill.id())
-                        .status_on_hit_for_level(skill.level() as u32),
-                    &snapshot_bonuses(source_status),
-                );
-                let mut packet_zc_notify_skill2 = PacketZcNotifySkill::new(self.configuration_service.packetver());
+                let mut packet_zc_notify_skill2 = PacketZcNotifySkill2::new(self.configuration_service.packetver());
                 packet_zc_notify_skill2.set_skid(skill.id() as u16);
                 let target = target.as_ref().unwrap();
                 target_id = target.map_item().id();
@@ -266,7 +247,7 @@ impl SkillService {
 
         let after_cast_delay = character.skill_in_use().skill.after_cast_act_delay();
         if after_cast_delay > 0 {
-            let mut packet_zc_msg_state_change = PacketZcMsgStateChange::new(self.configuration_service.packetver());
+            let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new(self.configuration_service.packetver());
             packet_zc_msg_state_change.set_aid(character.char_id);
             packet_zc_msg_state_change.set_index(ClientEffectIcon::PostDelay as i16);
             packet_zc_msg_state_change.set_remain_ms(after_cast_delay);
@@ -286,8 +267,7 @@ impl SkillService {
             target_id,
             damage_to_target: damage,
             damage_to_self: 0,
-            element,
-            status_on_hit,
+            effects: vec![],
             bonuses,
             attacked_at: tick + attack_motion as u128,
             damage_motion: target_damage_motion,
@@ -303,7 +283,7 @@ impl SkillService {
     }
 
     fn send_skill_fail_packet(&self, character: &mut Character, cause: UseSkillFailure) {
-        let mut packet_zc_ack_touseskill = PacketZcAckToUseSkill::new(self.configuration_service.packetver());
+        let mut packet_zc_ack_touseskill = PacketZcAckTouseskill::new(self.configuration_service.packetver());
         packet_zc_ack_touseskill.set_cause(cause.value() as u8);
         packet_zc_ack_touseskill.set_num(UseSkillFailureClientSideType::SkillFailed.value() as u32);
         packet_zc_ack_touseskill.set_result(false);

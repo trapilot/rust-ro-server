@@ -1,18 +1,16 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use models::status::StatusSnapshot;
 use movement::position::Position;
+use models::status::StatusSnapshot;
 
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
-use crate::server::model::status_effect::ActiveStatusEffects;
 
 /// Mob action state machine
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub enum MobAction {
     /// Mob is idle, waiting for next action
-    #[default]
     Idle,
     /// Mob is moving along a path
     Moving,
@@ -24,6 +22,12 @@ pub enum MobAction {
     Flinching { until: u128 },
     /// Mob is returning to spawn area
     Returning,
+}
+
+impl Default for MobAction {
+    fn default() -> Self {
+        MobAction::Idle
+    }
 }
 
 pub struct MobTiming {
@@ -115,7 +119,6 @@ pub struct Mob {
     pub atk2: u16,
     /// Current target for passive mobs (set when attacked)
     pub target_id: Option<u32>,
-    pub status_effects: ActiveStatusEffects,
 }
 
 pub struct MobMovement {
@@ -139,7 +142,6 @@ impl Movable for Mob {
 }
 
 impl Mob {
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: u32,
         x: u16,
@@ -185,7 +187,6 @@ impl Mob {
             atk1,
             atk2,
             target_id: None,
-            status_effects: Default::default(),
         }
     }
 
@@ -266,8 +267,7 @@ impl Mob {
         self.last_moved_at = tick;
     }
 
-    /// Check if mob can move at the given tick (atomic check for movement
-    /// thread)
+    /// Check if mob can move at the given tick (atomic check for movement thread)
     pub fn can_move(&self, tick: u128) -> bool {
         tick >= self.timing.get_canmove_tick()
     }
@@ -335,8 +335,7 @@ impl Mob {
     }
 
     /// Transition to Chasing from Idle or Moving
-    /// Transition to Chasing from Idle, Moving, or Attacking (when target moves
-    /// away)
+    /// Transition to Chasing from Idle, Moving, or Attacking (when target moves away)
     pub fn transition_to_chasing(&mut self, target_id: u32) -> bool {
         match self.action {
             MobAction::Idle | MobAction::Moving | MobAction::Attacking { .. } => {

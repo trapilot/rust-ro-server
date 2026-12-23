@@ -7,14 +7,10 @@ use tokio::runtime::Runtime;
 use crate::repository::InventoryRepository;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent;
-use crate::server::model::events::inventory_tx::{InventoryTx, InventoryTxDone};
 use crate::server::model::events::persistence_event::PersistenceEvent;
-use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
-use crate::server::persistence::execute_inventory_tx;
 use crate::server::service::character::inventory_service::InventoryService;
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::state::character::Character;
 use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{TestContext, create_mpsc};
@@ -24,48 +20,11 @@ struct InventoryServiceTestContext {
     inventory_service: InventoryService,
     server_task_queue: Arc<TasksQueue<GameEvent>>,
     runtime: Arc<Runtime>,
-    repository: Arc<dyn InventoryRepository + Sync>,
 }
 
 impl InventoryServiceTestContext {
     pub fn runtime(&self) -> &Runtime {
         self.runtime.as_ref()
-    }
-
-    fn complete_inventory_txs(&self, character: &mut Character) -> Vec<InventoryTx> {
-        self.complete_inventory_txs_dropping_into(character, None)
-    }
-
-    fn complete_inventory_txs_dropping_into(&self, character: &mut Character, drop_instance: Option<&MapInstance>) -> Vec<InventoryTx> {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        let txs: Vec<InventoryTx> = loop {
-            let events = self.test_context.received_persistence_events();
-            let mut received = events.lock().unwrap();
-            if received.iter().any(|event| matches!(event, PersistenceEvent::InventoryTx(_))) || std::time::Instant::now() >= deadline {
-                let (txs, others): (Vec<_>, Vec<_>) = received
-                    .drain(..)
-                    .partition(|event| matches!(event, PersistenceEvent::InventoryTx(_)));
-                received.extend(others);
-                break txs
-                    .into_iter()
-                    .filter_map(|event| match event {
-                        PersistenceEvent::InventoryTx(tx) => Some(tx),
-                        _ => None,
-                    })
-                    .collect();
-            }
-            drop(received);
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        };
-        for tx in txs.iter() {
-            let result = self
-                .runtime
-                .block_on(execute_inventory_tx(self.repository.as_ref(), tx))
-                .map_err(|error| error.to_string());
-            self.inventory_service
-                .on_tx_done(InventoryTxDone { tx: tx.clone(), result }, character, drop_instance);
-        }
-        txs
     }
 }
 
@@ -90,27 +49,29 @@ fn before_each_with_latch(inventory_repository: Arc<dyn InventoryRepository + Sy
         inventory_service: InventoryService::new(
             client_notification_sender,
             persistence_event_sender,
+            inventory_repository,
             GlobalConfigService::instance(),
             server_task_queue.clone(),
         ),
         server_task_queue,
         runtime: Arc::new(Runtime::new().unwrap()),
-        repository: inventory_repository,
     }
 }
 
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
+    use std::time::Duration;
 
     use async_trait::async_trait;
     use models::enums::class::JobName;
     use models::enums::item::EquipmentLocation;
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use packets::packets::{
-        PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
-        PacketZcPcPurchaseResult, PacketZcReqTakeoffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
+        Packet, PacketZcAckItemcomposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemThrowAck, PacketZcItemcompositionList,
+        PacketZcReqTakeoffEquipAck2, PacketZcReqWearEquipAck2, PacketZcSpriteChange2,
     };
     use sqlx::Error;
 
@@ -118,9 +79,8 @@ mod tests {
     use crate::repository::model::item_model::InventoryItemModel;
     use crate::repository::persistence_error::PersistenceError;
     use crate::server::model::events::game_event::{
-        CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard,
+        CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny,
     };
-    use crate::server::model::events::inventory_tx::{InsertedInventoryRow, InventoryTx};
     use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
     use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
     use crate::server::model::tasks_queue::TasksQueue;
@@ -133,7 +93,6 @@ mod tests {
     use crate::tests::common::item_helper::create_inventory_item;
     use crate::tests::common::map_instance_helper::create_empty_map_instance;
     use crate::tests::common::mocked_repository;
-    use crate::tests::common::sync_helper::LATCH_TIMEOUT;
     use crate::tests::inventory_service_test::{GameEvent, before_each, before_each_with_latch};
     use crate::{
         assert_not_sent_packet_in_current_packetver, assert_sent_packet_in_current_packetver, assert_sent_persistence_event,
@@ -152,11 +111,11 @@ mod tests {
             async fn character_inventory_update_add(
                 &self,
                 inventory_update_items: &[InventoryItemUpdate],
-                _zeny: Option<(u32, i32)>,
-            ) -> Result<Vec<InsertedInventoryRow>, Error> {
+                _buy: bool,
+            ) -> Result<(), Error> {
                 let mut guard = self.inventory_update_items.lock().unwrap();
                 guard.extend(inventory_update_items.to_vec());
-                Ok(vec![])
+                Ok(())
             }
         }
         let inventory_repository = Arc::new(MockedInventoryRepository {
@@ -178,19 +137,10 @@ mod tests {
         // When
         context
             .inventory_service
-            .add_items_in_inventory(character_add_items, &mut character);
-        context.complete_inventory_txs(&mut character);
+            .add_items_in_inventory(context.runtime(), character_add_items, &mut character);
         // Then
         let items_to_store_in_inventory_db = inventory_repository.inventory_update_items.lock().unwrap();
-        assert_eq!(items_to_store_in_inventory_db.len(), 3);
-        assert_eq!(
-            items_to_store_in_inventory_db
-                .iter()
-                .find(|item| item.item_id as u32 == GlobalConfigService::instance().get_item_id_from_name("Red_Potion"))
-                .unwrap()
-                .amount,
-            20
-        );
+        assert_eq!(items_to_store_in_inventory_db.len(), 4);
         // Blade is a weapon which is not stackable so we generate a random unique id
         assert_ne!(
             items_to_store_in_inventory_db
@@ -237,12 +187,10 @@ mod tests {
     }
 
     #[test]
-    fn test_add_items_in_inventory_should_debit_zeny_in_memory_if_it_is_a_buy() {
+    fn test_add_items_in_inventory_should_trigger_update_zeny_if_it_is_a_buy() {
         // Given
         let context = before_each(mocked_repository());
         let mut character = create_character();
-        character.change_zeny(1000);
-        let price = GlobalConfigService::instance().get_item_by_name("Red_Potion").price_buy.unwrap() as u32;
         let character_add_items = CharacterAddItems {
             char_id: character.char_id,
             should_perform_check: false,
@@ -252,12 +200,16 @@ mod tests {
         // When
         context
             .inventory_service
-            .add_items_in_inventory(character_add_items, &mut character);
+            .add_items_in_inventory(context.runtime(), character_add_items, &mut character);
         // Then
-        assert_eq!(character.get_zeny(), 1000 - 10 * price);
-        context.complete_inventory_txs(&mut character);
-        assert_eq!(character.get_zeny(), 1000 - 10 * price);
-        assert_eq!(character.inventory.iter().flatten().next().unwrap().amount, 10);
+        assert_task_queue_contains_event_at_tick!(
+            context.server_task_queue,
+            GameEvent::CharacterUpdateZeny(CharacterZeny {
+                char_id: character.char_id,
+                zeny: None
+            }),
+            0
+        );
     }
 
     #[test]
@@ -274,8 +226,7 @@ mod tests {
         // When
         context
             .inventory_service
-            .add_items_in_inventory(character_add_items, &mut character);
-        context.complete_inventory_txs(&mut character);
+            .add_items_in_inventory(context.runtime(), character_add_items, &mut character);
         // Then
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,
@@ -285,9 +236,37 @@ mod tests {
     }
 
     #[test]
-    fn test_restore_inventory_should_reset_in_memory_inventory_and_wear_items_without_database() {
+    fn test_reload_inventory_should_fetch_items_from_inventory_db_and_reset_in_memory_inventory() {
         // Given
-        let context = before_each(mocked_repository());
+        struct MockedInventoryRepository {
+            has_fetched_items: AtomicBool,
+        }
+
+        #[async_trait]
+        impl InventoryRepository for MockedInventoryRepository {
+            async fn character_inventory_update_add(
+                &self,
+                _inventory_update_items: &[InventoryItemUpdate],
+                _buy: bool,
+            ) -> Result<(), Error> {
+                Ok(())
+            }
+
+            async fn character_inventory_fetch(&self, _char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
+                self.has_fetched_items.store(true, Ordering::Relaxed);
+                let mut bow = create_inventory_item("Bow", 1);
+                bow.equip = (EquipmentLocation::HandLeft.as_flag() | EquipmentLocation::HandRight.as_flag()) as i32;
+                let mut arrow = create_inventory_item("Arrow", 100);
+                arrow.equip = EquipmentLocation::Ammo.as_flag() as i32;
+                let mut beret = create_inventory_item("Beret", 1);
+                beret.equip = EquipmentLocation::HeadTop.as_flag() as i32;
+                Ok(vec![bow, arrow, beret])
+            }
+        }
+        let inventory_repository = Arc::new(MockedInventoryRepository {
+            has_fetched_items: Default::default(),
+        });
+        let context = before_each(inventory_repository.clone());
         let mut character = create_character();
         let character_add_items = CharacterAddItems {
             char_id: character.char_id,
@@ -297,8 +276,7 @@ mod tests {
         };
         context
             .inventory_service
-            .add_items_in_inventory(character_add_items, &mut character);
-        context.complete_inventory_txs(&mut character);
+            .add_items_in_inventory(context.runtime(), character_add_items, &mut character);
         equip_item_from_name(&mut character, "Knife");
         equip_item_from_name(&mut character, "Hat");
         assert_eq!(
@@ -309,14 +287,10 @@ mod tests {
             character.status.equipped_gears()[0].item_id(),
             create_inventory_item("Hat", 1).item_id
         );
-        let mut bow = create_inventory_item("Bow", 1);
-        bow.equip = (EquipmentLocation::HandLeft.as_flag() | EquipmentLocation::HandRight.as_flag()) as i32;
-        let mut arrow = create_inventory_item("Arrow", 100);
-        arrow.equip = EquipmentLocation::Ammo.as_flag() as i32;
-        let mut beret = create_inventory_item("Beret", 1);
-        beret.equip = EquipmentLocation::HeadTop.as_flag() as i32;
         // When
-        context.inventory_service.restore_inventory(&mut character, vec![bow, arrow, beret]);
+        context
+            .inventory_service
+            .reload_inventory(context.runtime(), character.char_id, &mut character);
         // Then
         assert_eq!(character.inventory.len(), 3); // potion is not in inventory anymore
         assert_eq!(character.status.equipped_gears().len(), 1);
@@ -333,30 +307,30 @@ mod tests {
             character.status.equipped_ammo().unwrap().item_id,
             create_inventory_item("Arrow", 1).item_id
         );
+        assert!(inventory_repository.has_fetched_items.load(Ordering::Relaxed));
     }
 
     #[test]
-    fn test_send_inventory_should_trigger_update_weight() {
+    fn test_reload_inventory_should_trigger_update_weight() {
         // Given
         let context = before_each_with_latch(mocked_repository(), 1);
         let mut character = create_character();
         // When
-        context.inventory_service.send_inventory(&mut character);
+        context
+            .inventory_service
+            .reload_inventory(context.runtime(), character.char_id, &mut character);
         // Then
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,
             GameEvent::CharacterUpdateWeight(character.char_id),
             0
         );
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcAttackRange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcAttackRange::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
     }
 
@@ -370,16 +344,12 @@ mod tests {
         // When
         context.inventory_service.reload_equipped_item_sprites(&character);
         // Then
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(
-                character.x,
-                character.y,
-                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
+                PacketZcSpriteChange2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
     }
 
@@ -394,16 +364,13 @@ mod tests {
             .inventory_service
             .equip_item(&mut character, CharacterEquipItem { char_id, index: 0 });
         // Then
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert!(character.inventory.is_empty());
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
+                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
         assert_sent_persistence_event!(context, PersistenceEvent::UpdateEquippedItems(vec![]));
     }
@@ -417,15 +384,12 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Knife");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: inventory_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: inventory_index,
+        });
         // Then
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(
             character.inventory[inventory_index].as_ref().unwrap().equip,
             item.location as i32
@@ -433,21 +397,15 @@ mod tests {
         assert_ne!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
+                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
         assert_sent_persistence_event!(
             context,
@@ -465,24 +423,18 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Knife");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: inventory_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: inventory_index,
+        });
         // Then
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
+                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
         assert_sent_persistence_event!(
             context,
@@ -570,15 +522,12 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Bow");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: inventory_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: inventory_index,
+        });
         // Then
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(
             character.inventory[inventory_index].as_ref().unwrap().equip,
             item.location as i32
@@ -586,30 +535,21 @@ mod tests {
         assert_ne!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
+                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcAttackRange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcAttackRange::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
         assert_sent_persistence_event!(
             context,
@@ -627,24 +567,18 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Bow");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: inventory_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: inventory_index,
+        });
         // Then
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
+                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
         assert_sent_persistence_event!(
             context,
@@ -662,15 +596,12 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Arrow");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: inventory_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: inventory_index,
+        });
         // Then
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(
             character.inventory[inventory_index].as_ref().unwrap().equip,
             item.location as i32
@@ -692,12 +623,9 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcEquipArrow::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcEquipArrow::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
         assert_sent_persistence_event!(
             context,
@@ -718,13 +646,10 @@ mod tests {
         let guard_index = add_item_in_inventory(&mut character, "Guard");
         let two_h_sword_index = add_item_in_inventory(&mut character, "Two_Hand_Sword");
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: knife_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: knife_index,
+        });
         // Then
         assert_eq!(character.status.all_equipped_items().len(), 1);
         assert!(
@@ -744,26 +669,20 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_not_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqTakeoffEquipAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
+                PacketZcReqTakeoffEquipAck2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
         context.test_context.clear_sent_packet();
 
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: sword_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: sword_index,
+        });
         // Then
         assert_eq!(character.status.all_equipped_items().len(), 1);
         assert!(
@@ -783,27 +702,21 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(4, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(4, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcReqTakeoffEquipAck::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcReqTakeoffEquipAck2::packet_id(GlobalConfigService::instance().packetver()),
+                1
+            )])
         );
         context.test_context.clear_sent_packet();
 
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: guard_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: guard_index,
+        });
         // Then
         assert_eq!(character.status.all_equipped_items().len(), 2);
         assert!(
@@ -833,26 +746,20 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(6, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(6, Duration::from_millis(200));
         assert_not_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqTakeoffEquipAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
+                PacketZcReqTakeoffEquipAck2::packet_id(GlobalConfigService::instance().packetver())
+            )])
         );
         context.test_context.clear_sent_packet();
 
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: two_h_sword_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: two_h_sword_index,
+        });
         // Then
         assert_eq!(character.status.all_equipped_items().len(), 1);
         assert!(
@@ -872,16 +779,13 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(8, LATCH_TIMEOUT);
+            .wait_expected_count_with_timeout(8, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcReqTakeoffEquipAck::packet_id(GlobalConfigService::instance().packetver()),
-                    2
-                )]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcReqTakeoffEquipAck2::packet_id(GlobalConfigService::instance().packetver()),
+                2
+            )])
         );
         context.test_context.clear_sent_packet();
     }
@@ -897,20 +801,14 @@ mod tests {
         let glove_index = add_item_in_inventory(&mut character, "Glove");
         let rosary_index = add_item_in_inventory(&mut character, "Rosary");
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: glove_index,
-            },
-        );
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: rosary_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: glove_index,
+        });
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: rosary_index,
+        });
         // Then
         let equipped_items = character.status.all_equipped_items();
         assert_eq!(equipped_items.len(), 2);
@@ -946,27 +844,18 @@ mod tests {
         let rosary_index = add_item_in_inventory(&mut character, "Rosary");
         let belt_index = add_item_in_inventory(&mut character, "Belt");
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: glove_index,
-            },
-        );
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: rosary_index,
-            },
-        );
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: belt_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: glove_index,
+        });
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: rosary_index,
+        });
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: belt_index,
+        });
         // Then
         let equipped_items = character.status.all_equipped_items();
         assert_eq!(equipped_items.len(), 2);
@@ -999,13 +888,10 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Knife");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(
-            &mut character,
-            CharacterEquipItem {
-                char_id,
-                index: inventory_index,
-            },
-        );
+        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
+            char_id,
+            index: inventory_index,
+        });
         // Then
         assert_task_queue_contains_event_at_tick!(context.server_task_queue, GameEvent::CharacterUpdateClientSideStats(char_id), 0);
     }
@@ -1022,15 +908,12 @@ mod tests {
         context.inventory_service.takeoff_equip_item(&mut character, knife_index);
         // Then
         assert_eq!(character.status.all_equipped_items().len(), 0);
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcSpriteChange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
     }
 
@@ -1059,15 +942,12 @@ mod tests {
         context.inventory_service.takeoff_equip_item(&mut character, knife_index);
         // Then
         assert_task_queue_contains_event_at_tick!(context.server_task_queue, GameEvent::CharacterUpdateClientSideStats(char_id), 0);
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcAttackRange::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcAttackRange::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
     }
 
@@ -1083,7 +963,7 @@ mod tests {
             async fn character_inventory_update_remove(
                 &self,
                 inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-                _zeny: Option<(u32, i32)>,
+                _buy: bool,
             ) -> Result<(), Error> {
                 let mut guard = self.inventory_update_items.lock().unwrap();
                 guard.extend(
@@ -1104,6 +984,7 @@ mod tests {
         add_items_in_inventory(&mut character, "Knife", 1);
         // When
         context.inventory_service.remove_item_from_inventory(
+            context.runtime(),
             CharacterRemoveItems {
                 char_id: character.char_id,
                 sell: false,
@@ -1125,7 +1006,6 @@ mod tests {
             },
             &mut character,
         );
-        context.complete_inventory_txs(&mut character);
         // Then
         assert_eq!(character.inventory.len(), 2);
         character.inventory.iter().for_each(|i| println!("{i:?}"));
@@ -1153,6 +1033,7 @@ mod tests {
         add_items_in_inventory(&mut character, "Knife", 1);
         // When
         context.inventory_service.remove_item_from_inventory(
+            context.runtime(),
             CharacterRemoveItems {
                 char_id: character.char_id,
                 sell: false,
@@ -1174,13 +1055,11 @@ mod tests {
             },
             &mut character,
         );
-        context.complete_inventory_txs(&mut character);
         // Then
-        context.test_context.wait_for_sent_packet(
-            PacketZcItemThrowAck::packet_id(GlobalConfigService::instance().packetver()),
-            GlobalConfigService::instance().packetver(),
-            LATCH_TIMEOUT,
-        );
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,
             GameEvent::CharacterUpdateWeight(character.char_id),
@@ -1188,88 +1067,9 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcItemThrowAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
-        );
-    }
-
-    #[test]
-    fn test_remove_item_from_inventory_should_not_send_notification_when_not_notifying_client_and_not_selling() {
-        // Given
-        let context = before_each(mocked_repository());
-        let mut character = create_character();
-        add_items_in_inventory(&mut character, "Jellopy", 10);
-        // When
-        context.inventory_service.remove_item_from_inventory(
-            CharacterRemoveItems {
-                char_id: character.char_id,
-                sell: false,
-                items: vec![CharacterRemoveItem {
-                    char_id: character.char_id,
-                    index: 0,
-                    amount: 7,
-                    price: 0,
-                }],
-                notify_client: false,
-            },
-            &mut character,
-        );
-        context.complete_inventory_txs(&mut character);
-        // Then
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        assert!(context.test_context.received_notification().lock().unwrap().is_empty());
-    }
-
-    #[test]
-    fn test_remove_item_from_inventory_should_send_purchase_result_when_selling_without_notifying_client() {
-        // Given
-        let context = before_each(mocked_repository());
-        let mut character = create_character();
-        add_items_in_inventory(&mut character, "Jellopy", 10);
-        // When
-        context.inventory_service.remove_item_from_inventory(
-            CharacterRemoveItems {
-                char_id: character.char_id,
-                sell: true,
-                items: vec![CharacterRemoveItem {
-                    char_id: character.char_id,
-                    index: 0,
-                    amount: 7,
-                    price: 3,
-                }],
-                notify_client: false,
-            },
-            &mut character,
-        );
-        context.complete_inventory_txs(&mut character);
-        // Then
-        let deadline = std::time::Instant::now() + LATCH_TIMEOUT;
-        while context.test_context.received_notification().lock().unwrap().len() < 3 && std::time::Instant::now() < deadline {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        assert_eq!(context.test_context.received_notification().lock().unwrap().len(), 3);
-        assert_sent_packet_in_current_packetver!(
-            context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(
-                    PacketZcPcPurchaseResult::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )]
-            )
-        );
-        assert_not_sent_packet_in_current_packetver!(
-            context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcItemThrowAck::packet_id(
-                    GlobalConfigService::instance().packetver()
-                ))]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcItemThrowAck::packet_id(
+                GlobalConfigService::instance().packetver()
+            ))])
         );
     }
 
@@ -1281,35 +1081,32 @@ mod tests {
         add_items_in_inventory(&mut character, "Jellopy", 10);
         add_items_in_inventory(&mut character, "Knife", 1);
         // When
-        context.inventory_service.remove_item_from_inventory(
-            CharacterRemoveItems {
-                char_id: character.char_id,
-                sell: false,
-                items: vec![
-                    CharacterRemoveItem {
-                        char_id: character.char_id,
-                        index: 0,
-                        amount: 7,
-                        price: 0,
-                    },
-                    CharacterRemoveItem {
-                        char_id: character.char_id,
-                        index: 1,
-                        amount: 1,
-                        price: 0,
-                    },
-                ],
-                notify_client: true,
-            },
-            &mut character,
-        );
-        let txs = context.complete_inventory_txs(&mut character);
-        let InventoryTx::Remove {
-            removals: inventory_items, ..
-        } = &txs[0]
-        else {
-            panic!("expected a remove transaction, got {txs:?}");
-        };
+        let inventory_items = context
+            .inventory_service
+            .remove_item_from_inventory(
+                context.runtime(),
+                CharacterRemoveItems {
+                    char_id: character.char_id,
+                    sell: false,
+                    items: vec![
+                        CharacterRemoveItem {
+                            char_id: character.char_id,
+                            index: 0,
+                            amount: 7,
+                            price: 0,
+                        },
+                        CharacterRemoveItem {
+                            char_id: character.char_id,
+                            index: 1,
+                            amount: 1,
+                            price: 0,
+                        },
+                    ],
+                    notify_client: true,
+                },
+                &mut character,
+            )
+            .unwrap();
         // Then
         let inventory_item_model = &inventory_items[0].0;
         let removal_information = &inventory_items[0].1;
@@ -1343,6 +1140,7 @@ mod tests {
         let char_id = character.char_id;
         // When
         context.inventory_service.character_drop_items(
+            context.runtime(),
             &mut character,
             CharacterRemoveItems {
                 char_id,
@@ -1363,8 +1161,8 @@ mod tests {
                 ],
                 notify_client: true,
             },
+            &map_instance,
         );
-        context.complete_inventory_txs_dropping_into(&mut character, Some(&map_instance));
         // Then
         // We should update amount from cloned inventory item for the comparison below
         jellopy_item_model.amount = 3; // 10 - 7
@@ -1374,24 +1172,18 @@ mod tests {
             char_x: character.x,
             char_y: character.y,
             item_removal_info: vec![
-                (
-                    jellopy_item_model,
-                    CharacterRemoveItem {
-                        char_id,
-                        index: 0,
-                        amount: 7,
-                        price: 0,
-                    },
-                ),
-                (
-                    knife_item_model,
-                    CharacterRemoveItem {
-                        char_id,
-                        index: 1,
-                        amount: 1,
-                        price: 0,
-                    },
-                ),
+                (jellopy_item_model, CharacterRemoveItem {
+                    char_id,
+                    index: 0,
+                    amount: 7,
+                    price: 0,
+                }),
+                (knife_item_model, CharacterRemoveItem {
+                    char_id,
+                    index: 1,
+                    amount: 1,
+                    price: 0,
+                }),
             ],
         };
         assert_task_queue_contains_event!(task_queue, MapEvent::CharDropItems(drop_items));
@@ -1406,7 +1198,7 @@ mod tests {
             async fn character_inventory_update_remove(
                 &self,
                 _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-                _zeny: Option<(u32, i32)>,
+                _buy: bool,
             ) -> Result<(), Error> {
                 Err(Error::Database(Box::new(PersistenceError::new("mocked error".to_string()))))
             }
@@ -1422,6 +1214,7 @@ mod tests {
         let char_id = character.char_id;
         // When
         context.inventory_service.character_drop_items(
+            context.runtime(),
             &mut character,
             CharacterRemoveItems {
                 char_id,
@@ -1442,8 +1235,8 @@ mod tests {
                 ],
                 notify_client: true,
             },
+            &map_instance,
         );
-        context.complete_inventory_txs_dropping_into(&mut character, Some(&map_instance));
         // Then
         assert_task_queue_is_empty!(task_queue);
     }
@@ -1451,7 +1244,7 @@ mod tests {
     #[test]
     fn test_send_card_composition_list_should_send_list_of_slotable_items() {
         // Given
-        let context = before_each_with_latch(mocked_repository(), 1);
+        let mut context = before_each_with_latch(mocked_repository(), 1);
         let packetver = GlobalConfigService::instance().packetver();
         let mut character = create_character();
         add_items_in_inventory(&mut character, "Wilow_Card", 1);
@@ -1467,18 +1260,18 @@ mod tests {
         context.inventory_service.send_card_composition_list(&mut character, request);
 
         // Then
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(PacketZcItemCompositionList::packet_id(packetver), 1)]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcItemcompositionList::packet_id(packetver),
+                1
+            )])
         );
         let packets = context
             .test_context
-            .get_sent_packet(vec![PacketZcItemCompositionList::packet_id(packetver)], packetver);
-        let packet = cast!(packets[0], PacketZcItemCompositionList);
+            .get_sent_packet(vec![PacketZcItemcompositionList::packet_id(packetver)], packetver);
+        let packet = cast!(packets[0], PacketZcItemcompositionList);
 
         assert!(packet.itidlist.contains(&1));
         assert!(packet.itidlist.contains(&3));
@@ -1514,7 +1307,7 @@ mod tests {
             async fn character_inventory_update_remove(
                 &self,
                 inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-                _zeny: Option<(u32, i32)>,
+                _buy: bool,
             ) -> Result<(), Error> {
                 let mut guard = self.inventory_update_items.lock().unwrap();
                 guard.extend(
@@ -1530,7 +1323,7 @@ mod tests {
         let inventory_repository = Arc::new(MockedInventoryRepository {
             inventory_update_items: Mutex::new(vec![]),
         });
-        let context = before_each(inventory_repository.clone());
+        let context = before_each_with_latch(inventory_repository.clone(), 3); // Increased for remove_single_item_from_inventory
         let mut character = create_character();
         character.char_id = 123;
 
@@ -1545,33 +1338,26 @@ mod tests {
         };
 
         // When
-        context.inventory_service.slot_card(&mut character, slot_card_args);
-        context.complete_inventory_txs(&mut character);
+        context
+            .inventory_service
+            .slot_card(context.runtime(), &mut character, slot_card_args);
 
         // Then
-        context.test_context.wait_for_sent_packet(
-            PacketZcAckItemComposition::packet_id(GlobalConfigService::instance().packetver()),
-            GlobalConfigService::instance().packetver(),
-            LATCH_TIMEOUT,
-        );
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
 
         // Verify card was removed from inventory
-        assert!(character.inventory.is_empty() || character.inventory.first().unwrap().is_none());
+        assert!(character.inventory.get(0).is_none() || character.inventory.get(0).unwrap().is_none());
         let inventory_database = inventory_repository.inventory_update_items.lock().unwrap();
-        assert!(
-            inventory_database.is_empty(),
-            "the card is consumed inside the slotting transaction"
-        );
-        assert_ne!(character.get_item_from_inventory(1).map(|equipment| equipment.card0), Some(0));
+        assert!(inventory_database.len() == 1);
 
         // Verify success response packet was sent
         let packetver = GlobalConfigService::instance().packetver();
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(PacketZcAckItemComposition::packet_id(packetver), 1)]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcAckItemcomposition::packet_id(packetver),
+                1
+            )])
         );
     }
 
@@ -1602,7 +1388,7 @@ mod tests {
         }
 
         let inventory_repository = Arc::new(MockedInventoryRepository);
-        let context = before_each(inventory_repository);
+        let context = before_each_with_latch(inventory_repository, 2);
         let mut character = create_character();
         character.char_id = 123;
 
@@ -1617,27 +1403,24 @@ mod tests {
         };
 
         // When
-        context.inventory_service.slot_card(&mut character, slot_card_args);
-        context.complete_inventory_txs(&mut character);
+        context
+            .inventory_service
+            .slot_card(context.runtime(), &mut character, slot_card_args);
 
         // Then
-        context.test_context.wait_for_sent_packet(
-            PacketZcAckItemComposition::packet_id(GlobalConfigService::instance().packetver()),
-            GlobalConfigService::instance().packetver(),
-            LATCH_TIMEOUT,
-        );
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
 
         // Verify card was NOT removed from inventory (failure case)
-        assert!(!character.inventory.is_empty() && character.inventory.first().unwrap().is_some());
+        assert!(character.inventory.get(0).is_some() && character.inventory.get(0).unwrap().is_some());
 
         // Verify failure response packet was sent
         let packetver = GlobalConfigService::instance().packetver();
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(PacketZcAckItemComposition::packet_id(packetver), 1)]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcAckItemcomposition::packet_id(packetver),
+                1
+            )])
         );
     }
 
@@ -1673,19 +1456,21 @@ mod tests {
         };
 
         // When
-        context.inventory_service.slot_card(&mut character, slot_card_args);
+        context
+            .inventory_service
+            .slot_card(context.runtime(), &mut character, slot_card_args);
 
         // Then
-        context.test_context.countdown_latch().wait_with_timeout(LATCH_TIMEOUT);
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
 
         // Verify failure response packet was sent
         let packetver = GlobalConfigService::instance().packetver();
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_count(PacketZcAckItemComposition::packet_id(packetver), 1)]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
+                PacketZcAckItemcomposition::packet_id(packetver),
+                1
+            )])
         );
     }
 }

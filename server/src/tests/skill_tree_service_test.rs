@@ -7,7 +7,7 @@ use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{TestContext, create_mpsc};
 
 struct SkillTreeServiceTestContext {
-    _test_context: TestContext,
+    test_context: TestContext,
     skill_tree_service: SkillTreeService,
 }
 
@@ -21,7 +21,7 @@ fn before_each_with_latch(latch_size: usize) -> SkillTreeServiceTestContext {
     let (persistence_event_sender, persistence_event_receiver) = create_mpsc::<PersistenceEvent>();
     let count_down_latch = CountDownLatch::new(latch_size);
     SkillTreeServiceTestContext {
-        _test_context: TestContext::new(
+        test_context: TestContext::new(
             client_notification_sender.clone(),
             client_notification_receiver,
             persistence_event_sender.clone(),
@@ -621,7 +621,8 @@ mod tests {
                 ],
             },
         ];
-        for (i, scenarii) in scenario.into_iter().enumerate() {
+        let mut i = 0;
+        for scenarii in scenario {
             // Given
             let mut character = create_character();
             character.status.job_level = scenarii.job_level;
@@ -652,6 +653,7 @@ mod tests {
                     skills_list_str
                 )
             }
+            i += 1;
         }
     }
 }

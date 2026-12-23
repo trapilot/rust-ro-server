@@ -1,10 +1,8 @@
-#![feature(test)]
 #[macro_use]
 extern crate accessor;
 extern crate core;
 extern crate models;
 extern crate packets;
-extern crate test;
 #[macro_use]
 extern crate tracing;
 
@@ -24,7 +22,7 @@ use std::fs::File;
 use std::io::Write;
 #[cfg(feature = "static_db_update")]
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
@@ -37,19 +35,17 @@ use rathena_script_lang_interpreter::lang::vm::Vm;
 use server::Server;
 use tokio::runtime::Runtime;
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::fmt::time::ChronoLocal;
+use tracing_subscriber::fmt::{self};
 
 use self::server::model::events::client_notification::Notification;
 use self::server::model::events::persistence_event::PersistenceEvent;
 use self::server::script::MapScriptHandler;
 use crate::proxy::char::CharProxy;
-use crate::repository::model::item_model::ItemModel;
-#[cfg(feature = "static_db_update")]
-use crate::repository::model::item_model::ItemModels;
-use crate::repository::model::mob_model::MobModel;
-#[cfg(feature = "static_db_update")]
-use crate::repository::model::mob_model::MobModels;
-use crate::repository::{ItemRepository, MentorshipRepository, MobRepository, PgRepository, Repository};
+use crate::repository::model::item_model::{ItemModel, ItemModels};
+use crate::repository::model::mob_model::{MobModel, MobModels};
+use crate::repository::{ItemRepository, MobRepository, PgRepository, Repository};
 use crate::server::boot::map_loader::MapLoader;
 use crate::server::boot::mob_spawn_loader::MobSpawnLoader;
 use crate::server::boot::script_loader::ScriptLoader;
@@ -61,16 +57,14 @@ use crate::server::script::PlayerScriptHandler;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::item_service::ItemService;
 
-pub static mut CONFIGS: Option<Config> = None;
+pub static CONFIGS: OnceLock<Config> = OnceLock::new();
 pub static mut MAPS: Option<HashMap<String, &Map>> = None;
 pub static mut MOB_ROOT_PATH: &str = "./config/npc";
 pub static mut MAP_DIR: &str = "./config/maps/pre-re";
 #[tokio::main]
 pub async fn main() {
     let _start = Instant::now();
-    unsafe {
-        CONFIGS = Some(Config::load("").unwrap());
-    }
+    let _ = CONFIGS.set(Config::load("").unwrap());
 
     setup_logger(configs());
     let runtime = Arc::new(Runtime::new().unwrap());
@@ -87,7 +81,7 @@ pub async fn main() {
     let mut map_item_ids = MapItems::new(300000);
     // Unit Tests needs items and mob db,to avoid starting an actual db, we dump
     // items and mob db into json files
-    update_item_and_mob_static_db(&items, &mobs);
+    update_item_and_mob_static_db(&mut items, &mobs);
 
     // Setup script virtual machine for NPC
     let npc_script_vm = create_script_vm("native_functions_list.txt");
@@ -99,14 +93,10 @@ pub async fn main() {
     let job_skills_tree = Config::load_jobs_skill_tree(".").unwrap();
     // Loading map-cache and warps
     let start = Instant::now();
-    // static mut singleton kept as is, refactoring is out of scope for PL-51
-    #[allow(static_mut_refs)]
-    let warps = unsafe { WarpLoader::load_warps(CONFIGS.as_ref().unwrap()).await };
+    let warps = WarpLoader::load_warps(configs()).await;
     let mobs_map = mobs.clone().into_iter().map(|mob| (mob.id as u32, mob)).collect();
-    // static mut singleton kept as is, refactoring is out of scope for PL-51
-    #[allow(static_mut_refs)]
     let mob_spawns = unsafe {
-        MobSpawnLoader::load_mob_spawns(CONFIGS.as_ref().unwrap(), mobs_map, MOB_ROOT_PATH, runtime.clone())
+        MobSpawnLoader::load_mob_spawns(configs(), mobs_map, MOB_ROOT_PATH, runtime.clone())
             .join()
             .unwrap()
     };
@@ -125,19 +115,15 @@ pub async fn main() {
     );
 
     // Creating global config instance, used by all services
-    // static mut singleton kept as is, refactoring is out of scope for PL-51
-    #[allow(static_mut_refs)]
-    unsafe {
-        GlobalConfigService::init(
-            CONFIGS.clone().unwrap(),
-            items,
-            mobs,
-            job_configs,
-            job_skills_tree,
-            skills_config,
-            maps,
-        );
-    }
+    GlobalConfigService::init(
+        configs().clone(),
+        items,
+        mobs,
+        job_configs,
+        job_skills_tree,
+        skills_config,
+        maps,
+    );
     // Init channel for inter-thread communication
     let (client_notification_sender, single_client_notification_receiver) = std::sync::mpsc::sync_channel::<Notification>(2048);
     let (persistence_event_sender, persistence_event_receiver) = std::sync::mpsc::sync_channel::<PersistenceEvent>(2048);
@@ -153,14 +139,6 @@ pub async fn main() {
         persistence_event_sender.clone(),
         runtime,
     );
-    match (
-        repository_arc.load_mentorships().await,
-        repository_arc.load_mentorship_usages().await,
-    ) {
-        (Ok(relations), Ok(usages)) => server.state_mut().mentorships.load(relations, usages),
-        (Err(e), _) | (_, Err(e)) => error!("Mentorship is disabled, did you run db/add_mentorship_tables.sql? {e}"),
-    }
-    tokio::task::block_in_place(|| server.item_service().preload_item_scripts(server.runtime()));
     let server_ref = Arc::new(server);
     PlayerScriptHandler::init(GlobalConfigService::instance(), server_ref.clone());
     let server_ref_clone = server_ref;
@@ -199,19 +177,17 @@ pub async fn main() {
     char_proxy.shutdown();
 }
 
-fn update_item_and_mob_static_db(items: &[ItemModel], mobs: &[MobModel]) {
-    #[cfg(not(feature = "static_db_update"))]
-    let _ = (items, mobs);
+fn update_item_and_mob_static_db(items: &mut Vec<ItemModel>, mobs: &Vec<MobModel>) {
     #[cfg(feature = "static_db_update")]
     {
         // items.json is used in tests
-        let item_db: ItemModels = items.to_vec().into();
+        let item_db: ItemModels = items.clone().into();
         let json = serde_json::to_string_pretty(&item_db).unwrap();
         let output_path = Path::new("config");
         let mut file = File::create(output_path.join("items.json")).unwrap();
         file.write_all(json.as_bytes()).unwrap();
         // mobs.json is used in tests
-        let mob_db: MobModels = mobs.to_vec().into();
+        let mob_db: MobModels = mobs.clone().into();
         let json = serde_json::to_string_pretty(&mob_db).unwrap();
         let output_path = Path::new("config");
         let mut file = File::create(output_path.join("mobs.json")).unwrap();
@@ -219,7 +195,7 @@ fn update_item_and_mob_static_db(items: &[ItemModel], mobs: &[MobModel]) {
     }
 }
 
-async fn compile_item_scripts(repository_arc: &Arc<PgRepository>, items: &mut [ItemModel]) {
+async fn compile_item_scripts(repository_arc: &Arc<PgRepository>, items: &mut Vec<ItemModel>) {
     let start = Instant::now();
     let mut script_compilation_to_update: Vec<(i32, Vec<u8>, u128)> = vec![];
     let mut item_script_compiled = 0;
@@ -290,10 +266,8 @@ pub fn load_scripts(vm: Arc<Vm>) -> HashMap<String, Vec<Script>> {
     scripts
 }
 
-// static mut singleton kept as is, refactoring is out of scope for PL-51
-#[allow(static_mut_refs)]
 pub fn configs() -> &'static Config {
-    unsafe { CONFIGS.as_ref().unwrap() }
+    CONFIGS.get().unwrap()
 }
 
 pub fn create_script_vm(native_function_file_path: &str) -> Arc<Vm> {

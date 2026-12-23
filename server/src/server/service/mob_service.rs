@@ -10,7 +10,6 @@ use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{manhattan_distance, path_search_client_side_algorithm};
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::service::status_effect_service::{effective_delay_ms, weakened_damage};
 use crate::server::state::mob::{Mob, MobAction, MobMovement};
 
 pub enum MobAIAction {
@@ -34,7 +33,7 @@ impl MobService {
 
     pub fn action_move(&self, mob: &mut Mob, cells: &[u16], x_size: u16, y_size: u16, start_at: u128) -> Option<MobMovement> {
         // Check state machine - can't move if flinching or dead
-        if !mob.can_act() || !mob.status_effects.can_move() {
+        if !mob.can_act() {
             return None;
         }
         if !mob.is_present()
@@ -102,16 +101,15 @@ impl MobService {
             return None;
         }
 
-        if !mob.status_effects.can_attack() {
-            mob.update_movement_complete();
-            return self.action_move(mob, cells, x_size, y_size, tick).map(MobAIAction::Move);
-        }
-
         match &mob.action {
             MobAction::Idle => self.ai_idle(mob, characters, cells, x_size, y_size, tick),
-            MobAction::Moving => self.ai_moving(mob, characters),
-            MobAction::Chasing { target_id } => self.ai_chasing(mob, *target_id, characters, cells, x_size, y_size, tick),
-            MobAction::Attacking { target_id, last_attack_at } => self.ai_attacking(mob, *target_id, *last_attack_at, characters, tick),
+            MobAction::Moving => self.ai_moving(mob, characters, tick),
+            MobAction::Chasing { target_id } => {
+                self.ai_chasing(mob, *target_id, characters, cells, x_size, y_size, tick)
+            }
+            MobAction::Attacking { target_id, last_attack_at } => {
+                self.ai_attacking(mob, *target_id, *last_attack_at, characters, tick)
+            }
             MobAction::Flinching { .. } => None,
             MobAction::Returning => None,
         }
@@ -150,9 +148,9 @@ impl MobService {
                 let target_id = target.map_item.id();
                 let distance = manhattan_distance(mob.x, mob.y, target.position.x, target.position.y);
                 // debug!(
-                //     "Aggressive mob {} (mode={}) found target {} at distance {},
-                // attack_range={}, chase_range={}",     mob.name, mob.mode,
-                // target_id, distance, mob.attack_range, mob.chase_range );
+                //     "Aggressive mob {} (mode={}) found target {} at distance {}, attack_range={}, chase_range={}",
+                //     mob.name, mob.mode, target_id, distance, mob.attack_range, mob.chase_range
+                // );
                 if distance <= mob.attack_range {
                     mob.transition_to_attacking(target_id, tick);
                     return self.execute_attack(mob, target_id, target.position.x, target.position.y, tick);
@@ -164,10 +162,16 @@ impl MobService {
         }
 
         // Random movement if no targets
-        self.action_move(mob, cells, x_size, y_size, tick).map(MobAIAction::Move)
+        self.action_move(mob, cells, x_size, y_size, tick)
+            .map(MobAIAction::Move)
     }
 
-    fn ai_moving(&self, mob: &mut Mob, characters: &[MapItemSnapshot]) -> Option<MobAIAction> {
+    fn ai_moving(
+        &self,
+        mob: &mut Mob,
+        characters: &[MapItemSnapshot],
+        tick: u128,
+    ) -> Option<MobAIAction> {
         // Check if passive mob was attacked while moving
         if let Some(target_id) = mob.target_id {
             if self.find_character_by_id(characters, target_id).is_some() {
@@ -192,7 +196,6 @@ impl MobService {
         None
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn ai_chasing(
         &self,
         mob: &mut Mob,
@@ -263,31 +266,42 @@ impl MobService {
         None
     }
 
-    fn execute_attack(&self, mob: &mut Mob, target_id: u32, _target_x: u16, _target_y: u16, tick: u128) -> Option<MobAIAction> {
+    fn execute_attack(
+        &self,
+        mob: &mut Mob,
+        target_id: u32,
+        _target_x: u16,
+        _target_y: u16,
+        tick: u128,
+    ) -> Option<MobAIAction> {
         mob.update_last_attack(tick);
-        let cfg = &self.configuration_service.config().game.status_effect;
-        let atk_delay = effective_delay_ms(cfg, mob.atk_delay, &mob.status_effects);
-        mob.timing.set_canattack_tick(tick + atk_delay as u128);
+        mob.timing.set_canattack_tick(tick + mob.atk_delay as u128);
 
-        let damage = weakened_damage(self.calculate_mob_attack_damage(mob), &mob.status_effects);
+        let damage = self.calculate_mob_attack_damage(mob);
 
         Some(MobAIAction::Attack(MobAttackCharacter {
             mob_id: mob.id,
             target_char_id: target_id,
             damage,
-            attack_motion: effective_delay_ms(cfg, mob.atk_motion, &mob.status_effects),
+            attack_motion: mob.atk_motion,
             mob_x: mob.x,
             mob_y: mob.y,
-            element: *mob.status.element(),
-            level: self.configuration_service.get_mob(mob.mob_id as i32).level.max(0) as u32,
         }))
     }
 
-    fn find_character_by_id<'a>(&self, characters: &'a [MapItemSnapshot], char_id: u32) -> Option<&'a MapItemSnapshot> {
+    fn find_character_by_id<'a>(
+        &self,
+        characters: &'a [MapItemSnapshot],
+        char_id: u32,
+    ) -> Option<&'a MapItemSnapshot> {
         characters.iter().find(|c| c.map_item.id() == char_id)
     }
 
-    fn find_nearest_target<'a>(&self, mob: &Mob, characters: &'a [MapItemSnapshot]) -> Option<&'a MapItemSnapshot> {
+    fn find_nearest_target<'a>(
+        &self,
+        mob: &Mob,
+        characters: &'a [MapItemSnapshot],
+    ) -> Option<&'a MapItemSnapshot> {
         let mut nearest: Option<(&MapItemSnapshot, u16)> = None;
 
         for character in characters
@@ -302,7 +316,9 @@ impl MobService {
 
             match nearest {
                 None => nearest = Some((character, distance)),
-                Some((_, current_dist)) if distance < current_dist => nearest = Some((character, distance)),
+                Some((_, current_dist)) if distance < current_dist => {
+                    nearest = Some((character, distance))
+                }
                 _ => {}
             }
         }
@@ -310,10 +326,15 @@ impl MobService {
         nearest.map(|(c, _)| c)
     }
 
-    fn start_chase(&self, mob: &mut Mob, target_pos: Position, cells: &[u16], x_size: u16, y_size: u16, tick: u128) -> Option<MobAIAction> {
-        if !mob.status_effects.can_move() {
-            return None;
-        }
+    fn start_chase(
+        &self,
+        mob: &mut Mob,
+        target_pos: Position,
+        cells: &[u16],
+        x_size: u16,
+        y_size: u16,
+        tick: u128,
+    ) -> Option<MobAIAction> {
         let path = path_search_client_side_algorithm(x_size, y_size, cells, mob.x, mob.y, target_pos.x, target_pos.y);
 
         if path.is_empty() {
