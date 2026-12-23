@@ -3,6 +3,7 @@ use std::net::Shutdown::Both;
 use std::sync::{Arc, Mutex};
 
 use byteorder::{LittleEndian, WriteBytesExt};
+use configuration::configuration::GameConfig;
 use movement::position::Position;
 use models::status::KnownSkill;
 use packets::packets::{
@@ -579,6 +580,12 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
     accept_enter_neo_union
 }
 
+pub(crate) fn char_insert_model_from_packet(_packet: &dyn Packet, _account_id: u32, _game: &GameConfig) -> Option<CharInsertModel> {
+    None
+}
+
+pub(crate) fn apply_game_config_to_char_info(_info: &mut CharacterInfoNeoUnion, _game: &GameConfig) {}
+
 const FALLBACK_MAP: &str = "new_1-1";
 
 fn resolve_login_position(last_map: &str, x: u16, y: u16, known: impl Fn(&str) -> bool) -> (String, u16, u16) {
@@ -681,5 +688,120 @@ mod delete_char_tests {
             .downcast_ref::<PacketChDeleteChar3Reserved>()
             .expect("0x0827 must parse as PacketChDeleteChar3Reserved");
         assert_eq!(reserved.gid, 150004);
+    }
+}
+
+#[cfg(test)]
+mod make_char_tests {
+    use configuration::configuration::{GameConfig, MapPosition, NewCharConfig};
+    use packets::packets::{CharacterInfoNeoUnion, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketCzPlayerChat};
+
+    use super::{apply_game_config_to_char_info, char_insert_model_from_packet};
+    use crate::repository::model::char_model::CharInsertModel;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::tests::common;
+
+    const PACKETVER: u32 = 20120307;
+
+    fn game_config() -> GameConfig {
+        common::before_all();
+        let mut game = GlobalConfigService::instance().config().game.clone();
+        game.max_inventory = 77;
+        game.default_char_speed = 150;
+        game.new_char = NewCharConfig {
+            zeny: 500,
+            start: MapPosition {
+                map: "prontera".to_string(),
+                x: 150,
+                y: 151,
+            },
+            save: MapPosition {
+                map: "izlude".to_string(),
+                x: 10,
+                y: 20,
+            },
+        };
+        game
+    }
+
+    fn name_chars(name: &str) -> [char; 24] {
+        let mut chars = ['\0'; 24];
+        for (i, c) in name.chars().enumerate() {
+            chars[i] = c;
+        }
+        chars
+    }
+
+    fn assert_config_driven(model: &CharInsertModel) {
+        assert_eq!(model.account_id, 2000000);
+        assert_eq!(model.name, "Bob");
+        assert_eq!(model.zeny, 500);
+        assert_eq!((model.last_map.as_str(), model.last_x, model.last_y), ("prontera", 150, 151));
+        assert_eq!((model.save_map.as_str(), model.save_x, model.save_y), ("izlude", 10, 20));
+        assert_eq!(model.inventory_slots, 77);
+    }
+
+    #[test]
+    fn make_char3_uses_new_char_config() {
+        let mut packet = PacketChMakeChar3::new(PACKETVER);
+        packet.set_name(name_chars("Bob"));
+        packet.set_char_num(2);
+        packet.set_sex(1);
+
+        let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
+
+        assert_config_driven(&model);
+        assert_eq!((model.str, model.agi, model.vit, model.int, model.dex, model.luk), (1, 1, 1, 1, 1, 1));
+        assert_eq!(model.char_num, 2);
+        assert_eq!(model.sex, "M");
+    }
+
+    #[test]
+    fn make_char2_uses_new_char_config() {
+        let mut packet = PacketChMakeChar2::new(PACKETVER);
+        packet.set_name(name_chars("Bob"));
+
+        let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
+
+        assert_config_driven(&model);
+        assert_eq!((model.str, model.agi, model.vit, model.int, model.dex, model.luk), (5, 5, 5, 5, 5, 5));
+    }
+
+    #[test]
+    fn make_char_uses_new_char_config() {
+        let mut packet = PacketChMakeChar::new(PACKETVER);
+        packet.set_name(name_chars("Bob"));
+        packet.set_str(9);
+        packet.set_agi(8);
+        packet.set_vit(7);
+        packet.set_int(6);
+        packet.set_dex(5);
+        packet.set_luk(4);
+
+        let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
+
+        assert_config_driven(&model);
+        assert_eq!((model.str, model.agi, model.vit, model.int, model.dex, model.luk), (9, 8, 7, 6, 5, 4));
+        assert_eq!(model.max_hp, 40 * (100 + 7) / 100);
+        assert_eq!(model.max_sp, 40 * (100 + 6) / 100);
+    }
+
+    #[test]
+    fn make_char_unknown_packet_returns_none() {
+        let packet = PacketCzPlayerChat::new(PACKETVER);
+
+        assert!(char_insert_model_from_packet(&packet, 2000000, &game_config()).is_none());
+    }
+
+    #[test]
+    fn char_info_speed_comes_from_config() {
+        let mut info = CharacterInfoNeoUnion::new(PACKETVER);
+        info.speed = 0;
+        let mut game = game_config();
+        game.default_char_speed = 150;
+
+        apply_game_config_to_char_info(&mut info, &game);
+
+        assert_eq!(info.speed, 150);
     }
 }
