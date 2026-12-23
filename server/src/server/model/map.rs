@@ -45,6 +45,14 @@ impl Map {
         }
     }
 
+    pub fn is_walkable_cell(cells: &[u16], x_size: u16, y_size: u16, x: u16, y: u16) -> bool {
+        todo!()
+    }
+
+    pub fn find_nearest_walkable_cell(cells: &[u16], x_size: u16, y_size: u16, x: u16, y: u16) -> Option<(u16, u16)> {
+        todo!()
+    }
+
     pub fn find_random_walkable_cell(cells: &Vec<u16>, x_size: u16) -> (u16, u16) {
         let mut rng = fastrand::Rng::new();
 

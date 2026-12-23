@@ -147,9 +147,12 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
+    use models::enums::EnumWithMaskValueU16;
     use models::enums::bonus::BonusType;
+    use models::enums::cell::CellType;
     use models::enums::skill_enums::SkillEnum;
     use models::item::DroppedItem;
+    use movement::path::path_search_client_side_algorithm;
     use movement::position::Position;
     use models::status::KnownSkill;
     use models::status_bonus::{StatusBonus, StatusBonuses};
@@ -158,6 +161,7 @@ mod tests {
     use crate::server::Server;
     use crate::server::model::events::game_event::{CharacterChangeMap, CharacterRemoveFromMap, CharacterUseSkill, GameEvent};
     use crate::server::model::events::map_event::MapEvent;
+    use crate::server::model::map::Map;
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
@@ -166,7 +170,7 @@ mod tests {
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
     use crate::tests::common::character_helper::create_character;
-    use crate::tests::common::map_instance_helper::{create_empty_map_instance, create_named_map_instance};
+    use crate::tests::common::map_instance_helper::{create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells};
     use crate::tests::common::server_helper::create_empty_server_state;
     use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
     use crate::util::tick::get_tick;
@@ -661,6 +665,119 @@ mod tests {
             })
             .expect("a CharacterChangeMap event");
         assert_eq!(change_map.new_map_name, "prt_fild09");
+    }
+
+    const GRID: u16 = 10;
+    const ONLY_WALKABLE_CELL: (u16, u16) = (7, 3);
+
+    fn grid_with_single_walkable_cell() -> Vec<u16> {
+        let mut cells = vec![0u16; GRID as usize * GRID as usize];
+        cells[ONLY_WALKABLE_CELL.0 as usize + ONLY_WALKABLE_CELL.1 as usize * GRID as usize] = CellType::Walkable.as_flag();
+        cells
+    }
+
+    fn warp_destination(context: &ServerServiceTestContext, map_name: &str, cells: Vec<u16>, x_size: u16, y_size: u16, x: u16, y: u16) -> Position {
+        let mut server_state = create_empty_server_state();
+        server_state.insert_character(create_character());
+        let instance = create_named_map_instance_with_cells(
+            map_name,
+            x_size,
+            y_size,
+            cells,
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        );
+        server_state.map_instances_mut().entry(map_name.to_string()).or_default().push(Arc::new(instance));
+
+        assert!(context
+            .server
+            .server_service()
+            .schedule_warp_to_walkable_cell(&mut server_state, map_name, x, y, 150000));
+
+        drain(&context.server_task_queue)
+            .into_iter()
+            .find_map(|event| match event {
+                GameEvent::CharacterChangeMap(change_map) => change_map.new_position,
+                _ => None,
+            })
+            .expect("a CharacterChangeMap event with a position")
+    }
+
+    #[test]
+    fn schedule_warp_should_relocate_non_walkable_target_to_nearest_walkable_cell() {
+        let context = before_each();
+
+        let destination = warp_destination(&context, "prt_fild09", grid_with_single_walkable_cell(), GRID, GRID, 1, 1);
+
+        assert_eq!((destination.x, destination.y), ONLY_WALKABLE_CELL);
+    }
+
+    #[test]
+    fn schedule_warp_should_keep_walkable_target() {
+        let context = before_each();
+
+        let destination = warp_destination(&context, "prt_fild09", grid_with_single_walkable_cell(), GRID, GRID, ONLY_WALKABLE_CELL.0, ONLY_WALKABLE_CELL.1);
+
+        assert_eq!((destination.x, destination.y), ONLY_WALKABLE_CELL);
+    }
+
+    #[test]
+    fn schedule_warp_on_real_prt_fild03_should_leave_char_able_to_path() {
+        let context = before_each();
+        let map_cells = map_cache::read_mcache(std::path::Path::new("../config/maps/pre-re"), "prt_fild03").expect("prt_fild03 map cache");
+        // Default save position of a new character (last_x/last_y column defaults)
+        let (saved_x, saved_y) = (53, 111);
+        assert!(!map_cells.is_walkable(saved_x, saved_y), "premise: the saved cell is blocked on prt_fild03");
+
+        let start = warp_destination(&context, "prt_fild03", map_cells.cells.clone(), map_cells.xs, map_cells.ys, saved_x, saved_y);
+
+        assert!(map_cells.is_walkable(start.x, start.y));
+        let reachable_east = (1..=8u16)
+            .find(|offset| (1..=*offset).all(|step| map_cells.is_walkable(start.x + step, start.y)))
+            .expect("a walkable corridor east of the start cell");
+        let path = path_search_client_side_algorithm(
+            map_cells.xs,
+            map_cells.ys,
+            &map_cells.cells,
+            start.x,
+            start.y,
+            start.x + reachable_east,
+            start.y,
+        );
+        assert_eq!(path.len(), reachable_east as usize);
+    }
+
+    #[test]
+    fn find_nearest_walkable_cell_should_return_none_when_nothing_is_walkable() {
+        let cells = vec![0u16; GRID as usize * GRID as usize];
+
+        assert_eq!(Map::find_nearest_walkable_cell(&cells, GRID, GRID, 5, 5), None);
+    }
+
+    #[test]
+    fn find_nearest_walkable_cell_should_pick_the_closest_cell() {
+        let mut cells = grid_with_single_walkable_cell();
+        cells[9 + 9 * GRID as usize] = CellType::Walkable.as_flag();
+
+        assert_eq!(Map::find_nearest_walkable_cell(&cells, GRID, GRID, 8, 8), Some((9, 9)));
+        assert_eq!(Map::find_nearest_walkable_cell(&cells, GRID, GRID, 5, 5), Some(ONLY_WALKABLE_CELL));
+    }
+
+    #[test]
+    fn find_nearest_walkable_cell_should_handle_origin_outside_the_grid() {
+        let cells = grid_with_single_walkable_cell();
+
+        assert_eq!(Map::find_nearest_walkable_cell(&cells, GRID, GRID, u16::MAX - 1, 2), Some(ONLY_WALKABLE_CELL));
+    }
+
+    #[test]
+    fn is_walkable_cell_should_be_false_outside_the_grid() {
+        let cells = grid_with_single_walkable_cell();
+
+        assert!(Map::is_walkable_cell(&cells, GRID, GRID, ONLY_WALKABLE_CELL.0, ONLY_WALKABLE_CELL.1));
+        assert!(!Map::is_walkable_cell(&cells, GRID, GRID, 0, 0));
+        assert!(!Map::is_walkable_cell(&cells, GRID, GRID, GRID, 3));
+        assert!(!Map::is_walkable_cell(&cells, GRID, GRID, 3, GRID));
     }
 
     #[test]
