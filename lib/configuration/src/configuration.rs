@@ -61,6 +61,7 @@ pub struct GameConfig {
     pub base_exp_rate: f32,
     pub job_exp_rate: f32,
     pub max_stat_level: u16,
+    #[serde(default)]
     pub char_delete_delay_in_secs: u32,
     pub mob_dropped_item_locked_to_owner_duration_in_secs: u16,
     pub player_dropped_item_locked_to_owner_duration_in_secs: u16,
