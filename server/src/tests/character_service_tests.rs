@@ -3235,3 +3235,181 @@ mod act_start_time_tests {
         assert!(packet.start_time >= tick_before_call, "start_time {} < {}", packet.start_time, tick_before_call);
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod emotion_tests {
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    use models::enums::skill_enums::SkillEnum;
+    use models::status::KnownSkill;
+    use packets::packets::{Packet, PacketZcAckTouseskill, PacketZcEmotion};
+    use packets::packets_parser::parse;
+
+    use crate::cast;
+    use crate::server::model::events::client_notification::{AreaNotificationRangeType, Notification};
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::state::character::Character;
+    use crate::tests::character_service_tests::{CharacterServiceTestContext, before_each};
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::mocked_repository;
+
+    static MIN_LEVEL_CONFIG_LOCK: Mutex<()> = Mutex::new(());
+
+    fn basic_skill_character(level: Option<u8>) -> Character {
+        let mut character = create_character();
+        character.status.known_skills = level
+            .map(|level| KnownSkill {
+                value: SkillEnum::NvBasic,
+                level,
+            })
+            .into_iter()
+            .collect();
+        character
+    }
+
+    fn notifications(context: &CharacterServiceTestContext, total_sent_so_far: usize) -> Vec<Notification> {
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(total_sent_so_far, Duration::from_millis(100));
+        context.test_context.received_notification().lock().unwrap().clone()
+    }
+
+    fn assert_zc_emotion_broadcast(notification: &Notification, character: &Character, emote_type: u8) {
+        let Notification::Area(area) = notification else {
+            panic!("expected an area notification");
+        };
+        assert_eq!(
+            area.range_type,
+            AreaNotificationRangeType::Fov {
+                x: character.x,
+                y: character.y,
+                exclude_id: None
+            }
+        );
+        assert_eq!(&area.map_name, character.current_map_name());
+        let packet = parse(&area.packet, GlobalConfigService::instance().packetver());
+        let emotion = cast!(packet, PacketZcEmotion);
+        assert_eq!(emotion.gid, character.char_id);
+        assert_eq!(emotion.atype, emote_type);
+    }
+
+    fn assert_basic_skill_missing(notification: &Notification, character: &Character) {
+        let Notification::Char(char_notification) = notification else {
+            panic!("expected a char notification");
+        };
+        assert_eq!(char_notification.char_id(), character.char_id);
+        let packet = parse(
+            char_notification.serialized_packet(),
+            GlobalConfigService::instance().packetver(),
+        );
+        let ack = cast!(packet, PacketZcAckTouseskill);
+        assert_eq!(ack.skid, 1);
+        assert_eq!(ack.num, 1);
+        assert!(!ack.result);
+        assert_eq!(ack.cause, 0);
+    }
+
+    #[test]
+    fn test_emotion_broadcasts_zc_emotion_to_area() {
+        let context = before_each(mocked_repository());
+        let mut character = basic_skill_character(Some(2));
+
+        context.character_service.emotion(&mut character, 1, 5000);
+
+        let received = notifications(&context, 1);
+        assert_eq!(received.len(), 1);
+        assert_zc_emotion_broadcast(&received[0], &character, 1);
+        assert_eq!(character.last_emotion_at, 5000);
+    }
+
+    #[test]
+    fn test_emotion_allowed_above_min_basic_level() {
+        let context = before_each(mocked_repository());
+        let mut character = basic_skill_character(Some(9));
+
+        context.character_service.emotion(&mut character, 3, 5000);
+
+        let received = notifications(&context, 1);
+        assert_eq!(received.len(), 1);
+        assert_zc_emotion_broadcast(&received[0], &character, 3);
+    }
+
+    #[test]
+    fn test_emotion_without_basic_skill_lv2_sends_skill_fail() {
+        let _guard = MIN_LEVEL_CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let context = before_each(mocked_repository());
+        let mut character = basic_skill_character(Some(1));
+
+        context.character_service.emotion(&mut character, 1, 5000);
+
+        let received = notifications(&context, 1);
+        assert_eq!(received.len(), 1);
+        assert_basic_skill_missing(&received[0], &character);
+        assert_eq!(character.last_emotion_at, 0);
+    }
+
+    #[test]
+    fn test_emotion_without_basic_skill_sends_skill_fail() {
+        let _guard = MIN_LEVEL_CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let context = before_each(mocked_repository());
+        let mut character = basic_skill_character(None);
+
+        context.character_service.emotion(&mut character, 1, 5000);
+
+        let received = notifications(&context, 1);
+        assert_eq!(received.len(), 1);
+        assert_basic_skill_missing(&received[0], &character);
+        assert_eq!(character.last_emotion_at, 0);
+    }
+
+    #[test]
+    fn test_emotion_within_cooldown_is_dropped() {
+        let context = before_each(mocked_repository());
+        let mut character = basic_skill_character(Some(2));
+        context.character_service.emotion(&mut character, 1, 5000);
+        notifications(&context, 1);
+        context.test_context.clear_sent_packet();
+
+        context.character_service.emotion(&mut character, 2, 5999);
+
+        assert!(notifications(&context, 2).is_empty());
+        assert_eq!(character.last_emotion_at, 5000);
+    }
+
+    #[test]
+    fn test_emotion_after_cooldown_is_broadcast() {
+        let context = before_each(mocked_repository());
+        let mut character = basic_skill_character(Some(2));
+        context.character_service.emotion(&mut character, 1, 5000);
+        notifications(&context, 1);
+        context.test_context.clear_sent_packet();
+
+        context.character_service.emotion(&mut character, 2, 6000);
+
+        let received = notifications(&context, 2);
+        assert_eq!(received.len(), 1);
+        assert_zc_emotion_broadcast(&received[0], &character, 2);
+        assert_eq!(character.last_emotion_at, 6000);
+    }
+
+    #[test]
+    fn test_emotion_min_basic_level_comes_from_config() {
+        let _guard = MIN_LEVEL_CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let context = before_each(mocked_repository());
+        let original = GlobalConfigService::instance().config().clone();
+        let mut relaxed = original.clone();
+        relaxed.game.emotion_min_basic_skill_level = 0;
+        unsafe { GlobalConfigService::instance_mut().set_config(relaxed) };
+        let mut character = basic_skill_character(None);
+
+        context.character_service.emotion(&mut character, 1, 5000);
+        unsafe { GlobalConfigService::instance_mut().set_config(original) };
+
+        let received = notifications(&context, 1);
+        assert_eq!(received.len(), 1);
+        assert_zc_emotion_broadcast(&received[0], &character, 1);
+    }
+}
