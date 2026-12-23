@@ -323,3 +323,76 @@ fn add_neighbor(
         discovered_nodes.push(neighbor);
     }
 }
+
+pub fn reach_cell_distance(_dx: i32, _dy: i32) -> i32 {
+    todo!()
+}
+
+pub fn in_attack_range(_px: i32, _py: i32, _tx: i32, _ty: i32, _range: i32) -> bool {
+    todo!()
+}
+
+pub fn truncate_path_to_range(_path: Vec<PathNode>, _target_x: u16, _target_y: u16, _range: i32) -> Vec<PathNode> {
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(x: u16, y: u16) -> PathNode {
+        PathNode {
+            id: 0,
+            parent_id: 0,
+            x,
+            y,
+            g_cost: 0,
+            f_cost: 0,
+            is_open: false,
+            is_diagonal: false,
+        }
+    }
+
+    fn coords(path: &[PathNode]) -> Vec<(u16, u16)> {
+        path.iter().map(|n| (n.x, n.y)).collect()
+    }
+
+    #[test]
+    fn reach_cell_distance_matches_client_formula() {
+        let cases = [(0, 0, 0), (1, 0, 0), (1, 1, 1), (2, 0, 1), (2, 1, 2), (3, 4, 4), (6, 6, 8), (-6, -6, 8)];
+        for (dx, dy, expected) in cases {
+            assert_eq!(reach_cell_distance(dx, dy), expected, "dx={dx} dy={dy}");
+        }
+    }
+
+    #[test]
+    fn in_attack_range_cases() {
+        assert!(in_attack_range(0, 0, 1, 1, 1));
+        assert!(!in_attack_range(0, 0, 2, 1, 1));
+        assert!(in_attack_range(0, 0, 6, 6, 9));
+        assert!(in_attack_range(0, 0, 0, 0, -1));
+    }
+
+    #[test]
+    fn truncate_path_stops_at_first_cell_in_range() {
+        let path: Vec<PathNode> = (1..=10).map(|x| node(x, 0)).collect();
+        let truncated = truncate_path_to_range(path, 10, 0, 1);
+        assert_eq!(coords(&truncated).last(), Some(&(8, 0)));
+        assert_eq!(truncated.len(), 8);
+    }
+
+    #[test]
+    fn truncate_path_diagonal_long_range() {
+        let path: Vec<PathNode> = (1..=10).map(|i| node(i, i)).collect();
+        let truncated = truncate_path_to_range(path, 10, 10, 9);
+        assert_eq!(coords(&truncated), vec![(1, 1), (2, 2), (3, 3)]);
+    }
+
+    #[test]
+    fn truncate_path_edge_cases() {
+        assert!(truncate_path_to_range(vec![], 5, 5, 1).is_empty());
+        let path: Vec<PathNode> = (1..=3).map(|x| node(x, 0)).collect();
+        let truncated = truncate_path_to_range(path, 20, 0, 1);
+        assert_eq!(coords(&truncated), vec![(1, 0), (2, 0), (3, 0)]);
+    }
+}

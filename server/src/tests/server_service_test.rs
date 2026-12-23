@@ -147,19 +147,24 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use models::enums::EnumWithMaskValueU16;
+    use models::enums::{EnumWithMaskValueU16, EnumWithMaskValueU64};
     use models::enums::bonus::BonusType;
     use models::enums::cell::CellType;
+    use models::enums::element::Element;
+    use models::enums::item::EquipmentLocation;
+    use models::enums::weapon::WeaponType;
+    use models::item::WearWeapon;
     use models::enums::skill_enums::SkillEnum;
     use models::item::DroppedItem;
     use movement::path::path_search_client_side_algorithm;
+    use movement::Movement;
     use movement::position::Position;
     use models::status::KnownSkill;
     use models::status_bonus::{StatusBonus, StatusBonuses};
     use packets::packets::{PacketZcMsgStateChange, PacketZcMsgStateChange2};
 
     use crate::server::Server;
-    use crate::server::model::events::game_event::{CharacterChangeMap, CharacterRemoveFromMap, CharacterUseSkill, GameEvent};
+    use crate::server::model::events::game_event::{CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, GameEvent};
     use crate::server::model::events::map_event::MapEvent;
     use crate::server::model::map::Map;
     use crate::server::model::map_item::ToMapItem;
@@ -170,6 +175,8 @@ mod tests {
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
     use crate::tests::common::character_helper::create_character;
+    use crate::server::state::character::Character;
+    use crate::tests::common::mob_helper::create_mob_at_position;
     use crate::tests::common::map_instance_helper::{create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells};
     use crate::tests::common::server_helper::create_empty_server_state;
     use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
@@ -788,5 +795,125 @@ mod tests {
 
         assert!(config.try_get_map("new_1-2").is_none());
         assert!(config.try_get_map("prt_fixture").is_some());
+    }
+
+    const ATTACK_MAP: &str = "Prontera";
+    const MOB_ID: u32 = 90_001;
+
+    fn state_with_mob(context: &ServerServiceTestContext, mob_x: u16, mob_y: u16, blocked_cells: &[(u16, u16)]) -> ServerState {
+        let mut server_state = create_empty_server_state();
+        let mut cells = vec![CellType::Walkable.as_flag(); 100 * 100 + 1];
+        for (x, y) in blocked_cells {
+            cells[*x as usize + *y as usize * 100] = 0;
+        }
+        let instance = create_named_map_instance_with_cells(
+            ATTACK_MAP,
+            100,
+            100,
+            cells,
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        );
+        instance.state_mut().insert_mob(create_mob_at_position(MOB_ID, "PORING", mob_x, mob_y));
+        server_state.map_instances_mut().entry(ATTACK_MAP.to_string()).or_default().push(Arc::new(instance));
+        server_state
+    }
+
+    fn attacking_character(x: u16, y: u16, range: u8) -> Character {
+        let mut character = create_character();
+        character.x = x;
+        character.y = y;
+        if range > 1 {
+            character.status.weapons.push(WearWeapon {
+                item_id: 1701,
+                attack: 15,
+                level: 1,
+                weapon_type: WeaponType::Bow,
+                location: EquipmentLocation::HandRight.as_flag(),
+                refine: 0,
+                element: Element::Neutral,
+                card0: 0,
+                card1: 0,
+                card2: 0,
+                card3: 0,
+                inventory_index: 0,
+                range,
+            });
+        }
+        character.set_attack(MOB_ID, true, 0);
+        character
+    }
+
+    fn queued_character_moves(context: &ServerServiceTestContext) -> Vec<CharacterMovement> {
+        drain(&context.movement_task_queue)
+            .into_iter()
+            .filter_map(|event| match event {
+                GameEvent::CharacterMove(movement) => Some(movement),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn character_attack_should_not_chase_when_diagonal_target_in_client_range() {
+        let context = before_each();
+        let server_state = state_with_mob(&context, 16, 16, &[]);
+        let mut character = attacking_character(10, 10, 9);
+
+        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+
+        assert!(queued_character_moves(&context).is_empty());
+    }
+
+    #[test]
+    fn character_attack_should_chase_only_to_first_cell_in_range() {
+        let context = before_each();
+        let server_state = state_with_mob(&context, 20, 10, &[]);
+        let mut character = attacking_character(10, 10, 1);
+
+        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+
+        let moves = queued_character_moves(&context);
+        assert_eq!(moves.len(), 1);
+        assert_eq!((moves[0].destination.x, moves[0].destination.y), (18, 10));
+        let last_step = moves[0].path.first().unwrap().position();
+        assert_eq!((last_step.x, last_step.y), (18, 10));
+    }
+
+    #[test]
+    fn character_attack_should_not_requeue_chase_while_moving() {
+        let context = before_each();
+        let server_state = state_with_mob(&context, 20, 10, &[]);
+        let mut character = attacking_character(10, 10, 1);
+        character.movements = vec![Movement::new(11, 10, 0)];
+
+        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+
+        assert!(queued_character_moves(&context).is_empty());
+    }
+
+    #[test]
+    fn character_attack_should_clear_attack_when_target_gone() {
+        let context = before_each();
+        let server_state = state_with_mob(&context, 20, 10, &[]);
+        let mut character = attacking_character(10, 10, 1);
+        character.set_attack(MOB_ID + 1, true, 0);
+
+        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+
+        assert!(!character.is_attacking());
+        assert!(queued_character_moves(&context).is_empty());
+    }
+
+    #[test]
+    fn character_attack_should_not_enqueue_empty_chase() {
+        let context = before_each();
+        let walls: Vec<(u16, u16)> = (19..=21).flat_map(|x| (9..=11).map(move |y| (x, y))).filter(|cell| *cell != (20, 10)).collect();
+        let server_state = state_with_mob(&context, 20, 10, &walls);
+        let mut character = attacking_character(10, 10, 1);
+
+        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+
+        assert!(queued_character_moves(&context).is_empty());
     }
 }
