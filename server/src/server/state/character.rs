@@ -244,10 +244,19 @@ impl Character {
         }
     }
 
+    /// A new click while attacking retargets without resetting attack timing, so ASPD still limits the next hit.
     pub fn request_attack(&mut self, target_id: u32, repeat: bool) {
         if !self.is_attacking() {
+            // last_attack_tick = 0 allows first attack to happen immediately
+            // canmove_tick is set in basic_attack() when attack animation starts
             self.set_attack(target_id, repeat, 0);
+            return;
         }
+        if let Some(attack) = self.attack.as_mut() {
+            attack.target = target_id;
+            attack.repeat = repeat;
+        }
+        self.action = CharacterAction::Attacking { target_id, repeat };
     }
 
     /// Can use skill from: Idle, Moving (not from Dead, Sitting, Attacking)

@@ -149,11 +149,7 @@ impl Server {
                     }
                     GameEvent::CharacterAttack(character_attack) => {
                         let character = server_state_mut.characters_mut().get_mut(&character_attack.char_id).unwrap();
-                        if !character.is_attacking() {
-                            // last_attack_tick = 0 allows first attack to happen immediately
-                            // canmove_tick is set in basic_attack() when attack animation starts
-                            character.set_attack(character_attack.target_id, character_attack.repeat, 0);
-                        }
+                        character.request_attack(character_attack.target_id, character_attack.repeat);
                     }
                     GameEvent::CharacterEquipItem(character_equip_item) => {
                         let character = server_state_mut.characters_mut().get_mut(&character_equip_item.char_id).unwrap();
