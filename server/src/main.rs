@@ -59,8 +59,8 @@ use crate::server::service::item_service::ItemService;
 
 pub static CONFIGS: OnceLock<Config> = OnceLock::new();
 pub static mut MAPS: Option<HashMap<String, &Map>> = None;
-pub static mut MOB_ROOT_PATH: &str = "./config/npc";
-pub static mut MAP_DIR: &str = "./config/maps/pre-re";
+pub static mut MOB_ROOT_PATH: &str = file_paths::script::NPC_DIR;
+pub static mut MAP_DIR: &str = file_paths::map::CACHE_DIR;
 #[tokio::main]
 pub async fn main() {
     let _start = Instant::now();
@@ -84,7 +84,7 @@ pub async fn main() {
     update_item_and_mob_static_db(&mut items, &mobs);
 
     // Setup script virtual machine for NPC
-    let npc_script_vm = create_script_vm("native_functions_list.txt");
+    let npc_script_vm = create_script_vm(file_paths::script::NATIVE_FUNCTIONS);
     let scripts = load_scripts(npc_script_vm.clone());
 
     // Loading configs
@@ -106,7 +106,7 @@ pub async fn main() {
     // `bonus bStr, 3;` result will be cached and item will have a bonus +3 str
     // associated)
     let start = Instant::now();
-    let item_script_executed = ItemService::convert_script_into_bonuses(&mut items, "native_functions_list.txt");
+    let item_script_executed = ItemService::convert_script_into_bonuses(&mut items, file_paths::script::NATIVE_FUNCTIONS);
     info!(
         "Executed and cached {} item scripts, skipped {} item scripts (requiring runtime data) in {}ms",
         item_script_executed.0,
@@ -128,7 +128,7 @@ pub async fn main() {
     let (client_notification_sender, single_client_notification_receiver) = std::sync::mpsc::sync_channel::<Notification>(2048);
     let (persistence_event_sender, persistence_event_receiver) = std::sync::mpsc::sync_channel::<PersistenceEvent>(2048);
     // Create server
-    let item_script_vm = create_script_vm("native_functions_list.txt");
+    let item_script_vm = create_script_vm(file_paths::script::NATIVE_FUNCTIONS);
     let server = Server::new(
         configs(),
         repository_arc.clone(),
@@ -183,14 +183,12 @@ fn update_item_and_mob_static_db(items: &mut Vec<ItemModel>, mobs: &Vec<MobModel
         // items.json is used in tests
         let item_db: ItemModels = items.clone().into();
         let json = serde_json::to_string_pretty(&item_db).unwrap();
-        let output_path = Path::new("config");
-        let mut file = File::create(output_path.join("items.json")).unwrap();
+        let mut file = File::create(file_paths::config::ITEMS).unwrap();
         file.write_all(json.as_bytes()).unwrap();
         // mobs.json is used in tests
         let mob_db: MobModels = mobs.clone().into();
         let json = serde_json::to_string_pretty(&mob_db).unwrap();
-        let output_path = Path::new("config");
-        let mut file = File::create(output_path.join("mobs.json")).unwrap();
+        let mut file = File::create(file_paths::config::MOBS).unwrap();
         file.write_all(json.as_bytes()).unwrap();
     }
 }
@@ -207,7 +205,7 @@ async fn compile_item_scripts(repository_arc: &Arc<PgRepository>, items: &mut Ve
                 let compilation_result = Compiler::compile_script_into_binary(
                     format!("itemscript{}", item.id),
                     script.as_str(),
-                    "./native_functions_list.txt",
+                    file_paths::script::NATIVE_FUNCTIONS,
                     rathena_script_lang_interpreter::lang::compiler::DebugFlag::None.value(),
                 );
                 if let Ok(res) = compilation_result {

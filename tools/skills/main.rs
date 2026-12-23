@@ -84,16 +84,17 @@ impl From<ItemModels> for Vec<ItemModel> {
 }
 
 pub fn main() {
-    let path = Path::new("./config/skill.json");
-    let skill_tree_path = Path::new("./config/skill_tree.json");
+    let path = Path::new(file_paths::config::SKILL);
+    let skill_tree_path = Path::new(file_paths::config::SKILL_TREE);
     let output_path = Path::new("lib/skills/src");
     let output_enum_path = Path::new("lib/models/src/enums");
     if !path.exists() {
-        panic!("config/skill.json file does not exists at {}", path.to_str().unwrap());
+        panic!("{} file does not exists at {}", file_paths::config::SKILL, path.to_str().unwrap());
     }
     if !skill_tree_path.exists() {
         panic!(
-            "config/skill_tree.json file does not exists at {}",
+            "{} file does not exists at {}",
+            file_paths::config::SKILL_TREE,
             skill_tree_path.to_str().unwrap()
         );
     }
@@ -115,7 +116,7 @@ pub fn main() {
     vec.sort_by_key(|&(k, _)| k);
     let skills: Vec<SkillConfig> = vec.into_iter().map(|(_, v)| v).collect();
 
-    let item_models = serde_json::from_str::<ItemModels>(&fs::read_to_string("./config/items.json").unwrap());
+    let item_models = serde_json::from_str::<ItemModels>(&fs::read_to_string(file_paths::config::ITEMS).unwrap());
     let items: Vec<ItemModel> = item_models.unwrap().into();
     let mut items_name_id: BTreeMap<String, u32> = Default::default();
     items.iter().for_each(|item| {

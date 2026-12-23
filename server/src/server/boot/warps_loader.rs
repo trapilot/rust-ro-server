@@ -8,10 +8,9 @@ use configuration::configuration::Config;
 
 use crate::server::boot::{NpcLoader, NpcLoaderTrait};
 use crate::server::model::warp::Warp;
+use file_paths::script;
 
 static PARALLEL_EXECUTIONS: usize = 100; // TODO add a conf for this
-static WARP_ROOT_PATH: &str = "./config/npc";
-static WARP_CONF_FILE: &str = "scripts_warps.conf";
 
 pub struct WarpLoader;
 impl NpcLoaderTrait<Warp> for WarpLoader {
@@ -54,8 +53,8 @@ impl WarpLoader {
     pub async fn load_warps(config: &'static Config) -> HashMap<String, Vec<Warp>> {
         let start = Instant::now();
         let npc_loader = NpcLoader {
-            conf_file: File::open(Path::new(WARP_ROOT_PATH).join(WARP_CONF_FILE)).unwrap(),
-            root_path: WARP_ROOT_PATH.to_string(),
+            conf_file: File::open(Path::new(script::NPC_DIR).join(script::WARPS_CONF)).unwrap(),
+            root_path: script::NPC_DIR.to_string(),
             parallel_execution: PARALLEL_EXECUTIONS,
         };
         let warps = npc_loader.load_npc::<Warp, WarpLoader>(config).await;

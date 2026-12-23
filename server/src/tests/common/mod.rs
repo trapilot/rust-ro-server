@@ -148,13 +148,13 @@ pub fn create_mpsc<T>() -> (SyncSender<T>, Receiver<T>) {
 
 pub fn before_all() {
     INIT.call_once(|| {
-        let mut config: Config = serde_json::from_str(&fs::read_to_string("../config.template.json").unwrap()).unwrap();
-        let file_path = "../config/status_point_reward.json";
-        Config::set_config_status_point_rewards(&mut config, file_path).unwrap();
-        let file_path = "../config/status_point_raising_cost.json";
-        Config::set_config_status_point_raising_cost(&mut config, file_path).unwrap();
-        let file_path = "../config/exp.json";
-        Config::set_exp_requirements(&mut config, file_path).unwrap();
+        let mut config: Config = serde_json::from_str(&fs::read_to_string(file_paths::at_str("..", file_paths::config::CONFIG_TEMPLATE)).unwrap()).unwrap();
+        let file_path = file_paths::at_str("..", file_paths::config::STATUS_POINT_REWARD);
+        Config::set_config_status_point_rewards(&mut config, &file_path).unwrap();
+        let file_path = file_paths::at_str("..", file_paths::config::STATUS_POINT_RAISING_COST);
+        Config::set_config_status_point_raising_cost(&mut config, &file_path).unwrap();
+        let file_path = file_paths::at_str("..", file_paths::config::EXP);
+        Config::set_exp_requirements(&mut config, &file_path).unwrap();
         config.game.mob_move_frequency_when_no_player_around = 0.95;
         config.game.mob_spawn_refresh_frequency = 0.2;
         config.game.mob_action_refresh_frequency = 0.2;
@@ -162,11 +162,11 @@ pub fn before_all() {
         setup_logger(CONFIGS.get().unwrap());
         let skills_config = Config::load_skills_config("..").unwrap();
 
-        let item_models = serde_json::from_str::<ItemModels>(&fs::read_to_string("../config/items.json").unwrap());
+        let item_models = serde_json::from_str::<ItemModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::ITEMS)).unwrap());
         let mut items: Vec<ItemModel> = item_models.unwrap().into();
-        ItemService::convert_script_into_bonuses(&mut items, "../native_functions_list.txt");
+        ItemService::convert_script_into_bonuses(&mut items, &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS));
 
-        let mob_models = serde_json::from_str::<MobModels>(&fs::read_to_string("../config/mobs.json").unwrap());
+        let mob_models = serde_json::from_str::<MobModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::MOBS)).unwrap());
         let mobs: Vec<MobModel> = mob_models.unwrap().into();
 
         let job_configs = Config::load_jobs_config("..").unwrap();
@@ -191,7 +191,7 @@ pub fn mocked_repository() -> Arc<MockedRepository> {
 }
 
 pub fn test_script_vm() -> Arc<Vm> {
-    Arc::new(Vm::new("../native_functions_list.txt", DebugFlag::None.value()))
+    Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value()))
 }
 
 pub struct ServerBuilder {

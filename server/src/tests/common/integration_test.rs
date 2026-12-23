@@ -35,39 +35,39 @@ pub static SERVER: OnceLock<Arc<Server>> = OnceLock::new();
 pub async fn before_all() -> Arc<Server> {
     INIT.call_once(|| unsafe {
         common::before_all();
-        MAP_DIR = "../config/maps/pre-re";
+        MAP_DIR = Box::leak(file_paths::at_str("..", file_paths::map::CACHE_DIR).into_boxed_str());
         let runtime = Arc::new(Runtime::new().unwrap());
 
-        let npc_script_vm = Arc::new(Vm::new("../native_functions_list.txt", DebugFlag::None.value()));
-        let item_script_vm = Arc::new(Vm::new("../native_functions_list.txt", DebugFlag::None.value()));
+        let npc_script_vm = Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value()));
+        let item_script_vm = Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value()));
 
         let database_config = {
             let docker_cli = Some(Cli::with_reuse());
             let image = RunnableImage::from(Postgres::default())
                 .with_tag("15-alpine")
-                .with_volume((env::current_dir().unwrap().join("../db/pg.sql").to_str().unwrap(), "/db/pg.sql"))
+                .with_volume((env::current_dir().unwrap().join(file_paths::at_str("..", file_paths::db::PG_SCHEMA)).to_str().unwrap(), "/db/pg.sql"))
                 .with_volume((
                     env::current_dir()
                         .unwrap()
-                        .join("../db/alter_itemdb_add_script_compilation_result_column.sql")
+                        .join(file_paths::at_str("..", file_paths::db::ALTER_ITEMDB_SCRIPT))
                         .to_str()
                         .unwrap(),
                     "/db/alter_itemdb_add_script_compilation_result_column.sql",
                 ))
                 .with_volume((
-                    env::current_dir().unwrap().join("../db/test_account.sql").to_str().unwrap(),
+                    env::current_dir().unwrap().join(file_paths::at_str("..", file_paths::db::TEST_ACCOUNT)).to_str().unwrap(),
                     "/db/test_account.sql",
                 ))
                 .with_volume((
                     env::current_dir()
                         .unwrap()
-                        .join("../docker/volumes/create_role.sql")
+                        .join(file_paths::at_str("..", file_paths::db::DOCKER_CREATE_ROLE))
                         .to_str()
                         .unwrap(),
                     "/create_role.sql",
                 ))
                 .with_volume((
-                    env::current_dir().unwrap().join("../docker/volumes/init.sh").to_str().unwrap(),
+                    env::current_dir().unwrap().join(file_paths::at_str("..", file_paths::db::DOCKER_INIT)).to_str().unwrap(),
                     "/docker-entrypoint-initdb.d/init.sh",
                 ));
             let node = docker_cli.as_ref().unwrap().run(image);
@@ -83,11 +83,12 @@ pub async fn before_all() -> Arc<Server> {
         let repository_arc = Arc::new(repository);
         let mut map_item_ids = MapItems::default();
 
-        let mob_models = serde_json::from_str::<MobModels>(&fs::read_to_string("../config/mobs.json").unwrap());
+        let mob_models = serde_json::from_str::<MobModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::MOBS)).unwrap());
         let mobs: Vec<MobModel> = mob_models.unwrap().into();
 
         let mobs_map = mobs.clone().into_iter().map(|mob| (mob.id as u32, mob)).collect();
-        let mob_spawns = MobSpawnLoader::load_mob_spawns(CONFIGS.get().unwrap(), mobs_map, "../config/npc", runtime.clone())
+        let npc_dir: &'static str = Box::leak(file_paths::at_str("..", file_paths::script::NPC_DIR).into_boxed_str());
+        let mob_spawns = MobSpawnLoader::load_mob_spawns(CONFIGS.get().unwrap(), mobs_map, npc_dir, runtime.clone())
             .join()
             .unwrap();
         let maps = MapLoader::load_maps(
@@ -95,7 +96,7 @@ pub async fn before_all() -> Arc<Server> {
             mob_spawns,
             Default::default(),
             &mut map_item_ids,
-            "../config/maps/pre-re",
+            MAP_DIR,
         );
         unsafe {
             crate::GlobalConfigService::instance_mut().maps = maps;

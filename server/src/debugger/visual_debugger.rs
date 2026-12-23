@@ -629,7 +629,7 @@ impl ReplaySessionPanel {
     }
 
     fn load_session_records_files(session_records: &mut Vec<SessionRecord>) {
-        let path = Path::new("").join(Path::new("config/simulator"));
+        let path = Path::new(file_paths::config::SIMULATOR_DIR);
         let paths = std::fs::read_dir(path).unwrap();
         for path in paths {
             if let Ok(dir_entry) = path {

@@ -15,13 +15,7 @@ macro_rules! paths {
 }
 
 pub fn all_static_paths() -> Vec<&'static str> {
-    const MODULES: &[&[&str]] = &[
-        config::ALL,
-        script::ALL,
-        map::ALL,
-        db::ALL,
-        tools::ALL,
-    ];
+    const MODULES: &[&[&str]] = &[config::ALL, script::ALL, map::ALL, db::ALL, tools::ALL];
     MODULES.iter().flat_map(|m| m.iter().copied()).collect()
 }
 
@@ -159,7 +153,10 @@ mod tests {
         let paths = all_static_paths();
         assert!(!paths.is_empty());
         for path in paths.into_iter().filter(|p| *p != map::CACHE_EXT) {
-            assert!(!path.starts_with('/') && !path.starts_with("./") && !path.starts_with("../"), "{path}");
+            assert!(
+                !path.starts_with('/') && !path.starts_with("./") && !path.starts_with("../"),
+                "{path}"
+            );
             assert!(!path.contains('\\'), "{path}");
         }
     }
@@ -191,7 +188,10 @@ mod tests {
             assert!(Path::new(REPO_ROOT).join(path).exists(), "{path} is missing in the repo");
         }
         for conf in [script::CUSTOM_CONF, script::WARPS_CONF, script::MONSTERS_CONF] {
-            assert!(Path::new(REPO_ROOT).join(script::NPC_DIR).join(conf).exists(), "{conf} is missing in the npc dir");
+            assert!(
+                Path::new(REPO_ROOT).join(script::NPC_DIR).join(conf).exists(),
+                "{conf} is missing in the npc dir"
+            );
         }
     }
 
@@ -250,6 +250,10 @@ mod tests {
                 }
             }
         }
-        assert!(violations.is_empty(), "path literals outside file-paths:\n{}", violations.join("\n"));
+        assert!(
+            violations.is_empty(),
+            "path literals outside file-paths:\n{}",
+            violations.join("\n")
+        );
     }
 }
