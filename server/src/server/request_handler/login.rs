@@ -1,8 +1,10 @@
 use std::io::{Read, Write};
-use std::net::{Shutdown, TcpStream};
-use std::sync::{Arc, RwLock};
-use std::thread::spawn;
+use std::net::{IpAddr, TcpStream, ToSocketAddrs};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
+use std::time::Duration;
 
+use packets::framing::{FrameLen, frame_len};
 use packets::packets::{
     Packet, PacketAcAcceptLogin, PacketAcAcceptLogin2, PacketAcRefuseLogin, PacketAcRefuseLoginR2, PacketAcRefuseLoginR3, PacketCaLogin,
     ServerAddr, ServerAddr2,
@@ -11,6 +13,7 @@ use packets::packets_parser::parse;
 use rand::Rng;
 
 use crate::server::Server;
+use crate::server::model::connection::Connection;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -21,42 +24,24 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
         .runtime()
         .block_on(async { authenticate(server.as_ref(), packet_ca_login).await });
     info!("packetver {}", packet_ca_login.version);
-    if res.as_any().downcast_ref::<PacketAcAcceptLogin2>().is_some() {
-        let packet_response = res.as_any().downcast_ref::<PacketAcAcceptLogin2>().unwrap();
-        // Currently only handle this account to be able to still use proxy in other
-        // accounts
-        if !server.configuration.server.accounts.contains(&packet_response.aid) {
-            proxy_login(server.clone(), context.packet(), context.socket());
-            return;
-        }
-        let new_user_session = Session::create_empty(
-            packet_response.aid,
-            packet_response.auth_code,
-            packet_response.user_level,
-            packet_ca_login.version,
-        ); // TODO: packetver find solution to allow client to set packetver
-        let mut sessions_guard = write_lock!(server.state().sessions());
-        sessions_guard.insert(packet_response.aid, Arc::new(new_user_session));
-        socket_send!(context, res);
-    } else if res.as_any().downcast_ref::<PacketAcAcceptLogin>().is_some() {
-        let packet_response = res.as_any().downcast_ref::<PacketAcAcceptLogin>().unwrap();
-        // Currently only handle this account to be able to still use proxy in other
-        // accounts
-        if !server.configuration.server.accounts.contains(&packet_response.aid) {
-            proxy_login(server.clone(), context.packet(), context.socket());
-            return;
-        }
-        let new_user_session = Session::create_empty(
-            packet_response.aid,
-            packet_response.auth_code,
-            packet_response.user_level,
-            packet_ca_login.version,
-        ); // TODO: packetver find solution to allow client to set packetver
-        server.state().add_session(packet_response.aid, Arc::new(new_user_session));
-        socket_send!(context, res);
+    let accepted = if let Some(accept) = res.as_any().downcast_ref::<PacketAcAcceptLogin2>() {
+        Some((accept.aid, accept.auth_code, accept.user_level))
     } else {
-        socket_send!(context, res);
+        res.as_any()
+            .downcast_ref::<PacketAcAcceptLogin>()
+            .map(|accept| (accept.aid, accept.auth_code, accept.user_level))
+    };
+    if let Some((account_id, auth_code, user_level)) = accepted {
+        // Currently only handle this account to be able to still use proxy in other
+        // accounts
+        if !server.configuration.server.accounts.contains(&account_id) {
+            proxy_login_to(server.as_ref(), context.packet(), context.connection());
+            return;
+        }
+        let new_user_session = Session::create_empty(account_id, auth_code, user_level, packet_ca_login.version); // TODO: packetver find solution to allow client to set packetver
+        server.state().add_session(Arc::new(new_user_session));
     }
+    socket_send!(context, res);
 }
 
 pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Packet> {
@@ -122,76 +107,110 @@ pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Pa
     } else {
         error!("{:?}", option);
     }
-    let refuse_login_packet: Box<dyn Packet>;
-    if server.packetver() >= 20180627 {
-        let mut refuse_login_packet3 = PacketAcRefuseLoginR3::new(GlobalConfigService::instance().packetver());
-        refuse_login_packet3.set_error_code(1);
-        refuse_login_packet3.fill_raw();
-        refuse_login_packet = Box::new(refuse_login_packet3);
-    } else if server.packetver() > 20101123 {
-        let mut refuse_login_packet2 = PacketAcRefuseLoginR2::new(GlobalConfigService::instance().packetver());
-        refuse_login_packet2.set_error_code(1);
-        refuse_login_packet2.fill_raw();
-        refuse_login_packet = Box::new(refuse_login_packet2);
-    } else {
-        let mut refuse_login_packet1 = PacketAcRefuseLogin::new(GlobalConfigService::instance().packetver());
-        refuse_login_packet1.set_error_code(1);
-        refuse_login_packet1.fill_raw();
-        refuse_login_packet = Box::new(refuse_login_packet1);
-    }
-    refuse_login_packet
+    refuse_login_packet(server.packetver())
 }
 
-fn proxy_login(server: Arc<Server>, packet: &dyn Packet, tcp_stream: Arc<RwLock<TcpStream>>) {
-    let target = format!(
-        "{}:{}",
-        server.configuration.proxy.remote_login_server_ip, server.configuration.proxy.remote_login_server_port
-    );
-    let mut remote_login_server = TcpStream::connect(target.clone())
-        .map_err(|error| format!("Could not establish connection to {target}: {error}"))
-        .unwrap();
-    let mut remote_login_server_clone = remote_login_server.try_clone().unwrap();
-    let handle = spawn(move || {
-        let mut buffer = [0; 2048];
-        loop {
-            if let Ok(bytes_read) = remote_login_server_clone.read(&mut buffer) {
-                // no more data
-                if bytes_read == 0 {
-                    remote_login_server_clone
-                        .shutdown(Shutdown::Both)
-                        .expect("Unable to shutdown remote login server socket");
-                    break;
-                }
-                let mut packet = parse(&buffer[..bytes_read], server.packetver());
-                if packet.as_any().downcast_ref::<PacketAcAcceptLogin2>().is_some() {
-                    let packet_accept_login2 = packet.as_any_mut().downcast_mut::<PacketAcAcceptLogin2>().unwrap();
-                    let server_char = packet_accept_login2.server_list.get_mut(0).unwrap();
-                    server_char.set_port(server.configuration.proxy.local_char_server_port as i16);
-                    packet_accept_login2.fill_raw();
-                    let mut tcp_stream_guard = tcp_stream.write().unwrap();
-                    debug!("Login Respond with: {:02X?}", packet_accept_login2.raw());
-                    tcp_stream_guard.write_all(packet_accept_login2.raw()).unwrap();
-                    tcp_stream_guard.flush().unwrap();
-                    break;
-                } else if packet.as_any().downcast_ref::<PacketAcAcceptLogin>().is_some() {
-                    let packet_accept_login = packet.as_any_mut().downcast_mut::<PacketAcAcceptLogin>().unwrap();
-                    let server_char = packet_accept_login.server_list.get_mut(0).unwrap();
-                    server_char.set_port(server.configuration.proxy.local_char_server_port as i16);
-                    packet_accept_login.fill_raw();
-                    let mut tcp_stream_guard = tcp_stream.write().unwrap();
-                    debug!("Login Respond with: {:02X?}", packet_accept_login.raw());
-                    tcp_stream_guard.write_all(packet_accept_login.raw()).unwrap();
-                    tcp_stream_guard.flush().unwrap();
-                    break;
-                } else {
-                    panic!("Received packet is not PacketAcAcceptLogin2");
-                }
-            }
-        }
-    });
-    remote_login_server
-        .write_all(packet.raw())
-        .expect("Failed to write packet for remote login server");
-    remote_login_server.flush().expect("Failed to flush packet for remote login server");
-    handle.join().expect("Failed to await login request proxy");
+pub(crate) fn refuse_login_packet(packetver: u32) -> Box<dyn Packet> {
+    let mut refuse: Box<dyn Packet> = if packetver >= 20180627 {
+        let mut refuse = PacketAcRefuseLoginR3::new(packetver);
+        refuse.set_error_code(1);
+        Box::new(refuse)
+    } else if packetver > 20101123 {
+        let mut refuse = PacketAcRefuseLoginR2::new(packetver);
+        refuse.set_error_code(1);
+        Box::new(refuse)
+    } else {
+        let mut refuse = PacketAcRefuseLogin::new(packetver);
+        refuse.set_error_code(1);
+        Box::new(refuse)
+    };
+    refuse.fill_raw();
+    refuse
 }
+
+pub(crate) fn proxy_login_to(server: &Server, packet: &dyn Packet, connection: &Arc<Connection>) {
+    let response = match request_remote_login(server, packet) {
+        Ok(response) => response,
+        Err(reason) => {
+            warn!("Proxy login failed: {}", reason);
+            refuse_login_packet(server.packetver()).raw().clone()
+        }
+    };
+    debug!("Login Respond with: {:02X?}", response);
+    connection.send(response);
+}
+
+fn is_local_host(host: &str) -> bool {
+    host.eq_ignore_ascii_case("localhost") || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified())
+}
+
+fn request_remote_login(server: &Server, packet: &dyn Packet) -> Result<Vec<u8>, String> {
+    let proxy = &server.configuration.proxy;
+    if proxy.remote_login_server_port == server.configuration.server.port && is_local_host(&proxy.remote_login_server_ip) {
+        return Err("remote login server is this server".to_string());
+    }
+    let target = format!("{}:{}", proxy.remote_login_server_ip, proxy.remote_login_server_port);
+    let address = target
+        .to_socket_addrs()
+        .map_err(|error| format!("Could not resolve {target}: {error}"))?
+        .next()
+        .ok_or_else(|| format!("No address for {target}"))?;
+    let mut remote =
+        TcpStream::connect_timeout(&address, PROXY_CONNECT_TIMEOUT).map_err(|error| format!("Could not connect to {target}: {error}"))?;
+    remote
+        .set_read_timeout(Some(PROXY_READ_TIMEOUT))
+        .and_then(|_| remote.set_write_timeout(Some(PROXY_CONNECT_TIMEOUT)))
+        .map_err(|error| format!("Could not configure socket to {target}: {error}"))?;
+    remote
+        .write_all(packet.raw())
+        .and_then(|_| remote.flush())
+        .map_err(|error| format!("Could not send login request to {target}: {error}"))?;
+
+    let packetver = server.packetver();
+    let mut received = Vec::new();
+    let mut chunk = [0u8; 2048];
+    let frame_end = loop {
+        let read = remote
+            .read(&mut chunk)
+            .map_err(|error| format!("Could not read login response from {target}: {error}"))?;
+        if read == 0 {
+            return Err(format!("{target} closed the connection before answering"));
+        }
+        received.extend_from_slice(&chunk[..read]);
+        match frame_len(&received, packetver) {
+            FrameLen::Known(len) if received.len() >= len => break len,
+            FrameLen::Unusable => return Err(format!("{target} sent an unknown packet")),
+            _ if received.len() > PROXY_MAX_RESPONSE_LEN => return Err(format!("{target} sent an oversized response")),
+            _ => {}
+        }
+    };
+    let mut response = catch_unwind(AssertUnwindSafe(|| parse(&received[..frame_end], packetver)))
+        .map_err(|_| format!("{target} sent a malformed packet"))?;
+    let local_char_server_port = proxy.local_char_server_port as i16;
+    if let Some(accept) = response.as_any_mut().downcast_mut::<PacketAcAcceptLogin2>() {
+        accept
+            .server_list
+            .get_mut(0)
+            .ok_or_else(|| format!("{target} sent no char server"))?
+            .set_port(local_char_server_port);
+        accept.fill_raw();
+        return Ok(accept.raw().clone());
+    }
+    if let Some(accept) = response.as_any_mut().downcast_mut::<PacketAcAcceptLogin>() {
+        accept
+            .server_list
+            .get_mut(0)
+            .ok_or_else(|| format!("{target} sent no char server"))?
+            .set_port(local_char_server_port);
+        accept.fill_raw();
+        return Ok(accept.raw().clone());
+    }
+    Err(format!(
+        "{target} answered with {} instead of an accepted login",
+        response.name()
+    ))
+}
+
+const PROXY_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const PROXY_READ_TIMEOUT: Duration = Duration::from_secs(10);
+const PROXY_MAX_RESPONSE_LEN: usize = 8192;

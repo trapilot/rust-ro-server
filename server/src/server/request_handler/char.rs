@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::net::Shutdown::Both;
 use std::sync::{Arc, Mutex};
 
 use configuration::configuration::{GameConfig, NewCharRules};
@@ -42,8 +41,8 @@ pub fn handle_char_enter(server: &Server, context: Request) {
         send_refuse_enter(&context);
         return;
     };
-    let session = Arc::new(known_session.recreate_with_char_socket(context.socket()));
-    server.state().add_session(session.account_id, session.clone());
+    let session = Arc::new(known_session.recreate_with_char_connection(context.connection().clone()));
+    server.state().add_session(session.clone());
 
     let packet_hc_accept_enter_neo_union: Box<dyn Packet> = server.runtime().block_on(async {
         let mut hc_accept_enter_neo_union = load_chars_info(session.account_id, server).await;
@@ -326,7 +325,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
     server.state_mut().insert_character(character);
     if context.session().char_id.is_none() {
         let session = Arc::new(context.session().recreate_with_character(char_id));
-        server.state().add_session(session_id, session);
+        server.state().add_session(session);
     }
     if server.packetver() < 20170329 {
         let mut packet_ch_send_map_info = PacketHcNotifyZonesvr::new(GlobalConfigService::instance().packetver());
@@ -371,10 +370,8 @@ pub fn handle_enter_game(server: &Server, context: Request) {
         close_caller_socket(&context);
         return;
     };
-    if !session.is_simulated {
-        let session = Arc::new(session.recreate_with_map_socket(context.socket()));
-        server.state().add_session(aid, session);
-    }
+    let session = Arc::new(session.recreate_with_map_connection(context.connection().clone()));
+    server.state().add_session(session);
     let mut packet_map_connection = PacketMapConnection::new(GlobalConfigService::instance().packetver());
     packet_map_connection.set_aid(aid);
     packet_map_connection.fill_raw();
@@ -421,9 +418,7 @@ pub fn handle_enter_game(server: &Server, context: Request) {
 }
 
 fn close_caller_socket(context: &Request) {
-    if let Ok(socket) = context.socket().write() {
-        let _ = socket.shutdown(Both);
-    }
+    context.connection().close();
 }
 
 fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) {
@@ -453,7 +448,7 @@ pub fn handle_restart(server: &Server, context: Request) {
     let session = context.session();
     schedule_leave_game(server, &session, packet_restart.atype);
     let session_without_character = Arc::new(session.recreate_without_character());
-    write_lock!(server.state().sessions()).insert(session.account_id, session_without_character);
+    server.state().add_session(session_without_character);
 
     let mut restart_ack = PacketZcRestartAck::new(GlobalConfigService::instance().packetver());
     restart_ack.set_atype(packet_restart.atype);
@@ -761,7 +756,7 @@ mod make_char_tests {
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common;
     use crate::tests::common::mocked_repository::MockedRepository;
-    use crate::tests::common::server_helper::{create_test_server, socket_pair};
+    use crate::tests::common::server_helper::create_test_server;
 
     const PACKETVER: u32 = 20120307;
 
@@ -952,11 +947,11 @@ mod make_char_tests {
     #[test]
     fn make_char_refuses_occupied_slot() {
         let server = create_test_server(MockedRepository::default());
-        let (char_socket, _char_peer) = socket_pair();
-        let session = Arc::new(Session::create_empty(2000000, 42, 7, PACKETVER).recreate_with_char_socket(char_socket.clone()));
+        let char_connection = server.connection();
+        let session = Arc::new(Session::create_empty(2000000, 42, 7, PACKETVER).recreate_with_char_connection(char_connection.clone()));
         let packet = valid_make_char();
 
-        handle_make_char(&server.server, server.request_with_session(&char_socket, &packet, session));
+        handle_make_char(&server.server, server.request_with_session(&char_connection, &packet, session));
 
         assert_eq!(server.repository.character_insert_calls(), 0);
         let responses = server.drain_responses();

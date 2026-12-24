@@ -1,5 +1,4 @@
-use std::net::TcpStream;
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 use std::time::Duration;
 
 use packets::packets::{
@@ -7,6 +6,7 @@ use packets::packets::{
     PacketCzRestart,
 };
 
+use crate::server::model::connection::Connection;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::session::Session;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -35,14 +35,14 @@ fn char_session() -> Session {
     Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL, packetver())
 }
 
-fn session_with_char_socket(char_socket: &Arc<RwLock<TcpStream>>) -> Session {
-    char_session().recreate_with_char_socket(char_socket.clone())
+fn session_with_char_connection(char_connection: &Arc<Connection>) -> Session {
+    char_session().recreate_with_char_connection(char_connection.clone())
 }
 
-fn session_in_game(char_socket: &Arc<RwLock<TcpStream>>, map_socket: &Arc<RwLock<TcpStream>>) -> Session {
-    session_with_char_socket(char_socket)
+fn session_in_game(char_connection: &Arc<Connection>, map_connection: &Arc<Connection>) -> Session {
+    session_with_char_connection(char_connection)
         .recreate_with_character(CHAR_ID)
-        .recreate_with_map_socket(map_socket.clone())
+        .recreate_with_map_connection(map_connection.clone())
 }
 
 fn put_character_in_game(server: &TestServer) {
@@ -82,7 +82,7 @@ fn ch_make_char2() -> Box<dyn Packet> {
 
 fn run(
     server: &TestServer,
-    socket: &Arc<RwLock<TcpStream>>,
+    socket: &Arc<Connection>,
     make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static,
 ) -> HandlerOutcome {
     join_within(server.dispatch(socket, make_packet), HANDLER_TIME_LIMIT)
@@ -92,23 +92,23 @@ fn sessions_poisoned(server: &TestServer) -> bool {
     server.server.state().sessions().is_poisoned()
 }
 
-fn same_socket(left: &Option<Arc<RwLock<TcpStream>>>, right: &Arc<RwLock<TcpStream>>) -> bool {
-    left.as_ref().is_some_and(|socket| Arc::ptr_eq(socket, right))
+fn same_connection(left: &Option<Arc<Connection>>, right: &Arc<Connection>) -> bool {
+    left.as_ref().is_some_and(|connection| Arc::ptr_eq(connection, right))
 }
 
 #[test]
 fn ch_enter_with_wrong_auth_code_refuses_without_touching_victim_session() {
     let server = server();
-    let (victim_socket, _victim_peer) = socket_pair();
-    server.add_session(session_with_char_socket(&victim_socket));
-    let (attacker_socket, _attacker_peer) = socket_pair();
+    let victim_connection = server.connection();
+    server.add_session(session_with_char_connection(&victim_connection));
+    let attacker_connection = server.connection();
 
-    let outcome = run(&server, &attacker_socket, || ch_enter(ACCOUNT_ID, AUTH_CODE - 1));
+    let outcome = run(&server, &attacker_connection, || ch_enter(ACCOUNT_ID, AUTH_CODE - 1));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     let session = server.session(ACCOUNT_ID).expect("victim session must survive");
     assert!(
-        same_socket(&session.char_server_socket, &victim_socket),
+        same_connection(&session.char_server_socket, &victim_connection),
         "victim char socket was replaced"
     );
     let responses = server.drain_responses();
@@ -119,33 +119,33 @@ fn ch_enter_with_wrong_auth_code_refuses_without_touching_victim_session() {
 #[test]
 fn enter2_with_wrong_auth_code_closes_only_caller() {
     let server = server();
-    let (victim_socket, _victim_peer) = socket_pair();
-    server.add_session(session_with_char_socket(&victim_socket).recreate_with_character(CHAR_ID));
-    let (attacker_socket, mut attacker_peer) = socket_pair();
+    let victim_connection = server.connection();
+    server.add_session(session_with_char_connection(&victim_connection).recreate_with_character(CHAR_ID));
+    let (attacker_connection, mut attacker_peer) = socket_pair();
 
-    let outcome = run(&server, &attacker_socket, || cz_enter2(ACCOUNT_ID, CHAR_ID, AUTH_CODE - 1));
+    let outcome = run(&server, &attacker_connection, || cz_enter2(ACCOUNT_ID, CHAR_ID, AUTH_CODE - 1));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert!(peer_sees_closed_connection(&mut attacker_peer), "caller socket must be closed");
     let session = server.session(ACCOUNT_ID).expect("victim session must survive");
-    assert!(same_socket(&session.char_server_socket, &victim_socket));
+    assert!(same_connection(&session.char_server_socket, &victim_connection));
 }
 
 #[test]
 fn enter2_before_char_select_is_rejected_without_poisoning() {
     let server = server();
-    let (char_socket, _char_peer) = socket_pair();
-    server.add_session(session_with_char_socket(&char_socket));
-    let (map_socket, mut map_peer) = socket_pair();
+    let char_connection = server.connection();
+    server.add_session(session_with_char_connection(&char_connection));
+    let (map_connection, mut map_peer) = socket_pair();
 
-    let outcome = run(&server, &map_socket, || cz_enter2(ACCOUNT_ID, CHAR_ID, AUTH_CODE));
+    let outcome = run(&server, &map_connection, || cz_enter2(ACCOUNT_ID, CHAR_ID, AUTH_CODE));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert!(!sessions_poisoned(&server), "sessions lock was poisoned by client input");
-    server.server.state().add_session(
-        ACCOUNT_ID + 1,
-        Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1, packetver())),
-    );
+    server
+        .server
+        .state()
+        .add_session(Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1, packetver())));
     assert!(peer_sees_closed_connection(&mut map_peer));
 }
 
@@ -170,25 +170,25 @@ fn assert_nothing_happened(server: &TestServer) {
 fn enter2_with_foreign_gid_is_rejected() {
     let server = server();
     put_character_in_game(&server);
-    let (char_socket, _char_peer) = socket_pair();
-    server.add_session(session_with_char_socket(&char_socket).recreate_with_character(CHAR_ID));
-    let (map_socket, mut map_peer) = socket_pair();
+    let char_connection = server.connection();
+    server.add_session(session_with_char_connection(&char_connection).recreate_with_character(CHAR_ID));
+    let (map_connection, mut map_peer) = socket_pair();
 
-    let outcome = run(&server, &map_socket, || cz_enter2(ACCOUNT_ID, CHAR_ID + 1, AUTH_CODE));
+    let outcome = run(&server, &map_connection, || cz_enter2(ACCOUNT_ID, CHAR_ID + 1, AUTH_CODE));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     let session = server.session(ACCOUNT_ID).expect("session must survive");
-    assert!(session.map_server_socket.is_none(), "foreign gid must not attach a map socket");
+    assert!(session.map_server_socket.is_none(), "foreign gid must not attach a map connection");
     assert!(peer_sees_closed_connection(&mut map_peer));
 }
 
 #[test]
 fn restart_before_char_select_is_dropped() {
     let server = server();
-    let (char_socket, _char_peer) = socket_pair();
-    server.add_session(session_with_char_socket(&char_socket));
+    let char_connection = server.connection();
+    server.add_session(session_with_char_connection(&char_connection));
 
-    let outcome = run(&server, &char_socket, cz_restart);
+    let outcome = run(&server, &char_connection, cz_restart);
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert_nothing_happened(&server);
@@ -198,10 +198,10 @@ fn restart_before_char_select_is_dropped() {
 #[test]
 fn disconnect_before_char_select_is_dropped() {
     let server = server();
-    let (char_socket, _char_peer) = socket_pair();
-    server.add_session(session_with_char_socket(&char_socket));
+    let char_connection = server.connection();
+    server.add_session(session_with_char_connection(&char_connection));
 
-    let outcome = run(&server, &char_socket, cz_req_disconnect2);
+    let outcome = run(&server, &char_connection, cz_req_disconnect2);
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert_nothing_happened(&server);
@@ -211,11 +211,11 @@ fn disconnect_before_char_select_is_dropped() {
 #[test]
 fn map_packet_without_character_in_game_is_dropped() {
     let server = server();
-    let (char_socket, _char_peer) = socket_pair();
-    let (map_socket, _map_peer) = socket_pair();
-    server.add_session(session_in_game(&char_socket, &map_socket));
+    let char_connection = server.connection();
+    let map_connection = server.connection();
+    server.add_session(session_in_game(&char_connection, &map_connection));
 
-    let outcome = run(&server, &map_socket, || Box::new(PacketCzRequestMove::new(packetver())));
+    let outcome = run(&server, &map_connection, || Box::new(PacketCzRequestMove::new(packetver())));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert_nothing_happened(&server);
@@ -225,11 +225,11 @@ fn map_packet_without_character_in_game_is_dropped() {
 fn char_packet_on_map_socket_is_dropped() {
     let server = server();
     put_character_in_game(&server);
-    let (char_socket, _char_peer) = socket_pair();
-    let (map_socket, _map_peer) = socket_pair();
-    server.add_session(session_in_game(&char_socket, &map_socket));
+    let char_connection = server.connection();
+    let map_connection = server.connection();
+    server.add_session(session_in_game(&char_connection, &map_connection));
 
-    let outcome = run(&server, &map_socket, ch_make_char2);
+    let outcome = run(&server, &map_connection, ch_make_char2);
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert_nothing_happened(&server);
@@ -242,10 +242,10 @@ fn select_char_while_in_game_does_not_replace_live_character() {
     let server = create_test_server(MockedRepository::with_stored_char(CHAR_ID as i32, "unmapped_test_map"));
     put_character_in_game(&server);
     server.server.state_mut().characters_mut().get_mut(&CHAR_ID).unwrap().status.zeny = 777;
-    let (char_socket, _char_peer) = socket_pair();
-    server.add_session(session_with_char_socket(&char_socket).recreate_with_character(CHAR_ID));
+    let char_connection = server.connection();
+    server.add_session(session_with_char_connection(&char_connection).recreate_with_character(CHAR_ID));
 
-    let outcome = run(&server, &char_socket, || ch_select_char(0));
+    let outcome = run(&server, &char_connection, || ch_select_char(0));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert_eq!(server.server.state().get_character(CHAR_ID).unwrap().status.zeny, 777);
@@ -255,10 +255,10 @@ fn select_char_while_in_game_does_not_replace_live_character() {
 #[test]
 fn select_char_on_empty_slot_refuses() {
     let server = create_test_server(MockedRepository::with_empty_char_slots());
-    let (char_socket, _char_peer) = socket_pair();
-    server.add_session(session_with_char_socket(&char_socket));
+    let char_connection = server.connection();
+    server.add_session(session_with_char_connection(&char_connection));
 
-    let outcome = run(&server, &char_socket, || ch_select_char(5));
+    let outcome = run(&server, &char_connection, || ch_select_char(5));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     let responses = server.drain_responses();
@@ -271,11 +271,11 @@ fn select_char_on_empty_slot_refuses() {
 fn disconnect_in_game_schedules_leave_game() {
     let server = server();
     put_character_in_game(&server);
-    let (char_socket, _char_peer) = socket_pair();
-    let (map_socket, _map_peer) = socket_pair();
-    server.add_session(session_in_game(&char_socket, &map_socket));
+    let char_connection = server.connection();
+    let map_connection = server.connection();
+    server.add_session(session_in_game(&char_connection, &map_connection));
 
-    let outcome = run(&server, &map_socket, cz_req_disconnect2);
+    let outcome = run(&server, &map_connection, cz_req_disconnect2);
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     let ticks = server.queued_events();
@@ -297,23 +297,18 @@ fn disconnect_in_game_schedules_leave_game() {
 #[test]
 fn simulated_session_still_selects_and_enters() {
     let server = create_test_server(MockedRepository::with_stored_char(CHAR_ID as i32, "unmapped_test_map"));
-    let (server_side_socket, simulator_socket) = socket_pair();
-    let simulator_socket = Arc::new(RwLock::new(simulator_socket));
-    server.add_session(Session::create_with_map_socket_and_char_id(
-        ACCOUNT_ID,
-        CHAR_ID,
-        packetver(),
-        simulator_socket,
-    ));
+    let (server_side_connection, simulator_socket) = socket_pair();
+    server.add_session(Session::create_simulated(ACCOUNT_ID, CHAR_ID, packetver()));
+    server.add_pending_simulated(simulator_socket.local_addr().unwrap(), ACCOUNT_ID);
 
-    let select = run(&server, &server_side_socket, || ch_select_char(0));
+    let select = run(&server, &server_side_connection, || ch_select_char(0));
     assert_eq!(select, HandlerOutcome::Completed);
     assert!(
         server.server.state().get_character(CHAR_ID).is_some(),
         "simulated select must load the character"
     );
 
-    let enter = run(&server, &server_side_socket, || cz_enter2(ACCOUNT_ID, CHAR_ID, 0));
+    let enter = run(&server, &server_side_connection, || cz_enter2(ACCOUNT_ID, CHAR_ID, 0));
     assert_eq!(enter, HandlerOutcome::Completed);
     assert!(
         server

@@ -5,6 +5,8 @@ mod camera_view_repository_integration_test;
 #[cfg(test)]
 mod character_service_tests;
 #[cfg(test)]
+mod connection_test;
+#[cfg(test)]
 pub mod common;
 #[cfg(test)]
 mod inventory_service_test;

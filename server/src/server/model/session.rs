@@ -2,19 +2,20 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::hash::Hash;
 use std::io::Write;
-use std::net::{Shutdown, TcpStream};
-use std::sync::{Arc, Mutex, RwLock};
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
 
 use packets::packets::{Packet, PacketUnknown};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use tokio::sync::mpsc::Sender;
 
+use crate::server::model::connection::Connection;
 use crate::server::state::character::Character;
 
 pub struct Session {
-    pub char_server_socket: Option<Arc<RwLock<TcpStream>>>,
-    pub map_server_socket: Option<Arc<RwLock<TcpStream>>>,
+    pub char_server_socket: Option<Arc<Connection>>,
+    pub map_server_socket: Option<Arc<Connection>>,
     pub account_id: u32,
     // random value, known as login_id1 in hercules
     pub auth_code: i32,
@@ -206,30 +207,60 @@ pub enum SocketRole {
     Map,
 }
 
-pub trait SessionsIter {
-    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<(u32, SocketRole)>;
+#[derive(Default)]
+pub struct Sessions {
+    by_account: HashMap<u32, Arc<Session>>,
+    by_connection: HashMap<u64, (u32, SocketRole)>,
+    pending_simulated: HashMap<SocketAddr, u32>,
 }
 
-impl SessionsIter for HashMap<u32, Arc<Session>> {
-    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<(u32, SocketRole)> {
-        self.iter().find_map(|(account_id, session)| {
-            if let Some(map_server_socket) = session.map_server_socket.as_ref() {
-                let map_server_socket = read_lock!(map_server_socket);
-                let is_map_stream = if session.is_simulated {
-                    map_server_socket.peer_addr().is_ok() && map_server_socket.local_addr().unwrap() == tcp_stream.peer_addr().unwrap()
-                } else {
-                    map_server_socket.peer_addr().is_ok() && map_server_socket.peer_addr().unwrap() == tcp_stream.peer_addr().unwrap()
-                };
-                if is_map_stream {
-                    return Some((*account_id, SocketRole::Map));
-                }
+impl Sessions {
+    pub fn insert(&mut self, session: Arc<Session>) {
+        self.unindex(session.account_id);
+        let account_id = session.account_id;
+        if let Some(connection) = &session.char_server_socket {
+            self.by_connection.insert(connection.id(), (account_id, SocketRole::Char));
+        }
+        if let Some(connection) = &session.map_server_socket {
+            self.by_connection.insert(connection.id(), (account_id, SocketRole::Map));
+        }
+        self.by_account.insert(account_id, session);
+    }
+
+    pub fn remove(&mut self, account_id: u32) -> Option<Arc<Session>> {
+        self.unindex(account_id);
+        self.by_account.remove(&account_id)
+    }
+
+    pub fn get(&self, account_id: u32) -> Option<Arc<Session>> {
+        self.by_account.get(&account_id).cloned()
+    }
+
+    pub fn values(&self) -> impl Iterator<Item = &Arc<Session>> {
+        self.by_account.values()
+    }
+
+    pub fn find_by_connection(&self, connection: &Connection) -> Option<(u32, SocketRole)> {
+        self.by_connection.get(&connection.id()).copied()
+    }
+
+    pub fn add_pending_simulated(&mut self, client_addr: SocketAddr, account_id: u32) {
+        self.pending_simulated.insert(client_addr, account_id);
+    }
+
+    pub fn bind_pending_simulated(&mut self, connection: &Arc<Connection>) -> Option<(u32, SocketRole)> {
+        let account_id = self.pending_simulated.remove(&connection.peer_addr())?;
+        let session = self.by_account.get(&account_id)?.clone();
+        self.insert(Arc::new(session.recreate_with_map_connection(connection.clone())));
+        Some((account_id, SocketRole::Map))
+    }
+
+    fn unindex(&mut self, account_id: u32) {
+        if let Some(previous) = self.by_account.get(&account_id) {
+            for connection in [&previous.char_server_socket, &previous.map_server_socket].into_iter().flatten() {
+                self.by_connection.remove(&connection.id());
             }
-            let char_server_socket = read_lock!(session.char_server_socket.as_ref()?);
-            if char_server_socket.peer_addr().is_ok() && char_server_socket.peer_addr().unwrap() == tcp_stream.peer_addr().unwrap() {
-                return Some((*account_id, SocketRole::Char));
-            }
-            None
-        })
+        }
     }
 }
 
@@ -248,9 +279,9 @@ impl Session {
         }
     }
 
-    pub fn recreate_with_char_socket(&self, char_socket: Arc<RwLock<TcpStream>>) -> Session {
+    pub fn recreate_with_char_connection(&self, char_connection: Arc<Connection>) -> Session {
         Session {
-            char_server_socket: Some(char_socket),
+            char_server_socket: Some(char_connection),
             map_server_socket: self.map_server_socket.clone(),
             account_id: self.account_id,
             auth_code: self.auth_code,
@@ -262,29 +293,24 @@ impl Session {
         }
     }
 
-    pub fn recreate_with_map_socket(&self, map_socket: Arc<RwLock<TcpStream>>) -> Session {
+    pub fn recreate_with_map_connection(&self, map_connection: Arc<Connection>) -> Session {
         Session {
             char_server_socket: self.char_server_socket.clone(),
-            map_server_socket: Some(map_socket),
+            map_server_socket: Some(map_connection),
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: self.char_id,
             packetver: self.packetver,
-            is_simulated: false,
+            is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
 
-    pub fn create_with_map_socket_and_char_id(
-        account_id: u32,
-        char_id: u32,
-        packetver: u32,
-        map_socket: Arc<RwLock<TcpStream>>,
-    ) -> Session {
+    pub fn create_simulated(account_id: u32, char_id: u32, packetver: u32) -> Session {
         Session {
             char_server_socket: None,
-            map_server_socket: Some(map_socket),
+            map_server_socket: None,
             account_id,
             auth_code: 0,
             user_level: 99,
@@ -346,17 +372,8 @@ impl Session {
     }
 
     pub fn disconnect(&self) {
-        if let Some(socket) = self.char_server_socket.as_ref() {
-            let write_guard = socket.write().unwrap();
-            if let Ok(_) = write_guard.shutdown(Shutdown::Both) {
-                debug!("Disconnected from char server");
-            }
-        }
-        if let Some(socket) = self.map_server_socket.as_ref() {
-            let write_guard = socket.write().unwrap();
-            if let Ok(_) = write_guard.shutdown(Shutdown::Both) {
-                debug!("Disconnected from map server");
-            }
+        for connection in [&self.char_server_socket, &self.map_server_socket].into_iter().flatten() {
+            connection.close();
         }
     }
 }
