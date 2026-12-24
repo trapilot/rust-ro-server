@@ -35,3 +35,24 @@ fn map_instance_state_mut_unbound_ok() {
     assert!(result.is_ok());
     assert!(!instance.is_owner_thread());
 }
+
+#[cfg(debug_assertions)]
+#[test]
+fn map_instance_state_mut_from_foreign_thread_panics() {
+    let instance = empty_instance();
+    instance.bind_owner_thread();
+    let foreign = instance.clone();
+
+    let result = thread::spawn(move || {
+        let _state = foreign.state_mut();
+    })
+    .join();
+
+    let payload = result.expect_err("state_mut from a foreign thread must panic");
+    let message = payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| payload.downcast_ref::<&str>().map(|message| message.to_string()))
+        .unwrap_or_default();
+    assert!(message.contains("outside its owner thread"), "unexpected panic message: {message}");
+}
