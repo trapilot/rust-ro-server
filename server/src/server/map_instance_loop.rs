@@ -52,6 +52,7 @@ impl MapInstanceLoop {
                             Self::handle_map_events(&map_instance, &map_instance_service, tasks, tick);
                         }
                     }
+                    map_instance.publish_view();
                     let time_spent = get_tick() - tick;
                     let sleep_duration = (MOVEMENT_TICK_RATE as i128 - time_spent as i128).max(0) as u64;
                     if sleep_duration < 5 {

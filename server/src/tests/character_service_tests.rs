@@ -98,13 +98,16 @@ mod tests {
     use crate::server::model::movement::Movement;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
-    use crate::tests::character_service_tests::{before_each, GameEvent};
+    use crate::tests::character_service_tests::{before_each, before_each_with_latch, GameEvent};
     use crate::tests::common::assert_helper::{
         has_sent_notification, has_sent_persistence_event, task_queue_contains_event, task_queue_contains_event_at_tick, NotificationExpectation,
         SentPacket,
     };
     use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
-    use crate::tests::common::map_instance_helper::{create_empty_map_instance, create_empty_map_instance_state};
+    use crate::tests::common::map_instance_helper::{
+        create_empty_map_instance, create_empty_map_instance_state, create_named_map_instance,
+    };
+    use crate::tests::common::mob_helper::create_mob;
     use crate::tests::common::mocked_repository;
     use crate::tests::common::server_helper::create_empty_server_state;
     use crate::util::tick::get_tick;
@@ -1401,11 +1404,42 @@ mod tests {
         // When
         context
             .character_service
-            .load_units_in_fov(&server_state, &mut observer, &map_instance_state);
+            .load_units_in_fov(&server_state, &mut observer, &map_instance_state.to_view());
         // Then
         assert_eq!(fov, 20);
         assert!(observer.map_view.contains(&at_limit_item));
         assert!(!observer.map_view.contains(&beyond_limit_item));
+    }
+
+    #[test]
+    fn load_units_in_fov_reads_view() {
+        // Given
+        let context = before_each_with_latch(mocked_repository(), 1);
+        let mut observer = create_character();
+        observer.set_current_map("fovview".to_string(), 0);
+        observer.update_position(90, 91);
+        let instance = Arc::new(create_named_map_instance(
+            "fovview",
+            context.test_context.client_notification_sender(),
+            Arc::new(TasksQueue::new()),
+        ));
+        instance.state_mut().insert_mob(create_mob(82322, "PORING"));
+        instance.publish_view();
+        instance.state_mut().insert_mob(create_mob(82323, "PORING"));
+        let mut server_state = create_empty_server_state();
+        server_state.map_instances_mut().entry("fovview".to_string()).or_default().push(instance.clone());
+        // When
+        context
+            .character_service
+            .load_units_in_fov(&server_state, &mut observer, &instance.view());
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(500));
+        assert!(observer.map_view.contains(&create_mob(82322, "PORING").to_map_item()));
+        assert!(!observer.map_view.contains(&create_mob(82323, "PORING").to_map_item()));
+        assert_eq!(context.test_context.received_notification().lock().unwrap().len(), 1);
     }
 
     #[test]

@@ -17,6 +17,8 @@ mod map_instance_owner_thread_test;
 #[cfg(test)]
 mod map_instance_service_test;
 #[cfg(test)]
+mod map_instance_view_test;
+#[cfg(test)]
 mod mob_service_test;
 #[cfg(test)]
 mod server_service_test;

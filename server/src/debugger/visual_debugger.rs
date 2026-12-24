@@ -224,7 +224,7 @@ impl VisualDebugger {
         let map_instance = map_instances.first().unwrap();
         let map_name = map_instance.name().to_string();
         let map_instance_id = map_instance.id();
-        let map_items_clone = map_instance.state().map_items().clone();
+        let map_items_clone = map_instance.view().map_items().clone();
         let server_characters = self.server.state().characters();
         let characters = map_items_clone
             .iter()
@@ -253,8 +253,8 @@ impl VisualDebugger {
 
                         if let Some(map_item) = self.selected_map_item.as_ref() {
                             ui.separator();
-                            let state = map_instance.state();
-                            if let Some(mob_ref) = state.get_mob(map_item.id()) {
+                            let view = map_instance.view();
+                            if let Some(mob_ref) = view.get_mob(map_item.id()) {
                                 ui.label(format!(
                                     "Selected map item: {}: {} ({})",
                                     map_item.object_type(),
@@ -274,8 +274,10 @@ impl VisualDebugger {
                             let map_item = map_items_clone
                                 .iter()
                                 .find(|(_, map_item)| {
-                                    let position = self.server.state().map_item_x_y(map_item, &map_name, map_instance_id).unwrap();
-                                    position.x() == i && position.y() == j
+                                    self.server
+                                        .state()
+                                        .map_item_x_y(map_item, &map_name, map_instance_id)
+                                        .is_some_and(|position| position.x() == i && position.y() == j)
                                 })
                                 .map(|(_, map_item)| map_item);
                             if self.map_instance_view.clicked {
@@ -284,25 +286,13 @@ impl VisualDebugger {
 
                             if let Some(map_item) = map_item {
                                 // map_items_mut_clone.remove(&*map_item.clone());
-                                let item_name = self.server.state().map_item_name(map_item, &map_name, map_instance_id).unwrap();
+                                let item_name = self
+                                    .server
+                                    .state()
+                                    .map_item_name(map_item, &map_name, map_instance_id)
+                                    .unwrap_or_default();
                                 ui.label(format!("{}: {}", map_item.object_type(), item_name));
-                                if *map_item.object_type() == MapItemType::Mob {
-                                    let state = map_instance.state();
-                                    let mob_ref = state.get_mob(map_item.id()).unwrap();
-                                    let mob = mob_ref;
-                                    ui.label("Items in Field of view");
-                                    mob.map_view.iter().for_each(|item| {
-                                        let item_name = self.server.state().map_item_name(item, &map_name, map_instance_id).unwrap();
-                                        let position = self.server.state().map_item_x_y(item, &map_name, map_instance_id).unwrap();
-                                        ui.label(format!(
-                                            "{}: {} {},{}",
-                                            item.object_type(),
-                                            item_name,
-                                            position.x(),
-                                            position.y()
-                                        ));
-                                    });
-                                } else if *map_item.object_type() == MapItemType::Character {
+                                if *map_item.object_type() == MapItemType::Character {
                                     let character = self.server.state().map_item_character(map_item).unwrap();
                                     ui.label("Items in Field of view");
                                     let mut character_map_view: Vec<MapItem> =

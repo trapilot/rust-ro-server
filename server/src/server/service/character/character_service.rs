@@ -44,7 +44,7 @@ use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
-use crate::server::state::map_instance::MapInstanceState;
+use crate::server::state::map_instance_view::MapInstanceView;
 use crate::server::state::server::ServerState;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
@@ -1282,9 +1282,9 @@ impl CharacterService {
         character.hotkeys.push(new_hotkey);
     }
 
-    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, map_instance_state: &MapInstanceState) {
+    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, map_instance_view: &MapInstanceView) {
         let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
-        for (_, item) in map_instance_state.map_items().iter() {
+        for (_, item) in map_instance_view.map_items().iter() {
             if let Some(position) = server_state.map_item_x_y(item, character.current_map_name(), character.current_map_instance()) {
                 if item.id() != character.char_id
                     && manhattan_distance(character.x(), character.y(), position.x, position.y)
@@ -1310,7 +1310,7 @@ impl CharacterService {
                 let mut name = [0 as char; 24];
                 map_item_name.fill_char_array(name.as_mut());
                 if matches!(map_item.object_type(), MapItemType::DroppedItem) {
-                    if let Some(item) = map_instance_state.get_dropped_item(map_item.id()) {
+                    if let Some(item) = map_instance_view.get_dropped_item(map_item.id()) {
                         let mut packet_zc_item_entry = PacketZcItemEntry::new(self.configuration_service.packetver());
                         packet_zc_item_entry.set_itid(item.item_id as u16);
                         packet_zc_item_entry.set_itaid(item.map_item_id);
@@ -1323,7 +1323,7 @@ impl CharacterService {
                         packets.extend(packet_zc_item_entry.raw);
                     }
                 } else if matches!(map_item.object_type(), MapItemType::Mob) {
-                    if let Some(mob) = map_instance_state.get_mob(map_item.id()) {
+                    if let Some(mob) = map_instance_view.get_mob(map_item.id()) {
                         let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new(self.configuration_service.packetver());
                         packet_zc_notify_standentry.set_job(map_item.client_item_class());
                         packet_zc_notify_standentry

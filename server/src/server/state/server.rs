@@ -165,7 +165,7 @@ impl ServerState {
             }
             MapItemType::Mob => {
                 if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-                    if let Some(mob) = map_instance.state().get_mob(map_item.id()) {
+                    if let Some(mob) = map_instance.view().get_mob(map_item.id()) {
                         return Some(Position {
                             x: mob.x(),
                             y: mob.y(),
@@ -202,7 +202,7 @@ impl ServerState {
             }
             MapItemType::DroppedItem => {
                 if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-                    if let Some(dropped_item) = map_instance.state().get_dropped_item(map_item.id()) {
+                    if let Some(dropped_item) = map_instance.view().get_dropped_item(map_item.id()) {
                         return Some(Position {
                             x: dropped_item.x(),
                             y: dropped_item.y(),
@@ -227,7 +227,7 @@ impl ServerState {
             }
             MapItemType::Mob => {
                 if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-                    if let Some(mob) = map_instance.state().get_mob(map_item.id()) {
+                    if let Some(mob) = map_instance.view().get_mob(map_item.id()) {
                         return Some(mob.name_english.clone()); // TODO add dir to character
                     }
                 }
@@ -252,7 +252,7 @@ impl ServerState {
             }
             MapItemType::DroppedItem => {
                 if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-                    if let Some(dropped_item) = map_instance.state().get_dropped_item(map_item.id()) {
+                    if let Some(dropped_item) = map_instance.view().get_dropped_item(map_item.id()) {
                         return Some(dropped_item.item_id().to_string());
                     }
                 }
@@ -268,7 +268,7 @@ impl ServerState {
             return Some(character.to_map_item());
         }
         if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-            if let Some(mob) = map_instance.state().get_mob(map_item_id) {
+            if let Some(mob) = map_instance.view().get_mob(map_item_id) {
                 return Some(mob.to_map_item());
             }
             if let Some(warp) = map_instance.get_warp(map_item_id) {
@@ -306,7 +306,7 @@ impl ServerState {
         match map_item.object_type() {
             MapItemType::Mob => {
                 if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-                    if let Some(mob) = map_instance.state().get_mob(map_item.id()) {
+                    if let Some(mob) = map_instance.view().get_mob(map_item.id()) {
                         return Some(mob.status.clone());
                     }
                 }
@@ -322,7 +322,7 @@ impl ServerState {
             return Some(character.to_map_item_snapshot());
         }
         if let Some(map_instance) = self.get_map_instance(map_name, map_instance_id) {
-            if let Some(mob) = map_instance.state().get_mob(map_item_id) {
+            if let Some(mob) = map_instance.view().get_mob(map_item_id) {
                 return Some(mob.to_map_item_snapshot());
             }
             if let Some(_warp) = map_instance.get_warp(map_item_id) {

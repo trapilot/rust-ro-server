@@ -36,6 +36,33 @@ fn map_instance_state_mut_unbound_ok() {
     assert!(!instance.is_owner_thread());
 }
 
+#[test]
+fn map_instance_cells_readable_from_any_thread() {
+    let instance = empty_instance();
+    instance.bind_owner_thread();
+    let expected = instance.state().cells().clone();
+    let foreign = instance.clone();
+
+    let from_foreign = thread::spawn(move || foreign.cells().clone())
+        .join()
+        .expect("cells() must not panic off the owner thread");
+
+    assert!(!expected.is_empty());
+    assert_eq!(from_foreign, expected);
+}
+
+#[test]
+fn map_instance_state_read_on_owner_or_unbound_ok() {
+    let unbound = empty_instance();
+    let _unbound_state = unbound.state();
+
+    let bound = empty_instance();
+    bound.bind_owner_thread();
+    let _bound_state = bound.state();
+
+    assert!(bound.is_owner_thread());
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn map_instance_state_mut_from_foreign_thread_panics() {
@@ -58,6 +85,51 @@ fn map_instance_state_mut_from_foreign_thread_panics() {
         message.contains("outside its owner thread"),
         "unexpected panic message: {message}"
     );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn publish_view_from_foreign_thread_panics() {
+    let instance = empty_instance();
+    instance.bind_owner_thread();
+    let foreign = instance.clone();
+
+    let result = thread::spawn(move || foreign.publish_view()).join();
+
+    let payload = result.expect_err("publish_view from a foreign thread must panic");
+    let message = panic_message(payload);
+    assert!(
+        message.contains("outside its owner thread"),
+        "unexpected panic message: {message}"
+    );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn map_instance_state_read_from_foreign_thread_panics() {
+    let instance = empty_instance();
+    instance.bind_owner_thread();
+    let foreign = instance.clone();
+
+    let result = thread::spawn(move || {
+        let _state = foreign.state();
+    })
+    .join();
+
+    let payload = result.expect_err("state read from a foreign thread must panic");
+    let message = panic_message(payload);
+    assert!(
+        message.contains("state read outside its owner thread"),
+        "unexpected panic message: {message}"
+    );
+}
+
+fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| payload.downcast_ref::<&str>().map(|message| message.to_string()))
+        .unwrap_or_default()
 }
 
 mod loop_binding {
@@ -114,8 +186,8 @@ mod loop_binding {
         instance.shutdown();
         loop_thread.join().expect("map instance loop thread must not panic");
         assert_eq!(instance.owner_thread_id(), Some(loop_thread_id));
-        let state = instance.state();
-        let mob = state.get_mob(MOB_GID).unwrap();
+        let view = instance.view();
+        let mob = view.get_mob(MOB_GID).unwrap();
         assert_eq!((mob.x, mob.y), (91, 90), "mob movement must run on the owner thread");
     }
 }

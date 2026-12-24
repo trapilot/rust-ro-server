@@ -1,9 +1,9 @@
 #![allow(dead_code)]
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, RwLock};
 use std::thread::{self, ThreadId};
 
 use rathena_script_lang_interpreter::lang::vm::Vm;
@@ -17,7 +17,8 @@ use crate::server::model::script::Script;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::model::warp::Warp;
 use crate::server::script::MapScriptHandler;
-use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack};
+use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack, is_warp_cell_in};
+use crate::server::state::map_instance_view::MapInstanceView;
 use crate::util::cell::{MyRef, MyRefMut, MyUnsafeCell};
 use crate::util::string::StringUtil;
 use crate::util::tick::delayed_tick;
@@ -72,6 +73,8 @@ pub struct MapInstance {
     tasks_queue: Arc<TasksQueue<MapEvent>>,
     map: &'static Map,
     scripts: Vec<Arc<Script>>,
+    cells: Arc<Vec<u16>>,
+    view: RwLock<Arc<MapInstanceView>>,
     state: MyUnsafeCell<MapInstanceState>,
     shutdown: AtomicBool,
     owner_thread: OnceLock<ThreadId>,
@@ -105,23 +108,27 @@ impl MapInstance {
             scripts.push(script_arc);
         });
         let key = MapInstanceKey::new(map.name().to_string(), id);
+        let cells = Arc::new(cells);
+        let state = MapInstanceState::new(
+            key.clone(),
+            map.x_size(),
+            map.y_size(),
+            cells.clone(),
+            map_items,
+            map.mob_spawns()
+                .iter()
+                .map(|spawn| (spawn.id, MobSpawnTrack::default(spawn.id)))
+                .collect::<HashMap<u32, MobSpawnTrack>>(),
+        );
         MapInstance {
             key: key.clone(),
             client_notification_channel,
             tasks_queue,
             map,
             scripts,
-            state: MyUnsafeCell::new(MapInstanceState::new(
-                key,
-                map.x_size(),
-                map.y_size(),
-                cells,
-                map_items,
-                map.mob_spawns()
-                    .iter()
-                    .map(|spawn| (spawn.id, MobSpawnTrack::default(spawn.id)))
-                    .collect::<HashMap<u32, MobSpawnTrack>>(),
-            )),
+            cells: cells.clone(),
+            view: RwLock::new(Arc::new(state.to_view())),
+            state: MyUnsafeCell::new(state),
             shutdown: AtomicBool::new(false),
             owner_thread: OnceLock::new(),
         }
@@ -131,12 +138,29 @@ impl MapInstance {
         let _ = self.owner_thread.set(thread::current().id());
     }
 
+    fn is_owner_or_unbound(&self) -> bool {
+        self.owner_thread.get().is_none_or(|id| *id == thread::current().id())
+    }
+
     pub fn is_owner_thread(&self) -> bool {
         self.owner_thread.get().is_some_and(|id| *id == thread::current().id())
     }
 
     pub(crate) fn owner_thread_id(&self) -> Option<ThreadId> {
         self.owner_thread.get().copied()
+    }
+
+    pub fn view(&self) -> Arc<MapInstanceView> {
+        self.view.read().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+    }
+
+    pub fn publish_view(&self) {
+        debug_assert!(
+            self.is_owner_or_unbound(),
+            "map instance view published outside its owner thread"
+        );
+        let view = Arc::new(self.state().to_view());
+        *self.view.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = view;
     }
 
     pub fn shutdown(&self) {
@@ -232,6 +256,14 @@ impl MapInstance {
         y
     }
 
+    pub fn cells(&self) -> &Vec<u16> {
+        &self.cells
+    }
+
+    pub fn is_warp_cell(&self, x: u16, y: u16) -> bool {
+        is_warp_cell_in(&self.cells, self.x_size(), x, y)
+    }
+
     pub fn key(&self) -> &MapInstanceKey {
         &self.key
     }
@@ -261,12 +293,13 @@ impl MapInstance {
     }
 
     pub fn state(&self) -> MyRef<MapInstanceState> {
+        debug_assert!(self.is_owner_or_unbound(), "map instance state read outside its owner thread");
         self.state.borrow()
     }
 
     pub fn state_mut(&self) -> MyRefMut<MapInstanceState> {
         debug_assert!(
-            self.owner_thread.get().is_none_or(|id| *id == thread::current().id()),
+            self.is_owner_or_unbound(),
             "map instance state mutated outside its owner thread"
         );
         self.state.borrow_mut()

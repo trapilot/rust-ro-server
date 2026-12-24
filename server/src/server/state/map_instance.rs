@@ -1,11 +1,13 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use models::enums::EnumWithMaskValueU16;
 use models::enums::cell::CellType;
 use models::item::DroppedItem;
 
 use crate::server::model::map_instance::MapInstanceKey;
-use crate::server::model::map_item::{MapItem, MapItems, MapItemSnapshot, ToMapItem};
+use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems, ToMapItem};
+use crate::server::state::map_instance_view::{MapInstanceView, MobView};
 use crate::server::state::mob::Mob;
 use crate::util::coordinate;
 use crate::util::hasher::NoopHasherU32;
@@ -16,7 +18,7 @@ pub struct MapInstanceState {
     x_size: u16,
     y_size: u16,
     // index in this array will give x and y position of the cell.
-    cells: Vec<u16>,
+    cells: Arc<Vec<u16>>,
     mobs: HashMap<u32, Mob, NoopHasherU32>,
     map_items: MapItems,
     dropped_items: hashbrown::HashMap<u32, DroppedItem, NoopHasherU32>,
@@ -25,6 +27,18 @@ pub struct MapInstanceState {
     characters: Vec<MapItemSnapshot>,
 
     mob_movement_paused: bool,
+}
+
+pub fn is_warp_cell_in(cells: &[u16], x_size: u16, x: u16, y: u16) -> bool {
+    if cells.is_empty() {
+        warn!("Cannot call is_warp_cell as cells are not initialized, returning false");
+        return false;
+    }
+    let i = coordinate::get_cell_index_of(x, y, x_size);
+    match cells.get(i) {
+        Some(value) => (value & CellType::Warp.as_flag()) == CellType::Warp.as_flag(),
+        None => false,
+    }
 }
 
 pub struct MobSpawnTrack {
@@ -56,7 +70,7 @@ impl MapInstanceState {
         key: MapInstanceKey,
         x_size: u16,
         y_size: u16,
-        cells: Vec<u16>,
+        cells: Arc<Vec<u16>>,
         map_items: MapItems,
         mob_spawns_tracks: HashMap<u32, MobSpawnTrack>,
     ) -> MapInstanceState {
@@ -80,15 +94,7 @@ impl MapInstanceState {
     }
 
     pub fn is_warp_cell(&self, x: u16, y: u16) -> bool {
-        if self.cells().is_empty() {
-            warn!("Cannot call is_warp_cell as cells are not initialized, returning false");
-            return false;
-        }
-        let i = self.get_cell_index_of(x, y);
-        match self.cells().get(i) {
-            Some(value) => (value & CellType::Warp.as_flag()) == CellType::Warp.as_flag(),
-            None => false,
-        }
+        is_warp_cell_in(self.cells(), self.x_size, x, y)
     }
 
     pub fn insert_item(&mut self, map_item: MapItem) {
@@ -176,16 +182,32 @@ impl MapInstanceState {
         &mut self.mob_spawns_tracks
     }
 
+    pub fn to_view(&self) -> MapInstanceView {
+        let mobs: HashMap<u32, MobView, NoopHasherU32> = self
+            .mobs
+            .values()
+            .filter(|mob| mob.is_present())
+            .map(|mob| (mob.id, MobView::from(mob)))
+            .collect();
+        let map_items = self
+            .map_items()
+            .iter()
+            .filter(|(id, item)| !matches!(item.object_type(), MapItemType::Mob) || mobs.contains_key(id))
+            .map(|(id, item)| (*id, *item))
+            .collect();
+        MapInstanceView {
+            map_items,
+            mobs,
+            dropped_items: self.dropped_items.clone(),
+        }
+    }
+
     pub fn key(&self) -> &MapInstanceKey {
         &self.key
     }
 
     pub fn cells(&self) -> &Vec<u16> {
         &self.cells
-    }
-
-    pub fn cells_mut(&mut self) -> &mut Vec<u16> {
-        &mut self.cells
     }
 
     pub fn x_size(&self) -> u16 {

@@ -376,9 +376,10 @@ impl Server {
                 .state()
                 .get_map_instance(character.current_map_name(), character.current_map_instance());
             if let Some(map_instance) = map_instance {
+                let map_instance_view = map_instance.view();
                 server_ref
                     .character_service()
-                    .load_units_in_fov(server_ref.state(), character, map_instance.state().borrow().as_ref());
+                    .load_units_in_fov(server_ref.state(), character, &map_instance_view);
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
             server_ref.server_service.character_pending_skill(server_ref.state(), tick, character);
@@ -534,7 +535,7 @@ impl Server {
                         character.update_position(movement.position().x, movement.position().y);
                         let map_ref = server_ref.state().get_map_instance_from_character(character);
                         if let Some(map_ref) = map_ref {
-                            if map_ref.state().is_warp_cell(movement.position().x, movement.position().y) {
+                            if map_ref.is_warp_cell(movement.position().x, movement.position().y) {
                                 let warp = map_ref.get_warp_at(movement.position().x, movement.position().y).unwrap();
                                 let scheduled = server_ref.server_service.schedule_warp_to_walkable_cell(
                                     server_ref.state_mut().as_mut(),

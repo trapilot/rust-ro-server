@@ -204,6 +204,7 @@ mod tests {
         // Add dropped item in character fov
         character_state.map_view.insert(item.to_map_item());
         map_instance.state_mut().insert_dropped_item(item);
+        map_instance.publish_view();
         // When
         context.server.server_service().character_pickup_item(
             &mut server_state,
@@ -261,10 +262,13 @@ mod tests {
         // Add dropped item in character fov
         character_state.map_view.insert(red_potion.to_map_item());
         map_instance.state_mut().insert_dropped_item(red_potion);
+        map_instance.publish_view();
         character_state.map_view.insert(clover.to_map_item());
         map_instance.state_mut().insert_dropped_item(clover);
+        map_instance.publish_view();
         character_state.map_view.insert(knife.to_map_item());
         map_instance.state_mut().insert_dropped_item(knife);
+        map_instance.publish_view();
         // When
         context.server.server_service().character_pickup_item(
             &mut server_state,
@@ -326,6 +330,7 @@ mod tests {
             amount: 2,
             is_identified: true,
         });
+        map_instance.publish_view();
         // When
         context.server.server_service().character_pickup_item(
             &mut server_state,
@@ -360,6 +365,7 @@ mod tests {
         // Add dropped item in character fov
         character_state.map_view.insert(item.to_map_item());
         map_instance.state_mut().insert_dropped_item(item);
+        map_instance.publish_view();
         // When
         context.server.server_service().character_pickup_item(
             &mut server_state,
@@ -400,6 +406,7 @@ mod tests {
         // Add dropped item in character fov
         character_state.map_view.insert(item.to_map_item());
         map_instance.state_mut().insert_dropped_item(item);
+        map_instance.publish_view();
         // When
         context.server.server_service().character_pickup_item(
             &mut server_state,
@@ -435,6 +442,7 @@ mod tests {
         // Add dropped item in character fov
         character_state.map_view.insert(item.to_map_item());
         map_instance.state_mut().insert_dropped_item(item);
+        map_instance.publish_view();
         assert!(map_instance.state().get_map_item(map_item_id).is_some());
         assert!(map_instance.state().get_dropped_item(map_item_id).is_some());
         // When
@@ -472,6 +480,7 @@ mod tests {
         // Add dropped item in character fov
         character_state.map_view.insert(item.to_map_item());
         map_instance.state_mut().insert_dropped_item(item);
+        map_instance.publish_view();
         // When
         context.server.server_service().character_pickup_item(
             &mut server_state,
@@ -815,6 +824,7 @@ mod tests {
             Arc::new(TasksQueue::new()),
         );
         instance.state_mut().insert_mob(create_mob_at_position(MOB_ID, "PORING", mob_x, mob_y));
+        instance.publish_view();
         server_state.map_instances_mut().entry(ATTACK_MAP.to_string()).or_default().push(Arc::new(instance));
         server_state
     }

@@ -86,7 +86,7 @@ impl MapInstanceService {
                 } else {
                     // if mob_spawn.is_zone_constraint() {
                     // TODO implement constraint zone
-                    cell = Map::find_random_walkable_cell(map_instance_state.cells_mut().deref(), map.x_size());
+                    cell = Map::find_random_walkable_cell(map_instance_state.cells(), map.x_size());
                 }
                 let mob_map_item_id = map_instance_state.map_items_mut().generate_id();
                 let mob = Mob::new(

@@ -47,15 +47,14 @@ pub fn handle_char_move(server: &Server, context: Request) {
     let path = path_search_client_side_algorithm(
         map_instance.x_size(),
         map_instance.y_size(),
-        map_instance.state().cells().as_ref(),
+        map_instance.cells().as_ref(),
         current_position.x(),
         current_position.y(),
         destination.x,
         destination.y,
     );
     if path.is_empty() && (current_position.x, current_position.y) != (destination.x, destination.y) {
-        let map_state = map_instance.state();
-        let cells = map_state.cells();
+        let cells = map_instance.cells();
         let (x_size, y_size) = (map_instance.x_size(), map_instance.y_size());
         warn!(
             "Empty path for char {} on {}: from {},{} (walkable: {}) to {},{} (walkable: {})",
