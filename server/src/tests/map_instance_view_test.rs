@@ -258,3 +258,108 @@ mod loop_publication {
         assert!(item_gone, "killed mobs are still in the published map items");
     }
 }
+
+mod stress {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::thread;
+    use std::time::Duration;
+
+    use crate::server::map_instance_loop::MapInstanceLoop;
+    use crate::server::model::events::map_event::MapEvent;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::map_instance_service::MapInstanceService;
+    use crate::server::service::mob_service::MobService;
+    use crate::tests::common;
+    use crate::tests::common::map_instance_helper::create_spawning_map_instance;
+
+    use super::*;
+
+    const MAP: &str = "xreader";
+    const ROUNDS: u32 = 20;
+    const ROUND_PAUSE: Duration = Duration::from_millis(150);
+    const SPAWN_AMOUNT: i16 = 5;
+    const FIRST_MOB_GID: u32 = 700_000;
+    const REQUESTER: u32 = 150000;
+
+    #[derive(Default)]
+    struct ReaderReport {
+        views_read: u64,
+        views_with_mobs: u64,
+        mob_items_checked: u64,
+    }
+
+    fn read_until_stopped(server_state: &ServerState, instance: &MapInstance, stop: &AtomicBool) -> ReaderReport {
+        let map_name = MAP.to_string();
+        let mut report = ReaderReport::default();
+        while !stop.load(Ordering::Relaxed) {
+            let view = instance.view();
+            report.views_read += 1;
+            let mut saw_mob = false;
+            for (id, item) in view.map_items().iter() {
+                if !matches!(item.object_type(), MapItemType::Mob) {
+                    continue;
+                }
+                saw_mob = true;
+                report.mob_items_checked += 1;
+                let mob = view.get_mob(*id).expect("every Mob map item of a view must have its MobView");
+                let _name = mob.name_english.clone();
+                let _status = mob.status.clone();
+                let _position = (mob.x(), mob.y());
+                let _ = server_state.map_item_name(item, &map_name, 0);
+                let _ = server_state.map_item_x_y(item, &map_name, 0);
+                let _ = server_state.map_item_mob_status(item, &map_name, 0);
+                let _ = server_state.map_item_snapshot(*id, &map_name, 0);
+            }
+            if saw_mob {
+                report.views_with_mobs += 1;
+            }
+            assert!(!instance.cells().is_empty());
+        }
+        report
+    }
+
+    #[test]
+    fn stress_foreign_reader_during_kill_respawn() {
+        common::before_all();
+        let (sender, receiver) = create_mpsc::<Notification>();
+        thread::spawn(move || for _ in receiver.iter() {});
+        let instance = create_spawning_map_instance(MAP, SPAWN_AMOUNT, FIRST_MOB_GID, sender.clone());
+        let mut server_state = create_empty_server_state();
+        server_state
+            .map_instances_mut()
+            .entry(MAP.to_string())
+            .or_default()
+            .push(instance.clone());
+        let server_state = Arc::new(server_state);
+        let service = MapInstanceService::new(
+            sender.clone(),
+            GlobalConfigService::instance(),
+            MobService::new(sender, GlobalConfigService::instance()),
+            Arc::new(TasksQueue::new()),
+        );
+        let loop_thread = MapInstanceLoop::start_map_instance_thread(instance.clone(), service);
+        let stop = Arc::new(AtomicBool::new(false));
+        let reader = {
+            let (server_state, instance, stop) = (server_state.clone(), instance.clone(), stop.clone());
+            thread::spawn(move || read_until_stopped(&server_state, &instance, &stop))
+        };
+
+        thread::sleep(Duration::from_millis(300));
+        for _ in 0..ROUNDS {
+            instance.add_to_next_tick(MapEvent::AdminKillAllMobs(REQUESTER));
+            thread::sleep(ROUND_PAUSE);
+        }
+        stop.store(true, Ordering::Relaxed);
+        let report = reader.join().expect("foreign reader thread must not panic");
+        instance.shutdown();
+        loop_thread.join().expect("map instance loop thread must not panic");
+
+        assert!(report.views_read > 0);
+        assert!(
+            report.views_with_mobs > 0,
+            "reader never saw a view with mobs ({} views read)",
+            report.views_read
+        );
+        assert!(report.mob_items_checked > 0);
+    }
+}
