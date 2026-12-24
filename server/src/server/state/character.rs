@@ -363,6 +363,10 @@ impl Character {
         matches!(self.action, CharacterAction::Dead)
     }
 
+    pub fn accepts_move_request(&self) -> bool {
+        true
+    }
+
     pub fn current_action(&self) -> &CharacterAction {
         &self.action
     }
