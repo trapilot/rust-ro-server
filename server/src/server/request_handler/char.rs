@@ -27,6 +27,7 @@ use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 use crate::server::Server;
+use crate::server::model::session::Session;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::get_tick_client;
@@ -388,25 +389,34 @@ fn close_caller_socket(context: &Request) {
     }
 }
 
-pub fn handle_restart(server: &Server, context: Request) {
-    let packet_restart = cast!(context.packet(), PacketCzRestart);
-    let session_id = context.session().account_id;
-    let mut sessions_guard = write_lock!(server.state().sessions());
-    let session = sessions_guard.get(&session_id).unwrap();
-    let char_id = session.char_id();
-    let character_ref = server.state().get_character_from_context_unsafe(&context);
+fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) {
+    let Some(char_id) = session.char_id else {
+        return;
+    };
+    let Some(character) = server.state().get_character(char_id) else {
+        return;
+    };
     server.add_to_tick(
         GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
             char_id,
-            map_name: character_ref.current_map_name().clone(),
-            instance_id: character_ref.current_map_instance(),
+            map_name: character.current_map_name().clone(),
+            instance_id: character.current_map_instance(),
         }),
         1,
     );
-    server.add_to_tick(GameEvent::CharacterLeaveGame((char_id, packet_restart.atype)), 2);
-    let session = sessions_guard.get(&session_id).unwrap();
-    let session = Arc::new(session.recreate_without_character());
-    sessions_guard.insert(session_id, session);
+    server.add_to_tick(GameEvent::CharacterLeaveGame((char_id, leave_type)), 2);
+}
+
+pub(crate) fn schedule_character_logout(server: &Server, session: &Session) {
+    schedule_leave_game(server, session, 0);
+}
+
+pub fn handle_restart(server: &Server, context: Request) {
+    let packet_restart = cast!(context.packet(), PacketCzRestart);
+    let session = context.session();
+    schedule_leave_game(server, &session, packet_restart.atype);
+    let session_without_character = Arc::new(session.recreate_without_character());
+    write_lock!(server.state().sessions()).insert(session.account_id, session_without_character);
 
     let mut restart_ack = PacketZcRestartAck::new(GlobalConfigService::instance().packetver());
     restart_ack.set_atype(packet_restart.atype);
@@ -416,13 +426,7 @@ pub fn handle_restart(server: &Server, context: Request) {
 
 pub fn handle_disconnect(server: &Server, context: Request) {
     let session = context.session();
-    let char_id = session.char_id();
-    let character_ref = server.state().get_character_from_context_unsafe(&context);
-    server.add_to_next_tick(GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
-        char_id,
-        map_name: character_ref.current_map_name().clone(),
-        instance_id: character_ref.current_map_instance(),
-    }));
+    schedule_character_logout(server, &session);
     server.state().remove_session(session.account_id);
 
     let mut disconnect_ack = PacketZcReqDisconnectAck2::new(GlobalConfigService::instance().packetver());
