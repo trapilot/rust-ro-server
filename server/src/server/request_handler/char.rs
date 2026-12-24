@@ -50,9 +50,9 @@ pub fn handle_char_enter(server: &Server, context: Request) {
         if GlobalConfigService::instance().packetver() >= 20130000 {
             let mut accept_enter_neo_union_header = PacketHcAcceptEnterNeoUnionHeader::new(GlobalConfigService::instance().packetver());
             accept_enter_neo_union_header.set_char_info(hc_accept_enter_neo_union);
-            accept_enter_neo_union_header.set_char_slot(12);
-            accept_enter_neo_union_header.set_premium_slot_end(12);
-            accept_enter_neo_union_header.set_premium_slot_start(12);
+            accept_enter_neo_union_header.set_char_slot(CHAR_SLOTS as i8);
+            accept_enter_neo_union_header.set_premium_slot_end(CHAR_SLOTS as i8);
+            accept_enter_neo_union_header.set_premium_slot_start(CHAR_SLOTS as i8);
             accept_enter_neo_union_header.set_packet_len(29);
             accept_enter_neo_union_header.fill_raw_with_packetver(Some(server.packetver()));
             let x: Box<dyn Packet> = Box::new(accept_enter_neo_union_header);
@@ -85,15 +85,29 @@ fn send_refuse_enter(context: &Request) {
     socket_send!(context, res);
 }
 
+const CHAR_SLOTS: u8 = 12;
+
 pub fn handle_make_char(server: &Server, context: Request) {
+    if let Err(refusal) = validate_make_char(context.packet(), &context.configuration().game.new_char.rules) {
+        debug!("Refused char creation of account {}: {refusal:?}", context.session().account_id);
+        send_refuse_makechar(&context);
+        return;
+    }
     let char_model = char_insert_model_from_packet(context.packet(), context.session().account_id, &context.configuration().game);
-    if char_model.is_none() {
+    let Some(char_model) = char_model else {
         error!("Char model is not initialized, probably packet was not recognized");
+        return;
+    };
+    let slot_occupied = server
+        .runtime()
+        .block_on(async { server.repository.character_fetch(char_model.account_id as u32, char_model.char_num as u8).await.is_ok() });
+    if slot_occupied {
+        debug!("Refused char creation: slot {} of account {} is occupied", char_model.char_num, char_model.account_id);
+        send_refuse_makechar(&context);
         return;
     }
 
     let created_char = server.runtime().block_on(async {
-        let char_model = char_model.unwrap();
         let name = char_model.name.as_str();
         server.repository.character_insert(&char_model).await?;
         // TODO add default stuff
@@ -108,11 +122,8 @@ pub fn handle_make_char(server: &Server, context: Request) {
         Ok(created_char) => created_char,
         Err(error) => {
             let name_already_exists = error.as_database_error().is_some_and(|db_error| db_error.is_unique_violation());
-            let mut packet_hc_refuse_makechar = PacketHcRefuseMakechar::new(GlobalConfigService::instance().packetver());
             // 0x00: name already exists, 0xFF: char creation denied
-            packet_hc_refuse_makechar.set_error_code(if name_already_exists { 0x00 } else { 0xFF });
-            packet_hc_refuse_makechar.fill_raw();
-            socket_send!(context, packet_hc_refuse_makechar);
+            send_refuse_makechar_with_code(&context, if name_already_exists { 0x00 } else { 0xFF });
             return;
         }
     };
@@ -120,6 +131,17 @@ pub fn handle_make_char(server: &Server, context: Request) {
     packet_hc_accept_makechar_neo_union.set_charinfo(created_char);
     packet_hc_accept_makechar_neo_union.fill_raw();
     socket_send!(context, packet_hc_accept_makechar_neo_union);
+}
+
+fn send_refuse_makechar(context: &Request) {
+    send_refuse_makechar_with_code(context, 0xFF);
+}
+
+fn send_refuse_makechar_with_code(context: &Request, error_code: u8) {
+    let mut packet_hc_refuse_makechar = PacketHcRefuseMakechar::new(GlobalConfigService::instance().packetver());
+    packet_hc_refuse_makechar.set_error_code(error_code);
+    packet_hc_refuse_makechar.fill_raw();
+    socket_send!(context, packet_hc_refuse_makechar);
 }
 
 pub fn handle_delete_reserved_char(server: &Server, context: Request) {
@@ -472,24 +494,25 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
             })
             .collect::<Vec<CharacterInfoNeoUnion>>(),
     );
-    accept_enter_neo_union.set_premium_start_slot(12);
-    accept_enter_neo_union.set_premium_end_slot(12);
-    accept_enter_neo_union.set_total_slot_num(12);
+    accept_enter_neo_union.set_premium_start_slot(CHAR_SLOTS);
+    accept_enter_neo_union.set_premium_end_slot(CHAR_SLOTS);
+    accept_enter_neo_union.set_total_slot_num(CHAR_SLOTS);
     accept_enter_neo_union
 }
 
 pub(crate) fn char_insert_model_from_packet(packet: &dyn Packet, account_id: u32, game: &GameConfig) -> Option<CharInsertModel> {
-    let (char_num, name, hair, hair_color, stats, sex) = if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar3>() {
-        let sex = if packet.sex == 1 { "M" } else { "F" };
-        (packet.char_num, packet.name, packet.head, packet.head_pal, [1_i16; 6], sex)
-    } else if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar2>() {
-        (packet.char_num, packet.name, packet.head, packet.head_pal, [5_i16; 6], "M") // TODO use account sex
-    } else if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar>() {
-        let stats = [packet.str, packet.agi, packet.vit, packet.int, packet.dex, packet.luk].map(i16::from);
-        (packet.char_num, packet.name, packet.head, packet.head_pal, stats, "M") // TODO use account sex
+    let fields = make_char_fields(packet)?;
+    let sex = if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar3>() {
+        if packet.sex == 1 { "M" } else { "F" }
     } else {
-        return None;
+        "M" // TODO use account sex
     };
+    let stats = match (fields.stats, packet.as_any().is::<PacketChMakeChar2>()) {
+        (Some(stats), _) => stats.map(i16::from),
+        (None, true) => [5_i16; 6],
+        (None, false) => [1_i16; 6],
+    };
+    let (char_num, name, hair, hair_color) = (fields.char_num, make_char_name(&fields.name), fields.head, fields.head_pal);
     let [str, agi, vit, int, dex, luk] = stats;
     let max_hp = 40 * (100 + vit as i32) / 100;
     let max_sp = 40 * (100 + int as i32) / 100;
@@ -497,7 +520,7 @@ pub(crate) fn char_insert_model_from_packet(packet: &dyn Packet, account_id: u32
     Some(CharInsertModel {
         account_id: account_id as i32,
         char_num: char_num as i16,
-        name: name.iter().filter(|c| **c != '\0').collect(),
+        name,
         class: 0,
         zeny: new_char.zeny as i32,
         status_point: 48,
@@ -532,8 +555,56 @@ pub(crate) enum MakeCharRefusal {
     InvalidAppearance,
 }
 
-pub(crate) fn validate_make_char(_packet: &dyn Packet, _rules: &NewCharRules) -> Result<(), MakeCharRefusal> {
-    todo!()
+struct MakeCharFields {
+    char_num: u8,
+    name: [char; 24],
+    head: i16,
+    head_pal: i16,
+    stats: Option<[u8; 6]>,
+}
+
+fn make_char_fields(packet: &dyn Packet) -> Option<MakeCharFields> {
+    let any = packet.as_any();
+    if let Some(packet) = any.downcast_ref::<PacketChMakeChar3>() {
+        Some(MakeCharFields { char_num: packet.char_num, name: packet.name, head: packet.head, head_pal: packet.head_pal, stats: None })
+    } else if let Some(packet) = any.downcast_ref::<PacketChMakeChar2>() {
+        Some(MakeCharFields { char_num: packet.char_num, name: packet.name, head: packet.head, head_pal: packet.head_pal, stats: None })
+    } else if let Some(packet) = any.downcast_ref::<PacketChMakeChar>() {
+        Some(MakeCharFields {
+            char_num: packet.char_num,
+            name: packet.name,
+            head: packet.head,
+            head_pal: packet.head_pal,
+            stats: Some([packet.str, packet.agi, packet.vit, packet.int, packet.dex, packet.luk]),
+        })
+    } else {
+        None
+    }
+}
+
+fn make_char_name(name: &[char; 24]) -> String {
+    name.iter().take_while(|c| **c != '\0').collect()
+}
+
+pub(crate) fn validate_make_char(packet: &dyn Packet, rules: &NewCharRules) -> Result<(), MakeCharRefusal> {
+    let fields = make_char_fields(packet).ok_or(MakeCharRefusal::InvalidName)?;
+    if fields.char_num >= CHAR_SLOTS {
+        return Err(MakeCharRefusal::SlotOutOfRange);
+    }
+    let name = make_char_name(&fields.name);
+    if name.is_empty() || name.chars().any(|c| c < '\u{20}' || c == '\u{7f}') {
+        return Err(MakeCharRefusal::InvalidName);
+    }
+    if let Some([str, agi, vit, int, dex, luk]) = fields.stats {
+        let balanced = str as u16 + int as u16 == 10 && agi as u16 + luk as u16 == 10 && vit as u16 + dex as u16 == 10;
+        if ![str, agi, vit, int, dex, luk].iter().all(|stat| (1..=9).contains(stat)) || !balanced {
+            return Err(MakeCharRefusal::InvalidStats);
+        }
+    }
+    if !(rules.min_hair_style..=rules.max_hair_style).contains(&fields.head) || !(rules.min_hair_color..=rules.max_hair_color).contains(&fields.head_pal) {
+        return Err(MakeCharRefusal::InvalidAppearance);
+    }
+    Ok(())
 }
 
 pub(crate) fn apply_game_config_to_char_info(info: &mut CharacterInfoNeoUnion, game: &GameConfig) {
