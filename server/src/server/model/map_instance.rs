@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
@@ -17,6 +17,7 @@ use crate::server::model::script::Script;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::model::warp::Warp;
 use crate::server::script::MapScriptHandler;
+use crate::server::state::map_instance_view::MapInstanceView;
 use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack, is_warp_cell_in};
 use crate::util::cell::{MyRef, MyRefMut, MyUnsafeCell};
 use crate::util::string::StringUtil;
@@ -73,6 +74,7 @@ pub struct MapInstance {
     map: &'static Map,
     scripts: Vec<Arc<Script>>,
     cells: Arc<Vec<u16>>,
+    view: RwLock<Arc<MapInstanceView>>,
     state: MyUnsafeCell<MapInstanceState>,
     shutdown: AtomicBool,
     owner_thread: OnceLock<ThreadId>,
@@ -114,6 +116,7 @@ impl MapInstance {
             map,
             scripts,
             cells: cells.clone(),
+            view: RwLock::new(Arc::new(MapInstanceView::default())),
             state: MyUnsafeCell::new(MapInstanceState::new(
                 key,
                 map.x_size(),
@@ -140,6 +143,14 @@ impl MapInstance {
 
     pub(crate) fn owner_thread_id(&self) -> Option<ThreadId> {
         self.owner_thread.get().copied()
+    }
+
+    pub fn view(&self) -> Arc<MapInstanceView> {
+        self.view.read().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+    }
+
+    pub fn publish_view(&self) {
+        todo!("MapInstance::publish_view")
     }
 
     pub fn shutdown(&self) {

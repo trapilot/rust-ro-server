@@ -36,6 +36,31 @@ fn map_instance_state_mut_unbound_ok() {
     assert!(!instance.is_owner_thread());
 }
 
+#[test]
+fn map_instance_cells_readable_from_any_thread() {
+    let instance = empty_instance();
+    instance.bind_owner_thread();
+    let expected = instance.state().cells().clone();
+    let foreign = instance.clone();
+
+    let from_foreign = thread::spawn(move || foreign.cells().clone()).join().expect("cells() must not panic off the owner thread");
+
+    assert!(!expected.is_empty());
+    assert_eq!(from_foreign, expected);
+}
+
+#[test]
+fn map_instance_state_read_on_owner_or_unbound_ok() {
+    let unbound = empty_instance();
+    let _unbound_state = unbound.state();
+
+    let bound = empty_instance();
+    bound.bind_owner_thread();
+    let _bound_state = bound.state();
+
+    assert!(bound.is_owner_thread());
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn map_instance_state_mut_from_foreign_thread_panics() {

@@ -376,9 +376,10 @@ impl Server {
                 .state()
                 .get_map_instance(character.current_map_name(), character.current_map_instance());
             if let Some(map_instance) = map_instance {
+                let map_instance_view = map_instance.view();
                 server_ref
                     .character_service()
-                    .load_units_in_fov(server_ref.state(), character, map_instance.state().borrow().as_ref());
+                    .load_units_in_fov(server_ref.state(), character, &map_instance_view);
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
             server_ref.server_service.character_pending_skill(server_ref.state(), tick, character);

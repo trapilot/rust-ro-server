@@ -7,6 +7,7 @@ use models::item::DroppedItem;
 
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::{MapItem, MapItems, MapItemSnapshot, ToMapItem};
+use crate::server::state::map_instance_view::MapInstanceView;
 use crate::server::state::mob::Mob;
 use crate::util::coordinate;
 use crate::util::hasher::NoopHasherU32;
@@ -179,6 +180,10 @@ impl MapInstanceState {
 
     pub fn mob_spawns_tracks_mut(&mut self) -> &mut HashMap<u32, MobSpawnTrack> {
         &mut self.mob_spawns_tracks
+    }
+
+    pub fn to_view(&self) -> MapInstanceView {
+        todo!("MapInstanceState::to_view")
     }
 
     pub fn key(&self) -> &MapInstanceKey {
