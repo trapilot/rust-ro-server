@@ -105,3 +105,19 @@ fn ch_enter_with_wrong_auth_code_refuses_without_touching_victim_session() {
     assert_eq!(responses.len(), 1);
     assert_eq!(responses[0][..2], HC_REFUSE_ENTER);
 }
+
+#[test]
+fn enter2_with_wrong_auth_code_closes_only_caller() {
+    let server = server();
+    let (victim_socket, _victim_peer) = socket_pair();
+    server.add_session(session_with_char_socket(&victim_socket).recreate_with_character(CHAR_ID));
+    let (attacker_socket, mut attacker_peer) = socket_pair();
+
+    let outcome = run(&server, &attacker_socket, || cz_enter2(ACCOUNT_ID, CHAR_ID, AUTH_CODE - 1));
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    assert!(peer_sees_closed_connection(&mut attacker_peer), "caller socket must be closed");
+    let session = server.session(ACCOUNT_ID).expect("victim session must survive");
+    assert!(same_socket(&session.char_server_socket, &victim_socket));
+}
+
