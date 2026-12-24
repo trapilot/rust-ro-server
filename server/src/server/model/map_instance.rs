@@ -138,6 +138,10 @@ impl MapInstance {
         let _ = self.owner_thread.set(thread::current().id());
     }
 
+    fn is_owner_or_unbound(&self) -> bool {
+        self.owner_thread.get().is_none_or(|id| *id == thread::current().id())
+    }
+
     pub fn is_owner_thread(&self) -> bool {
         self.owner_thread.get().is_some_and(|id| *id == thread::current().id())
     }
@@ -151,6 +155,7 @@ impl MapInstance {
     }
 
     pub fn publish_view(&self) {
+        debug_assert!(self.is_owner_or_unbound(), "map instance view published outside its owner thread");
         let view = Arc::new(self.state().to_view());
         *self.view.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = view;
     }
@@ -289,10 +294,7 @@ impl MapInstance {
     }
 
     pub fn state_mut(&self) -> MyRefMut<MapInstanceState> {
-        debug_assert!(
-            self.owner_thread.get().is_none_or(|id| *id == thread::current().id()),
-            "map instance state mutated outside its owner thread"
-        );
+        debug_assert!(self.is_owner_or_unbound(), "map instance state mutated outside its owner thread");
         self.state.borrow_mut()
     }
 }
