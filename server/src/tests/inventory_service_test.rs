@@ -68,6 +68,7 @@ mod tests {
     use async_trait::async_trait;
     use models::enums::class::JobName;
     use models::enums::item::EquipmentLocation;
+    use models::enums::look::LookType;
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use packets::packets::{
         Packet, PacketZcAckItemcomposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemThrowAck, PacketZcItemcompositionList,
@@ -1472,5 +1473,134 @@ mod tests {
                 1
             )])
         );
+    }
+
+    fn crusader_with_hands_free() -> crate::server::state::character::Character {
+        let mut character = create_character();
+        character.status.job = JobName::Crusader.value() as u32;
+        character.status.base_level = 80;
+        character
+    }
+
+    fn sprite_change(
+        context: &crate::tests::inventory_service_test::InventoryServiceTestContext,
+        character: &crate::server::state::character::Character,
+        item: &models::item::EquippedItem,
+        is_takeoff: bool,
+    ) -> PacketZcSpriteChange2 {
+        let raw = context
+            .inventory_service
+            .sprite_change_packet_for_item(character, item, is_takeoff)
+            .expect("sprite change packet");
+        let packet = packets::packets_parser::parse(&raw, GlobalConfigService::instance().packetver());
+        cast!(packet, PacketZcSpriteChange2).clone()
+    }
+
+    fn view_of(name: &str) -> u16 {
+        let item = GlobalConfigService::instance().get_item_by_name(name);
+        item.view.unwrap_or(item.id) as u16
+    }
+
+    #[test]
+    fn equip_one_hand_weapon_sprite_change_carries_shield_view() {
+        let context = before_each(mocked_repository());
+        let mut character = crusader_with_hands_free();
+        let char_id = character.char_id;
+        equip_item_from_name(&mut character, "Guard");
+        let sword_index = add_item_in_inventory(&mut character, "Sword");
+        let equipped = context
+            .inventory_service
+            .equip_item(
+                &mut character,
+                CharacterEquipItem {
+                    char_id,
+                    index: sword_index,
+                },
+            )
+            .unwrap();
+
+        let packet = sprite_change(&context, &character, &equipped, false);
+
+        assert_eq!(packet.atype, LookType::Weapon.value() as u8);
+        assert_eq!(packet.value, view_of("Sword"));
+        assert_eq!(packet.value2, view_of("Guard"));
+    }
+
+    #[test]
+    fn equip_two_hand_weapon_sprite_change_clears_shield_view() {
+        let context = before_each(mocked_repository());
+        let mut character = crusader_with_hands_free();
+        let char_id = character.char_id;
+        equip_item_from_name(&mut character, "Guard");
+        let two_hand_index = add_item_in_inventory(&mut character, "Two_Hand_Sword");
+        let equipped = context
+            .inventory_service
+            .equip_item(
+                &mut character,
+                CharacterEquipItem {
+                    char_id,
+                    index: two_hand_index,
+                },
+            )
+            .unwrap();
+
+        let packet = sprite_change(&context, &character, &equipped, false);
+
+        assert_eq!(packet.atype, LookType::Weapon.value() as u8);
+        assert_eq!(packet.value, view_of("Two_Hand_Sword"));
+        assert_eq!(packet.value2, 0);
+    }
+
+    #[test]
+    fn equip_shield_sprite_change_puts_view_in_value() {
+        let context = before_each(mocked_repository());
+        let mut character = crusader_with_hands_free();
+        let char_id = character.char_id;
+        let guard_index = add_item_in_inventory(&mut character, "Guard");
+        let equipped = context
+            .inventory_service
+            .equip_item(
+                &mut character,
+                CharacterEquipItem {
+                    char_id,
+                    index: guard_index,
+                },
+            )
+            .unwrap();
+
+        let packet = sprite_change(&context, &character, &equipped, false);
+
+        assert_eq!(packet.atype, LookType::Shield.value() as u8);
+        assert_eq!(packet.value, view_of("Guard"));
+        assert_eq!(packet.value2, 0);
+    }
+
+    #[test]
+    fn takeoff_weapon_sprite_change_keeps_shield_view() {
+        let context = before_each(mocked_repository());
+        let mut character = crusader_with_hands_free();
+        equip_item_from_name(&mut character, "Guard");
+        let sword_index = equip_item_from_name(&mut character, "Sword");
+        let removed = context.inventory_service.takeoff_equip_item(&mut character, sword_index).unwrap();
+
+        let packet = sprite_change(&context, &character, &removed, true);
+
+        assert_eq!(packet.atype, LookType::Weapon.value() as u8);
+        assert_eq!(packet.value, 0);
+        assert_eq!(packet.value2, view_of("Guard"));
+    }
+
+    #[test]
+    fn takeoff_shield_sprite_change_value_zero() {
+        let context = before_each(mocked_repository());
+        let mut character = crusader_with_hands_free();
+        let guard_index = equip_item_from_name(&mut character, "Guard");
+        let removed = context.inventory_service.takeoff_equip_item(&mut character, guard_index).unwrap();
+
+        let packet = sprite_change(&context, &character, &removed, true);
+
+        assert_eq!(packet.atype, LookType::Shield.value() as u8);
+        assert_eq!(packet.value, 0);
+        assert_eq!(packet.value2, 0);
     }
 }
