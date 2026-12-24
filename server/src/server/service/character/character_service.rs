@@ -1588,6 +1588,9 @@ impl CharacterService {
     pub fn flinch_on_damage(&self, character: &mut Character, damage: &Damage, tick: u128) -> bool {
         character.clear_pending_skill();
         if damage.damage > 0 {
+            if character.is_sitting() {
+                self.stand(character);
+            }
             character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
             if let Some(next_cell) = character.peek_movement().map(|movement| *movement.position()) {
                 character.update_position(next_cell.x, next_cell.y);
