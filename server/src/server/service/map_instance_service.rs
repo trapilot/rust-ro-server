@@ -1,10 +1,10 @@
 use std::ops::Deref;
-use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
+use std::sync::mpsc::SyncSender;
 
+use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::vanish::VanishType;
-use models::enums::EnumWithNumberValue;
 use models::item::DroppedItem;
 use movement::position::Position;
 use packets::packets::{
@@ -14,15 +14,15 @@ use packets::packets::{
 use crate::server::game_loop::GAME_TICK_RATE;
 use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
 use crate::server::model::action::Damage;
-use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
+use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
 use crate::server::model::events::map_event::{
     CharacterDropItems, MapEvent, MobAttackCharacter, MobDropItems, MobLocation, MobStatusRequest,
 };
 use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstanceKey;
-use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::map_item::MapItemSnapshot;
+use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::status::StatusFromDb;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -121,12 +121,7 @@ impl MapInstanceService {
         map_instance_state.update_characters(characters);
     }
 
-    pub fn mobs_action(
-        &self,
-        map_instance_state: &mut MapInstanceState,
-        map_instance_task_queue: Arc<TasksQueue<MapEvent>>,
-        tick: u128,
-    ) {
+    pub fn mobs_action(&self, map_instance_state: &mut MapInstanceState, map_instance_task_queue: Arc<TasksQueue<MapEvent>>, tick: u128) {
         let start_time = get_tick_client();
         let mut mob_movements: Vec<MobMovement> = Vec::with_capacity(map_instance_state.mobs().len() / 2);
         let mut mob_attacks: Vec<MobAttackCharacter> = Vec::new();
@@ -336,8 +331,16 @@ impl MapInstanceService {
         }
     }
 
-    pub fn mob_status_request(&self, _map_instance_state: &MapInstanceState, _request: MobStatusRequest) {
-        todo!("mob_status_request")
+    pub fn mob_status_request(&self, map_instance_state: &MapInstanceState, request: MobStatusRequest) {
+        let Some(mob) = map_instance_state.get_mob(request.mob_id).filter(|mob| mob.is_present()) else {
+            debug!("Mob status requested for unknown mob {}", request.mob_id);
+            return;
+        };
+        let level = clamp_mob_level(self.configuration_service.get_mob(mob.mob_id as i32).level);
+        let packet = mob_status_packet(mob, level, self.configuration_service.packetver());
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(request.char_id, packet.raw)))
+            .unwrap_or_else(|_| error!("Failed to send mob status notification"));
     }
 
     pub fn mobs_movement_step(&self, map_instance_state: &mut MapInstanceState, tick: u128) {
