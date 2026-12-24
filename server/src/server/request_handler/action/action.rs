@@ -17,7 +17,9 @@ pub fn handle_pickup_item(server: &Server, context: Request) {
     }));
 }
 
-pub fn handle_cancel_lockon(_server: &Server, _context: Request) {}
+pub fn handle_cancel_lockon(server: &Server, context: Request) {
+    server.add_to_next_tick(GameEvent::CharacterCancelAttack(context.session().char_id()));
+}
 
 pub fn handle_action(server: &Server, context: Request) {
     let packet_cz_request_act = cast!(context.packet(), PacketCzRequestAct);

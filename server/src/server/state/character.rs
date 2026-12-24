@@ -301,7 +301,9 @@ impl Character {
     }
 
     pub fn cancel_lockon(&mut self) {
-        todo!()
+        if self.is_attacking() {
+            self.clear_attack();
+        }
     }
 
     pub fn clear_attack(&mut self) {
