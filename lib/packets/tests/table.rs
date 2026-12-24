@@ -30,11 +30,7 @@ fn own_buffer(info: &packets::PacketInfo) -> Vec<u8> {
     packet.fill_raw();
     let base = packet.raw().len();
     match info.len {
-        PacketLen::Fixed(_) => {
-            let mut buf = packet.raw().clone();
-            buf[..2].copy_from_slice(&info.id.to_le_bytes());
-            buf
-        }
+        PacketLen::Fixed(len) => synthetic(info.id.to_le_bytes(), len, false),
         PacketLen::Variable => synthetic(info.id.to_le_bytes(), base + 8, true),
     }
 }
@@ -158,7 +154,7 @@ fn packet_len_table_agrees_with_structs() {
             }
             assert_eq!(table_len, Some(info.len), "{} {dir:?}", info.name);
             if let PacketLen::Fixed(len) = info.len {
-                let mut packet = (info.new)();
+                let mut packet = parse_in(dir, &own_buffer(info)).unwrap();
                 packet.fill_raw();
                 assert_eq!(packet.raw().len(), len, "{} encodes to its BASE_LEN", info.name);
                 assert_eq!(parse_in(dir, &own_buffer(info)).unwrap().raw().len(), len, "{} decodes BASE_LEN bytes", info.name);
