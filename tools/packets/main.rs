@@ -7,6 +7,8 @@ use std::path::Path;
 use crate::packet_db_parser::parse;
 use crate::packet_struct_generator::write_packets_struct;
 
+pub const TARGET_PACKETVER: u32 = 20111102;
+
 #[derive(Debug)]
 pub struct PacketStructDefinition<'a> {
     pub ids: Vec<PacketId>,
