@@ -4,8 +4,8 @@ use std::thread;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
-use crate::tests::common::map_instance_helper::create_empty_map_instance;
 use crate::tests::common::create_mpsc;
+use crate::tests::common::map_instance_helper::create_empty_map_instance;
 
 fn empty_instance() -> Arc<MapInstance> {
     let (sender, _receiver) = create_mpsc::<Notification>();
@@ -54,7 +54,10 @@ fn map_instance_state_mut_from_foreign_thread_panics() {
         .cloned()
         .or_else(|| payload.downcast_ref::<&str>().map(|message| message.to_string()))
         .unwrap_or_default();
-    assert!(message.contains("outside its owner thread"), "unexpected panic message: {message}");
+    assert!(
+        message.contains("outside its owner thread"),
+        "unexpected panic message: {message}"
+    );
 }
 
 mod loop_binding {
@@ -72,9 +75,9 @@ mod loop_binding {
     use crate::server::service::map_instance_service::MapInstanceService;
     use crate::server::service::mob_service::MobService;
     use crate::tests::common;
+    use crate::tests::common::create_mpsc;
     use crate::tests::common::map_instance_helper::create_empty_map_instance;
     use crate::tests::common::mob_helper::create_mob;
-    use crate::tests::common::create_mpsc;
 
     const MOB_GID: u32 = 82322;
 
@@ -114,5 +117,147 @@ mod loop_binding {
         let state = instance.state();
         let mob = state.get_mob(MOB_GID).unwrap();
         assert_eq!((mob.x, mob.y), (91, 90), "mob movement must run on the owner thread");
+    }
+}
+
+mod stress {
+    use std::sync::{Arc, Mutex};
+    use std::thread;
+    use std::time::Duration;
+
+    use models::enums::EnumWithMaskValueU16;
+    use models::enums::cell::CellType;
+    use packets::packets::PacketZcMobStatus;
+    use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
+
+    use crate::server::map_instance_loop::MapInstanceLoop;
+    use crate::server::model::events::client_notification::Notification;
+    use crate::server::model::events::map_event::{MapEvent, MobStatusRequest};
+    use crate::server::model::map::Map;
+    use crate::server::model::map_instance::MapInstance;
+    use crate::server::model::map_item::MapItems;
+    use crate::server::model::mob_spawn::{MobSpawn, MobType};
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::map_instance_service::MapInstanceService;
+    use crate::server::service::mob_service::MobService;
+    use crate::tests::common;
+    use crate::tests::common::create_mpsc;
+
+    const ROUNDS: u32 = 20;
+    const REQUESTS_PER_BATCH: u32 = 25;
+    const SPAWN_AMOUNT: i16 = 5;
+    const FIRST_MOB_GID: u32 = 500_000;
+    const REQUESTER: u32 = 150000;
+
+    fn instance_with_spawn(sender: std::sync::mpsc::SyncSender<Notification>) -> Arc<MapInstance> {
+        let info = GlobalConfigService::instance().get_mob_by_name("PORING").clone();
+        let spawn = MobSpawn {
+            map_name: "stress".to_string(),
+            name: info.name.clone(),
+            mob_id: info.id as i16,
+            to_spawn_amount: SPAWN_AMOUNT,
+            id: 1,
+            x: 90,
+            y: 90,
+            x_size: 0,
+            y_size: 0,
+            mob_type: MobType::Monster,
+            fixed_delay_in_ms: 0,
+            random_variance_delay_in_ms: 0,
+            level: 1,
+            info,
+        };
+        let map: &'static Map = Box::leak(Box::new(Map::new(
+            100,
+            100,
+            100 * 100,
+            "stress".to_string(),
+            "stress.gat".to_string(),
+            Default::default(),
+            vec![spawn],
+            Default::default(),
+        )));
+        Arc::new(MapInstance::from_map(
+            Arc::new(Vm::new(
+                &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+                DebugFlag::None.value(),
+            )),
+            map,
+            0,
+            vec![CellType::Walkable.as_flag(); 100 * 100 + 1],
+            sender,
+            MapItems::new(FIRST_MOB_GID),
+            Arc::new(TasksQueue::new()),
+        ))
+    }
+
+    fn enqueue_requests(instance: &MapInstance, requests: &mut u32, last_gid: u32) {
+        for _ in 0..REQUESTS_PER_BATCH {
+            let mob_id = FIRST_MOB_GID + *requests % (last_gid - FIRST_MOB_GID);
+            instance.add_to_next_tick(MapEvent::MobStatusRequest(MobStatusRequest {
+                char_id: REQUESTER,
+                mob_id,
+            }));
+            *requests += 1;
+        }
+    }
+
+    #[test]
+    fn stress_kill_respawn_with_status_requests() {
+        common::before_all();
+        let (sender, receiver) = create_mpsc::<Notification>();
+        let status_replies = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
+        let recorded = status_replies.clone();
+        thread::spawn(move || {
+            for notification in receiver.iter() {
+                if let Notification::Char(char_notification) = notification {
+                    recorded.lock().unwrap().push(char_notification.serialized_packet().clone());
+                }
+            }
+        });
+        let instance = instance_with_spawn(sender.clone());
+        let service = MapInstanceService::new(
+            sender.clone(),
+            GlobalConfigService::instance(),
+            MobService::new(sender, GlobalConfigService::instance()),
+            Arc::new(TasksQueue::new()),
+        );
+        let loop_thread = MapInstanceLoop::start_map_instance_thread(instance.clone(), service);
+        let last_gid = FIRST_MOB_GID + SPAWN_AMOUNT as u32 * (ROUNDS + 2);
+
+        thread::sleep(Duration::from_millis(300));
+        let mut requests = 0;
+        for _ in 0..ROUNDS {
+            enqueue_requests(&instance, &mut requests, last_gid);
+            instance.add_to_next_tick(MapEvent::AdminKillAllMobs(REQUESTER));
+            enqueue_requests(&instance, &mut requests, last_gid);
+            thread::sleep(Duration::from_millis(250));
+        }
+        let loop_thread_id = loop_thread.thread().id();
+        instance.shutdown();
+        loop_thread.join().expect("map instance loop thread must not panic");
+
+        assert_eq!(instance.owner_thread_id(), Some(loop_thread_id));
+        let replies = status_replies.lock().unwrap();
+        assert!(!replies.is_empty(), "no status reply for {requests} requests");
+        assert!(
+            replies.len() as u32 <= requests,
+            "{} replies for {requests} requests",
+            replies.len()
+        );
+        for raw in replies.iter() {
+            let packet = packets::packets_parser::parse(raw, GlobalConfigService::instance().packetver());
+            let status = packet
+                .as_any()
+                .downcast_ref::<PacketZcMobStatus>()
+                .expect("every Char notification must be a PacketZcMobStatus");
+            assert!(
+                status.gid >= FIRST_MOB_GID && status.gid < last_gid,
+                "unexpected gid {}",
+                status.gid
+            );
+            assert!(status.hp <= status.max_hp, "hp {} above max_hp {}", status.hp, status.max_hp);
+        }
     }
 }
