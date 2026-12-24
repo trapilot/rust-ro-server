@@ -81,6 +81,8 @@ pub struct NewCharConfig {
     pub zeny: u32,
     pub start: MapPosition,
     pub save: MapPosition,
+    #[serde(default)]
+    pub rules: NewCharRules,
 }
 
 impl Default for NewCharConfig {
@@ -89,6 +91,26 @@ impl Default for NewCharConfig {
             zeny: 10000,
             start: MapPosition::new_char_start(),
             save: MapPosition::new_char_start(),
+            rules: NewCharRules::default(),
+        }
+    }
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+pub struct NewCharRules {
+    pub min_hair_style: i16,
+    pub max_hair_style: i16,
+    pub min_hair_color: i16,
+    pub max_hair_color: i16,
+}
+
+impl Default for NewCharRules {
+    fn default() -> Self {
+        Self {
+            min_hair_style: 1,
+            max_hair_style: 27,
+            min_hair_color: 0,
+            max_hair_color: 8,
         }
     }
 }

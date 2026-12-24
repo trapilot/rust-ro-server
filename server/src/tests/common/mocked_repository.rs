@@ -1,8 +1,11 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use async_trait::async_trait;
+use models::status::KnownSkill;
 use sqlx::Error;
 use sqlx::postgres::PgQueryResult;
 
-use crate::repository::model::char_model::CharSelectModel;
+use crate::repository::model::char_model::{CharInsertModel, CharSelectModel};
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::repository::{
     CameraViewRepository, CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MobRepository, Repository,
@@ -11,13 +14,58 @@ use crate::repository::{
 use crate::server::model::camera_view::CameraView;
 use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
+use crate::server::model::hotkey::Hotkey;
 
 #[derive(Default)]
-pub struct MockedRepository;
+pub struct MockedRepository {
+    pub char_slots_empty: bool,
+    pub stored_char_id: i32,
+    pub stored_char_last_map: String,
+    pub character_fetch_calls: AtomicUsize,
+    pub character_insert_calls: AtomicUsize,
+}
+
+impl MockedRepository {
+    pub fn with_stored_char(char_id: i32, last_map: &str) -> Self {
+        Self {
+            stored_char_id: char_id,
+            stored_char_last_map: last_map.to_string(),
+            ..Default::default()
+        }
+    }
+
+    pub fn with_empty_char_slots() -> Self {
+        Self {
+            char_slots_empty: true,
+            ..Default::default()
+        }
+    }
+
+    pub fn character_fetch_calls(&self) -> usize {
+        self.character_fetch_calls.load(Ordering::SeqCst)
+    }
+
+    pub fn character_insert_calls(&self) -> usize {
+        self.character_insert_calls.load(Ordering::SeqCst)
+    }
+
+    fn stored_char(&self) -> CharSelectModel {
+        CharSelectModel {
+            char_id: self.stored_char_id,
+            last_map: self.stored_char_last_map.clone(),
+            ..Default::default()
+        }
+    }
+}
 
 impl Repository for MockedRepository {}
 
-impl HotKeyRepository for MockedRepository {}
+#[async_trait]
+impl HotKeyRepository for MockedRepository {
+    async fn load_hotkeys(&self, _char_id: u32) -> Result<Vec<Hotkey>, Error> {
+        Ok(vec![])
+    }
+}
 
 #[async_trait]
 impl CameraViewRepository for MockedRepository {
@@ -80,6 +128,23 @@ impl CharacterRepository for MockedRepository {
     }
 
     async fn character_fetch(&self, _account_id: u32, _char_num: u8) -> Result<CharSelectModel, Error> {
-        Ok(Default::default())
+        self.character_fetch_calls.fetch_add(1, Ordering::SeqCst);
+        if self.char_slots_empty {
+            return Err(Error::RowNotFound);
+        }
+        Ok(self.stored_char())
+    }
+
+    async fn character_with_id_fetch(&self, _char_id: u32) -> Result<CharSelectModel, Error> {
+        Ok(self.stored_char())
+    }
+
+    async fn character_skills(&self, _char_id: u32) -> Result<Vec<KnownSkill>, Error> {
+        Ok(vec![])
+    }
+
+    async fn character_insert(&self, _char_model: &CharInsertModel) -> Result<(), Error> {
+        self.character_insert_calls.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
 }

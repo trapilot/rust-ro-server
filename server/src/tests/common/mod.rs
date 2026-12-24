@@ -201,7 +201,7 @@ pub fn before_all() {
 }
 
 pub fn mocked_repository() -> Arc<MockedRepository> {
-    Arc::new(MockedRepository)
+    Arc::new(MockedRepository::default())
 }
 
 pub fn test_script_vm() -> Arc<Vm> {
@@ -241,6 +241,11 @@ impl ServerBuilder {
 
     pub fn repository(mut self, repository: MockedRepository) -> Self {
         self.repository = Arc::new(repository);
+        self
+    }
+
+    pub fn shared_repository(mut self, repository: Arc<MockedRepository>) -> Self {
+        self.repository = repository;
         self
     }
 

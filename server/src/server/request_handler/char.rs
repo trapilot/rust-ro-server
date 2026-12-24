@@ -3,7 +3,7 @@ use std::net::Shutdown::Both;
 use std::sync::{Arc, Mutex};
 
 use byteorder::{LittleEndian, WriteBytesExt};
-use configuration::configuration::GameConfig;
+use configuration::configuration::{GameConfig, NewCharRules};
 use movement::position::Position;
 use models::status::KnownSkill;
 use packets::packets::{
@@ -521,6 +521,18 @@ pub(crate) fn char_insert_model_from_packet(packet: &dyn Packet, account_id: u32
     })
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum MakeCharRefusal {
+    SlotOutOfRange,
+    InvalidName,
+    InvalidStats,
+    InvalidAppearance,
+}
+
+pub(crate) fn validate_make_char(_packet: &dyn Packet, _rules: &NewCharRules) -> Result<(), MakeCharRefusal> {
+    todo!()
+}
+
 pub(crate) fn apply_game_config_to_char_info(info: &mut CharacterInfoNeoUnion, game: &GameConfig) {
     info.speed = game.default_char_speed;
 }
@@ -659,6 +671,7 @@ mod make_char_tests {
                 x: 10,
                 y: 20,
             },
+            rules: Default::default(),
         };
         game
     }

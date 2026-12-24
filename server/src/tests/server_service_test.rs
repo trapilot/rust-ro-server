@@ -53,7 +53,7 @@ fn before_each_with_latch(latch_size: usize) -> ServerServiceTestContext {
     let movement_task_queue = Arc::new(TasksQueue::new());
     let count_down_latch = CountDownLatch::new(latch_size);
     StatusService::init(GlobalConfigService::instance(), test_script_vm());
-    let repository = Arc::new(MockedRepository);
+    let repository = Arc::new(MockedRepository::default());
     let server_service = ServerService::new(
         client_notification_sender.clone(),
         GlobalConfigService::instance(),
