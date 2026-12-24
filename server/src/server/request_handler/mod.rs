@@ -75,6 +75,10 @@ fn packet_allowed_in_stage(server: &Server, session: &Session, role: SocketRole,
     role == SocketRole::Map && character_in_game
 }
 
+pub(crate) fn is_time_request(_packet: &dyn Packet) -> bool {
+    todo!()
+}
+
 pub fn handle(server: Arc<Server>, mut context: Request) {
     if context.packet().as_any().downcast_ref::<PacketUnknown>().is_some() {
         error!(
@@ -112,12 +116,7 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         return;
     };
     if let Some(session_record) = server.get_recording_session(session_id) {
-        session_record.record(
-            get_tick(),
-            context.packet().id(server.configuration.packetver()).to_owned(),
-            context.packet().name().to_owned(),
-            context.packet(),
-        );
+        session_record.record(get_tick(), context.packet());
     }
     if !packet_allowed_in_stage(server.as_ref(), &session, socket_role, context.packet()) {
         debug!(

@@ -83,3 +83,7 @@ impl NpcLoader {
         res
     }
 }
+
+pub fn check_packetver(_configured: u32) -> Result<(), String> {
+    todo!()
+}

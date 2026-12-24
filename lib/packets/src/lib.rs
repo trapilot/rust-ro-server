@@ -2,12 +2,17 @@
 #![allow(unused_braces)]
 #![allow(unused_parens)]
 
+pub mod codec;
 pub mod framing;
 pub mod packets;
 pub mod packets_impl;
 pub mod packets_parser;
 pub mod packets_print;
 mod print;
+pub mod stub;
+
+pub use codec::{DecodeError, Dir, PacketInfo, PacketLen, Reader};
+pub use stub::{PACKETS, PACKETVER, client_packet_len, parse_client_packet, parse_server_packet, server_packet_len};
 
 #[cfg(test)]
 mod tests {

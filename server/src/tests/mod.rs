@@ -23,6 +23,8 @@ mod map_instance_view_test;
 #[cfg(test)]
 mod mob_service_test;
 #[cfg(test)]
+mod packet_contract_test;
+#[cfg(test)]
 mod server_service_test;
 #[cfg(test)]
 mod skill_service_test;

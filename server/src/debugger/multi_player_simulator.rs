@@ -161,9 +161,11 @@ impl MultiPlayerSimulator {
                         if replay.next_entry_at <= tick {
                             let mut entries_guard = replay.session_record.entries.lock().unwrap();
                             if let Some(entry) = entries_guard.get_mut(replay.current_entry) {
-                                let mut packet = entry.packet();
+                                let Some(packet) = entry.packet() else {
+                                    continue;
+                                };
                                 if packet.as_any().downcast_ref::<PacketCzPlayerChat>().is_some() {
-                                    let orig_packet_player_chat = cast!(packet, PacketCzPlayerChat);
+                                    let orig_packet_player_chat = packet.as_any().downcast_ref::<PacketCzPlayerChat>().unwrap();
                                     let mut packet_player_chat = PacketCzPlayerChat::new(0);
                                     let msg = orig_packet_player_chat
                                         .msg

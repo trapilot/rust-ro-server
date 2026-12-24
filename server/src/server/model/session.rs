@@ -5,9 +5,8 @@ use std::io::Write;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
-use packets::packets::{Packet, PacketUnknown};
+use packets::packets::Packet;
 use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
 use tokio::sync::mpsc::Sender;
 
 use crate::server::model::connection::Connection;
@@ -76,21 +75,8 @@ impl SessionRecord {
         }
     }
 
-    pub fn record(&self, tick: u128, packet_id: String, packet_name: String, packet: &dyn Packet) {
-        if PACKET_TO_RECORDS.contains(&packet_name.as_str()) {
-            let packet_to_json = packet.to_json(self.packetver);
-            debug!("Recording {}", packet_to_json);
-            self.entries.lock().unwrap().push(SessionRecordEntry {
-                time: tick,
-                packet_id,
-                packetver: self.packetver,
-                packet_name,
-                data: RawValue::from_string(packet_to_json).unwrap(),
-                packet: None,
-            });
-        } else {
-            debug!("Will not record packet with name {}", packet_name);
-        }
+    pub fn record(&self, tick: u128, packet: &dyn Packet) {
+        todo!()
     }
 
     pub fn finish(&self) {
@@ -158,9 +144,9 @@ impl Clone for SessionRecord {
 pub struct SessionRecordEntry {
     pub time: u128,
     pub packet_id: String,
-    pub packetver: u32,
     pub packet_name: String,
-    pub data: Box<RawValue>,
+    #[serde(default)]
+    pub raw: Vec<u8>,
     #[serde(skip)]
     packet: Option<Box<dyn Packet>>,
 }
@@ -173,31 +159,16 @@ impl Clone for SessionRecordEntry {
         Self {
             time: self.time,
             packet_id: self.packet_id.clone(),
-            packetver: self.packetver,
-            packet_name: self.packet_name.to_string(),
-            data: self.data.clone(),
+            packet_name: self.packet_name.clone(),
+            raw: self.raw.clone(),
             packet: None,
         }
     }
 }
 
 impl SessionRecordEntry {
-    pub fn packet(&mut self) -> &Box<dyn Packet> {
-        if let Some(ref packet) = self.packet {
-            return packet;
-        }
-        let result = packets::packets_parser::parse_json(self.data.get(), self.packetver);
-        if let Ok(mut packet) = result {
-            packet.fill_raw();
-            self.packet = Some(packet);
-        } else {
-            error!("can't parse packet from session record due to {}", result.err().unwrap());
-            self.packet = Some(Box::new(PacketUnknown {
-                raw: vec![],
-                packet_id: "".to_string(),
-            }));
-        }
-        self.packet.as_ref().unwrap()
+    pub fn packet(&mut self) -> Option<&dyn Packet> {
+        todo!()
     }
 }
 
