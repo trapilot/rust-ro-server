@@ -43,7 +43,9 @@ fn map_instance_cells_readable_from_any_thread() {
     let expected = instance.state().cells().clone();
     let foreign = instance.clone();
 
-    let from_foreign = thread::spawn(move || foreign.cells().clone()).join().expect("cells() must not panic off the owner thread");
+    let from_foreign = thread::spawn(move || foreign.cells().clone())
+        .join()
+        .expect("cells() must not panic off the owner thread");
 
     assert!(!expected.is_empty());
     assert_eq!(from_foreign, expected);
@@ -83,6 +85,31 @@ fn map_instance_state_mut_from_foreign_thread_panics() {
         message.contains("outside its owner thread"),
         "unexpected panic message: {message}"
     );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn publish_view_from_foreign_thread_panics() {
+    let instance = empty_instance();
+    instance.bind_owner_thread();
+    let foreign = instance.clone();
+
+    let result = thread::spawn(move || foreign.publish_view()).join();
+
+    let payload = result.expect_err("publish_view from a foreign thread must panic");
+    let message = panic_message(payload);
+    assert!(
+        message.contains("outside its owner thread"),
+        "unexpected panic message: {message}"
+    );
+}
+
+fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| payload.downcast_ref::<&str>().map(|message| message.to_string()))
+        .unwrap_or_default()
 }
 
 mod loop_binding {
