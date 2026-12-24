@@ -43,9 +43,7 @@ fn map_instance_cells_readable_from_any_thread() {
     let expected = instance.state().cells().clone();
     let foreign = instance.clone();
 
-    let from_foreign = thread::spawn(move || foreign.cells().clone())
-        .join()
-        .expect("cells() must not panic off the owner thread");
+    let from_foreign = thread::spawn(move || foreign.cells().clone()).join().expect("cells() must not panic off the owner thread");
 
     assert!(!expected.is_empty());
     assert_eq!(from_foreign, expected);
@@ -98,8 +96,25 @@ fn publish_view_from_foreign_thread_panics() {
 
     let payload = result.expect_err("publish_view from a foreign thread must panic");
     let message = panic_message(payload);
+    assert!(message.contains("outside its owner thread"), "unexpected panic message: {message}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn map_instance_state_read_from_foreign_thread_panics() {
+    let instance = empty_instance();
+    instance.bind_owner_thread();
+    let foreign = instance.clone();
+
+    let result = thread::spawn(move || {
+        let _state = foreign.state();
+    })
+    .join();
+
+    let payload = result.expect_err("state read from a foreign thread must panic");
+    let message = panic_message(payload);
     assert!(
-        message.contains("outside its owner thread"),
+        message.contains("state read outside its owner thread"),
         "unexpected panic message: {message}"
     );
 }
