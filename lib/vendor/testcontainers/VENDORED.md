@@ -18,3 +18,4 @@ CHANGELOG, CONTRIBUTING, DESIGN_PRINCIPLES, dprint.json, README, CI files.
 - `src/clients/cli.rs`: test-only `pretty_env_logger::try_init()` call removed (dev-dependency dropped).
 - `src/clients/cli.rs`: `should_not_delete_container_and_reuse_it_if_cli_is_create_with_reuse` is `#[ignore]` (needs the `simple_web_server` image from upstream `testimages/`, not vendored).
 - `Cargo.toml`: dev-dependency `postgres` (for the ported tests).
+- `Cargo.toml`: `[lib] test = false, doctest = false` so `cargo test` skips these Docker-bound upstream tests; run them with `cargo test -p testcontainers --lib`.
