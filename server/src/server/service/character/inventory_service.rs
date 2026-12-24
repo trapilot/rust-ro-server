@@ -390,6 +390,26 @@ impl InventoryService {
             .unwrap_or_else(|_| error!("Failed to send notification reload equipment sprite to client"));
     }
 
+    fn left_hand_view(&self, character: &Character) -> u16 {
+        let left_hand = EquipmentLocation::HandLeft.as_flag();
+        let is_left_hand_only = |location: u64| location & left_hand > 0 && location & EquipmentLocation::HandRight.as_flag() == 0;
+        let item_id = character
+            .status
+            .equipped_gears()
+            .iter()
+            .find(|gear| is_left_hand_only(gear.location))
+            .map(|gear| gear.item_id)
+            .or_else(|| {
+                character
+                    .status
+                    .equipped_weapons()
+                    .iter()
+                    .find(|weapon| is_left_hand_only(weapon.location))
+                    .map(|weapon| weapon.item_id)
+            });
+        item_id.map_or(0, |id| self.configuration_service.get_item(id).view.unwrap_or(id) as u16)
+    }
+
     pub fn sprite_change_packet_for_item(&self, character: &Character, item: &dyn Wearable, is_takeoff: bool) -> Option<Vec<u8>> {
         let mut packet_zc_sprite_change = PacketZcSpriteChange2::new(self.configuration_service.packetver());
         packet_zc_sprite_change.set_gid(character.char_id);
@@ -397,9 +417,10 @@ impl InventoryService {
         if item.location() & EquipmentLocation::HandRight.as_flag() > 0 {
             packet_zc_sprite_change.set_atype(LookType::Weapon.value() as u8);
             packet_zc_sprite_change.set_value(item_info.view.unwrap_or(item.item_id()) as u16);
+            packet_zc_sprite_change.set_value2(self.left_hand_view(character));
         } else if item.location() & EquipmentLocation::HandLeft.as_flag() > 0 {
             packet_zc_sprite_change.set_atype(LookType::Shield.value() as u8);
-            packet_zc_sprite_change.set_value2(item_info.view.unwrap_or(item.item_id()) as u16);
+            packet_zc_sprite_change.set_value(item_info.view.unwrap_or(item.item_id()) as u16);
         } else if item.location() & EquipmentLocation::HeadTop.as_flag() > 0 {
             packet_zc_sprite_change.set_atype(LookType::HeadTop.value() as u8);
             packet_zc_sprite_change.set_value(item_info.view.unwrap_or(item.item_id()) as u16);
