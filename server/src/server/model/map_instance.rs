@@ -265,6 +265,10 @@ impl MapInstance {
     }
 
     pub fn state_mut(&self) -> MyRefMut<MapInstanceState> {
+        debug_assert!(
+            self.owner_thread.get().is_none_or(|id| *id == thread::current().id()),
+            "map instance state mutated outside its owner thread"
+        );
         self.state.borrow_mut()
     }
 }
