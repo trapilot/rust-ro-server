@@ -364,7 +364,7 @@ impl Character {
     }
 
     pub fn accepts_move_request(&self) -> bool {
-        true
+        !matches!(self.action, CharacterAction::Sitting | CharacterAction::Dead)
     }
 
     pub fn current_action(&self) -> &CharacterAction {
