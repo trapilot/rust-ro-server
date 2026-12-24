@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -50,8 +49,6 @@ pub mod script;
 pub mod service;
 pub mod state;
 
-thread_local!(pub static PACKETVER: RefCell<u32> = const { RefCell::new(0) });
-
 pub struct Server {
     pub configuration: &'static Config,
     pub repository: Arc<dyn Repository>,
@@ -83,10 +80,6 @@ impl Server {
 
     pub(crate) fn pop_movement_task(&self) -> Option<Vec<GameEvent>> {
         self.movement_tasks_queue.pop()
-    }
-
-    pub fn packetver(&self) -> u32 {
-        self.configuration.server.packetver
     }
 
     pub fn new(
@@ -291,9 +284,7 @@ impl Server {
     pub fn start_recording_session(&self, char_id: u32) {
         let character = self.state().characters().get(&char_id).unwrap();
         if !self.is_recording_session(char_id) {
-            self.recording_sessions
-                .borrow_mut()
-                .push(SessionRecord::new(character, self.packetver()));
+            self.recording_sessions.borrow_mut().push(SessionRecord::new(character));
         }
     }
 
@@ -394,11 +385,7 @@ impl Server {
                             };
                             debug!("Received new connection");
                             let connection_id = next_connection_id.fetch_add(1, Ordering::Relaxed);
-                            let trace_packetver = server_shared_ref
-                                .configuration
-                                .server
-                                .trace_packet
-                                .then(|| server_shared_ref.packetver());
+                            let trace_packets = server_shared_ref.configuration.server.trace_packet;
                             let reader_stream = match tcp_stream.try_clone() {
                                 Ok(reader_stream) => reader_stream,
                                 Err(error) => {
@@ -407,7 +394,7 @@ impl Server {
                                     continue;
                                 }
                             };
-                            let connection = match Connection::spawn_traced(tcp_stream, connection_id, &limits, trace_packetver) {
+                            let connection = match Connection::spawn_traced(tcp_stream, connection_id, &limits, trace_packets) {
                                 Ok(connection) => connection,
                                 Err(error) => {
                                     warn!("Failed to start writer for {}: {}", peer_addr, error);
@@ -488,7 +475,6 @@ impl Server {
                                                         debug_packets_from_vec(
                                                             None,
                                                             PacketDirection::Backward,
-                                                            GlobalConfigService::instance().packetver(),
                                                             area_notification.serialized_packet(),
                                                             &Some(String::from("Enqueu in buffer")),
                                                         );
@@ -595,8 +581,6 @@ impl Server {
         limits: NetLimits,
         client_notification_sender: SyncSender<Notification>,
     ) {
-        PACKETVER.with(|ver| *ver.borrow_mut() = server.packetver());
-        let packetver = server.packetver();
         if let Err(error) = stream.set_read_timeout(Some(Duration::from_millis(limits.idle_timeout_ms))) {
             warn!("Could not set read timeout for {}: {}", connection.peer_addr(), error);
         }
@@ -625,7 +609,7 @@ impl Server {
                 }
             };
             pending.extend_from_slice(&chunk[..bytes_read]);
-            let drained = drain_frames_reporting(&mut pending, packetver, &limits);
+            let drained = drain_frames_reporting(&mut pending, &limits);
             if drained.dropped_unknown_bytes > 0 {
                 if warned_unknown_packet {
                     debug!(
@@ -665,7 +649,6 @@ impl Server {
                 let context = Request::new(
                     server.configuration,
                     None,
-                    packetver,
                     connection.clone(),
                     packet.as_ref(),
                     client_notification_sender.clone(),

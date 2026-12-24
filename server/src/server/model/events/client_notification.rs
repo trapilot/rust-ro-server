@@ -1,7 +1,7 @@
 use std::fmt::{Debug, Formatter};
 
 use packets::packets::Packet;
-use packets::packets_parser;
+use packets::parse_server_packet;
 
 use crate::server::state::character::Character;
 
@@ -39,11 +39,12 @@ impl Debug for Notification {
 }
 
 impl Notification {
-    pub fn packet(&self, packetver: u32) -> Box<dyn Packet> {
-        match self {
-            Notification::Char(notification) => packets_parser::parse(&notification.packet[..], packetver),
-            Notification::Area(notification) => packets_parser::parse(&notification.packet[..], packetver),
-        }
+    pub fn packet(&self) -> Box<dyn Packet> {
+        let bytes = match self {
+            Notification::Char(notification) => &notification.packet,
+            Notification::Area(notification) => &notification.packet,
+        };
+        parse_server_packet(bytes).unwrap_or_else(|error| panic!("notification does not hold a server packet: {error:?}"))
     }
 }
 

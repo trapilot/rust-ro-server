@@ -1,11 +1,11 @@
 #![allow(dead_code)]
 
 use std::fmt::Debug;
-use std::panic;
 use std::sync::Arc;
 
+use packets::framing::{FrameLen, server_frame_len};
 use packets::packets::Packet;
-use packets::packets_parser::parse;
+use packets::parse_server_packet;
 
 use crate::server::model::events::client_notification::{AreaNotificationRangeType, Notification};
 use crate::server::model::events::persistence_event::PersistenceEvent;
@@ -159,7 +159,7 @@ macro_rules! assert_vec_equals {
 #[derive(Debug)]
 pub struct NotificationExpectation<'a> {
     kind: NotificationExpectationKind,
-    packets: Vec<SentPacket<'a>>,
+    packets: Vec<SentPacket>,
     map_name: Option<&'a str>,
     char_id: Option<u32>,
     x: Option<u16>,
@@ -167,21 +167,21 @@ pub struct NotificationExpectation<'a> {
 }
 
 #[derive(Debug)]
-pub struct SentPacket<'a> {
-    id: &'a str,
+pub struct SentPacket {
+    id: u16,
     count: Option<usize>,
 }
 
-impl<'a> SentPacket<'a> {
-    pub fn with_id(id: &'a str) -> Self {
+impl SentPacket {
+    pub fn with_id(id: u16) -> Self {
         Self { id, count: None }
     }
 
-    pub fn with_count(id: &'a str, count: usize) -> Self {
+    pub fn with_count(id: u16, count: usize) -> Self {
         Self { id, count: Some(count) }
     }
 
-    pub fn id(&self) -> &'a str {
+    pub fn id(&self) -> u16 {
         self.id
     }
 
@@ -198,7 +198,7 @@ pub enum NotificationExpectationKind {
 }
 
 impl<'a> NotificationExpectation<'a> {
-    pub fn of_char(char_id: u32, packets: Vec<SentPacket<'a>>) -> Self {
+    pub fn of_char(char_id: u32, packets: Vec<SentPacket>) -> Self {
         Self {
             kind: NotificationExpectationKind::Char,
             packets,
@@ -209,7 +209,7 @@ impl<'a> NotificationExpectation<'a> {
         }
     }
 
-    pub fn of_map(map_name: &'a str, packets: Vec<SentPacket<'a>>) -> Self {
+    pub fn of_map(map_name: &'a str, packets: Vec<SentPacket>) -> Self {
         Self {
             kind: NotificationExpectationKind::AreaMap,
             packets,
@@ -220,7 +220,7 @@ impl<'a> NotificationExpectation<'a> {
         }
     }
 
-    pub fn of_fov(x: u16, y: u16, packets: Vec<SentPacket<'a>>) -> Self {
+    pub fn of_fov(x: u16, y: u16, packets: Vec<SentPacket>) -> Self {
         Self {
             kind: NotificationExpectationKind::AreaFov,
             packets,
@@ -232,29 +232,25 @@ impl<'a> NotificationExpectation<'a> {
     }
 }
 
-pub fn has_sent_notification(notifications: &Vec<Notification>, expectation: NotificationExpectation, packetver: u32) -> bool {
-    let res = get_sent_notification(notifications, &expectation, packetver).is_some();
+pub fn has_sent_notification(notifications: &Vec<Notification>, expectation: NotificationExpectation) -> bool {
+    let res = get_sent_notification(notifications, &expectation).is_some();
     if !res {
         println!("Can't find {expectation:?} among events below");
         notifications.iter().for_each(|e| {
             println!("  {e:?}");
-            e.packet(packetver).display();
+            e.packet().display();
         });
     }
     res
 }
 
-pub fn get_sent_notification(
-    notifications: &Vec<Notification>,
-    expectation: &NotificationExpectation,
-    packetver: u32,
-) -> Option<Notification> {
+pub fn get_sent_notification(notifications: &Vec<Notification>, expectation: &NotificationExpectation) -> Option<Notification> {
     let maybe_notification = notifications.iter().find(|sent_notification| match expectation.kind {
         NotificationExpectationKind::Char => {
             if let Notification::Char(sent_char_notification) = sent_notification {
                 if expectation.char_id.is_some()
                     && sent_char_notification.char_id() == expectation.char_id.unwrap()
-                    && contains_packet(expectation, packetver, sent_char_notification.serialized_packet())
+                    && contains_packet(expectation, sent_char_notification.serialized_packet())
                 {
                     return true;
                 }
@@ -268,7 +264,7 @@ pub fn get_sent_notification(
                         && x == expectation.x.unwrap()
                         && expectation.y.is_some()
                         && y == expectation.y.unwrap()
-                        && contains_packet(expectation, packetver, sent_area_notification.serialized_packet())
+                        && contains_packet(expectation, sent_area_notification.serialized_packet())
                     {
                         return true;
                     }
@@ -281,7 +277,7 @@ pub fn get_sent_notification(
                 if matches!(sent_area_map_notification.range_type, AreaNotificationRangeType::Map)
                     && expectation.map_name.is_some()
                     && sent_area_map_notification.map_name.as_str() == expectation.map_name.unwrap()
-                    && contains_packet(expectation, packetver, sent_area_map_notification.serialized_packet())
+                    && contains_packet(expectation, sent_area_map_notification.serialized_packet())
                 {
                     return true;
                 }
@@ -312,8 +308,7 @@ macro_rules! assert_sent_packet_in_current_packetver {
     ($context:expr, $expectation:expr $(,)?) => {
         assert!(has_sent_notification(
             $context.test_context.received_notification().lock().unwrap().as_ref(),
-            $expectation,
-            GlobalConfigService::instance().packetver()
+            $expectation
         ));
     };
 }
@@ -322,8 +317,7 @@ macro_rules! assert_not_sent_packet_in_current_packetver {
     ($context:expr, $expectation:expr $(,)?) => {
         assert!(!has_sent_notification(
             $context.test_context.received_notification().lock().unwrap().as_ref(),
-            $expectation,
-            GlobalConfigService::instance().packetver()
+            $expectation
         ));
     };
 }
@@ -337,15 +331,15 @@ macro_rules! assert_sent_persistence_event {
     };
 }
 
-fn contains_packet(expectation: &NotificationExpectation, packetver: u32, bytes: &Vec<u8>) -> bool {
+fn contains_packet(expectation: &NotificationExpectation, bytes: &Vec<u8>) -> bool {
     if bytes.is_empty() {
         return false;
     }
-    let packets = parse_packet(bytes, packetver);
+    let packets = parse_packet(bytes);
     for expectation_packet in expectation.packets.iter() {
         let mut i = 0;
         for packet in packets.iter() {
-            if expectation_packet.id() == packet.id(packetver) {
+            if expectation_packet.id() == packet.id() {
                 i += 1;
                 if let Some(count) = expectation_packet.count {
                     if i == count {
@@ -360,35 +354,18 @@ fn contains_packet(expectation: &NotificationExpectation, packetver: u32, bytes:
     false
 }
 
-fn parse_packet(bytes: &[u8], packetver: u32) -> Vec<Box<dyn Packet>> {
-    let mut buffer = [0_u8; 20048];
-    if bytes.len() < 2 {
-        return vec![];
-    }
-    if bytes.len() > buffer.len() {
-        std::panic!("Bulk of packet is greater {} than buffer {}", bytes.len(), buffer.len());
-    }
-    for (i, byte) in bytes.iter().enumerate() {
-        if i >= buffer.len() {
-            break;
-        }
-        buffer[i] = *byte;
-    }
-    let bytes_read = bytes.len();
-    let packet = parse(&buffer[..bytes.len()], packetver);
+fn parse_packet(bytes: &[u8]) -> Vec<Box<dyn Packet>> {
     let mut parsed_packets = vec![];
-    if packet.raw().len() < bytes_read {
-        let mut offset = 0;
-        while offset < bytes_read {
-            let result = panic::catch_unwind(|| parse(&buffer[offset..bytes_read], packetver));
-            if let Ok(packet) = result {
-                offset += packet.raw().len();
-                parsed_packets.push(packet);
-            } else {
-                break;
-            }
-        }
-    } else {
+    let mut offset = 0;
+    while offset < bytes.len() {
+        let pending = &bytes[offset..];
+        let FrameLen::Known(len) = server_frame_len(pending) else {
+            break;
+        };
+        let Ok(packet) = parse_server_packet(&pending[..len.min(pending.len())]) else {
+            break;
+        };
+        offset += packet.raw().len();
         parsed_packets.push(packet);
     }
     parsed_packets

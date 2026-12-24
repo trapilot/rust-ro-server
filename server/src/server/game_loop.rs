@@ -434,7 +434,7 @@ impl Server {
                             continue;
                         }
                         let new_movement = character_movement.path.last().unwrap();
-                        let mut packet_zc_notify_playermove = PacketZcNotifyPlayermove::new(GlobalConfigService::instance().packetver());
+                        let mut packet_zc_notify_playermove = PacketZcNotifyPlayermove::new();
 
                         let move_at = tick + Movement::delay(speed, new_movement.is_diagonal());
                         if let Some(previous_movement) = character.peek_movement() {
@@ -485,7 +485,7 @@ impl Server {
                                 std::mem::take(packet_zc_notify_playermove.raw_mut()),
                             )))
                             .expect("Failed to send notification event with PacketZcNotifyPlayermove");
-                        let mut packet_zc_notify_move = PacketZcNotifyMove::new(GlobalConfigService::instance().packetver());
+                        let mut packet_zc_notify_move = PacketZcNotifyMove::new();
                         packet_zc_notify_move.set_move_data(movement);
                         packet_zc_notify_move.set_gid(character.char_id);
                         packet_zc_notify_move.set_move_start_time(moved_at as u32);

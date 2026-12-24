@@ -351,7 +351,7 @@ impl ServerService {
                                     return false;
                                 }
                                 icons.borrow_mut().insert(icon);
-                                let mut packet_zc_msg_state_change = PacketZcMsgStateChange::new(self.configuration_service.packetver());
+                                let mut packet_zc_msg_state_change = PacketZcMsgStateChange::new();
                                 packet_zc_msg_state_change.set_state(false);
                                 packet_zc_msg_state_change.set_aid(character.char_id);
                                 packet_zc_msg_state_change.set_index(temporary_bonus.icon().unwrap() as i16);
@@ -659,7 +659,7 @@ impl ServerService {
                     },
                     character,
                 );
-                let mut packet_zc_notify_act = PacketZcNotifyAct::new(self.configuration_service.packetver());
+                let mut packet_zc_notify_act = PacketZcNotifyAct::new();
                 packet_zc_notify_act.set_gid(character.char_id);
                 packet_zc_notify_act.set_action(ActionType::Itempickup.value() as u8);
                 packet_zc_notify_act.set_start_time(get_tick_client());

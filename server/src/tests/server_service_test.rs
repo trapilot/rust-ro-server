@@ -568,10 +568,10 @@ mod tests {
                 .wait_expected_count_with_timeout(4, Duration::from_millis(400));
             assert_sent_packet_in_current_packetver!(
                 context,
-                NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                    PacketZcMsgStateChange2::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )])
+                NotificationExpectation::of_char(
+                    character.char_id,
+                    vec![SentPacket::with_count(PacketZcMsgStateChange2::PACKET_ID, 1)]
+                )
             );
         }
         // Then
@@ -593,10 +593,10 @@ mod tests {
 
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcMsgStateChange::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcMsgStateChange::PACKET_ID, 1)]
+            )
         );
     }
 
@@ -1019,13 +1019,11 @@ mod request_handler_tests {
     fn request_for<'a>(char_id: u32, packet: &'a dyn Packet) -> Request<'static, 'a> {
         let (connection, _outbound) = Connection::detached(1, SocketAddr::from(([127, 0, 0, 1], 40000)), 1);
         let (notification_sender, _) = create_mpsc();
-        let packetver = GlobalConfigService::instance().packetver();
-        let mut session = Session::create_empty(2000000, 0, 0, packetver);
+        let mut session = Session::create_empty(2000000, 0, 0);
         session.char_id = Some(char_id);
         let mut request = Request::new(
             GlobalConfigService::instance().config(),
             None,
-            packetver,
             connection,
             packet,
             notification_sender,
@@ -1038,7 +1036,7 @@ mod request_handler_tests {
     fn cancel_lockon_packet_routes() {
         // Given
         let context = before_each();
-        let packet = PacketCzCancelLockon::new(GlobalConfigService::instance().packetver());
+        let packet = PacketCzCancelLockon::new();
         // When
         handle_cancel_lockon(&context.server, request_for(150000, &packet));
         // Then
@@ -1063,7 +1061,7 @@ mod request_handler_tests {
         );
         context.server.state_mut().map_instances_mut().entry("Prontera".to_string()).or_default().push(Arc::new(instance));
         context.server.state_mut().insert_character(character);
-        let packet = PacketCzRequestMove::new(GlobalConfigService::instance().packetver());
+        let packet = PacketCzRequestMove::new();
         let before = get_tick();
         // When
         handle_char_move(&context.server, request_for(char_id, &packet));

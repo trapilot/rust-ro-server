@@ -740,7 +740,6 @@ mod tests {
     pub(crate) fn stats_tests(fixture_file: &str, result_file_path: &str, title: &str, test_id: Option<&str>, assert_passed: bool) {
         // Given
         let context = before_each();
-        let _packetver = GlobalConfigService::instance().packetver();
         let scenario = crate::tests::common::fixtures::battle_fixture::BattleFixture::load(fixture_file);
         let mut i = -1;
 

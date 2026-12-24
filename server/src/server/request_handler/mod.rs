@@ -7,8 +7,9 @@ use packets::packets::{
     PacketCzInputEditdlgstr, PacketCzItemPickup, PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzPcPurchaseItemlist,
     PacketCzPcSellItemlist, PacketCzPlayerChat, PacketCzReqDisconnect2, PacketCzReqItemcomposition, PacketCzReqItemcompositionList,
     PacketCzReqMobStatus, PacketCzReqNextScript, PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzReqname, PacketCzReqnameall2,
-    PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestMove2, PacketCzRequestTime, PacketCzRestart, PacketCzShortcutKeyChange,
-    PacketCzStatusChange, PacketCzUpgradeSkilllevel, PacketCzUseItem, PacketCzUseSkill, PacketUnknown, PacketZcNotifyTime,
+    PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestMove2, PacketCzRequestTime, PacketCzRequestTime2, PacketCzRestart,
+    PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkilllevel, PacketCzUseItem, PacketCzUseSkill, PacketPing,
+    PacketZcNotifyTime,
 };
 
 use crate::packets::packets::Packet;
@@ -37,7 +38,6 @@ use crate::server::request_handler::chat::handle_chat;
 use crate::server::request_handler::login::handle_login;
 use crate::server::request_handler::map::{handle_char_loaded_client_side, handle_map_item_name};
 use crate::server::request_handler::movement::handle_char_move;
-use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::tick::{get_tick, get_tick_client};
 
 pub mod action;
@@ -75,20 +75,12 @@ fn packet_allowed_in_stage(server: &Server, session: &Session, role: SocketRole,
     role == SocketRole::Map && character_in_game
 }
 
-pub(crate) fn is_time_request(_packet: &dyn Packet) -> bool {
-    todo!()
+pub(crate) fn is_time_request(packet: &dyn Packet) -> bool {
+    let any = packet.as_any();
+    any.downcast_ref::<PacketCzRequestTime>().is_some() || any.downcast_ref::<PacketCzRequestTime2>().is_some()
 }
 
 pub fn handle(server: Arc<Server>, mut context: Request) {
-    if context.packet().as_any().downcast_ref::<PacketUnknown>().is_some() {
-        error!(
-            "Unknown packet {} of length {}: {:02X?}",
-            context.packet().id(GlobalConfigService::instance().packetver()),
-            context.packet().raw().len(),
-            context.packet().raw()
-        );
-        return;
-    }
     // Login
     if context.packet().as_any().downcast_ref::<PacketCaLogin>().is_some() {
         debug!("PacketCaLogin");
@@ -316,19 +308,15 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         return handle_mob_status_request(server.as_ref(), context);
     }
 
-    if context.packet().as_any().downcast_ref::<PacketCzRequestTime>().is_some() {
-        let mut packet_zc_notify_time = PacketZcNotifyTime::new(GlobalConfigService::instance().packetver());
+    if is_time_request(context.packet()) {
+        let mut packet_zc_notify_time = PacketZcNotifyTime::new();
         packet_zc_notify_time.set_time(get_tick_client());
         packet_zc_notify_time.fill_raw();
         socket_send!(context, packet_zc_notify_time);
         return;
     }
 
-    if context.packet().id(GlobalConfigService::instance().packetver()) == "0x6003" // PacketCzRequestTime2
-        || context.packet().id(GlobalConfigService::instance().packetver()) == "0x187"
-    // PacketPing
-    {
-        // TODO handle those packets
+    if context.packet().as_any().downcast_ref::<PacketPing>().is_some() {
         return;
     }
     context.packet().display();

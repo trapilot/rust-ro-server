@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
 use packets::packets::Packet;
+use packets::parse_client_packet;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::Sender;
 
@@ -21,7 +22,6 @@ pub struct Session {
     // random value, known as login_id2 in hercules
     pub user_level: u32,
     pub char_id: Option<u32>,
-    pub packetver: u32,
     pub is_simulated: bool,
     pub script_handler_channel_sender: Mutex<Option<Sender<Vec<u8>>>>, /* TODO keep track on creation. Abort script thread after X
                                                                         * minutes + abort on new script interaction */
@@ -45,7 +45,6 @@ pub struct SessionRecord {
     pub char_id: Option<u32>,
     pub map_name: String,
     pub position: Position,
-    packetver: u32,
     pub entries: Mutex<Vec<SessionRecordEntry>>,
     #[serde(skip)]
     pub entries_formatted: String,
@@ -59,7 +58,7 @@ pub struct Position {
 
 const PACKET_TO_RECORDS: &'static [&'static str; 2] = &["PacketCzRequestMove", "PacketCzPlayerChat"];
 impl SessionRecord {
-    pub fn new(character: &Character, packetver: u32) -> Self {
+    pub fn new(character: &Character) -> Self {
         Self {
             session_id: character.account_id,
             char_id: Some(character.char_id),
@@ -70,13 +69,23 @@ impl SessionRecord {
                 dir: character.dir,
             },
             entries: Mutex::new(vec![]),
-            packetver,
             entries_formatted: String::new(),
         }
     }
 
     pub fn record(&self, tick: u128, packet: &dyn Packet) {
-        todo!()
+        let packet_name = packet.name();
+        if !PACKET_TO_RECORDS.contains(&packet_name) {
+            debug!("Will not record packet with name {}", packet_name);
+            return;
+        }
+        self.entries.lock().unwrap().push(SessionRecordEntry {
+            time: tick,
+            packet_id: format!("{:#06x}", packet.id()),
+            packet_name: packet_name.to_string(),
+            raw: packet.raw().clone(),
+            packet: None,
+        });
     }
 
     pub fn finish(&self) {
@@ -133,7 +142,6 @@ impl Clone for SessionRecord {
             char_id: self.char_id.clone(),
             map_name: self.map_name.clone(),
             position: self.position.clone(),
-            packetver: self.packetver,
             entries: Mutex::new(self.entries.lock().unwrap().clone()),
             entries_formatted: self.entries_formatted.clone(),
         }
@@ -168,7 +176,16 @@ impl Clone for SessionRecordEntry {
 
 impl SessionRecordEntry {
     pub fn packet(&mut self) -> Option<&dyn Packet> {
-        todo!()
+        if self.packet.is_none() {
+            match parse_client_packet(&self.raw) {
+                Ok(packet) => self.packet = Some(packet),
+                Err(error) => warn!(
+                    "Skipping session record entry {} ({}): {:?}",
+                    self.packet_id, self.packet_name, error
+                ),
+            }
+        }
+        self.packet.as_deref()
     }
 }
 
@@ -236,7 +253,7 @@ impl Sessions {
 }
 
 impl Session {
-    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32, packetver: u32) -> Session {
+    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32) -> Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
@@ -244,7 +261,6 @@ impl Session {
             auth_code,
             user_level,
             char_id: None,
-            packetver,
             is_simulated: false,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -258,7 +274,6 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: self.char_id,
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -272,13 +287,12 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: self.char_id,
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
 
-    pub fn create_simulated(account_id: u32, char_id: u32, packetver: u32) -> Session {
+    pub fn create_simulated(account_id: u32, char_id: u32) -> Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
@@ -286,7 +300,6 @@ impl Session {
             auth_code: 0,
             user_level: 99,
             char_id: Some(char_id),
-            packetver,
             is_simulated: true,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -300,7 +313,6 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: Some(char_id),
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -314,7 +326,6 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: None,
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -328,7 +339,6 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: self.char_id,
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }

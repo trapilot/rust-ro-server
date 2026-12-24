@@ -110,7 +110,6 @@ mod tests {
         // Given
         let mut context = before_each();
         let mut character = create_character();
-        let packetver = GlobalConfigService::instance().packetver();
         let mob_item_id = 82322;
         let mob = create_mob(mob_item_id, "PORING");
         let target = MapItemSnapshot {
@@ -145,14 +144,13 @@ mod tests {
             .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseskillAck2::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcUseskillAck2::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcUseskillAck2);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
@@ -180,14 +178,12 @@ mod tests {
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckTouseskill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcAckTouseskill::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcAckTouseskill);
         assert_eq!(packet.cause, UseSkillFailure::SpInsufficient.value() as u8);
     }
@@ -197,7 +193,6 @@ mod tests {
         // Given
         let mut context = before_each();
         let mut character = create_character();
-        let packetver = GlobalConfigService::instance().packetver();
         let known_skill = KnownSkill {
             value: SkillEnum::MoBalkyoung,
             level: 1,
@@ -224,14 +219,13 @@ mod tests {
             .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseskillAck2::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcUseskillAck2::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcUseskillAck2);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
@@ -259,14 +253,12 @@ mod tests {
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckTouseskill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcAckTouseskill::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcAckTouseskill);
         assert_eq!(packet.cause, UseSkillFailure::HpInsufficient.value() as u8);
     }
@@ -276,7 +268,6 @@ mod tests {
         // Given
         let mut context = before_each();
         let mut character = create_character();
-        let packetver = GlobalConfigService::instance().packetver();
         let known_skill = KnownSkill {
             value: SkillEnum::AcDouble,
             level: 1,
@@ -313,14 +304,13 @@ mod tests {
             .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseskillAck2::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcUseskillAck2::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcUseskillAck2);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
@@ -348,10 +338,10 @@ mod tests {
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcActionFailure::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcActionFailure::PACKET_ID, 1)]
+            )
         );
     }
 
@@ -366,7 +356,6 @@ mod tests {
         // Given
         let mut context = before_each();
         let mut character = create_character();
-        let packetver = GlobalConfigService::instance().packetver();
         let known_skill = KnownSkill {
             value: SkillEnum::McMammonite,
             level: 10,
@@ -403,14 +392,13 @@ mod tests {
             .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseskillAck2::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcUseskillAck2::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcUseskillAck2);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
@@ -438,14 +426,12 @@ mod tests {
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckTouseskill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcAckTouseskill::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcAckTouseskill);
         assert_eq!(packet.cause, UseSkillFailure::Money.value() as u8);
     }
@@ -455,7 +441,6 @@ mod tests {
         // Given
         let mut context = before_each();
         let mut character = create_character();
-        let packetver = GlobalConfigService::instance().packetver();
         let known_skill = KnownSkill {
             value: SkillEnum::MgStonecurse,
             level: 1,
@@ -491,14 +476,13 @@ mod tests {
             .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseskillAck2::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcUseskillAck2::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcUseskillAck2);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
@@ -526,14 +510,12 @@ mod tests {
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckTouseskill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcAckTouseskill::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcAckTouseskill);
         assert_eq!(packet.cause, UseSkillFailure::RedGemstone.value() as u8);
     }
@@ -546,7 +528,6 @@ mod tests {
         // Given
         let mut context = before_each();
         let mut character = create_character();
-        let packetver = GlobalConfigService::instance().packetver();
         let known_skill = KnownSkill {
             value: SkillEnum::AcDouble,
             level: 1,
@@ -583,14 +564,13 @@ mod tests {
             .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                PacketZcUseskillAck2::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcUseskillAck2::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcUseskillAck2);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
@@ -618,14 +598,12 @@ mod tests {
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckTouseskill::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcAckTouseskill::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcAckTouseskill);
         assert_eq!(packet.cause, UseSkillFailure::ThisWeapon.value() as u8);
     }
@@ -710,10 +688,11 @@ mod tests {
             assert_vec_equals!(skill_use_response.bonuses.to_vec(), scenarii.expected_bonuses.into());
             assert_sent_packet_in_current_packetver!(
                 context,
-                NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_count(
-                    PacketZcUseSkill::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )])
+                NotificationExpectation::of_fov(
+                    character.x,
+                    character.y,
+                    vec![SentPacket::with_count(PacketZcUseSkill::PACKET_ID, 1)]
+                )
             );
         }
     }
@@ -723,7 +702,6 @@ mod tests {
         // Given
         let context = before_each();
         let mut character = create_character();
-        let _packetver = GlobalConfigService::instance().packetver();
         let fixture_file = "src/tests/common/fixtures/data/battle-all-skills-weapon-no-passives.json";
         let scenario = common::fixtures::battle_fixture::BattleFixture::load(fixture_file);
         let mut i = -1;
@@ -941,7 +919,6 @@ mod tests {
         // Given
         let context = before_each();
         let mut character = create_character();
-        let _packetver = GlobalConfigService::instance().packetver();
         let fixture_file = "src/tests/common/fixtures/data/battle-all-skills-weapon-no-passives.json";
         let scenario = common::fixtures::battle_fixture::BattleFixture::load(fixture_file);
 
@@ -1020,13 +997,11 @@ mod act_start_time_tests {
     use crate::tests::common::mob_helper::create_mob;
     use crate::tests::skill_service_test::before_each;
     use crate::util::tick::get_tick_client;
-    use crate::GlobalConfigService;
 
     #[test]
     fn test_skill_damage_notify_should_carry_start_time() {
         // Given
         let context = before_each();
-        let packetver = GlobalConfigService::instance().packetver();
         let mut character = create_character();
         let mob_item_id = 82322;
         let mob = create_mob(mob_item_id, "PORING");
@@ -1055,9 +1030,7 @@ mod act_start_time_tests {
             .test_context
             .increment_latch()
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcNotifySkill2::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcNotifySkill2::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcNotifySkill2);
         assert!(packet.start_time >= tick_before_call, "start_time {} < {}", packet.start_time, tick_before_call);
     }

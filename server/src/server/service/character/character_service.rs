@@ -155,7 +155,7 @@ impl CharacterService {
     pub fn change_map(&self, new_map_instance_key: &MapInstanceKey, new_position: Position, character: &mut Character) {
         character.set_current_map_with_key(new_map_instance_key.clone());
         character.movements = vec![];
-        let mut packet_zc_npcack_mapmove = PacketZcNpcackMapmove::new(self.configuration_service.packetver());
+        let mut packet_zc_npcack_mapmove = PacketZcNpcackMapmove::new();
 
         let mut new_current_map: [char; 16] = [0 as char; 16];
         new_map_instance_key.map_name().fill_char_array(new_current_map.as_mut());
@@ -200,7 +200,7 @@ impl CharacterService {
     }
 
     pub fn change_sprite(&self, character: &Character, look_type: LookType, look_value: u16, look_value2: u16) {
-        let mut packet_zc_sprite_change = PacketZcSpriteChange2::new(self.configuration_service.packetver());
+        let mut packet_zc_sprite_change = PacketZcSpriteChange2::new();
         packet_zc_sprite_change.set_gid(character.char_id);
         packet_zc_sprite_change.set_atype(look_type.value() as u8);
         packet_zc_sprite_change.set_value(look_value);
@@ -244,7 +244,7 @@ impl CharacterService {
         };
         character.change_zeny(zeny);
 
-        let mut packet_zc_longpar_change = PacketZcLongparChange::new(self.configuration_service.packetver());
+        let mut packet_zc_longpar_change = PacketZcLongparChange::new();
         packet_zc_longpar_change.set_amount(character.get_zeny() as i32);
         packet_zc_longpar_change.set_var_id(StatusTypes::Zeny.value() as u16);
         packet_zc_longpar_change.fill_raw();
@@ -259,11 +259,11 @@ impl CharacterService {
     pub fn update_hp_sp(&self, character: &mut Character, hp: u32, sp: u32) {
         character.status.set_hp(hp);
         character.status.set_sp(sp);
-        let mut packet_status_hp_change = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_status_hp_change = PacketZcParChange::new();
         packet_status_hp_change.set_var_id(StatusTypes::Hp.value() as u16);
         packet_status_hp_change.set_count(hp as i32);
         packet_status_hp_change.fill_raw();
-        let mut packet_status_sp_change = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_status_sp_change = PacketZcParChange::new();
         packet_status_sp_change.set_var_id(StatusTypes::Sp.value() as u16);
         packet_status_sp_change.set_count(sp as i32);
         packet_status_sp_change.fill_raw();
@@ -283,7 +283,7 @@ impl CharacterService {
         let new_hp = if damage >= current_hp { 0 } else { current_hp - damage };
         character.status.set_hp(new_hp);
 
-        let mut packet_hp_change = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_hp_change = PacketZcParChange::new();
         packet_hp_change.set_var_id(StatusTypes::Hp.value() as u16);
         packet_hp_change.set_count(new_hp as i32);
         packet_hp_change.fill_raw();
@@ -301,13 +301,13 @@ impl CharacterService {
         if !character.transition_to_sitting() {
             return;
         }
-        let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new(self.configuration_service.packetver());
+        let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new();
         packet_zc_msg_state_change.set_aid(character.char_id);
         packet_zc_msg_state_change.set_index(ClientEffectIcon::Sit as i16);
         packet_zc_msg_state_change.set_remain_ms(9999);
         packet_zc_msg_state_change.set_state(true);
         packet_zc_msg_state_change.fill_raw();
-        let mut packet_zc_notify_act3 = PacketZcNotifyAct::new(self.configuration_service.packetver());
+        let mut packet_zc_notify_act3 = PacketZcNotifyAct::new();
         packet_zc_notify_act3.set_target_gid(character.char_id);
         packet_zc_notify_act3.set_action(ActionType::Sit.value() as u8);
         packet_zc_notify_act3.set_gid(character.char_id);
@@ -325,12 +325,12 @@ impl CharacterService {
         if !character.transition_to_standing() {
             return;
         }
-        let mut packet_zc_msg_state_change = PacketZcMsgStateChange::new(self.configuration_service.packetver());
+        let mut packet_zc_msg_state_change = PacketZcMsgStateChange::new();
         packet_zc_msg_state_change.set_aid(character.char_id);
         packet_zc_msg_state_change.set_index(ClientEffectIcon::Sit as i16);
         packet_zc_msg_state_change.set_state(false);
         packet_zc_msg_state_change.fill_raw();
-        let mut packet_zc_notify_act3 = PacketZcNotifyAct::new(self.configuration_service.packetver());
+        let mut packet_zc_notify_act3 = PacketZcNotifyAct::new();
         packet_zc_notify_act3.set_target_gid(character.char_id);
         packet_zc_notify_act3.set_action(ActionType::Stand.value() as u8);
         packet_zc_notify_act3.set_gid(character.char_id);
@@ -357,7 +357,7 @@ impl CharacterService {
             let hp = character_status.hp() + hp_regen;
             character.status.set_hp(hp);
             character.last_regen_hp_at = tick;
-            let mut packet_status_hp_change = PacketZcParChange::new(self.configuration_service.packetver());
+            let mut packet_status_hp_change = PacketZcParChange::new();
             packet_status_hp_change.set_var_id(StatusTypes::Hp.value() as u16);
             packet_status_hp_change.set_count(hp as i32);
             packet_status_hp_change.fill_raw();
@@ -383,7 +383,7 @@ impl CharacterService {
             let sp = character_status.sp() + sp_regen;
             character.status.set_sp(sp);
             character.last_regen_sp_at = tick;
-            let mut packet_status_sp_change = PacketZcParChange::new(self.configuration_service.packetver());
+            let mut packet_status_sp_change = PacketZcParChange::new();
             packet_status_sp_change.set_var_id(StatusTypes::Sp.value() as u16);
             packet_status_sp_change.set_count(sp as i32);
             packet_status_sp_change.fill_raw();
@@ -453,11 +453,11 @@ impl CharacterService {
     }
 
     fn weight_update_packets(&self, character: &Character) -> Vec<u8> {
-        let mut packet_weight = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_weight = PacketZcParChange::new();
         packet_weight.set_var_id(StatusTypes::Weight.value() as u16);
         packet_weight.set_count(character.weight() as i32);
         packet_weight.fill_raw();
-        let mut packet_max_weight = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_max_weight = PacketZcParChange::new();
         packet_max_weight.set_var_id(StatusTypes::Maxweight.value() as u16);
         packet_max_weight.set_count(self.max_weight(character) as i32);
         packet_max_weight.fill_raw();
@@ -484,7 +484,7 @@ impl CharacterService {
             self.reset_stats(character);
         }
         self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Baselevel, new_base_level);
-        let mut packet_zc_notify_effect = PacketZcNotifyEffect::new(self.configuration_service.packetver());
+        let mut packet_zc_notify_effect = PacketZcNotifyEffect::new();
         packet_zc_notify_effect.set_effect_id(Effect::BaseLevelUp.value() as i32);
         packet_zc_notify_effect.set_aid(character.char_id);
         packet_zc_notify_effect.fill_raw();
@@ -523,7 +523,7 @@ impl CharacterService {
             self.update_skill_point(character, skill_points, true);
         }
         self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Joblevel, new_job_level);
-        let mut packet_zc_notify_effect = PacketZcNotifyEffect::new(self.configuration_service.packetver());
+        let mut packet_zc_notify_effect = PacketZcNotifyEffect::new();
         packet_zc_notify_effect.set_effect_id(Effect::JobLevelUp.value() as i32);
         packet_zc_notify_effect.set_aid(character.char_id);
         packet_zc_notify_effect.fill_raw();
@@ -1009,142 +1009,142 @@ impl CharacterService {
     pub fn reload_client_side_status(&self, character: &Character) {
         info!("reload_client_side_status {}", character.char_id);
         let character_status = self.status_service.to_snapshot(&character.status);
-        let mut packet_str = PacketZcStatusValues::new(self.configuration_service.packetver());
+        let mut packet_str = PacketZcStatusValues::new();
         packet_str.set_status_type(StatusTypes::Str.value() as u32);
         packet_str.set_default_status(character_status.base_str() as i32);
         packet_str.set_plus_status(character_status.bonus_str() as i32);
         packet_str.fill_raw();
-        let mut packet_agi = PacketZcStatusValues::new(self.configuration_service.packetver());
+        let mut packet_agi = PacketZcStatusValues::new();
         packet_agi.set_status_type(StatusTypes::Agi.value() as u32);
         packet_agi.set_default_status(character_status.base_agi() as i32);
         packet_agi.set_plus_status(character_status.bonus_agi() as i32);
         packet_agi.fill_raw();
-        let mut packet_dex = PacketZcStatusValues::new(self.configuration_service.packetver());
+        let mut packet_dex = PacketZcStatusValues::new();
         packet_dex.set_status_type(StatusTypes::Dex.value() as u32);
         packet_dex.set_default_status(character_status.base_dex() as i32);
         packet_dex.set_plus_status(character_status.bonus_dex() as i32);
         packet_dex.fill_raw();
-        let mut packet_int = PacketZcStatusValues::new(self.configuration_service.packetver());
+        let mut packet_int = PacketZcStatusValues::new();
         packet_int.set_status_type(StatusTypes::Int.value() as u32);
         packet_int.set_default_status(character_status.base_int() as i32);
         packet_int.set_plus_status(character_status.bonus_int() as i32);
         packet_int.fill_raw();
-        let mut packet_vit = PacketZcStatusValues::new(self.configuration_service.packetver());
+        let mut packet_vit = PacketZcStatusValues::new();
         packet_vit.set_status_type(StatusTypes::Vit.value() as u32);
         packet_vit.set_default_status(character_status.base_vit() as i32);
         packet_vit.set_plus_status(character_status.bonus_vit() as i32);
         packet_vit.fill_raw();
-        let mut packet_luk = PacketZcStatusValues::new(self.configuration_service.packetver());
+        let mut packet_luk = PacketZcStatusValues::new();
         packet_luk.set_status_type(StatusTypes::Luk.value() as u32);
         packet_luk.set_default_status(character_status.base_luk() as i32);
         packet_luk.set_plus_status(character_status.bonus_luk() as i32);
         packet_luk.fill_raw();
-        let mut packet_str_increase_cost = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_str_increase_cost = PacketZcParChange::new();
         packet_str_increase_cost.set_var_id(StatusTypes::StrNextLevelIncreaseCost.value() as u16);
         packet_str_increase_cost.set_count(self.stat_raising_cost_for_next_level(character.status.str, "str") as i32);
         packet_str_increase_cost.fill_raw();
-        let mut packet_agi_increase_cost = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_agi_increase_cost = PacketZcParChange::new();
         packet_agi_increase_cost.set_var_id(StatusTypes::AgiNextLevelIncreaseCost.value() as u16);
         packet_agi_increase_cost.set_count(self.stat_raising_cost_for_next_level(character.status.agi, "agi") as i32);
         packet_agi_increase_cost.fill_raw();
-        let mut packet_dex_increase_cost = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_dex_increase_cost = PacketZcParChange::new();
         packet_dex_increase_cost.set_var_id(StatusTypes::DexNextLevelIncreaseCost.value() as u16);
         packet_dex_increase_cost.set_count(self.stat_raising_cost_for_next_level(character.status.dex, "dex") as i32);
         packet_dex_increase_cost.fill_raw();
-        let mut packet_vit_increase_cost = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_vit_increase_cost = PacketZcParChange::new();
         packet_vit_increase_cost.set_var_id(StatusTypes::VitNextLevelIncreaseCost.value() as u16);
         packet_vit_increase_cost.set_count(self.stat_raising_cost_for_next_level(character.status.vit, "vit") as i32);
         packet_vit_increase_cost.fill_raw();
-        let mut packet_int_increase_cost = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_int_increase_cost = PacketZcParChange::new();
         packet_int_increase_cost.set_var_id(StatusTypes::IntNextLevelIncreaseCost.value() as u16);
         packet_int_increase_cost.set_count(self.stat_raising_cost_for_next_level(character.status.int, "int") as i32);
         packet_int_increase_cost.fill_raw();
-        let mut packet_luk_increase_cost = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_luk_increase_cost = PacketZcParChange::new();
         packet_luk_increase_cost.set_var_id(StatusTypes::LukNextLevelIncreaseCost.value() as u16);
         packet_luk_increase_cost.set_count(self.stat_raising_cost_for_next_level(character.status.luk, "luk") as i32);
         packet_luk_increase_cost.fill_raw();
-        let mut packet_status_point = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_status_point = PacketZcParChange::new();
         packet_status_point.set_var_id(StatusTypes::Statuspoint.value() as u16);
         packet_status_point.set_count(character.status.status_point as i32);
         packet_status_point.fill_raw();
-        let mut packet_skill_point = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_skill_point = PacketZcParChange::new();
         packet_skill_point.set_var_id(StatusTypes::Skillpoint.value() as u16);
         packet_skill_point.set_count(character.status.skill_point as i32);
         packet_skill_point.fill_raw();
 
-        let mut packet_hit = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_hit = PacketZcParChange::new();
         packet_hit.set_var_id(StatusTypes::Hit.value() as u16);
         packet_hit.set_count(character_status.hit() as i32);
         packet_hit.fill_raw();
-        let mut packet_flee = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_flee = PacketZcParChange::new();
         packet_flee.set_var_id(StatusTypes::Flee1.value() as u16);
         packet_flee.set_count(character_status.flee() as i32);
         packet_flee.fill_raw();
-        let mut packet_aspd = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_aspd = PacketZcParChange::new();
         packet_aspd.set_var_id(StatusTypes::Aspd.value() as u16);
         let aspd = character_status.aspd();
         packet_aspd.set_count(StatusService::instance().client_aspd(aspd));
         packet_aspd.fill_raw();
-        let mut packet_atk = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_atk = PacketZcParChange::new();
         packet_atk.set_var_id(StatusTypes::Atk1.value() as u16);
         packet_atk.set_count(character_status.atk_left_side());
         packet_atk.fill_raw();
-        let mut packet_atk2 = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_atk2 = PacketZcParChange::new();
         packet_atk2.set_var_id(StatusTypes::Atk2.value() as u16);
         packet_atk2.set_count(character_status.atk_right_side());
         packet_atk2.fill_raw();
-        let mut packet_def = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_def = PacketZcParChange::new();
         packet_def.set_var_id(StatusTypes::Def1.value() as u16);
         packet_def.set_count(character_status.def() as i32);
         packet_def.fill_raw();
-        let mut packet_flee2 = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_flee2 = PacketZcParChange::new();
         packet_flee2.set_var_id(StatusTypes::Flee2.value() as u16);
         packet_flee2.set_count(character_status.flee() as i32);
         packet_flee2.fill_raw();
-        let mut packet_crit = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_crit = PacketZcParChange::new();
         packet_crit.set_var_id(StatusTypes::Critical.value() as u16);
         packet_crit.set_count(character_status.crit() as i32);
         packet_crit.fill_raw();
-        let mut packet_matk = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_matk = PacketZcParChange::new();
         packet_matk.set_var_id(StatusTypes::Matk1.value() as u16);
         packet_matk.set_count(character_status.matk_min() as i32);
         packet_matk.fill_raw();
-        let mut packet_matk2 = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_matk2 = PacketZcParChange::new();
         packet_matk2.set_var_id(StatusTypes::Matk2.value() as u16);
         packet_matk2.set_count(character_status.matk_max() as i32);
         packet_matk2.fill_raw();
-        let mut packet_mdef2 = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_mdef2 = PacketZcParChange::new();
         packet_mdef2.set_var_id(StatusTypes::Mdef2.value() as u16);
         packet_mdef2.set_count(character_status.mdef() as i32);
         packet_mdef2.fill_raw();
-        let mut packet_attack_range = PacketZcAttackRange::new(self.configuration_service.packetver());
+        let mut packet_attack_range = PacketZcAttackRange::new();
         packet_attack_range.set_current_att_range(character.status.attack_range() as i16);
         packet_attack_range.fill_raw();
-        let mut packet_maxhp = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_maxhp = PacketZcParChange::new();
         packet_maxhp.set_var_id(StatusTypes::Maxhp.value() as u16);
         packet_maxhp.set_count(character_status.max_hp() as i32);
         packet_maxhp.fill_raw();
-        let mut packet_maxsp = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_maxsp = PacketZcParChange::new();
         packet_maxsp.set_var_id(StatusTypes::Maxsp.value() as u16);
         packet_maxsp.set_count(character_status.max_sp() as i32);
         packet_maxsp.fill_raw();
-        let mut packet_hp = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_hp = PacketZcParChange::new();
         packet_hp.set_var_id(StatusTypes::Hp.value() as u16);
         packet_hp.set_count(character_status.hp() as i32);
         packet_hp.fill_raw();
-        let mut packet_sp = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_sp = PacketZcParChange::new();
         packet_sp.set_var_id(StatusTypes::Sp.value() as u16);
         packet_sp.set_count(character_status.sp() as i32);
         packet_sp.fill_raw();
-        let mut packet_speed = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_speed = PacketZcParChange::new();
         packet_speed.set_var_id(StatusTypes::Speed.value() as u16);
         packet_speed.set_count(character_status.speed() as i32);
         packet_speed.fill_raw();
-        let mut packet_exp_required_to_reach_next_base_level = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_exp_required_to_reach_next_base_level = PacketZcParChange::new();
         packet_exp_required_to_reach_next_base_level.set_var_id(StatusTypes::Nextbaseexp.value() as u16);
         packet_exp_required_to_reach_next_base_level.set_count(self.next_base_level_required_exp(&character.status) as i32);
         packet_exp_required_to_reach_next_base_level.fill_raw();
-        let mut packet_exp_required_to_reach_next_job_level = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_exp_required_to_reach_next_job_level = PacketZcParChange::new();
         packet_exp_required_to_reach_next_job_level.set_var_id(StatusTypes::Nextjobexp.value() as u16);
         packet_exp_required_to_reach_next_job_level.set_count(self.next_job_level_required_exp(&character.status) as i32);
         packet_exp_required_to_reach_next_job_level.fill_raw();
@@ -1200,7 +1200,7 @@ impl CharacterService {
             if icons.contains(&icon) {
                 continue;
             }
-            let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new(self.configuration_service.packetver());
+            let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new();
             packet_zc_msg_state_change.set_aid(character.char_id);
             packet_zc_msg_state_change.set_index(icon as i16);
             packet_zc_msg_state_change.set_remain_ms(temporary_bonus.remaining_ms(get_tick()));
@@ -1220,10 +1220,10 @@ impl CharacterService {
     }
 
     pub fn reload_client_side_hotkeys(&self, character: &Character) {
-        let mut packet_zc_shortcut_key_list_v2 = PacketZcShortcutKeyListV2::new(self.configuration_service.packetver());
+        let mut packet_zc_shortcut_key_list_v2 = PacketZcShortcutKeyListV2::new();
         let mut shortcuts: Vec<ShortCutKey> = Vec::with_capacity(38);
         for _ in 0..38 {
-            shortcuts.push(ShortCutKey::new(self.configuration_service.packetver()));
+            shortcuts.push(ShortCutKey::new());
         }
         for hotkey in character.hotkeys.iter() {
             let shortcut = &mut shortcuts[hotkey.index as usize];
@@ -1260,7 +1260,7 @@ impl CharacterService {
         let Some(view) = character.camera_view else {
             return;
         };
-        let mut packet = PacketZcCameraView::new(self.configuration_service.packetver());
+        let mut packet = PacketZcCameraView::new();
         packet.set_outdoor_yaw(view.outdoor_yaw);
         packet.set_outdoor_pitch(view.outdoor_pitch);
         packet.set_outdoor_distance(view.outdoor_distance);
@@ -1311,7 +1311,7 @@ impl CharacterService {
                 map_item_name.fill_char_array(name.as_mut());
                 if matches!(map_item.object_type(), MapItemType::DroppedItem) {
                     if let Some(item) = map_instance_view.get_dropped_item(map_item.id()) {
-                        let mut packet_zc_item_entry = PacketZcItemEntry::new(self.configuration_service.packetver());
+                        let mut packet_zc_item_entry = PacketZcItemEntry::new();
                         packet_zc_item_entry.set_itid(item.item_id as u16);
                         packet_zc_item_entry.set_itaid(item.map_item_id);
                         packet_zc_item_entry.set_x_pos(item.location.x as i16);
@@ -1324,23 +1324,18 @@ impl CharacterService {
                     }
                 } else if matches!(map_item.object_type(), MapItemType::Mob) {
                     if let Some(mob) = map_instance_view.get_mob(map_item.id()) {
-                        let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new(self.configuration_service.packetver());
+                        let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new();
                         packet_zc_notify_standentry.set_job(map_item.client_item_class());
-                        packet_zc_notify_standentry
-                            .set_packet_length(PacketZcNotifyStandentry7::base_len(self.configuration_service.packetver()) as i16);
                         // packet_zc_notify_standentry.set_name(name);
                         packet_zc_notify_standentry.set_pos_dir(position.to_pos());
                         packet_zc_notify_standentry.set_objecttype(map_item.object_type_value() as u8);
-                        packet_zc_notify_standentry.set_aid(map_item.id());
                         packet_zc_notify_standentry.set_gid(map_item.id());
                         packet_zc_notify_standentry.set_clevel(3);
                         packet_zc_notify_standentry.set_speed(mob.status.speed() as i16);
-                        packet_zc_notify_standentry.set_hp(mob.status.hp());
-                        packet_zc_notify_standentry.set_max_hp(mob.status.max_hp());
-                        packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
+                        packet_zc_notify_standentry.fill_raw();
                         packets.extend(packet_zc_notify_standentry.raw);
                         if mob.is_moving() {
-                            let mut packet_zc_notify_move = PacketZcNotifyMove::new(self.configuration_service.packetver());
+                            let mut packet_zc_notify_move = PacketZcNotifyMove::new();
                             packet_zc_notify_move.set_gid(mob.id);
                             packet_zc_notify_move.move_data = mob.position().to_move_data(mob.movements.first().unwrap().position());
                             // packet_zc_notify_move.move_data =
@@ -1361,20 +1356,16 @@ impl CharacterService {
                     }
                 } else if matches!(map_item.object_type(), MapItemType::Character) {
                     if let Some(other_character) = server_state.get_character(map_item.id()) {
-                        let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new(self.configuration_service.packetver());
+                        let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new();
                         packet_zc_notify_standentry.set_job(map_item.client_item_class());
-                        packet_zc_notify_standentry
-                            .set_packet_length(PacketZcNotifyStandentry7::base_len(self.configuration_service.packetver()) as i16);
                         packet_zc_notify_standentry.set_pos_dir(position.to_pos());
                         packet_zc_notify_standentry.set_objecttype(0_u8);
-                        packet_zc_notify_standentry.set_aid(map_item.id());
                         packet_zc_notify_standentry.set_gid(map_item.id());
                         packet_zc_notify_standentry.set_clevel(other_character.status.base_level() as i16);
                         packet_zc_notify_standentry.set_speed(other_character.status.speed() as i16);
                         // If in group
                         // packet_zc_notify_standentry.set_hp(other_character.status.hp());
                         // packet_zc_notify_standentry.set_max_hp(other_character.status.max_hp());
-                        packet_zc_notify_standentry.set_body(other_character.status.look().unwrap().body as i16);
                         packet_zc_notify_standentry.set_bodypalette(other_character.status.look().unwrap().clothes_color as u16);
                         packet_zc_notify_standentry.set_head(other_character.status.look().unwrap().hair as i16);
                         packet_zc_notify_standentry.set_headpalette(other_character.status.look().unwrap().hair_color as u16);
@@ -1393,12 +1384,11 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_x_size(5);
                         packet_zc_notify_standentry.set_y_size(5);
                         packet_zc_notify_standentry.set_sex(other_character.sex);
-                        packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
+                        packet_zc_notify_standentry.fill_raw();
                         packets.extend(packet_zc_notify_standentry.raw);
                         // if other_character.is_moving() {
                         //     let mut packet_zc_notify_move =
-                        // PacketZcNotifyMove::new(self.configuration_service.
-                        // packetver());
+                        // PacketZcNotifyMove::new();
                         //     packet_zc_notify_move.set_gid(other_character.
                         // id);
                         //     packet_zc_notify_move.move_data =
@@ -1421,16 +1411,13 @@ impl CharacterService {
                         // }
                     }
                 } else {
-                    let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new(self.configuration_service.packetver());
+                    let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new();
                     packet_zc_notify_standentry.set_job(map_item.client_item_class());
-                    packet_zc_notify_standentry
-                        .set_packet_length(PacketZcNotifyStandentry7::base_len(self.configuration_service.packetver()) as i16);
                     // packet_zc_notify_standentry.set_name(name);
                     packet_zc_notify_standentry.set_pos_dir(position.to_pos());
                     packet_zc_notify_standentry.set_objecttype(map_item.object_type_value() as u8);
-                    packet_zc_notify_standentry.set_aid(map_item.id());
                     packet_zc_notify_standentry.set_gid(map_item.id());
-                    packet_zc_notify_standentry.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
+                    packet_zc_notify_standentry.fill_raw();
                     packets.extend(packet_zc_notify_standentry.raw);
                 }
             }
@@ -1453,12 +1440,12 @@ impl CharacterService {
                         position.y()
                     );
                     if matches!(map_item.object_type(), MapItemType::DroppedItem) {
-                        let mut packet_zc_item_disappear = PacketZcItemDisappear::new(self.configuration_service.packetver());
+                        let mut packet_zc_item_disappear = PacketZcItemDisappear::new();
                         packet_zc_item_disappear.set_itaid(map_item.id());
                         packet_zc_item_disappear.fill_raw();
                         packets.extend(packet_zc_item_disappear.raw);
                     } else {
-                        let mut packet_zc_notify_vanish = PacketZcNotifyVanish::new(self.configuration_service.packetver());
+                        let mut packet_zc_notify_vanish = PacketZcNotifyVanish::new();
                         packet_zc_notify_vanish.set_gid(map_item.id());
                         packet_zc_notify_vanish.fill_raw();
                         packets.extend(packet_zc_notify_vanish.raw);
@@ -1485,7 +1472,7 @@ impl CharacterService {
                 value: new_value,
             }))
             .expect("Fail to send persistence notification");
-        let mut packet_status_change = PacketZcParChange::new(self.configuration_service.packetver());
+        let mut packet_status_change = PacketZcParChange::new();
         packet_status_change.set_var_id(status_type.value() as u16);
         packet_status_change.set_count(new_value as i32);
         packet_status_change.fill_raw();
@@ -1500,7 +1487,7 @@ impl CharacterService {
             StatusTypes::from_value(character_update_stat.stat_id as usize),
             character_update_stat.change_amount,
         );
-        let mut packet_zc_status_change_ack = PacketZcStatusChangeAck::new(self.configuration_service.packetver());
+        let mut packet_zc_status_change_ack = PacketZcStatusChangeAck::new();
         packet_zc_status_change_ack.set_status_id(character_update_stat.stat_id);
         packet_zc_status_change_ack.set_result(result);
         packet_zc_status_change_ack.set_value(self.stat_value(
@@ -1543,9 +1530,7 @@ impl CharacterService {
     }
 
     pub fn character_join_map_effect(&self, character: &Character) {
-        let mut packet_zc_notify_newentry3 = PacketZcNotifyStandentry5::new(GlobalConfigService::instance().packetver());
-        packet_zc_notify_newentry3
-            .set_packet_length(PacketZcNotifyStandentry5::base_len(GlobalConfigService::instance().packetver()) as i16);
+        let mut packet_zc_notify_newentry3 = PacketZcNotifyStandentry5::new();
         packet_zc_notify_newentry3.set_job(character.status.job as i16);
         packet_zc_notify_newentry3.set_sex(character.sex);
         packet_zc_notify_newentry3.set_pos_dir(
@@ -1576,7 +1561,7 @@ impl CharacterService {
         }
         packet_zc_notify_newentry3.set_x_size(5);
         packet_zc_notify_newentry3.set_y_size(5);
-        packet_zc_notify_newentry3.fill_raw_with_packetver(Some(self.configuration_service.packetver()));
+        packet_zc_notify_newentry3.fill_raw();
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::from_character_exclude_self(
                 character,
@@ -1635,7 +1620,7 @@ impl CharacterService {
     }
 
     fn notify_stop_move(&self, character: &Character) {
-        let mut packet_zc_stop_move = PacketZcStopmove::new(GlobalConfigService::instance().packetver());
+        let mut packet_zc_stop_move = PacketZcStopmove::new();
         packet_zc_stop_move.set_x_pos(character.x as i16);
         packet_zc_stop_move.set_y_pos(character.y as i16);
         packet_zc_stop_move.set_aid(character.char_id);

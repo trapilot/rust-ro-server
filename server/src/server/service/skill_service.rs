@@ -92,7 +92,7 @@ impl SkillService {
         });
         let validate_ammo = skill.validate_ammo(maybe_ammo);
         if validate_ammo.is_err() {
-            let mut packet_zc_action_failure = PacketZcActionFailure::new(self.configuration_service.packetver());
+            let mut packet_zc_action_failure = PacketZcActionFailure::new();
             packet_zc_action_failure.fill_raw();
             self.client_notification_sender
                 .send(Notification::Char(CharNotification::new(
@@ -130,7 +130,7 @@ impl SkillService {
         skill.update_cast_time((skill.base_cast_time() as f32 * self.status_service.cast_time_reduction(source_status)).ceil() as u32);
         skill.update_after_cast_act_delay(skill.base_after_cast_act_delay());
         skill.update_after_cast_walk_delay(skill.base_after_cast_walk_delay());
-        let mut packet_zc_useskill_ack2 = PacketZcUseskillAck2::new(self.configuration_service.packetver());
+        let mut packet_zc_useskill_ack2 = PacketZcUseskillAck2::new();
         packet_zc_useskill_ack2.set_target_id(target_snapshot.map_item().id());
         packet_zc_useskill_ack2.set_skid(skill_id as u16);
         packet_zc_useskill_ack2.set_property(12); // element
@@ -187,7 +187,7 @@ impl SkillService {
             SkillType::Offensive => {
                 let skill = skill.as_offensive_skill().unwrap();
                 damage = self.calculate_damage(source_status, target_status.as_ref().unwrap(), skill);
-                let mut packet_zc_notify_skill2 = PacketZcNotifySkill2::new(self.configuration_service.packetver());
+                let mut packet_zc_notify_skill2 = PacketZcNotifySkill2::new();
                 packet_zc_notify_skill2.set_skid(skill.id() as u16);
                 let target = target.as_ref().unwrap();
                 target_id = target.map_item().id();
@@ -219,7 +219,7 @@ impl SkillService {
             SkillType::Support => {
                 let skill = skill.as_supportive_skill().unwrap();
                 bonuses = skill.bonuses_to_target(tick);
-                let mut packet_zc_use_skill = PacketZcUseSkill::new(self.configuration_service.packetver());
+                let mut packet_zc_use_skill = PacketZcUseSkill::new();
                 packet_zc_use_skill.set_src_aid(character.char_id);
                 packet_zc_use_skill.set_target_aid(target_id);
                 packet_zc_use_skill.set_skid(skill.id() as u16);
@@ -248,7 +248,7 @@ impl SkillService {
 
         let after_cast_delay = character.skill_in_use().skill.after_cast_act_delay();
         if after_cast_delay > 0 {
-            let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new(self.configuration_service.packetver());
+            let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new();
             packet_zc_msg_state_change.set_aid(character.char_id);
             packet_zc_msg_state_change.set_index(ClientEffectIcon::PostDelay as i16);
             packet_zc_msg_state_change.set_remain_ms(after_cast_delay);
@@ -284,7 +284,7 @@ impl SkillService {
     }
 
     fn send_skill_fail_packet(&self, character: &mut Character, cause: UseSkillFailure) {
-        let mut packet_zc_ack_touseskill = PacketZcAckTouseskill::new(self.configuration_service.packetver());
+        let mut packet_zc_ack_touseskill = PacketZcAckTouseskill::new();
         packet_zc_ack_touseskill.set_cause(cause.value() as u8);
         packet_zc_ack_touseskill.set_num(UseSkillFailureClientSideType::SkillFailed.value() as u32);
         packet_zc_ack_touseskill.set_result(false);

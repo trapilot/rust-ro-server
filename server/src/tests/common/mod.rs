@@ -131,12 +131,12 @@ impl TestContext {
         *self.received_notification.lock().unwrap() = vec![];
     }
 
-    pub fn get_sent_packet(&self, packet_ids: Vec<&str>, packetver: u32) -> Vec<Box<dyn Packet>> {
+    pub fn get_sent_packet(&self, packet_ids: Vec<u16>) -> Vec<Box<dyn Packet>> {
         let notification_guard = self.received_notification.lock().unwrap();
         let mut packets_found = vec![];
         for notification in notification_guard.iter() {
-            let packet_sent = notification.packet(packetver);
-            if packet_ids.contains(&packet_sent.id(packetver)) {
+            let packet_sent = notification.packet();
+            if packet_ids.contains(&packet_sent.id()) {
                 packets_found.push(packet_sent);
             }
         }

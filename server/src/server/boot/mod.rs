@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use configuration::configuration::Config;
 use futures::future::join_all;
+use packets::PACKETVER;
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 
@@ -84,6 +85,11 @@ impl NpcLoader {
     }
 }
 
-pub fn check_packetver(_configured: u32) -> Result<(), String> {
-    todo!()
+pub fn check_packetver(configured: u32) -> Result<(), String> {
+    if configured == PACKETVER {
+        return Ok(());
+    }
+    Err(format!(
+        "config.json packetver is {configured} but this build only speaks {PACKETVER}; set packetver to {PACKETVER}"
+    ))
 }

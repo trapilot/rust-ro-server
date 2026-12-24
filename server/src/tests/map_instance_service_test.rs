@@ -320,13 +320,12 @@ mod tests {
     }
 
     fn sent_mob_statuses(context: &super::MapInstanceServiceTestContext) -> Vec<(u16, u16, packets::packets::PacketZcMobStatus)> {
-        let packetver = GlobalConfigService::instance().packetver();
         let notifications = context.test_context.received_notification().lock().unwrap().clone();
         notifications
             .iter()
             .filter_map(|notification| match notification {
                 crate::server::model::events::client_notification::Notification::Area(area) => {
-                    let packet = packets::packets_parser::parse(area.serialized_packet(), packetver);
+                    let packet = packets::parse_server_packet(area.serialized_packet()).unwrap();
                     let status = packet.as_any().downcast_ref::<packets::packets::PacketZcMobStatus>()?.clone();
                     match area.range_type {
                         crate::server::model::events::client_notification::AreaNotificationRangeType::Fov { x, y, .. } => {
@@ -381,7 +380,7 @@ mod tests {
         mob.status.set_hp(1234);
         mob.status.set_max_hp(5000);
 
-        let packet = mob_status_packet(&mob, 12, GlobalConfigService::instance().packetver());
+        let packet = mob_status_packet(&mob, 12);
 
         assert_eq!(packet.gid, 82322);
         assert_eq!(packet.level, 12);
@@ -468,9 +467,7 @@ mod tests {
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(50, 50, vec![SentPacket::with_id(PacketZcItemDisappear::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_fov(50, 50, vec![SentPacket::with_id(PacketZcItemDisappear::PACKET_ID)])
         );
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue.clone(),
@@ -489,7 +486,6 @@ mod act_start_time_tests {
 
     use crate::cast;
     use crate::server::model::events::map_event::MobAttackCharacter;
-    use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
     use crate::tests::map_instance_service_test::before_each;
     use crate::util::tick::{get_tick, get_tick_client};
@@ -498,7 +494,6 @@ mod act_start_time_tests {
     fn test_mob_attack_notify_act_should_carry_start_time() {
         // Given
         let context = before_each();
-        let packetver = GlobalConfigService::instance().packetver();
         let map_instance_state = create_empty_map_instance_state();
         let char_id = 150000;
         let mob_id = 82322;
@@ -521,9 +516,7 @@ mod act_start_time_tests {
             .test_context
             .increment_latch()
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcNotifyAct::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcNotifyAct::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcNotifyAct);
         assert_eq!(packet.gid, mob_id);
         assert_eq!(packet.target_gid, char_id);
@@ -591,10 +584,7 @@ mod mob_status_request_tests {
         let Notification::Char(char_notification) = notification else {
             panic!("expected a Char notification, got {notification:?}");
         };
-        let packet = packets::packets_parser::parse(
-            char_notification.serialized_packet(),
-            GlobalConfigService::instance().packetver(),
-        );
+        let packet = packets::parse_server_packet(char_notification.serialized_packet()).unwrap();
         packet
             .as_any()
             .downcast_ref::<PacketZcMobStatus>()

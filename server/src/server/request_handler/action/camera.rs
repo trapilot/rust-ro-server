@@ -32,7 +32,7 @@ mod tests {
     use super::*;
 
     fn packet() -> PacketCzCameraViewSave {
-        let mut packet = PacketCzCameraViewSave::new(20120307);
+        let mut packet = PacketCzCameraViewSave::new();
         packet.set_outdoor_yaw(-18000);
         packet.set_outdoor_pitch(3500);
         packet.set_outdoor_distance(34567);

@@ -72,11 +72,7 @@ impl MultiPlayerSimulator {
             client_socket.local_addr().unwrap()
         );
         let account_id = thread_rng().next_u32();
-        let session = Arc::new(Session::create_simulated(
-            account_id,
-            char_id,
-            GlobalConfigService::instance().packetver(),
-        ));
+        let session = Arc::new(Session::create_simulated(account_id, char_id));
         self.sessions.push(session.clone());
         self.server.state().add_session(session.clone());
         write_lock!(self.server.state().sessions()).add_pending_simulated(client_socket.local_addr().unwrap(), account_id);
@@ -138,11 +134,11 @@ impl MultiPlayerSimulator {
                         match event {
                             SimlatorEvent::AddSession(session, socket) => {
                                 let socket = sockets.entry(session.account_id).or_insert(socket);
-                                let mut packet = PacketChSelectChar::new(GlobalConfigService::instance().packetver());
+                                let mut packet = PacketChSelectChar::new();
                                 packet.fill_raw();
                                 let _ = socket.write_all(packet.raw().as_slice());
                                 sleep(Duration::from_millis(500));
-                                let mut packet = PacketCzEnter2::new(GlobalConfigService::instance().packetver());
+                                let mut packet = PacketCzEnter2::new();
                                 packet.aid = session.account_id;
                                 packet.auth_code = session.auth_code;
                                 packet.fill_raw();
@@ -161,30 +157,28 @@ impl MultiPlayerSimulator {
                         if replay.next_entry_at <= tick {
                             let mut entries_guard = replay.session_record.entries.lock().unwrap();
                             if let Some(entry) = entries_guard.get_mut(replay.current_entry) {
-                                let Some(packet) = entry.packet() else {
-                                    continue;
-                                };
-                                if packet.as_any().downcast_ref::<PacketCzPlayerChat>().is_some() {
-                                    let orig_packet_player_chat = packet.as_any().downcast_ref::<PacketCzPlayerChat>().unwrap();
-                                    let mut packet_player_chat = PacketCzPlayerChat::new(0);
-                                    let msg = orig_packet_player_chat
-                                        .msg
-                                        .replace("player :", format!("{} :", replay.char_name).as_str());
-                                    packet_player_chat.set_packet_length((PacketCzPlayerChat::base_len(0) + msg.len()) as i16);
-                                    packet_player_chat.set_msg(msg);
-                                    packet_player_chat.fill_raw();
-                                    debug!(
-                                        "Simulator - Sending packet {} - {}",
-                                        packet_player_chat.name(),
-                                        replay.current_entry
-                                    );
-                                    if let Some(socket) = sockets.get_mut(&session.account_id) {
-                                        let _ = socket.write_all(packet_player_chat.raw().as_slice());
-                                    }
-                                } else {
-                                    debug!("Simulator - Sending packet {} - {}", packet.name(), replay.current_entry);
-                                    if let Some(socket) = sockets.get_mut(&session.account_id) {
-                                        let _ = socket.write_all(packet.raw().as_slice());
+                                if let Some(packet) = entry.packet() {
+                                    if packet.as_any().downcast_ref::<PacketCzPlayerChat>().is_some() {
+                                        let orig_packet_player_chat = packet.as_any().downcast_ref::<PacketCzPlayerChat>().unwrap();
+                                        let mut packet_player_chat = PacketCzPlayerChat::new();
+                                        let msg = orig_packet_player_chat
+                                            .msg
+                                            .replace("player :", format!("{} :", replay.char_name).as_str());
+                                        packet_player_chat.set_msg(msg);
+                                        packet_player_chat.fill_raw();
+                                        debug!(
+                                            "Simulator - Sending packet {} - {}",
+                                            packet_player_chat.name(),
+                                            replay.current_entry
+                                        );
+                                        if let Some(socket) = sockets.get_mut(&session.account_id) {
+                                            let _ = socket.write_all(packet_player_chat.raw().as_slice());
+                                        }
+                                    } else {
+                                        debug!("Simulator - Sending packet {} - {}", packet.name(), replay.current_entry);
+                                        if let Some(socket) = sockets.get_mut(&session.account_id) {
+                                            let _ = socket.write_all(packet.raw().as_slice());
+                                        }
                                     }
                                 }
                             }

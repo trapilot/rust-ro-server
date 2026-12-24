@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::io::{self, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream};
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
@@ -11,7 +10,7 @@ use std::time::{Duration, Instant};
 use configuration::configuration::NetLimits;
 use packets::framing::{FrameLen, frame_len};
 use packets::packets::Packet;
-use packets::packets_parser::parse;
+use packets::parse_client_packet;
 
 use crate::util::packet::{PacketDirection, debug_packets_from_vec};
 
@@ -27,12 +26,12 @@ pub(crate) struct Drained {
     pub dropped_unknown_bytes: usize,
 }
 
-pub(crate) fn drain_frames(buf: &mut Vec<u8>, packetver: u32, limits: &NetLimits) -> (Vec<Box<dyn Packet>>, FrameOutcome) {
-    let drained = drain_frames_reporting(buf, packetver, limits);
+pub(crate) fn drain_frames(buf: &mut Vec<u8>, limits: &NetLimits) -> (Vec<Box<dyn Packet>>, FrameOutcome) {
+    let drained = drain_frames_reporting(buf, limits);
     (drained.packets, drained.outcome)
 }
 
-pub(crate) fn drain_frames_reporting(buf: &mut Vec<u8>, packetver: u32, limits: &NetLimits) -> Drained {
+pub(crate) fn drain_frames_reporting(buf: &mut Vec<u8>, limits: &NetLimits) -> Drained {
     let close = || Drained {
         packets: Vec::new(),
         outcome: FrameOutcome::Close,
@@ -43,11 +42,11 @@ pub(crate) fn drain_frames_reporting(buf: &mut Vec<u8>, packetver: u32, limits: 
     let mut dropped_unknown_bytes = 0;
     loop {
         let pending = &buf[consumed..];
-        match frame_len(pending, packetver) {
+        match frame_len(pending) {
             FrameLen::Known(len) if len > limits.max_packet_len => return close(),
             FrameLen::Known(len) if pending.len() >= len => {
                 let frame = &pending[..len];
-                match catch_unwind(AssertUnwindSafe(|| parse(frame, packetver))) {
+                match parse_client_packet(frame) {
                     Ok(packet) => packets.push(packet),
                     Err(_) => return close(),
                 }
@@ -113,10 +112,10 @@ const MAX_COALESCED_WRITE: usize = 64 * 1024;
 
 impl Connection {
     pub fn spawn(stream: TcpStream, id: u64, limits: &NetLimits) -> io::Result<Arc<Connection>> {
-        Self::spawn_traced(stream, id, limits, None)
+        Self::spawn_traced(stream, id, limits, false)
     }
 
-    pub fn spawn_traced(stream: TcpStream, id: u64, limits: &NetLimits, trace_packetver: Option<u32>) -> io::Result<Arc<Connection>> {
+    pub fn spawn_traced(stream: TcpStream, id: u64, limits: &NetLimits, trace_packets: bool) -> io::Result<Arc<Connection>> {
         let peer_addr = stream.peer_addr()?;
         stream.set_write_timeout(Some(Duration::from_millis(limits.write_timeout_ms)))?;
         let writer_stream = stream.try_clone()?;
@@ -132,7 +131,7 @@ impl Connection {
         let shutdown_on_error = connection.shutdown_handle.as_ref().map(TcpStream::try_clone).transpose()?;
         thread::Builder::new()
             .name(format!("client_{id}_writer"))
-            .spawn(move || write_loop(writer_stream, receiver, closed, shutdown_on_error, peer_addr, trace_packetver))?;
+            .spawn(move || write_loop(writer_stream, receiver, closed, shutdown_on_error, peer_addr, trace_packets))?;
         Ok(connection)
     }
 
@@ -196,7 +195,7 @@ fn write_loop(
     closed: Arc<AtomicBool>,
     shutdown_handle: Option<TcpStream>,
     peer_addr: SocketAddr,
-    trace_packetver: Option<u32>,
+    trace_packets: bool,
 ) {
     let mut batch = Vec::new();
     while let Ok(first) = receiver.recv() {
@@ -212,8 +211,8 @@ fn write_loop(
             }
         }
         debug!("Respond to {:?} with: {:02X?}", peer_addr, batch);
-        if let Some(packetver) = trace_packetver {
-            debug_packets_from_vec(Some(&peer_addr), PacketDirection::Backward, packetver, &batch, &None);
+        if trace_packets {
+            debug_packets_from_vec(Some(&peer_addr), PacketDirection::Backward, &batch, &None);
         }
         if let Err(error) = stream.write_all(&batch).and_then(|_| stream.flush()) {
             debug!("Write to {peer_addr} failed: {error}");

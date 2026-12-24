@@ -93,11 +93,9 @@ impl TestServer {
         let notification_sender = self.test_context.client_notification_sender();
         thread::spawn(move || {
             let packet = make_packet();
-            let packetver = GlobalConfigService::instance().packetver();
             let request = Request::new(
                 GlobalConfigService::instance().config(),
                 None,
-                packetver,
                 connection,
                 packet.as_ref(),
                 notification_sender,
@@ -115,7 +113,6 @@ impl TestServer {
         let mut request = Request::new(
             GlobalConfigService::instance().config(),
             None,
-            GlobalConfigService::instance().packetver(),
             connection.clone(),
             packet,
             self.test_context.client_notification_sender(),

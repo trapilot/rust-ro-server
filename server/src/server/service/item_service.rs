@@ -101,7 +101,7 @@ impl ItemService {
                         Box::new(PlayerScriptHandler::instance()),
                         vec![0, character.char_id, character.account_id],
                     );
-                    let mut packet_zc_use_item_ack = PacketZcUseItemAck2::new(self.configuration_service.packetver());
+                    let mut packet_zc_use_item_ack = PacketZcUseItemAck2::new();
                     packet_zc_use_item_ack.set_aid(character_user_item.char_id);
                     packet_zc_use_item_ack.set_index(character_user_item.index as u16);
                     let item_inventory_id = item.id;
