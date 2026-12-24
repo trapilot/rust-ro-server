@@ -2,6 +2,8 @@ use models::enums::action::ActionType;
 use models::enums::EnumWithNumberValue;
 use packets::packets::{PacketCzItemPickup, PacketCzRequestAct};
 
+use crate::util::tick::get_tick;
+
 use crate::server::model::events::game_event::{CharacterAttack, CharacterPickUpItem, GameEvent};
 use crate::server::model::request::Request;
 use crate::server::Server;
@@ -14,6 +16,8 @@ pub fn handle_pickup_item(server: &Server, context: Request) {
         map_item_id,
     }));
 }
+
+pub fn handle_cancel_lockon(_server: &Server, _context: Request) {}
 
 pub fn handle_action(server: &Server, context: Request) {
     let packet_cz_request_act = cast!(context.packet(), PacketCzRequestAct);
@@ -39,6 +43,7 @@ pub fn handle_action(server: &Server, context: Request) {
             char_id,
             target_id: packet_cz_request_act.target_gid,
             repeat: true,
+            requested_at: get_tick(),
         })),
         ActionType::AttackMultiple => {}
         ActionType::AttackMultipleNomotion => {}

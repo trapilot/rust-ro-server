@@ -26,7 +26,8 @@ use tokio::runtime::Runtime;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::repository::CharacterRepository;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
-use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny, GameEvent};
+use crate::server::model::action::Damage;
+use crate::server::model::events::game_event::{CharacterAttack, CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
 use crate::server::model::events::persistence_event::PersistenceEvent::SaveCharacterPosition;
 use crate::server::model::events::persistence_event::{
@@ -1582,6 +1583,15 @@ impl CharacterService {
                 packet_zc_notify_newentry3.raw,
             )))
             .unwrap_or_else(|_| error!("Failed to send area notification for character notify new entry to client"));
+    }
+
+    pub fn flinch_on_damage(&self, character: &mut Character, damage: &Damage, tick: u128) -> bool {
+        let _ = (character, damage, tick);
+        todo!()
+    }
+
+    pub fn handle_attack_request(&self, character: &mut Character, attack: CharacterAttack) {
+        character.request_attack(attack.target_id, attack.repeat);
     }
 
     pub fn cancel_movement(&self, character: &mut Character, tick: u128) {

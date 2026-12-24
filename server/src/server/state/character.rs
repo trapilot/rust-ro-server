@@ -24,6 +24,7 @@ pub struct CharacterTiming {
     pub canmove_tick: AtomicU64,
     /// Tick when character can act again (attack/skill)
     pub canact_tick: AtomicU64,
+    pub last_move_request_tick: AtomicU64,
 }
 
 impl CharacterTiming {
@@ -31,6 +32,7 @@ impl CharacterTiming {
         Self {
             canmove_tick: AtomicU64::new(0),
             canact_tick: AtomicU64::new(0),
+            last_move_request_tick: AtomicU64::new(0),
         }
     }
 
@@ -52,6 +54,15 @@ impl CharacterTiming {
     /// Get canact_tick
     pub fn get_canact_tick(&self) -> u128 {
         self.canact_tick.load(Ordering::Acquire) as u128
+    }
+
+    /// Set by the packet thread when a move request arrives, read by the game loop to drop older attack requests
+    pub fn set_last_move_request_tick(&self, tick: u128) {
+        self.last_move_request_tick.store(tick as u64, Ordering::Release);
+    }
+
+    pub fn get_last_move_request_tick(&self) -> u128 {
+        self.last_move_request_tick.load(Ordering::Acquire) as u128
     }
 }
 
@@ -287,6 +298,10 @@ impl Character {
 
     pub fn update_last_attack_motion(&mut self, attack_motion: u32) {
         self.attack.as_mut().unwrap().last_attack_motion = attack_motion;
+    }
+
+    pub fn cancel_lockon(&mut self) {
+        todo!()
     }
 
     pub fn clear_attack(&mut self) {

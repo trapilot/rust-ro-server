@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use packets::packets::{
     PacketCaLogin, PacketCzCameraViewSave, PacketCzReqMobStatus, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved, PacketChDeleteChar4Reserved, PacketChEnter,
-    PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketChSelectChar, PacketCzAckSelectDealtype, PacketCzBlockingPlayCancel,
+    PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketChSelectChar, PacketCzAckSelectDealtype, PacketCzBlockingPlayCancel, PacketCzCancelLockon,
     PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg, PacketCzInputEditdlgstr, PacketCzItemPickup,
     PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPlayerChat,
     PacketCzReqDisconnect2, PacketCzReqItemcomposition, PacketCzReqItemcompositionList, PacketCzReqNextScript, PacketCzReqTakeoffEquip,
@@ -14,7 +14,7 @@ use packets::packets::{
 use crate::packets::packets::Packet;
 use crate::server::Server;
 use crate::server::model::request::Request;
-use crate::server::request_handler::action::action::{handle_action, handle_pickup_item};
+use crate::server::request_handler::action::action::{handle_action, handle_cancel_lockon, handle_pickup_item};
 use crate::server::request_handler::action::character::{handle_player_skill_allocation, handle_player_status_change};
 use crate::server::request_handler::action::camera::handle_camera_view_save;
 use crate::server::request_handler::action::mob_status::handle_mob_status_request;
@@ -157,6 +157,10 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     if context.packet().as_any().downcast_ref::<PacketCzBlockingPlayCancel>().is_some() {
         debug!("PacketCzBlockingPlayCancel");
         return handle_blocking_play_cancel(context);
+    }
+    if context.packet().as_any().downcast_ref::<PacketCzCancelLockon>().is_some() {
+        debug!("PacketCzCancelLockon");
+        return handle_cancel_lockon(server.as_ref(), context);
     }
     if context.packet().as_any().downcast_ref::<PacketCzRequestAct>().is_some() {
         debug!("PacketCzRequestAct");
