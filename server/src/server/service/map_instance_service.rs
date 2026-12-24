@@ -1,10 +1,10 @@
 use std::ops::Deref;
-use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
+use std::sync::mpsc::SyncSender;
 
+use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::vanish::VanishType;
-use models::enums::EnumWithNumberValue;
 use models::item::DroppedItem;
 use movement::position::Position;
 use packets::packets::{
@@ -14,12 +14,15 @@ use packets::packets::{
 use crate::server::game_loop::GAME_TICK_RATE;
 use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
 use crate::server::model::action::Damage;
-use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
+use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
-use crate::server::model::events::map_event::{CharacterDropItems, MapEvent, MobAttackCharacter, MobDropItems, MobLocation};
+use crate::server::model::events::map_event::{
+    CharacterDropItems, MapEvent, MobAttackCharacter, MobDropItems, MobLocation, MobStatusRequest,
+};
 use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::MapItemSnapshot;
+use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::status::StatusFromDb;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -118,12 +121,7 @@ impl MapInstanceService {
         map_instance_state.update_characters(characters);
     }
 
-    pub fn mobs_action(
-        &self,
-        map_instance_state: &mut MapInstanceState,
-        map_instance_task_queue: Arc<TasksQueue<MapEvent>>,
-        tick: u128,
-    ) {
+    pub fn mobs_action(&self, map_instance_state: &mut MapInstanceState, map_instance_task_queue: Arc<TasksQueue<MapEvent>>, tick: u128) {
         let start_time = get_tick_client();
         let mut mob_movements: Vec<MobMovement> = Vec::with_capacity(map_instance_state.mobs().len() / 2);
         let mut mob_attacks: Vec<MobAttackCharacter> = Vec::new();
@@ -259,7 +257,7 @@ impl MapInstanceService {
             // Transition to flinching state and set attacker as target for retaliation
             mob.transition_to_flinching_with_attacker(damage.attacker_id, tick);
             if mob.should_die() {
-                let delay = damage.attacked_at - tick;
+                let delay = damage.attacked_at.saturating_sub(tick);
                 let id = mob.id;
                 Self::add_to_delayed_tick(
                     map_instance_tasks_queue.as_ref(),
@@ -330,6 +328,60 @@ impl MapInstanceService {
         };
         if let Some(spawn) = map_instance_state.mob_spawns_tracks_mut().get_mut(&spawn_id) {
             spawn.decrement_spawn();
+        }
+    }
+
+    pub fn mob_status_request(&self, map_instance_state: &MapInstanceState, request: MobStatusRequest) {
+        let Some(mob) = map_instance_state.get_mob(request.mob_id).filter(|mob| mob.is_present()) else {
+            debug!("Mob status requested for unknown mob {}", request.mob_id);
+            return;
+        };
+        let level = clamp_mob_level(self.configuration_service.get_mob(mob.mob_id as i32).level);
+        let packet = mob_status_packet(mob, level, self.configuration_service.packetver());
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(request.char_id, packet.raw)))
+            .unwrap_or_else(|_| error!("Failed to send mob status notification"));
+    }
+
+    pub fn mobs_movement_step(&self, map_instance_state: &mut MapInstanceState, tick: u128) {
+        self.remove_dead_mobs(map_instance_state);
+        let mobs = map_instance_state.mobs_mut();
+        for mob in mobs.values_mut() {
+            // Update flinch state - transition to Idle when done
+            mob.update_flinch(tick);
+
+            // Skip movement if not moving
+            if !mob.is_moving() {
+                continue;
+            }
+
+            let speed = mob.status.speed();
+            if let Some(movement) = mob.peek_movement() {
+                if tick >= movement.move_at() {
+                    // Check state machine - skip if flinching
+                    if !mob.can_move(tick) || mob.is_flinching() {
+                        #[cfg(feature = "debug_mob_movement")]
+                        {
+                            info!("Mob delayed movement because he is flinching");
+                        }
+                        continue;
+                    }
+                    let movement = mob.pop_movement().unwrap();
+                    #[cfg(feature = "debug_mob_movement")]
+                    {
+                        info!("mob {} move {} at {}", mob.id, movement.position(), movement.move_at());
+                    }
+                    mob.set_last_moved_at(tick);
+                    mob.update_position(movement.position().x, movement.position().y);
+
+                    if let Some(next_movement) = mob.peek_mut_movement() {
+                        next_movement.set_move_at(tick + Movement::delay(speed, next_movement.is_diagonal()))
+                    } else {
+                        // Movement complete - transition to Idle
+                        mob.update_movement_complete();
+                    }
+                }
+            }
         }
     }
 

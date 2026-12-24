@@ -1,8 +1,10 @@
 #![allow(dead_code)]
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
+use std::thread::{self, ThreadId};
 
 use rathena_script_lang_interpreter::lang::vm::Vm;
 
@@ -72,6 +74,7 @@ pub struct MapInstance {
     scripts: Vec<Arc<Script>>,
     state: MyUnsafeCell<MapInstanceState>,
     shutdown: AtomicBool,
+    owner_thread: OnceLock<ThreadId>,
 }
 unsafe impl Sync for MapInstance {}
 unsafe impl Send for MapInstance {}
@@ -120,7 +123,20 @@ impl MapInstance {
                     .collect::<HashMap<u32, MobSpawnTrack>>(),
             )),
             shutdown: AtomicBool::new(false),
+            owner_thread: OnceLock::new(),
         }
+    }
+
+    pub fn bind_owner_thread(&self) {
+        let _ = self.owner_thread.set(thread::current().id());
+    }
+
+    pub fn is_owner_thread(&self) -> bool {
+        self.owner_thread.get().is_some_and(|id| *id == thread::current().id())
+    }
+
+    pub(crate) fn owner_thread_id(&self) -> Option<ThreadId> {
+        self.owner_thread.get().copied()
     }
 
     pub fn shutdown(&self) {
@@ -249,6 +265,10 @@ impl MapInstance {
     }
 
     pub fn state_mut(&self) -> MyRefMut<MapInstanceState> {
+        debug_assert!(
+            self.owner_thread.get().is_none_or(|id| *id == thread::current().id()),
+            "map instance state mutated outside its owner thread"
+        );
         self.state.borrow_mut()
     }
 }

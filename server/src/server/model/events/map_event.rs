@@ -16,6 +16,7 @@ pub enum MapEvent {
     AdminKillAllMobs(u32),
     AdminTogglePauseMobMovement,
     CharDropItems(CharacterDropItems),
+    MobStatusRequest(MobStatusRequest),
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -23,6 +24,12 @@ pub struct MobLocation {
     pub mob_id: u32,
     pub x: u16,
     pub y: u16,
+}
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub struct MobStatusRequest {
+    pub char_id: u32,
+    pub mob_id: u32,
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]

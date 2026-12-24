@@ -517,3 +517,367 @@ mod act_start_time_tests {
         assert!(packet.start_time >= tick_before_call, "start_time {} < {}", packet.start_time, tick_before_call);
     }
 }
+
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod mob_status_request_tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use packets::packets::PacketZcMobStatus;
+
+    use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
+    use crate::server::model::action::Damage;
+    use crate::server::model::events::client_notification::Notification;
+    use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
+    use crate::server::model::events::map_event::{MapEvent, MobLocation, MobStatusRequest};
+    use crate::server::model::map_item::{MapItem, MapItemType};
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::map_instance_service::clamp_mob_level;
+    use crate::server::state::map_instance::MapInstanceState;
+    use crate::tests::common::assert_helper::task_queue_contains_event_at_tick;
+    use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
+    use crate::tests::common::mob_helper::create_mob;
+    use crate::tests::map_instance_service_test::{MapInstanceServiceTestContext, before_each};
+    use crate::util::tick::{delayed_tick, get_tick};
+
+    const REQUESTER: u32 = 150000;
+    const MOB_GID: u32 = 82322;
+
+    fn state_with_mob(hp: u32, max_hp: u32, present: bool) -> MapInstanceState {
+        let mut state = create_empty_map_instance_state();
+        let mut mob = create_mob(MOB_GID, "PORING");
+        mob.status.set_max_hp(max_hp);
+        mob.status.set_hp(hp);
+        if !present {
+            mob.set_to_remove();
+        }
+        state.insert_item(MapItem::new(MOB_GID, mob.mob_id, MapItemType::Mob));
+        state.mobs_mut().insert(MOB_GID, mob);
+        state
+    }
+
+    fn request_status(context: &MapInstanceServiceTestContext, state: &MapInstanceState, mob_id: u32) -> Vec<Notification> {
+        context.map_instance_service.mob_status_request(
+            state,
+            MobStatusRequest {
+                char_id: REQUESTER,
+                mob_id,
+            },
+        );
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(100));
+        context.test_context.received_notification().lock().unwrap().clone()
+    }
+
+    fn parse_status(notification: &Notification) -> PacketZcMobStatus {
+        let Notification::Char(char_notification) = notification else {
+            panic!("expected a Char notification, got {notification:?}");
+        };
+        let packet = packets::packets_parser::parse(
+            char_notification.serialized_packet(),
+            GlobalConfigService::instance().packetver(),
+        );
+        packet
+            .as_any()
+            .downcast_ref::<PacketZcMobStatus>()
+            .expect("expected PacketZcMobStatus")
+            .clone()
+    }
+
+    #[test]
+    fn mob_status_request_sends_status_to_requester() {
+        let context = before_each();
+        let state = state_with_mob(40, 63, true);
+
+        let notifications = request_status(&context, &state, MOB_GID);
+
+        assert_eq!(notifications.len(), 1);
+        let Notification::Char(char_notification) = &notifications[0] else {
+            panic!("expected a Char notification");
+        };
+        assert_eq!(char_notification.char_id(), REQUESTER);
+        let status = parse_status(&notifications[0]);
+        assert_eq!(status.gid, MOB_GID);
+        assert_eq!(status.hp, 40);
+        assert_eq!(status.max_hp, 63);
+        assert_eq!(
+            status.level as i32,
+            GlobalConfigService::instance()
+                .get_mob(create_mob(MOB_GID, "PORING").mob_id as i32)
+                .level
+        );
+    }
+
+    #[test]
+    fn mob_status_request_unknown_mob_sends_nothing() {
+        let context = before_each();
+        let state = state_with_mob(40, 63, true);
+
+        let notifications = request_status(&context, &state, MOB_GID + 1);
+
+        assert!(notifications.is_empty());
+    }
+
+    #[test]
+    fn mob_status_request_dead_mob_sends_nothing() {
+        let context = before_each();
+        let state = state_with_mob(0, 63, false);
+
+        let notifications = request_status(&context, &state, MOB_GID);
+
+        assert!(notifications.is_empty());
+    }
+
+    #[test]
+    fn mob_status_request_clamps_level() {
+        let context = before_each();
+        let state = state_with_mob(40, 63, true);
+        let configured_level = GlobalConfigService::instance()
+            .get_mob(create_mob(MOB_GID, "PORING").mob_id as i32)
+            .level;
+
+        let notifications = request_status(&context, &state, MOB_GID);
+
+        assert_eq!(notifications.len(), 1);
+        assert_eq!(parse_status(&notifications[0]).level, clamp_mob_level(configured_level));
+        assert_eq!(clamp_mob_level(i32::MAX), i16::MAX);
+    }
+
+    #[test]
+    fn mob_status_request_is_not_broadcast() {
+        let context = before_each();
+        let state = state_with_mob(40, 63, true);
+
+        let notifications = request_status(&context, &state, MOB_GID);
+
+        assert_eq!(notifications.len(), 1);
+        assert!(
+            notifications
+                .iter()
+                .all(|notification| matches!(notification, Notification::Char(_)))
+        );
+    }
+
+    #[test]
+    fn lethal_damage_with_past_attacked_at_does_not_underflow() {
+        let context = before_each();
+        let mut state = state_with_mob(63, 63, true);
+        let queue = Arc::new(<TasksQueue<MapEvent>>::new());
+        let mob = state.get_mob(MOB_GID).unwrap();
+        let (mob_x, mob_y, mob_id) = (mob.x, mob.y, mob.mob_id);
+        let tick = get_tick();
+
+        context.map_instance_service.mob_being_attacked(
+            &mut state,
+            Damage {
+                target_id: MOB_GID,
+                attacker_id: REQUESTER,
+                damage: 1000,
+                attacked_at: tick - 100,
+                damage_motion: 480,
+            },
+            queue.clone(),
+            tick,
+        );
+
+        task_queue_contains_event_at_tick(
+            queue,
+            MapEvent::MobDeathClientNotification(MobLocation {
+                mob_id: MOB_GID,
+                x: mob_x,
+                y: mob_y,
+            }),
+            delayed_tick(0, MAP_LOOP_TICK_RATE),
+        );
+        let mob_model = GlobalConfigService::instance().get_mob(mob_id as i32);
+        task_queue_contains_event_at_tick(
+            context.server_task_queue.clone(),
+            GameEvent::CharacterKillMonster(CharacterKillMonster {
+                char_id: REQUESTER,
+                mob_id,
+                mob_x,
+                mob_y,
+                map_instance_key: state.key().clone(),
+                mob_base_exp: mob_model.exp as u32,
+                mob_job_exp: mob_model.job_exp as u32,
+            }),
+            0,
+        );
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod mobs_movement_step_tests {
+    use std::mem;
+
+    use movement::{Movable, Movement};
+
+    use crate::server::model::map_item::{MapItem, MapItemType};
+    use crate::server::state::map_instance::MapInstanceState;
+    use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
+    use crate::tests::common::mob_helper::create_mob;
+    use crate::tests::map_instance_service_test::before_each;
+    use crate::util::tick::get_tick;
+
+    const MOB_GID: u32 = 82322;
+
+    fn state_with_moving_mob(movements: Vec<Movement>) -> MapInstanceState {
+        let mut state = create_empty_map_instance_state();
+        let mut mob = create_mob(MOB_GID, "PORING");
+        assert!(mob.transition_to_moving());
+        mob.set_movement(movements);
+        state.insert_item(MapItem::new(MOB_GID, mob.mob_id, MapItemType::Mob));
+        state.mobs_mut().insert(MOB_GID, mob);
+        state
+    }
+
+    #[test]
+    fn mobs_movement_step_moves_due_mob() {
+        let context = before_each();
+        let tick = get_tick();
+        let mut state = state_with_moving_mob(vec![Movement::new(92, 90, tick), Movement::new(91, 90, tick - 5)]);
+
+        context.map_instance_service.mobs_movement_step(&mut state, tick);
+
+        let mob = state.get_mob(MOB_GID).unwrap();
+        assert_eq!((mob.x, mob.y), (91, 90));
+        assert_eq!(mob.peek_movement().unwrap().position().x, 92);
+        assert_eq!(
+            mob.peek_movement().unwrap().move_at(),
+            tick + Movement::delay(mob.status.speed(), false)
+        );
+    }
+
+    #[test]
+    fn mobs_movement_step_waits_until_move_at() {
+        let context = before_each();
+        let tick = get_tick();
+        let mut state = state_with_moving_mob(vec![Movement::new(91, 90, tick + 500)]);
+
+        context.map_instance_service.mobs_movement_step(&mut state, tick);
+
+        let mob = state.get_mob(MOB_GID).unwrap();
+        assert_eq!((mob.x, mob.y), (90, 90));
+        assert!(mob.is_moving());
+    }
+
+    #[test]
+    fn mobs_movement_step_skips_flinching_mob() {
+        let context = before_each();
+        let tick = get_tick();
+        let mut state = state_with_moving_mob(vec![]);
+        let mob = state.mobs_mut().get_mut(&MOB_GID).unwrap();
+        mob.transition_to_flinching(tick);
+        mob.set_movement(vec![Movement::new(91, 90, tick - 5)]);
+
+        context.map_instance_service.mobs_movement_step(&mut state, tick);
+
+        let mob = state.get_mob(MOB_GID).unwrap();
+        assert_eq!((mob.x, mob.y), (90, 90));
+        assert!(mob.is_flinching());
+    }
+
+    #[test]
+    fn mobs_movement_step_removes_dead_mobs_first() {
+        let context = before_each();
+        let mut state = state_with_moving_mob(vec![]);
+        let alive_gid = MOB_GID + 1;
+        let alive = create_mob(alive_gid, "PORING");
+        state.insert_item(MapItem::new(alive_gid, alive.mob_id, MapItemType::Mob));
+        state.mobs_mut().insert(alive_gid, alive);
+        state.mobs_mut().get_mut(&MOB_GID).unwrap().set_to_remove();
+
+        context.map_instance_service.mobs_movement_step(&mut state, get_tick());
+
+        assert!(state.get_mob(MOB_GID).is_none());
+        assert_eq!(mem::discriminant(&state.get_map_item(MOB_GID)), mem::discriminant(&None));
+        assert!(state.get_mob(alive_gid).is_some());
+        assert!(state.get_map_item(alive_gid).is_some());
+    }
+
+    #[test]
+    fn mobs_movement_step_completes_movement() {
+        let context = before_each();
+        let tick = get_tick();
+        let mut state = state_with_moving_mob(vec![Movement::new(91, 90, tick - 5)]);
+
+        context.map_instance_service.mobs_movement_step(&mut state, tick);
+
+        let mob = state.get_mob(MOB_GID).unwrap();
+        assert!(!mob.is_moving());
+        assert!(mob.is_idle());
+        assert_eq!((mob.x, mob.y), (91, 90));
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod mob_status_handler_tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use crate::server::model::events::map_event::{MapEvent, MobStatusRequest};
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::server::request_handler::action::mob_status::enqueue_mob_status_request;
+    use crate::tests::common::assert_helper::task_queue_contains_event;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::map_instance_helper::create_named_map_instance;
+    use crate::tests::common::server_helper::create_empty_server_state;
+    use crate::tests::map_instance_service_test::before_each;
+
+    #[test]
+    fn mob_status_handler_enqueues_map_event() {
+        let context = before_each();
+        let mut server_state = create_empty_server_state();
+        let queue = Arc::new(<TasksQueue<MapEvent>>::new());
+        let instance = create_named_map_instance("hstatus", context.test_context.client_notification_sender(), queue.clone());
+        server_state
+            .map_instances_mut()
+            .entry("hstatus".to_string())
+            .or_default()
+            .push(Arc::new(instance));
+        let mut character = create_character();
+        character.set_current_map("hstatus".to_string(), 0);
+
+        enqueue_mob_status_request(&server_state, &character, 300094);
+
+        task_queue_contains_event(
+            queue,
+            MapEvent::MobStatusRequest(MobStatusRequest {
+                char_id: character.char_id,
+                mob_id: 300094,
+            }),
+        );
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(50));
+        assert!(context.test_context.received_notification().lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn mob_status_handler_without_map_instance_is_noop() {
+        let context = before_each();
+        let mut server_state = create_empty_server_state();
+        let queue = Arc::new(<TasksQueue<MapEvent>>::new());
+        let other_instance = create_named_map_instance("hother", context.test_context.client_notification_sender(), queue.clone());
+        server_state
+            .map_instances_mut()
+            .entry("hother".to_string())
+            .or_default()
+            .push(Arc::new(other_instance));
+        let mut character = create_character();
+        character.set_current_map("nowhere".to_string(), 0);
+
+        enqueue_mob_status_request(&server_state, &character, 300094);
+
+        assert!(queue.is_empty());
+        assert!(context.test_context.received_notification().lock().unwrap().is_empty());
+    }
+}
