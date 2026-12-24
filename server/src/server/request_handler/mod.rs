@@ -14,6 +14,7 @@ use packets::packets::{
 use crate::packets::packets::Packet;
 use crate::server::Server;
 use crate::server::model::request::Request;
+use crate::server::model::session::{Session, SocketRole};
 use crate::server::request_handler::action::action::{handle_action, handle_cancel_lockon, handle_pickup_item};
 use crate::server::request_handler::action::character::{handle_player_skill_allocation, handle_player_status_change};
 use crate::server::request_handler::action::camera::handle_camera_view_save;
@@ -50,6 +51,29 @@ pub mod login;
 pub mod map;
 pub mod movement;
 
+fn is_char_server_packet(packet: &dyn Packet) -> bool {
+    let any = packet.as_any();
+    any.downcast_ref::<PacketChMakeChar>().is_some()
+        || any.downcast_ref::<PacketChMakeChar2>().is_some()
+        || any.downcast_ref::<PacketChMakeChar3>().is_some()
+        || any.downcast_ref::<PacketChDeleteChar4Reserved>().is_some()
+        || any.downcast_ref::<PacketChDeleteChar3Reserved>().is_some()
+        || any.downcast_ref::<PacketChDeleteChar3>().is_some()
+        || any.downcast_ref::<PacketChDeleteChar3Cancel>().is_some()
+        || any.downcast_ref::<PacketChSelectChar>().is_some()
+}
+
+fn packet_allowed_in_stage(server: &Server, session: &Session, role: SocketRole, packet: &dyn Packet) -> bool {
+    let character_in_game = session.char_id.is_some_and(|char_id| server.state().get_character(char_id).is_some());
+    if is_char_server_packet(packet) {
+        let simulated_select = session.is_simulated
+            && role == SocketRole::Map
+            && packet.as_any().downcast_ref::<PacketChSelectChar>().is_some();
+        return !character_in_game && (role == SocketRole::Char || simulated_select);
+    }
+    role == SocketRole::Map && character_in_game
+}
+
 pub fn handle(server: Arc<Server>, mut context: Request) {
     if context.packet().as_any().downcast_ref::<PacketUnknown>().is_some() {
         error!(
@@ -80,20 +104,28 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     /*
      *  Having a session is required for any packets below
      */
-    let session_id = server.ensure_session_exists(&context.socket());
-    if session_id.is_none() {
-        return;
-    }
-    let Some(session) = server.state().get_session(session_id.unwrap()) else {
+    let Some((session_id, socket_role)) = server.ensure_session_exists(&context.socket()) else {
         return;
     };
-    if let Some(session_record) = server.get_recording_session(session_id.unwrap()) {
+    let Some(session) = server.state().get_session(session_id) else {
+        return;
+    };
+    if let Some(session_record) = server.get_recording_session(session_id) {
         session_record.record(
             get_tick(),
             context.packet().id(server.configuration.packetver()).to_owned(),
             context.packet().name().to_owned(),
             context.packet(),
         );
+    }
+    if !packet_allowed_in_stage(server.as_ref(), &session, socket_role, context.packet()) {
+        debug!(
+            "Dropping {} from account {}: not allowed on {:?} socket at this session stage",
+            context.packet().name(),
+            session_id,
+            socket_role
+        );
+        return;
     }
     context.set_session(session);
     // Char creation

@@ -23,7 +23,7 @@ use crate::server::model::map_item::MapItems;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
 use crate::server::model::response::Response;
-use crate::server::model::session::{Session, SessionRecord, SessionsIter};
+use crate::server::model::session::{Session, SessionRecord, SessionsIter, SocketRole};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
@@ -623,15 +623,14 @@ impl Server {
         }
     }
 
-    pub fn ensure_session_exists(&self, tcp_stream: &Arc<RwLock<TcpStream>>) -> Option<u32> {
+    pub fn ensure_session_exists(&self, tcp_stream: &Arc<RwLock<TcpStream>>) -> Option<(u32, SocketRole)> {
         if let Ok(session_guard) = self.state().sessions().read() {
             let stream_guard = read_lock!(tcp_stream);
             let session_option = session_guard.find_by_stream(&stream_guard);
             if session_option.is_none() {
                 debug!("Session does not exist! for socket {:?}", stream_guard);
-                return None;
             }
-            return Some(session_option.unwrap());
+            return session_option;
         }
         None
     }

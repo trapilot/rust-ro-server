@@ -200,35 +200,36 @@ impl SessionRecordEntry {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SocketRole {
+    Char,
+    Map,
+}
+
 pub trait SessionsIter {
-    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32>;
+    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<(u32, SocketRole)>;
 }
 
 impl SessionsIter for HashMap<u32, Arc<Session>> {
-    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<u32> {
-        let map_entry_option = self.iter().find(|(_, session)| {
-            if session.map_server_socket.is_some() {
-                let map_server_socket = read_lock!(session.map_server_socket.as_ref().unwrap());
+    fn find_by_stream(&self, tcp_stream: &TcpStream) -> Option<(u32, SocketRole)> {
+        self.iter().find_map(|(account_id, session)| {
+            if let Some(map_server_socket) = session.map_server_socket.as_ref() {
+                let map_server_socket = read_lock!(map_server_socket);
                 let is_map_stream = if session.is_simulated {
                     map_server_socket.peer_addr().is_ok() && map_server_socket.local_addr().unwrap() == tcp_stream.peer_addr().unwrap()
                 } else {
                     map_server_socket.peer_addr().is_ok() && map_server_socket.peer_addr().unwrap() == tcp_stream.peer_addr().unwrap()
                 };
                 if is_map_stream {
-                    return true;
+                    return Some((*account_id, SocketRole::Map));
                 }
             }
-            if session.char_server_socket.is_none() {
-                return false;
+            let char_server_socket = read_lock!(session.char_server_socket.as_ref()?);
+            if char_server_socket.peer_addr().is_ok() && char_server_socket.peer_addr().unwrap() == tcp_stream.peer_addr().unwrap() {
+                return Some((*account_id, SocketRole::Char));
             }
-            let char_server_socket = read_lock!(session.char_server_socket.as_ref().unwrap());
-            if char_server_socket.peer_addr().is_err() {
-                return false;
-            }
-            char_server_socket.peer_addr().unwrap() == tcp_stream.peer_addr().unwrap()
-        });
-        map_entry_option?;
-        Some(*map_entry_option.unwrap().0)
+            None
+        })
     }
 }
 
