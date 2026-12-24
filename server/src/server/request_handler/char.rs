@@ -2,10 +2,9 @@ use std::collections::HashSet;
 use std::net::Shutdown::Both;
 use std::sync::{Arc, Mutex};
 
-use byteorder::{LittleEndian, WriteBytesExt};
-use configuration::configuration::GameConfig;
-use movement::position::Position;
+use configuration::configuration::{GameConfig, NewCharRules};
 use models::status::KnownSkill;
+use movement::position::Position;
 use packets::packets::{
     CharacterInfoNeoUnion, Packet, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved,
     PacketChDeleteChar4Reserved, PacketChEnter, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketChSelectChar,
@@ -17,87 +16,105 @@ use packets::packets::{
 };
 
 use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
+use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::{Map, RANDOM_CELL};
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::request::Request;
+use crate::server::model::session::Session;
 use crate::server::model::status::StatusFromDb;
 use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
-use crate::server::Server;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::get_tick_client;
 
 pub fn handle_char_enter(server: &Server, context: Request) {
     let packet_char_enter = cast!(context.packet(), PacketChEnter);
-    let server_state = server.state();
-    let mut sessions_guard = write_lock!(server_state.sessions());
+    let authenticated = server
+        .state()
+        .get_session(packet_char_enter.aid)
+        .filter(|session| session.auth_code == packet_char_enter.auth_code && session.user_level == packet_char_enter.user_level);
+    let Some(known_session) = authenticated else {
+        send_refuse_enter(&context);
+        return;
+    };
+    let session = Arc::new(known_session.recreate_with_char_socket(context.socket()));
+    server.state().add_session(session.account_id, session.clone());
 
-    if sessions_guard.contains_key(&packet_char_enter.aid) {
-        let session = sessions_guard.get(&packet_char_enter.aid).unwrap();
-        let session = Arc::new(session.recreate_with_char_socket(context.socket()));
-        sessions_guard.insert(packet_char_enter.aid, session.clone());
-        if session.auth_code == packet_char_enter.auth_code && session.user_level == packet_char_enter.user_level {
-            let packet_hc_accept_enter_neo_union: Box<dyn Packet> = server.runtime().block_on(async {
-                let mut hc_accept_enter_neo_union = load_chars_info(session.account_id, server).await;
-                if GlobalConfigService::instance().packetver() >= 20130000 {
-                    let mut accept_enter_neo_union_header =
-                        PacketHcAcceptEnterNeoUnionHeader::new(GlobalConfigService::instance().packetver());
-                    accept_enter_neo_union_header.set_char_info(hc_accept_enter_neo_union);
-                    accept_enter_neo_union_header.set_char_slot(12);
-                    accept_enter_neo_union_header.set_premium_slot_end(12);
-                    accept_enter_neo_union_header.set_premium_slot_start(12);
-                    accept_enter_neo_union_header.set_packet_len(29);
-                    accept_enter_neo_union_header.fill_raw_with_packetver(Some(server.packetver()));
-                    let x: Box<dyn Packet> = Box::new(accept_enter_neo_union_header);
-                    x
-                } else {
-                    hc_accept_enter_neo_union.fill_raw_with_packetver(Some(server.packetver()));
-                    let x: Box<dyn Packet> = Box::new(hc_accept_enter_neo_union);
-                    x
-                }
-            });
-            let mut pincode_loginstate = PacketPincodeLoginstate::new(GlobalConfigService::instance().packetver());
-            pincode_loginstate.set_aid(session.account_id);
-            pincode_loginstate.set_pincode_seed(session.auth_code);
-            pincode_loginstate.fill_raw();
-            let mut packet_hc_block_character = PacketHcBlockCharacter::new(GlobalConfigService::instance().packetver());
-            packet_hc_block_character
-                .set_packet_length(PacketHcBlockCharacter::base_len(GlobalConfigService::instance().packetver()) as i16);
-            packet_hc_block_character.fill_raw();
-            // The pincode packet should be appended to PacketHcAcceptEnterNeoUnionHeader
-            // packet
-            let final_response_packet: Vec<u8> = chain_packets(vec![packet_hc_accept_enter_neo_union.as_ref(), &packet_hc_block_character]);
-            let mut wtr = vec![];
-            // A "account id packet" should be sent just before char info packet
-            wtr.write_u32::<LittleEndian>(session.account_id)
-                .expect("Unable to write Little endian u32 from session account id");
-            socket_send_raw!(context, wtr);
-            socket_send_raw!(context, final_response_packet);
-            return;
+    let packet_hc_accept_enter_neo_union: Box<dyn Packet> = server.runtime().block_on(async {
+        let mut hc_accept_enter_neo_union = load_chars_info(session.account_id, server).await;
+        if GlobalConfigService::instance().packetver() >= 20130000 {
+            let mut accept_enter_neo_union_header = PacketHcAcceptEnterNeoUnionHeader::new(GlobalConfigService::instance().packetver());
+            accept_enter_neo_union_header.set_char_info(hc_accept_enter_neo_union);
+            accept_enter_neo_union_header.set_char_slot(CHAR_SLOTS as i8);
+            accept_enter_neo_union_header.set_premium_slot_end(CHAR_SLOTS as i8);
+            accept_enter_neo_union_header.set_premium_slot_start(CHAR_SLOTS as i8);
+            accept_enter_neo_union_header.set_packet_len(29);
+            accept_enter_neo_union_header.fill_raw_with_packetver(Some(server.packetver()));
+            let x: Box<dyn Packet> = Box::new(accept_enter_neo_union_header);
+            x
+        } else {
+            hc_accept_enter_neo_union.fill_raw_with_packetver(Some(server.packetver()));
+            let x: Box<dyn Packet> = Box::new(hc_accept_enter_neo_union);
+            x
         }
-        // should not happen, but in case of forged packet, remove session
-        server.state().remove_session(packet_char_enter.aid);
-    }
+    });
+    let mut pincode_loginstate = PacketPincodeLoginstate::new(GlobalConfigService::instance().packetver());
+    pincode_loginstate.set_aid(session.account_id);
+    pincode_loginstate.set_pincode_seed(session.auth_code);
+    pincode_loginstate.fill_raw();
+    let mut packet_hc_block_character = PacketHcBlockCharacter::new(GlobalConfigService::instance().packetver());
+    packet_hc_block_character.set_packet_length(PacketHcBlockCharacter::base_len(GlobalConfigService::instance().packetver()) as i16);
+    packet_hc_block_character.fill_raw();
+    // The pincode packet should be appended to PacketHcAcceptEnterNeoUnionHeader
+    // packet
+    let final_response_packet: Vec<u8> = chain_packets(vec![packet_hc_accept_enter_neo_union.as_ref(), &packet_hc_block_character]);
+    // A "account id packet" should be sent just before char info packet
+    socket_send_raw!(context, session.account_id.to_le_bytes().to_vec());
+    socket_send_raw!(context, final_response_packet);
+}
+
+fn send_refuse_enter(context: &Request) {
     let mut res = PacketHcRefuseEnter::new(GlobalConfigService::instance().packetver());
     res.set_error_code(0);
     res.fill_raw();
     socket_send!(context, res);
 }
 
+const CHAR_SLOTS: u8 = 12;
+
 pub fn handle_make_char(server: &Server, context: Request) {
+    if let Err(refusal) = validate_make_char(context.packet(), &context.configuration().game.new_char.rules) {
+        debug!("Refused char creation of account {}: {refusal:?}", context.session().account_id);
+        send_refuse_makechar(&context);
+        return;
+    }
     let char_model = char_insert_model_from_packet(context.packet(), context.session().account_id, &context.configuration().game);
-    if char_model.is_none() {
+    let Some(char_model) = char_model else {
         error!("Char model is not initialized, probably packet was not recognized");
+        return;
+    };
+    let slot_occupied = server.runtime().block_on(async {
+        server
+            .repository
+            .character_fetch(char_model.account_id as u32, char_model.char_num as u8)
+            .await
+            .is_ok()
+    });
+    if slot_occupied {
+        debug!(
+            "Refused char creation: slot {} of account {} is occupied",
+            char_model.char_num, char_model.account_id
+        );
+        send_refuse_makechar(&context);
         return;
     }
 
     let created_char = server.runtime().block_on(async {
-        let char_model = char_model.unwrap();
         let name = char_model.name.as_str();
         server.repository.character_insert(&char_model).await?;
         // TODO add default stuff
@@ -112,11 +129,8 @@ pub fn handle_make_char(server: &Server, context: Request) {
         Ok(created_char) => created_char,
         Err(error) => {
             let name_already_exists = error.as_database_error().is_some_and(|db_error| db_error.is_unique_violation());
-            let mut packet_hc_refuse_makechar = PacketHcRefuseMakechar::new(GlobalConfigService::instance().packetver());
             // 0x00: name already exists, 0xFF: char creation denied
-            packet_hc_refuse_makechar.set_error_code(if name_already_exists { 0x00 } else { 0xFF });
-            packet_hc_refuse_makechar.fill_raw();
-            socket_send!(context, packet_hc_refuse_makechar);
+            send_refuse_makechar_with_code(&context, if name_already_exists { 0x00 } else { 0xFF });
             return;
         }
     };
@@ -124,6 +138,17 @@ pub fn handle_make_char(server: &Server, context: Request) {
     packet_hc_accept_makechar_neo_union.set_charinfo(created_char);
     packet_hc_accept_makechar_neo_union.fill_raw();
     socket_send!(context, packet_hc_accept_makechar_neo_union);
+}
+
+fn send_refuse_makechar(context: &Request) {
+    send_refuse_makechar_with_code(context, 0xFF);
+}
+
+fn send_refuse_makechar_with_code(context: &Request, error_code: u8) {
+    let mut packet_hc_refuse_makechar = PacketHcRefuseMakechar::new(GlobalConfigService::instance().packetver());
+    packet_hc_refuse_makechar.set_error_code(error_code);
+    packet_hc_refuse_makechar.fill_raw();
+    socket_send!(context, packet_hc_refuse_makechar);
 }
 
 pub fn handle_delete_reserved_char(server: &Server, context: Request) {
@@ -233,23 +258,37 @@ pub fn delete_confirm_result(info: Option<&CharDeleteInfo>, sent_birth: &str) ->
 pub fn handle_select_char(server: &Server, context: Request) {
     let packet_select_char = cast!(context.packet(), PacketChSelectChar);
     let session_id = context.session().account_id;
-    let char_model: CharSelectModel = server.runtime().block_on(async {
+    let char_model: Result<CharSelectModel, _> = server.runtime().block_on(async {
         if let Some(char_id) = context.session().char_id {
-            server.repository.character_with_id_fetch(char_id).await.unwrap()
+            server.repository.character_with_id_fetch(char_id).await
         } else {
-            server
-                .repository
-                .character_fetch(session_id, packet_select_char.char_num)
-                .await
-                .unwrap()
+            server.repository.character_fetch(session_id, packet_select_char.char_num).await
         }
     });
-    let skills: Vec<KnownSkill> = server
-        .runtime()
-        .block_on(async { server.repository.character_skills(char_model.char_id as u32).await.unwrap() });
-    let hotkeys: Vec<Hotkey> = server
-        .runtime()
-        .block_on(async { server.repository.load_hotkeys(char_model.char_id as u32).await.unwrap() });
+    let char_model = match char_model {
+        Ok(char_model) => char_model,
+        Err(error) => {
+            warn!(
+                "Select char {} of account {session_id} failed: {error}",
+                packet_select_char.char_num
+            );
+            send_refuse_enter(&context);
+            return;
+        }
+    };
+    let loaded = server.runtime().block_on(async {
+        let skills = server.repository.character_skills(char_model.char_id as u32).await?;
+        let hotkeys = server.repository.load_hotkeys(char_model.char_id as u32).await?;
+        Ok::<(Vec<KnownSkill>, Vec<Hotkey>), sqlx::Error>((skills, hotkeys))
+    });
+    let (skills, hotkeys) = match loaded {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            error!("Failed to load skills or hotkeys of char {}: {error}", char_model.char_id);
+            send_refuse_enter(&context);
+            return;
+        }
+    };
 
     let camera_view = server
         .runtime()
@@ -311,38 +350,30 @@ pub fn handle_select_char(server: &Server, context: Request) {
 }
 
 pub fn handle_enter_game(server: &Server, context: Request) {
-    let aid;
-    let auth_code;
     info!("handle_enter_game");
-    if context.packet().as_any().downcast_ref::<PacketCzEnter2>().is_some() {
-        let packet_enter_game = cast!(context.packet(), PacketCzEnter2);
-        aid = packet_enter_game.aid;
-        auth_code = packet_enter_game.auth_code;
-    } else {
+    let Some(packet_enter_game) = context.packet().as_any().downcast_ref::<PacketCzEnter2>() else {
         error!("Not recognized PacketCzEnterX");
         return;
-    }
-    let mut sessions_guard = write_lock!(server.state().sessions());
-    let session = sessions_guard.get(&aid);
-    if session.is_none() {
-        write_lock!(context.socket())
-            .shutdown(Both)
-            .expect("Unable to shutdown incoming socket. Shutdown was done because session does not exists");
+    };
+    let aid = packet_enter_game.aid;
+    let entered_session = server
+        .state()
+        .get_session(aid)
+        .filter(|session| session.auth_code == packet_enter_game.auth_code)
+        .and_then(|session| {
+            session
+                .char_id
+                .filter(|char_id| *char_id == packet_enter_game.gid)
+                .map(|char_id| (session, char_id))
+        })
+        .filter(|(_, char_id)| server.state().get_character(*char_id).is_some());
+    let Some((session, char_id)) = entered_session else {
+        close_caller_socket(&context);
         return;
-    }
-    let session = session.unwrap();
-    if auth_code != session.auth_code {
-        write_lock!(context.socket())
-            .shutdown(Both)
-            .expect("Unable to shutdown incoming socket. Shutdown was done because packet auth_code mismatching session auth_code");
-        server.state().remove_session(aid);
-        return;
-    }
-    let is_not_simulated = !session.is_simulated;
-    let char_id = session.char_id();
-    if is_not_simulated {
+    };
+    if !session.is_simulated {
         let session = Arc::new(session.recreate_with_map_socket(context.socket()));
-        sessions_guard.insert(aid, session.clone());
+        server.state().add_session(aid, session);
     }
     let mut packet_map_connection = PacketMapConnection::new(GlobalConfigService::instance().packetver());
     packet_map_connection.set_aid(aid);
@@ -389,25 +420,40 @@ pub fn handle_enter_game(server: &Server, context: Request) {
     server.add_to_next_tick(CharacterInitInventory(char_id));
 }
 
-pub fn handle_restart(server: &Server, context: Request) {
-    let packet_restart = cast!(context.packet(), PacketCzRestart);
-    let session_id = context.session().account_id;
-    let mut sessions_guard = write_lock!(server.state().sessions());
-    let session = sessions_guard.get(&session_id).unwrap();
-    let char_id = session.char_id();
-    let character_ref = server.state().get_character_from_context_unsafe(&context);
+fn close_caller_socket(context: &Request) {
+    if let Ok(socket) = context.socket().write() {
+        let _ = socket.shutdown(Both);
+    }
+}
+
+fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) {
+    let Some(char_id) = session.char_id else {
+        return;
+    };
+    let Some(character) = server.state().get_character(char_id) else {
+        return;
+    };
     server.add_to_tick(
         GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
             char_id,
-            map_name: character_ref.current_map_name().clone(),
-            instance_id: character_ref.current_map_instance(),
+            map_name: character.current_map_name().clone(),
+            instance_id: character.current_map_instance(),
         }),
         1,
     );
-    server.add_to_tick(GameEvent::CharacterLeaveGame((char_id, packet_restart.atype)), 2);
-    let session = sessions_guard.get(&session_id).unwrap();
-    let session = Arc::new(session.recreate_without_character());
-    sessions_guard.insert(session_id, session);
+    server.add_to_tick(GameEvent::CharacterLeaveGame((char_id, leave_type)), 2);
+}
+
+pub(crate) fn schedule_character_logout(server: &Server, session: &Session) {
+    schedule_leave_game(server, session, 0);
+}
+
+pub fn handle_restart(server: &Server, context: Request) {
+    let packet_restart = cast!(context.packet(), PacketCzRestart);
+    let session = context.session();
+    schedule_leave_game(server, &session, packet_restart.atype);
+    let session_without_character = Arc::new(session.recreate_without_character());
+    write_lock!(server.state().sessions()).insert(session.account_id, session_without_character);
 
     let mut restart_ack = PacketZcRestartAck::new(GlobalConfigService::instance().packetver());
     restart_ack.set_atype(packet_restart.atype);
@@ -417,13 +463,7 @@ pub fn handle_restart(server: &Server, context: Request) {
 
 pub fn handle_disconnect(server: &Server, context: Request) {
     let session = context.session();
-    let char_id = session.char_id();
-    let character_ref = server.state().get_character_from_context_unsafe(&context);
-    server.add_to_next_tick(GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
-        char_id,
-        map_name: character_ref.current_map_name().clone(),
-        instance_id: character_ref.current_map_instance(),
-    }));
+    schedule_character_logout(server, &session);
     server.state().remove_session(session.account_id);
 
     let mut disconnect_ack = PacketZcReqDisconnectAck2::new(GlobalConfigService::instance().packetver());
@@ -469,24 +509,25 @@ async fn load_chars_info(account_id: u32, server: &Server) -> PacketHcAcceptEnte
             })
             .collect::<Vec<CharacterInfoNeoUnion>>(),
     );
-    accept_enter_neo_union.set_premium_start_slot(12);
-    accept_enter_neo_union.set_premium_end_slot(12);
-    accept_enter_neo_union.set_total_slot_num(12);
+    accept_enter_neo_union.set_premium_start_slot(CHAR_SLOTS);
+    accept_enter_neo_union.set_premium_end_slot(CHAR_SLOTS);
+    accept_enter_neo_union.set_total_slot_num(CHAR_SLOTS);
     accept_enter_neo_union
 }
 
 pub(crate) fn char_insert_model_from_packet(packet: &dyn Packet, account_id: u32, game: &GameConfig) -> Option<CharInsertModel> {
-    let (char_num, name, hair, hair_color, stats, sex) = if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar3>() {
-        let sex = if packet.sex == 1 { "M" } else { "F" };
-        (packet.char_num, packet.name, packet.head, packet.head_pal, [1_i16; 6], sex)
-    } else if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar2>() {
-        (packet.char_num, packet.name, packet.head, packet.head_pal, [5_i16; 6], "M") // TODO use account sex
-    } else if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar>() {
-        let stats = [packet.str, packet.agi, packet.vit, packet.int, packet.dex, packet.luk].map(i16::from);
-        (packet.char_num, packet.name, packet.head, packet.head_pal, stats, "M") // TODO use account sex
+    let fields = make_char_fields(packet)?;
+    let sex = if let Some(packet) = packet.as_any().downcast_ref::<PacketChMakeChar3>() {
+        if packet.sex == 1 { "M" } else { "F" }
     } else {
-        return None;
+        "M" // TODO use account sex
     };
+    let stats = match (fields.stats, packet.as_any().is::<PacketChMakeChar2>()) {
+        (Some(stats), _) => stats.map(i16::from),
+        (None, true) => [5_i16; 6],
+        (None, false) => [1_i16; 6],
+    };
+    let (char_num, name, hair, hair_color) = (fields.char_num, make_char_name(&fields.name), fields.head, fields.head_pal);
     let [str, agi, vit, int, dex, luk] = stats;
     let max_hp = 40 * (100 + vit as i32) / 100;
     let max_sp = 40 * (100 + int as i32) / 100;
@@ -494,7 +535,7 @@ pub(crate) fn char_insert_model_from_packet(packet: &dyn Packet, account_id: u32
     Some(CharInsertModel {
         account_id: account_id as i32,
         char_num: char_num as i16,
-        name: name.iter().filter(|c| **c != '\0').collect(),
+        name,
         class: 0,
         zeny: new_char.zeny as i32,
         status_point: 48,
@@ -519,6 +560,80 @@ pub(crate) fn char_insert_model_from_packet(packet: &dyn Packet, account_id: u32
         sex: sex.to_string(),
         inventory_slots: game.max_inventory as i32,
     })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum MakeCharRefusal {
+    SlotOutOfRange,
+    InvalidName,
+    InvalidStats,
+    InvalidAppearance,
+}
+
+struct MakeCharFields {
+    char_num: u8,
+    name: [char; 24],
+    head: i16,
+    head_pal: i16,
+    stats: Option<[u8; 6]>,
+}
+
+fn make_char_fields(packet: &dyn Packet) -> Option<MakeCharFields> {
+    let any = packet.as_any();
+    if let Some(packet) = any.downcast_ref::<PacketChMakeChar3>() {
+        Some(MakeCharFields {
+            char_num: packet.char_num,
+            name: packet.name,
+            head: packet.head,
+            head_pal: packet.head_pal,
+            stats: None,
+        })
+    } else if let Some(packet) = any.downcast_ref::<PacketChMakeChar2>() {
+        Some(MakeCharFields {
+            char_num: packet.char_num,
+            name: packet.name,
+            head: packet.head,
+            head_pal: packet.head_pal,
+            stats: None,
+        })
+    } else if let Some(packet) = any.downcast_ref::<PacketChMakeChar>() {
+        Some(MakeCharFields {
+            char_num: packet.char_num,
+            name: packet.name,
+            head: packet.head,
+            head_pal: packet.head_pal,
+            stats: Some([packet.str, packet.agi, packet.vit, packet.int, packet.dex, packet.luk]),
+        })
+    } else {
+        None
+    }
+}
+
+fn make_char_name(name: &[char; 24]) -> String {
+    name.iter().take_while(|c| **c != '\0').collect()
+}
+
+pub(crate) fn validate_make_char(packet: &dyn Packet, rules: &NewCharRules) -> Result<(), MakeCharRefusal> {
+    let fields = make_char_fields(packet).ok_or(MakeCharRefusal::InvalidName)?;
+    if fields.char_num >= CHAR_SLOTS {
+        return Err(MakeCharRefusal::SlotOutOfRange);
+    }
+    let name = make_char_name(&fields.name);
+    if name.is_empty() || name.chars().any(|c| c < '\u{20}' || c == '\u{7f}') {
+        return Err(MakeCharRefusal::InvalidName);
+    }
+    if let Some([str, agi, vit, int, dex, luk]) = fields.stats {
+        let balanced = str as u16 + int as u16 == 10 && agi as u16 + luk as u16 == 10 && vit as u16 + dex as u16 == 10;
+        if ![str, agi, vit, int, dex, luk].iter().all(|stat| (1..=9).contains(stat)) || !balanced {
+            return Err(MakeCharRefusal::InvalidStats);
+        }
+    }
+    if !(rules.min_hair_style..=rules.max_hair_style).contains(&fields.head)
+        || !(rules.min_hair_color..=rules.max_hair_color).contains(&fields.head_pal)
+    {
+        return Err(MakeCharRefusal::InvalidAppearance);
+    }
+    Ok(())
 }
 
 pub(crate) fn apply_game_config_to_char_info(info: &mut CharacterInfoNeoUnion, game: &GameConfig) {
@@ -632,13 +747,21 @@ mod delete_char_tests {
 
 #[cfg(test)]
 mod make_char_tests {
+    use std::sync::Arc;
+
     use configuration::configuration::{GameConfig, MapPosition, NewCharConfig};
     use packets::packets::{CharacterInfoNeoUnion, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketCzPlayerChat};
 
-    use super::{apply_game_config_to_char_info, char_insert_model_from_packet};
+    use configuration::configuration::NewCharRules;
+    use packets::packets::Packet;
+
+    use super::{MakeCharRefusal, apply_game_config_to_char_info, char_insert_model_from_packet, handle_make_char, validate_make_char};
     use crate::repository::model::char_model::CharInsertModel;
+    use crate::server::model::session::Session;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common;
+    use crate::tests::common::mocked_repository::MockedRepository;
+    use crate::tests::common::server_helper::{create_test_server, socket_pair};
 
     const PACKETVER: u32 = 20120307;
 
@@ -659,6 +782,7 @@ mod make_char_tests {
                 x: 10,
                 y: 20,
             },
+            rules: Default::default(),
         };
         game
     }
@@ -739,6 +863,105 @@ mod make_char_tests {
         let packet = PacketCzPlayerChat::new(PACKETVER);
 
         assert!(char_insert_model_from_packet(&packet, 2000000, &game_config()).is_none());
+    }
+
+    fn valid_make_char() -> PacketChMakeChar {
+        let mut packet = PacketChMakeChar::new(PACKETVER);
+        packet.set_name(name_chars("Bob"));
+        packet.set_str(9);
+        packet.set_int(1);
+        packet.set_agi(5);
+        packet.set_luk(5);
+        packet.set_vit(5);
+        packet.set_dex(5);
+        packet.set_char_num(0);
+        packet.set_head(1);
+        packet.set_head_pal(0);
+        packet
+    }
+
+    #[test]
+    fn make_char_rejects_stats_out_of_range() {
+        let mut packet = valid_make_char();
+        packet.set_str(255);
+
+        assert_eq!(
+            validate_make_char(&packet, &NewCharRules::default()),
+            Err(MakeCharRefusal::InvalidStats)
+        );
+    }
+
+    #[test]
+    fn make_char_rejects_unbalanced_stat_pairs() {
+        let mut packet = valid_make_char();
+        packet.set_luk(6);
+
+        assert_eq!(
+            validate_make_char(&packet, &NewCharRules::default()),
+            Err(MakeCharRefusal::InvalidStats)
+        );
+    }
+
+    #[test]
+    fn make_char_accepts_valid_pre_renewal_stats() {
+        assert_eq!(validate_make_char(&valid_make_char(), &NewCharRules::default()), Ok(()));
+    }
+
+    #[test]
+    fn make_char_rejects_slot_out_of_range() {
+        let mut packet = valid_make_char();
+        packet.set_char_num(12);
+
+        assert_eq!(
+            validate_make_char(&packet, &NewCharRules::default()),
+            Err(MakeCharRefusal::SlotOutOfRange)
+        );
+    }
+
+    #[test]
+    fn make_char_rejects_empty_or_control_names() {
+        let rules = NewCharRules::default();
+        let mut packet = valid_make_char();
+
+        packet.set_name(name_chars(""));
+        assert_eq!(validate_make_char(&packet, &rules), Err(MakeCharRefusal::InvalidName));
+        packet.set_name(name_chars("Bo\u{1}b"));
+        assert_eq!(validate_make_char(&packet, &rules), Err(MakeCharRefusal::InvalidName));
+        packet.set_name(name_chars("Bo\u{7f}b"));
+        assert_eq!(validate_make_char(&packet, &rules), Err(MakeCharRefusal::InvalidName));
+        packet.set_name(name_chars("Bo\u{b0}b"));
+        assert_eq!(validate_make_char(&packet, &rules), Ok(()));
+    }
+
+    #[test]
+    fn make_char_rejects_hair_out_of_range() {
+        let rules = NewCharRules::default();
+        for (hair, hair_color) in [(0, 0), (28, 0), (1, 9), (1, -1)] {
+            let mut packet = valid_make_char();
+            packet.set_head(hair);
+            packet.set_head_pal(hair_color);
+
+            assert_eq!(
+                validate_make_char(&packet, &rules),
+                Err(MakeCharRefusal::InvalidAppearance),
+                "hair {hair} color {hair_color}"
+            );
+        }
+    }
+
+    #[test]
+    fn make_char_refuses_occupied_slot() {
+        let server = create_test_server(MockedRepository::default());
+        let (char_socket, _char_peer) = socket_pair();
+        let session = Arc::new(Session::create_empty(2000000, 42, 7, PACKETVER).recreate_with_char_socket(char_socket.clone()));
+        let packet = valid_make_char();
+
+        handle_make_char(&server.server, server.request_with_session(&char_socket, &packet, session));
+
+        assert_eq!(server.repository.character_insert_calls(), 0);
+        let responses = server.drain_responses();
+        assert_eq!(responses.len(), 1);
+        assert_eq!(responses[0], vec![0x6E, 0x00, 0xFF]);
     }
 
     #[test]
