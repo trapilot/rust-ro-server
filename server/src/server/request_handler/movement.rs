@@ -21,7 +21,9 @@ pub fn handle_char_move(server: &Server, context: Request) {
         Position::from_move_packet(move_packet)
     };
     debug!("Request move to {}", destination);
+    let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
     let character = server.state().get_character_from_context_unsafe(&context);
+    character.timing.set_last_move_request_tick(tick);
     let map_instance = server
         .state()
         .get_map_instance_from_character(character)
@@ -67,7 +69,6 @@ pub fn handle_char_move(server: &Server, context: Request) {
             Map::is_walkable_cell(cells, x_size, y_size, destination.x, destination.y),
         );
     }
-    let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
     let canmove_tick = character.get_canmove_tick();
     let start_at = if tick < canmove_tick {
         debug!("Character movement delayed until canmove_tick: {}ms", canmove_tick - tick);

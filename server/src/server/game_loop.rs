@@ -149,7 +149,7 @@ impl Server {
                     }
                     GameEvent::CharacterAttack(character_attack) => {
                         let character = server_state_mut.characters_mut().get_mut(&character_attack.char_id).unwrap();
-                        character.request_attack(character_attack.target_id, character_attack.repeat);
+                        server_ref.character_service().handle_attack_request(character, character_attack);
                     }
                     GameEvent::CharacterEquipItem(character_equip_item) => {
                         let character = server_state_mut.characters_mut().get_mut(&character_equip_item.char_id).unwrap();
@@ -299,14 +299,14 @@ impl Server {
                             .server_service
                             .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
                     }
+                    GameEvent::CharacterCancelAttack(char_id) => {
+                        if let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) {
+                            character.cancel_lockon();
+                        }
+                    }
                     GameEvent::CharacterDamage(damage) => {
                         if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
-                            if character.is_moving() {
-                                server_ref.character_service().cancel_movement(character, tick);
-                            }
-                            character.clear_pending_skill();
-                            character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
-                            let died = server_ref.character_service().take_damage(character, damage.damage);
+                            let died = server_ref.character_service().flinch_on_damage(character, &damage, tick);
                             if died {
                                 // TODO: Handle character death - respawn logic, etc.
                             }

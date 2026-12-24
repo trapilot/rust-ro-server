@@ -981,3 +981,86 @@ mod tests {
         assert_eq!((moves[0].destination.x, moves[0].destination.y), (18, 10));
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod request_handler_tests {
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::{Arc, RwLock};
+
+    use models::enums::cell::CellType;
+    use models::enums::EnumWithMaskValueU16;
+    use packets::packets::{Packet, PacketCzCancelLockon, PacketCzRequestMove};
+
+    use crate::server::model::events::game_event::GameEvent;
+    use crate::server::model::request::Request;
+    use crate::server::model::session::Session;
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::server::request_handler::action::action::handle_cancel_lockon;
+    use crate::server::request_handler::movement::handle_char_move;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::map_instance_helper::create_named_map_instance_with_cells;
+    use crate::tests::common::create_mpsc;
+    use crate::tests::server_service_test::before_each;
+    use crate::util::tick::get_tick;
+
+    fn request_for<'a>(char_id: u32, packet: &'a dyn Packet) -> Request<'static, 'a> {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (response_sender, _) = create_mpsc();
+        let (notification_sender, _) = create_mpsc();
+        let packetver = GlobalConfigService::instance().packetver();
+        let mut session = Session::create_empty(2000000, 0, 0, packetver);
+        session.char_id = Some(char_id);
+        let mut request = Request::new(
+            GlobalConfigService::instance().config(),
+            None,
+            packetver,
+            Arc::new(RwLock::new(stream)),
+            packet,
+            response_sender,
+            notification_sender,
+        );
+        request.set_session(Arc::new(session));
+        request
+    }
+
+    #[test]
+    fn cancel_lockon_packet_routes() {
+        // Given
+        let context = before_each();
+        let packet = PacketCzCancelLockon::new(GlobalConfigService::instance().packetver());
+        // When
+        handle_cancel_lockon(&context.server, request_for(150000, &packet));
+        // Then
+        assert_eq!(context.server_task_queue.pop(), Some(vec![GameEvent::CharacterCancelAttack(150000)]));
+    }
+
+    #[test]
+    fn attack_request_move_records_tick() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.x = 10;
+        character.y = 10;
+        let char_id = character.char_id;
+        let instance = create_named_map_instance_with_cells(
+            "Prontera",
+            100,
+            100,
+            vec![CellType::Walkable.as_flag(); 100 * 100 + 1],
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        );
+        context.server.state_mut().map_instances_mut().entry("Prontera".to_string()).or_default().push(Arc::new(instance));
+        context.server.state_mut().insert_character(character);
+        let packet = PacketCzRequestMove::new(GlobalConfigService::instance().packetver());
+        let before = get_tick();
+        // When
+        handle_char_move(&context.server, request_for(char_id, &packet));
+        // Then
+        let recorded = context.server.state().characters().get(&char_id).unwrap().timing.get_last_move_request_tick();
+        assert!(recorded >= before, "recorded {recorded} < {before}");
+    }
+}

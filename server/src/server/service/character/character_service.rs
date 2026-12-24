@@ -26,7 +26,8 @@ use tokio::runtime::Runtime;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::repository::CharacterRepository;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
-use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny, GameEvent};
+use crate::server::model::action::Damage;
+use crate::server::model::events::game_event::{CharacterAttack, CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
 use crate::server::model::events::persistence_event::PersistenceEvent::SaveCharacterPosition;
 use crate::server::model::events::persistence_event::{
@@ -1584,6 +1585,26 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send area notification for character notify new entry to client"));
     }
 
+    pub fn flinch_on_damage(&self, character: &mut Character, damage: &Damage, tick: u128) -> bool {
+        character.clear_pending_skill();
+        if damage.damage > 0 {
+            character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
+            if let Some(next_cell) = character.peek_movement().map(|movement| *movement.position()) {
+                character.update_position(next_cell.x, next_cell.y);
+                character.clear_movement();
+                self.notify_stop_move(character);
+            }
+        }
+        self.take_damage(character, damage.damage)
+    }
+
+    pub fn handle_attack_request(&self, character: &mut Character, attack: CharacterAttack) {
+        if attack.requested_at < character.timing.get_last_move_request_tick() {
+            return;
+        }
+        character.request_attack(attack.target_id, attack.repeat);
+    }
+
     pub fn cancel_movement(&self, character: &mut Character, tick: u128) {
         // Calculate position based on movement progress to avoid visual teleport
         // Client interpolates position smoothly, so if we're > 50% to next cell,
@@ -1607,7 +1628,10 @@ impl CharacterService {
         }
 
         character.clear_movement();
+        self.notify_stop_move(character);
+    }
 
+    fn notify_stop_move(&self, character: &Character) {
         let mut packet_zc_stop_move = PacketZcStopmove::new(GlobalConfigService::instance().packetver());
         packet_zc_stop_move.set_x_pos(character.x as i16);
         packet_zc_stop_move.set_y_pos(character.y as i16);

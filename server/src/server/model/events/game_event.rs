@@ -30,6 +30,7 @@ pub enum GameEvent {
     CharacterTakeoffEquipItem(CharacterTakeoffEquipItem),
     CharacterAttack(CharacterAttack),
     CharacterSit(u32),
+    CharacterCancelAttack(u32),
     CharacterStand(u32),
     CharacterUseSkill(CharacterUseSkill),
     CharacterDamage(Damage),
@@ -137,6 +138,7 @@ pub struct CharacterAttack {
     pub char_id: u32,
     pub target_id: u32,
     pub repeat: bool,
+    pub requested_at: u128,
 }
 
 #[derive(Debug, PartialEq, Clone)]

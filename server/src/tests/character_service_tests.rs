@@ -3235,3 +3235,204 @@ mod act_start_time_tests {
         assert!(packet.start_time >= tick_before_call, "start_time {} < {}", packet.start_time, tick_before_call);
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod flinch_and_attack_order_tests {
+    use std::time::Duration;
+
+    use packets::packets::{Packet, PacketZcStopmove};
+
+    use crate::server::model::action::Damage;
+    use crate::server::model::events::game_event::CharacterAttack;
+    use crate::server::model::movement::{Movable, Movement};
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::state::character::CharacterAction;
+    use crate::tests::character_service_tests::before_each;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::mocked_repository;
+    use crate::util::tick::get_tick;
+
+    fn sent_stop_moves(context: &crate::tests::character_service_tests::CharacterServiceTestContext) -> Vec<(i16, i16)> {
+        let packetver = GlobalConfigService::instance().packetver();
+        context
+            .test_context
+            .get_sent_packet(vec![PacketZcStopmove::packet_id(packetver)], packetver)
+            .iter()
+            .map(|packet| {
+                let stop = packet.as_any().downcast_ref::<PacketZcStopmove>().unwrap();
+                (stop.x_pos, stop.y_pos)
+            })
+            .collect()
+    }
+
+    fn walking_character(progress_percent: u128, tick: u128) -> crate::server::state::character::Character {
+        let mut character = create_character();
+        character.x = 10;
+        character.y = 10;
+        character.status.set_hp(100);
+        let step_duration = 100;
+        character.set_last_moved_at(tick - step_duration * progress_percent / 100);
+        let next_step_at = character.last_moved_at + step_duration;
+        character.movements = (11..=15).rev().map(|x| Movement::new(x, 10, next_step_at + (x as u128 - 11) * step_duration)).collect();
+        character.action = CharacterAction::Moving;
+        character
+    }
+
+    fn damage_on(character: &crate::server::state::character::Character, damage: u32, tick: u128) -> Damage {
+        Damage {
+            target_id: character.char_id,
+            attacker_id: 3000,
+            damage,
+            attacked_at: tick,
+            damage_motion: 288,
+        }
+    }
+
+    #[test]
+    fn flinch_miss_keeps_walk() {
+        // Given
+        let context = before_each(mocked_repository());
+        let tick = get_tick();
+        let mut character = walking_character(10, tick);
+        let damage = damage_on(&character, 0, tick);
+        // When
+        context.character_service.flinch_on_damage(&mut character, &damage, tick);
+        // Then
+        context.test_context.increment_latch().wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        assert!(character.is_moving());
+        assert!(sent_stop_moves(&context).is_empty());
+        assert_eq!(character.get_canmove_tick(), 0);
+    }
+
+    #[test]
+    fn flinch_hit_stops_on_next_cell() {
+        // Given
+        let context = before_each(mocked_repository());
+        let tick = get_tick();
+        let mut character = walking_character(10, tick);
+        let damage = damage_on(&character, 10, tick);
+        // When
+        context.character_service.flinch_on_damage(&mut character, &damage, tick);
+        // Then
+        context.test_context.increment_latch().wait_expected_count_with_timeout(2, Duration::from_millis(200));
+        assert_eq!((character.x(), character.y()), (11, 10));
+        assert!(!character.is_moving());
+        assert_eq!(sent_stop_moves(&context), vec![(11, 10)]);
+    }
+
+    #[test]
+    fn flinch_hit_while_standing_sets_canmove_only() {
+        // Given
+        let context = before_each(mocked_repository());
+        let tick = get_tick();
+        let mut character = create_character();
+        character.status.set_hp(100);
+        let damage = damage_on(&character, 10, tick);
+        // When
+        context.character_service.flinch_on_damage(&mut character, &damage, tick);
+        // Then
+        context.test_context.increment_latch().wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        assert!(sent_stop_moves(&context).is_empty());
+        assert_eq!(character.get_canmove_tick(), tick + 288);
+        assert_eq!(character.status.hp(), 90);
+    }
+
+    #[test]
+    fn flinch_attack_in_range_cancel_unchanged() {
+        // Given
+        let context = before_each(mocked_repository());
+        let tick = get_tick();
+        let mut character = walking_character(10, tick);
+        // When
+        context.character_service.cancel_movement(&mut character, tick);
+        // Then
+        context.test_context.increment_latch().wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        assert_eq!((character.x(), character.y()), (10, 10));
+        assert!(!character.is_moving());
+        assert_eq!(sent_stop_moves(&context), vec![(10, 10)]);
+    }
+
+    fn attack_request(requested_at: u128) -> CharacterAttack {
+        CharacterAttack {
+            char_id: 150000,
+            target_id: 3000,
+            repeat: true,
+            requested_at,
+        }
+    }
+
+    #[test]
+    fn attack_request_stale_after_move_is_ignored() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = walking_character(10, get_tick());
+        character.timing.set_last_move_request_tick(1000);
+        // When
+        context.character_service.handle_attack_request(&mut character, attack_request(990));
+        // Then
+        assert!(!character.is_attacking());
+        assert!(character.is_moving());
+    }
+
+    #[test]
+    fn attack_request_after_move_is_applied() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = walking_character(10, get_tick());
+        character.timing.set_last_move_request_tick(1000);
+        // When
+        context.character_service.handle_attack_request(&mut character, attack_request(1010));
+        // Then
+        assert!(character.is_attacking());
+        assert!(character.attack().repeat);
+    }
+
+    #[test]
+    fn attack_request_same_tick_as_move_is_applied() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.timing.set_last_move_request_tick(1000);
+        // When
+        context.character_service.handle_attack_request(&mut character, attack_request(1000));
+        // Then
+        assert!(character.is_attacking());
+    }
+
+    #[test]
+    fn attack_request_without_prior_move_is_applied() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        assert_eq!(character.timing.get_last_move_request_tick(), 0);
+        // When
+        context.character_service.handle_attack_request(&mut character, attack_request(5));
+        // Then
+        assert!(character.is_attacking());
+    }
+
+    #[test]
+    fn cancel_lockon_clears_repeat_attack() {
+        // Given
+        let mut character = create_character();
+        character.request_attack(3000, true);
+        assert!(character.is_attacking());
+        // When
+        character.cancel_lockon();
+        // Then
+        assert!(!character.is_attacking());
+        assert!(character.is_idle());
+    }
+
+    #[test]
+    fn cancel_lockon_keeps_walk() {
+        // Given
+        let mut character = walking_character(10, get_tick());
+        // When
+        character.cancel_lockon();
+        // Then
+        assert!(character.is_moving());
+        assert!(matches!(character.action, CharacterAction::Moving));
+    }
+}
