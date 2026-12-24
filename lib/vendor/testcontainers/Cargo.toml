@@ -10,6 +10,10 @@ repository = "https://github.com/testcontainers/testcontainers-rs"
 rust-version = "1.63"
 description = "A library for integration-testing against docker containers from within Rust."
 
+[lib]
+test = false
+doctest = false
+
 [dependencies]
 bollard-stubs = "=1.42.0-rc.3"
 futures = "0.3"

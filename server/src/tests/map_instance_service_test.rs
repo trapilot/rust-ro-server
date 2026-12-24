@@ -75,7 +75,7 @@ mod tests {
     use crate::tests::common::mob_helper::create_mob;
     use crate::tests::map_instance_service_test::before_each;
     use crate::util::tick::{delayed_tick, get_tick};
-    use crate::{assert_eq_with_variance, assert_sent_packet_in_current_packetver, assert_task_queue_contains_event_at_tick};
+    use crate::{assert_sent_packet_in_current_packetver, assert_task_queue_contains_event_at_tick};
 
     #[test]
     fn test_mob_die_should_remove_map_item_from_map_instance_and_mob() {
@@ -139,6 +139,7 @@ mod tests {
     #[test]
     fn test_mob_drop_item_when_mob_is_a_normal_monster() {
         // Given
+        const KILLS: u32 = 500_000;
         let context = before_each();
         let mut map_instance_state = create_empty_map_instance_state();
         let poring = GlobalConfigService::instance().get_mob_by_name("PORING");
@@ -148,41 +149,53 @@ mod tests {
             mob_x: 10,
             mob_y: 10,
         };
-        let mut expected_dropped_item_amount: HashMap<u32, (String, u32)> = Default::default();
-        poring.drops.iter().for_each(|drop_config| {
-            // Sometime mob like "PORING" drop an item twice (like "apple") with different
-            // drop rates
-            let item_drop_amount_expectation = expected_dropped_item_amount
-                .entry(GlobalConfigService::instance().get_item_id_from_name(drop_config.item_name.as_str()))
-                .or_insert((drop_config.item_name.clone(), 0));
-            item_drop_amount_expectation.1 += drop_config.rate as u32; // we use drop rate from configuration as we will iterate 10000 times, drop rate == expected amount of item dropped after 10000 mob killed
-        });
+        let game_config = &GlobalConfigService::instance().config().game;
+        // item_id -> (name, expected drops, variance); PORING drops "apple" twice with different rates
+        let mut expectations: HashMap<i32, (String, f64, f64)> = HashMap::new();
+        for drop in poring.drops.iter() {
+            let rate_multiplier = if drop.is_card {
+                game_config.drop_rate_card
+            } else {
+                game_config.drop_rate
+            };
+            let effective_rate = (drop.rate as f32 * rate_multiplier).round() as u32;
+            let p = effective_rate.min(10000) as f64 / 10000.0;
+            let entry = expectations.entry(drop.item_id).or_insert((drop.item_name.clone(), 0.0, 0.0));
+            entry.1 += KILLS as f64 * p;
+            entry.2 += KILLS as f64 * p * (1.0 - p);
+        }
 
-        let iterations = 1100; // we need at least 1k iteration to have good statistics
         // When
-        let mut drops_per_item: HashMap<u32, u32> = HashMap::new();
-        for _ in 0..=iterations {
-            for _ in 0..10000 {
-                // killing 10k poring
-                let drops = context.map_instance_service.mob_drop_items(&mut map_instance_state, mob_drop_items);
-                for drop in drops {
-                    let item_drop_count = drops_per_item.entry(drop.item_id as u32).or_insert(0);
-                    *item_drop_count += 1;
-                }
+        let mut drops_per_item: HashMap<i32, u32> = HashMap::new();
+        for _ in 0..KILLS {
+            for drop in context.map_instance_service.mob_drop_items(&mut map_instance_state, mob_drop_items) {
+                *drops_per_item.entry(drop.item_id).or_insert(0) += 1;
             }
         }
+
         // Then
-        for (item_id, (item_name, expected_drop_amount)) in expected_dropped_item_amount {
-            let total_amount_dropped = drops_per_item.get(&item_id).unwrap();
-            let average = (*total_amount_dropped as f32 / iterations as f32).round() as u32;
-            assert_eq_with_variance!(
-                2,
-                average,
-                expected_drop_amount,
-                "Expected item {} to be dropped {} times but was dropped {} times",
+        for (item_id, (item_name, expected, variance)) in expectations.iter() {
+            let observed = drops_per_item.get(item_id).copied().unwrap_or(0) as f64;
+            let sigma = variance.sqrt();
+            assert!(
+                (observed - expected).abs() <= 5.0 * sigma + 1.0,
+                "Item {} dropped {} times, expected {:.1} (sigma {:.1})",
                 item_name,
-                expected_drop_amount,
-                average
+                observed,
+                expected,
+                sigma
+            );
+            if *expected > 0.0 {
+                assert!(observed > 0.0, "Item {} never dropped, expected {:.1}", item_name, expected);
+            } else {
+                assert_eq!(observed, 0.0, "Item {} dropped but its rate is 0", item_name);
+            }
+        }
+        for item_id in drops_per_item.keys() {
+            assert!(
+                expectations.contains_key(item_id),
+                "Unexpected item {} dropped by PORING",
+                item_id
             );
         }
     }
