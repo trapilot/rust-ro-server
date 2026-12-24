@@ -1,8 +1,8 @@
 use std::collections::HashMap;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 use std::thread;
 use std::thread::sleep;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -28,7 +28,7 @@ pub struct SimulatedSession {
     char_class: String,
 }
 enum SimlatorEvent {
-    AddSession(Arc<Session>),
+    AddSession(Arc<Session>, TcpStream),
     SessionReplay(Arc<Session>, SessionRecord, String),
     SessionReplayStop(Arc<Session>),
 }
@@ -72,17 +72,21 @@ impl MultiPlayerSimulator {
             client_socket.local_addr().unwrap()
         );
         let account_id = thread_rng().next_u32();
-        let session = Session::create_with_map_socket_and_char_id(
+        let session = Arc::new(Session::create_simulated(
             account_id,
             char_id,
             GlobalConfigService::instance().packetver(),
-            Arc::new(RwLock::new(client_socket)),
-        );
-        let session = Arc::new(session);
+        ));
         self.sessions.push(session.clone());
-        self.server.state().add_session(account_id, session.clone());
+        self.server.state().add_session(session.clone());
+        write_lock!(self.server.state().sessions()).add_pending_simulated(client_socket.local_addr().unwrap(), account_id);
+        let mut discarded_responses = client_socket.try_clone().unwrap();
+        thread::Builder::new()
+            .name(format!("simulator-{account_id}-reader"))
+            .spawn(move || while matches!(discarded_responses.read(&mut [0u8; 4096]), Ok(read) if read > 0) {})
+            .unwrap();
 
-        self.sender.send(SimlatorEvent::AddSession(session.clone()));
+        self.sender.send(SimlatorEvent::AddSession(session.clone(), client_socket));
     }
 
     pub fn replay_packet(&mut self, session_record: SessionRecord, sessions_index: Vec<usize>) {
@@ -126,33 +130,23 @@ impl MultiPlayerSimulator {
             .name("simulator-thread".to_string())
             .spawn(move || {
                 let mut sessions_with_replay: HashMap<Arc<Session>, ReplaySession> = HashMap::new();
+                let mut sockets: HashMap<u32, TcpStream> = HashMap::new();
                 loop {
                     let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
 
                     if let Ok(event) = receiver.try_recv() {
                         match event {
-                            SimlatorEvent::AddSession(session) => {
+                            SimlatorEvent::AddSession(session, socket) => {
+                                let socket = sockets.entry(session.account_id).or_insert(socket);
                                 let mut packet = PacketChSelectChar::new(GlobalConfigService::instance().packetver());
                                 packet.fill_raw();
-                                session
-                                    .map_server_socket
-                                    .as_ref()
-                                    .unwrap()
-                                    .write()
-                                    .unwrap()
-                                    .write_all(packet.raw().as_slice());
+                                let _ = socket.write_all(packet.raw().as_slice());
                                 sleep(Duration::from_millis(500));
                                 let mut packet = PacketCzEnter2::new(GlobalConfigService::instance().packetver());
                                 packet.aid = session.account_id;
                                 packet.auth_code = session.auth_code;
                                 packet.fill_raw();
-                                session
-                                    .map_server_socket
-                                    .as_ref()
-                                    .unwrap()
-                                    .write()
-                                    .unwrap()
-                                    .write_all(packet.raw().as_slice());
+                                let _ = socket.write_all(packet.raw().as_slice());
                             }
                             SimlatorEvent::SessionReplay(session, session_record, char_name) => {
                                 sessions_with_replay.insert(session, ReplaySession::new(session_record, char_name));
@@ -182,22 +176,14 @@ impl MultiPlayerSimulator {
                                         packet_player_chat.name(),
                                         replay.current_entry
                                     );
-                                    session
-                                        .map_server_socket
-                                        .as_ref()
-                                        .unwrap()
-                                        .write()
-                                        .unwrap()
-                                        .write_all(packet_player_chat.raw().as_slice());
+                                    if let Some(socket) = sockets.get_mut(&session.account_id) {
+                                        let _ = socket.write_all(packet_player_chat.raw().as_slice());
+                                    }
                                 } else {
                                     debug!("Simulator - Sending packet {} - {}", packet.name(), replay.current_entry);
-                                    session
-                                        .map_server_socket
-                                        .as_ref()
-                                        .unwrap()
-                                        .write()
-                                        .unwrap()
-                                        .write_all(packet.raw().as_slice());
+                                    if let Some(socket) = sockets.get_mut(&session.account_id) {
+                                        let _ = socket.write_all(packet.raw().as_slice());
+                                    }
                                 }
                             }
                             if let Some(entry) = entries_guard.get(replay.current_entry) {

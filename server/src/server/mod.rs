@@ -1,30 +1,29 @@
 use std::cell::RefCell;
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, RwLock, mpsc};
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::thread::Scope;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use configuration::configuration::{Config, NetLimits};
 use model::events::client_notification::{AreaNotificationRangeType, Notification};
 use model::events::game_event::GameEvent;
 use model::events::persistence_event::PersistenceEvent;
-use packets::packets_parser::parse;
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use script::skill::ScriptSkillService;
 use tokio::runtime::Runtime;
 
 use crate::repository::Repository;
 use crate::server::game_loop::GAME_TICK_RATE;
-use crate::server::model::connection::{Connection, ConnectionPermit};
+use crate::server::model::connection::{Connection, ConnectionLimiter, ConnectionPermit, FrameOutcome, FrameRate, drain_frames_reporting};
 use crate::server::model::map_item::MapItems;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
-use crate::server::model::response::Response;
-use crate::server::model::session::{Session, SessionRecord, SessionsIter, SocketRole};
+use crate::server::model::session::{SessionRecord, SocketRole};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
@@ -215,8 +214,8 @@ impl Server {
             .sessions()
             .write()
             .unwrap()
-            .iter()
-            .for_each(|(_, session)| session.disconnect());
+            .values()
+            .for_each(|session| session.disconnect());
     }
 
     pub fn is_alive(&self) -> bool {
@@ -349,7 +348,6 @@ impl Server {
     ) {
         let port = server_ref.configuration.server.port;
 
-        let (response_sender, single_response_receiver) = std::sync::mpsc::sync_channel::<Response>(0);
         let client_notification_sender_clone = client_notification_sender.clone();
         thread::scope(|server_thread_scope: &Scope| {
             let listener = TcpListener::bind(format!("0.0.0.0:{port}")).unwrap();
@@ -360,90 +358,86 @@ impl Server {
                 thread::Builder::new()
                     .name("client_connection_thread".to_string())
                     .spawn_scoped(server_thread_scope, move || {
-                        for tcp_stream in listener.incoming() {
+                        let limits = server_shared_ref.configuration.server.network.clone();
+                        let limiter = ConnectionLimiter::new(&limits);
+                        let next_connection_id = AtomicU64::new(1);
+                        let mut last_limit_warning: Option<Instant> = None;
+                        for incoming in listener.incoming() {
                             if !server_shared_ref.is_alive() {
                                 break;
                             }
-                            // Receive new connection, starting new thread
-                            let server_shared_ref = server_shared_ref.clone();
-                            debug!("Received new connection");
-                            let response_sender_clone = response_sender.clone();
-                            let client_notification_sender_clone = client_notification_sender_clone.clone();
-                            let mut tcp_stream = tcp_stream.unwrap();
-                            thread::Builder::new()
-                                .name(format!("client_{}_thread", tcp_stream.peer_addr().unwrap()))
-                                .spawn_scoped(server_thread_scope, move || {
-                                    PACKETVER.with(|ver| *ver.borrow_mut() = server_shared_ref.packetver());
-
-                                    let tcp_stream_arc = Arc::new(RwLock::new(tcp_stream.try_clone().unwrap())); // todo remove this clone
-                                    let mut buffer = [0; 2048];
-                                    loop {
-                                        if !server_shared_ref.is_alive() {
-                                            let _ = tcp_stream.shutdown(Shutdown::Both);
-                                            break;
-                                        }
-                                        match tcp_stream.read(&mut buffer) {
-                                            Ok(bytes_read) => {
-                                                if bytes_read == 0 {
-                                                    info!("shutdown thread client");
-                                                    tcp_stream.shutdown(Shutdown::Both).expect(
-                                                        "Unable to shutdown incoming socket. Shutdown was done because remote socket \
-                                                         seems closed.",
-                                                    );
-                                                    break;
-                                                }
-                                                let packet = parse(&buffer[..bytes_read], server_shared_ref.packetver());
-                                                if GlobalConfigService::instance().config().server.trace_packet {
-                                                    print_packet(&None, None, PacketDirection::Forward, &packet);
-                                                }
-                                                let context = Request::new(
-                                                    server_shared_ref.configuration,
-                                                    None,
-                                                    server_shared_ref.packetver(),
-                                                    tcp_stream_arc.clone(),
-                                                    packet.as_ref(),
-                                                    response_sender_clone.clone(),
-                                                    client_notification_sender_clone.clone(),
-                                                );
-                                                request_handler::handle(server_shared_ref.clone(), context);
-                                            }
-                                            Err(err) => {
-                                                error!("{}", err);
-                                                let _ = tcp_stream.shutdown(Shutdown::Both);
-                                                break;
-                                            }
-                                        }
+                            let tcp_stream = match incoming {
+                                Ok(tcp_stream) => tcp_stream,
+                                Err(error) => {
+                                    error!("Failed to accept connection: {}", error);
+                                    if matches!(error.raw_os_error(), Some(ENFILE | EMFILE)) {
+                                        thread::sleep(Duration::from_millis(100));
                                     }
-                                })
-                                .unwrap();
+                                    continue;
+                                }
+                            };
+                            let peer_addr = match tcp_stream.peer_addr() {
+                                Ok(peer_addr) => peer_addr,
+                                Err(error) => {
+                                    warn!("Dropping connection without peer address: {}", error);
+                                    let _ = tcp_stream.shutdown(Shutdown::Both);
+                                    continue;
+                                }
+                            };
+                            let Some(permit) = limiter.try_acquire(peer_addr.ip()) else {
+                                if last_limit_warning.is_none_or(|warned_at| warned_at.elapsed() >= Duration::from_secs(5)) {
+                                    warn!("Connection limit reached, refusing {}", peer_addr);
+                                    last_limit_warning = Some(Instant::now());
+                                }
+                                let _ = tcp_stream.shutdown(Shutdown::Both);
+                                continue;
+                            };
+                            debug!("Received new connection");
+                            let connection_id = next_connection_id.fetch_add(1, Ordering::Relaxed);
+                            let trace_packetver = server_shared_ref
+                                .configuration
+                                .server
+                                .trace_packet
+                                .then(|| server_shared_ref.packetver());
+                            let reader_stream = match tcp_stream.try_clone() {
+                                Ok(reader_stream) => reader_stream,
+                                Err(error) => {
+                                    warn!("Failed to clone socket of {}: {}", peer_addr, error);
+                                    let _ = tcp_stream.shutdown(Shutdown::Both);
+                                    continue;
+                                }
+                            };
+                            let connection = match Connection::spawn_traced(tcp_stream, connection_id, &limits, trace_packetver) {
+                                Ok(connection) => connection,
+                                Err(error) => {
+                                    warn!("Failed to start writer for {}: {}", peer_addr, error);
+                                    let _ = reader_stream.shutdown(Shutdown::Both);
+                                    continue;
+                                }
+                            };
+                            let server_shared_ref = server_shared_ref.clone();
+                            let client_notification_sender_clone = client_notification_sender_clone.clone();
+                            let limits = limits.clone();
+                            let closing_connection = connection.clone();
+                            let spawned = thread::Builder::new().name(format!("client_{connection_id}_reader")).spawn_scoped(
+                                server_thread_scope,
+                                move || {
+                                    Server::serve_connection(
+                                        server_shared_ref,
+                                        reader_stream,
+                                        connection,
+                                        permit,
+                                        limits,
+                                        client_notification_sender_clone,
+                                    );
+                                },
+                            );
+                            if let Err(error) = spawned {
+                                error!("Failed to start reader thread for {}: {}", peer_addr, error);
+                                closing_connection.close();
+                            }
                         }
                         info!("Shutdown client_connection_thread");
-                    })
-                    .unwrap();
-                // Start a thread sending response packet to client request
-
-                let server_ref_clone = server_ref.clone();
-                thread::Builder::new()
-                    .name("client_response_thread".to_string())
-                    .spawn_scoped(server_thread_scope, move || {
-                        while let Ok(response) = single_response_receiver.recv() {
-                            let tcp_stream = &response.socket();
-                            let data = response.serialized_packet();
-                            let mut tcp_stream_guard = tcp_stream.write().unwrap();
-                            debug!("Respond to {:?} with: {:02X?}", tcp_stream_guard.peer_addr(), data);
-                            if GlobalConfigService::instance().config().server.trace_packet {
-                                debug_packets_from_vec(
-                                    Some(tcp_stream_guard.peer_addr().as_ref().unwrap()),
-                                    PacketDirection::Backward,
-                                    GlobalConfigService::instance().packetver(),
-                                    data,
-                                    &Option::None,
-                                );
-                            }
-                            tcp_stream_guard.write_all(data).unwrap();
-                            tcp_stream_guard.flush().unwrap();
-                        }
-                        info!("Shutdown client_response_thread");
                     })
                     .unwrap();
                 // Start a thread sending packet to notify client from game update
@@ -459,39 +453,8 @@ impl Server {
                             }
                             packets_by_session.retain(|buffer| {
                                 if buffer.should_flush() {
-                                    if let Some(tcp_stream) = server_ref.state().get_map_socket_for_char_id(buffer.session_id()) {
-                                        let mut tcp_stream_guard = tcp_stream.write().unwrap();
-                                        if tcp_stream_guard.peer_addr().is_ok() {
-                                            debug!(
-                                                "Respond to {:?} with {} bytes with: {:02X?}",
-                                                tcp_stream_guard.peer_addr(),
-                                                buffer.data().len(),
-                                                buffer.data()
-                                            );
-                                            if buffer.data().is_empty() {
-                                                debug!("{} - {:?}", buffer.session_id(), buffer.data());
-                                            }
-                                            if GlobalConfigService::instance().config().server.trace_packet {
-                                                debug_packets_from_vec(
-                                                    Some(tcp_stream_guard.peer_addr().as_ref().unwrap()),
-                                                    PacketDirection::Backward,
-                                                    GlobalConfigService::instance().packetver(),
-                                                    buffer.data(),
-                                                    &Option::None,
-                                                );
-                                                info!(
-                                                    "Flushing {} {}bytes - {:02X?}",
-                                                    buffer.session_id(),
-                                                    buffer.data().len(),
-                                                    buffer.data()
-                                                );
-                                            }
-                                            if tcp_stream_guard.write_all(buffer.data()).is_ok() {
-                                                tcp_stream_guard.flush().unwrap();
-                                            }
-                                        } else {
-                                            error!("{:?} socket has been closed", tcp_stream_guard.peer_addr().err());
-                                        }
+                                    if let Some(connection) = server_ref.state().get_map_connection_for_char_id(buffer.session_id()) {
+                                        connection.send(buffer.data().to_vec());
                                     }
                                     return false;
                                 }
@@ -626,30 +589,140 @@ impl Server {
 
     pub(crate) fn serve_connection(
         server: Arc<Server>,
-        stream: TcpStream,
+        mut stream: TcpStream,
         connection: Arc<Connection>,
         permit: ConnectionPermit,
         limits: NetLimits,
         client_notification_sender: SyncSender<Notification>,
     ) {
-        let _ = (server, stream, connection, permit, limits, client_notification_sender);
-        todo!("Server::serve_connection")
+        PACKETVER.with(|ver| *ver.borrow_mut() = server.packetver());
+        let packetver = server.packetver();
+        if let Err(error) = stream.set_read_timeout(Some(Duration::from_millis(limits.idle_timeout_ms))) {
+            warn!("Could not set read timeout for {}: {}", connection.peer_addr(), error);
+        }
+        let mut pending: Vec<u8> = Vec::new();
+        let mut chunk = [0u8; READ_CHUNK_LEN];
+        let mut rate = FrameRate::new(Instant::now());
+        let mut warned_unknown_packet = false;
+        loop {
+            if !server.is_alive() || connection.is_closed() {
+                break;
+            }
+            let bytes_read = match stream.read(&mut chunk) {
+                Ok(0) => {
+                    debug!("Connection {} closed by {}", connection.id(), connection.peer_addr());
+                    break;
+                }
+                Ok(bytes_read) => bytes_read,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) if matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) => {
+                    info!("Closing idle connection {} from {}", connection.id(), connection.peer_addr());
+                    break;
+                }
+                Err(error) => {
+                    debug!("Read from {} failed: {}", connection.peer_addr(), error);
+                    break;
+                }
+            };
+            pending.extend_from_slice(&chunk[..bytes_read]);
+            let drained = drain_frames_reporting(&mut pending, packetver, &limits);
+            if drained.dropped_unknown_bytes > 0 {
+                if warned_unknown_packet {
+                    debug!(
+                        "Dropped {} bytes of unknown packet from {}",
+                        drained.dropped_unknown_bytes,
+                        connection.peer_addr()
+                    );
+                } else {
+                    warn!(
+                        "Dropped {} bytes of unknown packet from {}",
+                        drained.dropped_unknown_bytes,
+                        connection.peer_addr()
+                    );
+                    warned_unknown_packet = true;
+                }
+            }
+            if drained.outcome == FrameOutcome::Close {
+                warn!(
+                    "Closing connection {} from {}: malformed or oversized packet",
+                    connection.id(),
+                    connection.peer_addr()
+                );
+                break;
+            }
+            if !rate.record(drained.packets.len(), Instant::now(), &limits) {
+                warn!(
+                    "Closing connection {} from {}: packet rate limit exceeded",
+                    connection.id(),
+                    connection.peer_addr()
+                );
+                break;
+            }
+            for packet in drained.packets {
+                if server.configuration.server.trace_packet {
+                    print_packet(&None, None, PacketDirection::Forward, &packet);
+                }
+                let context = Request::new(
+                    server.configuration,
+                    None,
+                    packetver,
+                    connection.clone(),
+                    packet.as_ref(),
+                    client_notification_sender.clone(),
+                );
+                if catch_unwind(AssertUnwindSafe(|| request_handler::handle(server.clone(), context))).is_err() {
+                    error!("Handler panicked for {}, closing connection {}", packet.name(), connection.id());
+                    connection.close();
+                    break;
+                }
+            }
+        }
+        connection.close();
+        server.on_connection_closed(&connection);
+        drop(permit);
     }
 
     pub fn on_connection_closed(&self, connection: &Connection) {
-        let _ = connection;
-        todo!("Server::on_connection_closed")
+        let closed = {
+            let mut sessions = write_lock!(self.state().sessions());
+            match sessions.find_by_connection(connection) {
+                Some((account_id, SocketRole::Map)) => sessions.remove(account_id).map(|session| (session, true)),
+                Some((account_id, SocketRole::Char)) => match sessions.get(account_id) {
+                    Some(session) if session.char_id.is_none() => sessions.remove(account_id).map(|session| (session, false)),
+                    _ => None,
+                },
+                None => None,
+            }
+        };
+        if let Some((session, was_in_game)) = closed {
+            debug!(
+                "Connection {} closed, dropping session of account {}",
+                connection.id(),
+                session.account_id
+            );
+            if was_in_game {
+                request_handler::char::schedule_character_logout(self, &session);
+            }
+        }
     }
 
-    pub fn ensure_session_exists(&self, tcp_stream: &Arc<RwLock<TcpStream>>) -> Option<(u32, SocketRole)> {
-        if let Ok(session_guard) = self.state().sessions().read() {
-            let stream_guard = read_lock!(tcp_stream);
-            let session_option = session_guard.find_by_stream(&stream_guard);
-            if session_option.is_none() {
-                debug!("Session does not exist! for socket {:?}", stream_guard);
-            }
-            return session_option;
+    pub fn ensure_session_exists(&self, connection: &Arc<Connection>) -> Option<(u32, SocketRole)> {
+        let found = read_lock!(self.state().sessions()).find_by_connection(connection);
+        if found.is_some() {
+            return found;
         }
-        None
+        let bound = write_lock!(self.state().sessions()).bind_pending_simulated(connection);
+        if bound.is_none() {
+            debug!(
+                "Session does not exist for connection {} from {}",
+                connection.id(),
+                connection.peer_addr()
+            );
+        }
+        bound
     }
 }
+
+const READ_CHUNK_LEN: usize = 4096;
+const ENFILE: i32 = 23;
+const EMFILE: i32 = 24;

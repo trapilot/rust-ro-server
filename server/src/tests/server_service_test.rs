@@ -995,13 +995,14 @@ mod tests {
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod request_handler_tests {
-    use std::net::{TcpListener, TcpStream};
-    use std::sync::{Arc, RwLock};
+    use std::net::SocketAddr;
+    use std::sync::Arc;
 
     use models::enums::cell::CellType;
     use models::enums::EnumWithMaskValueU16;
     use packets::packets::{Packet, PacketCzCancelLockon, PacketCzRequestMove};
 
+    use crate::server::model::connection::Connection;
     use crate::server::model::events::game_event::GameEvent;
     use crate::server::model::request::Request;
     use crate::server::model::session::Session;
@@ -1016,9 +1017,7 @@ mod request_handler_tests {
     use crate::util::tick::get_tick;
 
     fn request_for<'a>(char_id: u32, packet: &'a dyn Packet) -> Request<'static, 'a> {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
-        let (response_sender, _) = create_mpsc();
+        let (connection, _outbound) = Connection::detached(1, SocketAddr::from(([127, 0, 0, 1], 40000)), 1);
         let (notification_sender, _) = create_mpsc();
         let packetver = GlobalConfigService::instance().packetver();
         let mut session = Session::create_empty(2000000, 0, 0, packetver);
@@ -1027,9 +1026,8 @@ mod request_handler_tests {
             GlobalConfigService::instance().config(),
             None,
             packetver,
-            Arc::new(RwLock::new(stream)),
+            connection,
             packet,
-            response_sender,
             notification_sender,
         );
         request.set_session(Arc::new(session));

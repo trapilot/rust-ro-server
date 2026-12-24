@@ -1,6 +1,7 @@
-use std::net::{TcpListener, TcpStream};
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
-use std::sync::{Arc, RwLock};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -12,8 +13,8 @@ use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_item::MapItems;
+use crate::server::model::connection::Connection;
 use crate::server::model::request::Request;
-use crate::server::model::response::Response;
 use crate::server::model::session::Session;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::skill::ScriptSkillService;
@@ -42,8 +43,8 @@ pub struct TestServer {
     pub repository: Arc<MockedRepository>,
     pub tasks_queue: Arc<TasksQueue<GameEvent>>,
     pub test_context: TestContext,
-    response_sender: SyncSender<Response>,
-    response_receiver: Receiver<Response>,
+    outbound_receivers: Mutex<Vec<Receiver<Vec<u8>>>>,
+    next_connection_id: AtomicU64,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -53,11 +54,12 @@ pub enum HandlerOutcome {
     TimedOut,
 }
 
-pub fn socket_pair() -> (Arc<RwLock<TcpStream>>, TcpStream) {
+pub fn socket_pair() -> (Arc<Connection>, TcpStream) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
     let (server_side, _) = listener.accept().unwrap();
-    (Arc::new(RwLock::new(server_side)), client)
+    let connection = Connection::spawn(server_side, 0, &configuration::configuration::NetLimits::default()).unwrap();
+    (connection, client)
 }
 
 pub fn peer_sees_closed_connection(peer: &mut TcpStream) -> bool {
@@ -83,12 +85,11 @@ pub fn join_within(handle: JoinHandle<()>, limit: Duration) -> HandlerOutcome {
 impl TestServer {
     pub fn dispatch(
         &self,
-        socket: &Arc<RwLock<TcpStream>>,
+        connection: &Arc<Connection>,
         make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static,
     ) -> JoinHandle<()> {
         let server = self.server.clone();
-        let socket = socket.clone();
-        let response_sender = self.response_sender.clone();
+        let connection = connection.clone();
         let notification_sender = self.test_context.client_notification_sender();
         thread::spawn(move || {
             let packet = make_packet();
@@ -97,9 +98,8 @@ impl TestServer {
                 GlobalConfigService::instance().config(),
                 None,
                 packetver,
-                socket,
+                connection,
                 packet.as_ref(),
-                response_sender,
                 notification_sender,
             );
             crate::server::request_handler::handle(server, request);
@@ -108,7 +108,7 @@ impl TestServer {
 
     pub fn request_with_session<'a>(
         &'a self,
-        socket: &Arc<RwLock<TcpStream>>,
+        connection: &Arc<Connection>,
         packet: &'a dyn Packet,
         session: Arc<Session>,
     ) -> Request<'a, 'a> {
@@ -116,22 +116,32 @@ impl TestServer {
             GlobalConfigService::instance().config(),
             None,
             GlobalConfigService::instance().packetver(),
-            socket.clone(),
+            connection.clone(),
             packet,
-            self.response_sender.clone(),
             self.test_context.client_notification_sender(),
         );
         request.set_session(session);
         request
     }
 
+    pub fn connection(&self) -> Arc<Connection> {
+        let id = self.next_connection_id.fetch_add(1, Ordering::Relaxed);
+        let (connection, receiver) = Connection::detached(id, SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 30000 + id as u16), 256);
+        self.outbound_receivers.lock().unwrap().push(receiver);
+        connection
+    }
+
     pub fn add_session(&self, session: Session) {
+        self.server.state().sessions().write().unwrap().insert(Arc::new(session));
+    }
+
+    pub fn add_pending_simulated(&self, client_addr: SocketAddr, account_id: u32) {
         self.server
             .state()
             .sessions()
             .write()
             .unwrap()
-            .insert(session.account_id, Arc::new(session));
+            .add_pending_simulated(client_addr, account_id);
     }
 
     pub fn session(&self, account_id: u32) -> Option<Arc<Session>> {
@@ -140,14 +150,16 @@ impl TestServer {
             .sessions()
             .try_read()
             .expect("sessions lock must be free")
-            .get(&account_id)
-            .cloned()
+            .get(account_id)
     }
 
     pub fn drain_responses(&self) -> Vec<Vec<u8>> {
-        self.response_receiver
-            .try_iter()
-            .map(|response| response.serialized_packet().clone())
+        self.outbound_receivers
+            .lock()
+            .unwrap()
+            .iter()
+            .flat_map(|receiver| receiver.try_iter())
+            .filter(|data| !data.is_empty())
             .collect()
     }
 
@@ -244,13 +256,12 @@ pub fn create_test_server_with_config(repository: MockedRepository, configuratio
         persistence_event_receiver,
         CountDownLatch::new(0),
     );
-    let (response_sender, response_receiver) = sync_channel(64);
     TestServer {
         server: Arc::new(server),
         repository,
         tasks_queue,
         test_context,
-        response_sender,
-        response_receiver,
+        outbound_receivers: Mutex::new(Vec::new()),
+        next_connection_id: AtomicU64::new(1),
     }
 }

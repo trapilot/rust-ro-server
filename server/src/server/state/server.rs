@@ -1,17 +1,17 @@
 use std::collections::{HashMap, HashSet};
-use std::net::TcpStream;
 use std::sync::atomic::AtomicI8;
 use std::sync::{Arc, RwLock};
 
-use movement::position::Position;
 use models::status::StatusSnapshot;
+use movement::position::Position;
 
+use crate::server::model::connection::Connection;
 use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems, ToMapItem, ToMapItemSnapshot};
 use crate::server::model::request::Request;
 use crate::server::model::script::Script;
-use crate::server::model::session::Session;
+use crate::server::model::session::{Session, Sessions};
 use crate::server::state::character::Character;
 use crate::util::hasher::NoopHasherU32;
 
@@ -19,7 +19,7 @@ pub struct ServerState {
     map_items: MapItems,
     map_instances: HashMap<String, Vec<Arc<MapInstance>>>,
     map_instances_count: AtomicI8,
-    sessions: Arc<RwLock<HashMap<u32, Arc<Session>>>>,
+    sessions: Arc<RwLock<Sessions>>,
     characters: HashMap<u32, Character, NoopHasherU32>,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
                                                    * meanwhile. */
@@ -34,7 +34,7 @@ impl ServerState {
             map_items,
             map_instances: Default::default(),
             map_instances_count: Default::default(),
-            sessions: Arc::new(RwLock::new(HashMap::<u32, Arc<Session>>::new())),
+            sessions: Arc::new(RwLock::new(Sessions::default())),
             characters: Default::default(),
             locked_map_item: Default::default(),
         }
@@ -42,17 +42,17 @@ impl ServerState {
 
     pub fn remove_session(&self, session_id: u32) {
         let mut sessions = self.sessions.write().unwrap();
-        sessions.remove(&session_id);
+        sessions.remove(session_id);
     }
 
-    pub fn add_session(&self, session_id: u32, session: Arc<Session>) {
+    pub fn add_session(&self, session: Arc<Session>) {
         let mut sessions = self.sessions.write().unwrap();
-        sessions.insert(session_id, session);
+        sessions.insert(session);
     }
 
     pub fn get_session(&self, session_id: u32) -> Option<Arc<Session>> {
         let sessions = self.sessions.read().unwrap();
-        sessions.get(&session_id).cloned()
+        sessions.get(session_id)
     }
 
     pub fn get_character_unsafe(&self, char_id: u32) -> &Character {
@@ -73,12 +73,11 @@ impl ServerState {
         self.characters.insert(character.char_id, character);
     }
 
-    pub fn get_map_socket_for_char_id(&self, char_id: u32) -> Option<Arc<RwLock<TcpStream>>> {
+    pub fn get_map_connection_for_char_id(&self, char_id: u32) -> Option<Arc<Connection>> {
         if let Some(character) = self.get_character(char_id) {
             let account_id = character.account_id;
             let sessions = self.sessions.read().unwrap();
-            let maybe_session = sessions.get(&account_id);
-            if let Some(session) = maybe_session {
+            if let Some(session) = sessions.get(account_id) {
                 return session.map_server_socket.clone();
             }
         }
@@ -89,7 +88,7 @@ impl ServerState {
         self.map_items.insert(id, map_item);
     }
 
-    pub fn sessions(&self) -> &Arc<RwLock<HashMap<u32, Arc<Session>>>> {
+    pub fn sessions(&self) -> &Arc<RwLock<Sessions>> {
         &self.sessions
     }
 
