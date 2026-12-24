@@ -97,6 +97,10 @@ impl MapInstanceLoop {
                                     let map_instance_state = map_instance.state_mut().as_mut();
                                     map_instance_state.set_mob_movement_paused(!map_instance_state.mob_movement_paused());
                                 }
+                                MapEvent::MobStatusRequest(request) => {
+                                    let map_instance_state = map_instance.state();
+                                    map_instance_service_clone.mob_status_request(map_instance_state.as_ref(), request);
+                                }
                                 MapEvent::MobAttackCharacter(attack) => {
                                     let map_instance_state = map_instance.state();
                                     map_instance_service_clone.mob_attack_character(map_instance_state.as_ref(), attack, tick);

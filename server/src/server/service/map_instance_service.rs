@@ -16,7 +16,9 @@ use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
 use crate::server::model::action::Damage;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, Notification};
 use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
-use crate::server::model::events::map_event::{CharacterDropItems, MapEvent, MobAttackCharacter, MobDropItems, MobLocation};
+use crate::server::model::events::map_event::{
+    CharacterDropItems, MapEvent, MobAttackCharacter, MobDropItems, MobLocation, MobStatusRequest,
+};
 use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::MapItemSnapshot;
@@ -331,6 +333,14 @@ impl MapInstanceService {
         if let Some(spawn) = map_instance_state.mob_spawns_tracks_mut().get_mut(&spawn_id) {
             spawn.decrement_spawn();
         }
+    }
+
+    pub fn mob_status_request(&self, _map_instance_state: &MapInstanceState, _request: MobStatusRequest) {
+        todo!("mob_status_request")
+    }
+
+    pub fn mobs_movement_step(&self, _map_instance_state: &mut MapInstanceState, _tick: u128) {
+        todo!("mobs_movement_step")
     }
 
     pub fn remove_dead_mobs(&self, map_instance_state: &mut MapInstanceState) {
