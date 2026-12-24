@@ -1,9 +1,9 @@
 #![allow(dead_code)]
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, RwLock};
 use std::thread::{self, ThreadId};
 
 use rathena_script_lang_interpreter::lang::vm::Vm;
@@ -17,8 +17,8 @@ use crate::server::model::script::Script;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::model::warp::Warp;
 use crate::server::script::MapScriptHandler;
-use crate::server::state::map_instance_view::MapInstanceView;
 use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack, is_warp_cell_in};
+use crate::server::state::map_instance_view::MapInstanceView;
 use crate::util::cell::{MyRef, MyRefMut, MyUnsafeCell};
 use crate::util::string::StringUtil;
 use crate::util::tick::delayed_tick;
@@ -155,7 +155,10 @@ impl MapInstance {
     }
 
     pub fn publish_view(&self) {
-        debug_assert!(self.is_owner_or_unbound(), "map instance view published outside its owner thread");
+        debug_assert!(
+            self.is_owner_or_unbound(),
+            "map instance view published outside its owner thread"
+        );
         let view = Arc::new(self.state().to_view());
         *self.view.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = view;
     }
@@ -295,7 +298,10 @@ impl MapInstance {
     }
 
     pub fn state_mut(&self) -> MyRefMut<MapInstanceState> {
-        debug_assert!(self.is_owner_or_unbound(), "map instance state mutated outside its owner thread");
+        debug_assert!(
+            self.is_owner_or_unbound(),
+            "map instance state mutated outside its owner thread"
+        );
         self.state.borrow_mut()
     }
 }

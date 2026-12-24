@@ -11,8 +11,8 @@ use crate::server::model::map::Map;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
 use crate::server::model::map_item::MapItems;
 use crate::server::model::mob_spawn::{MobSpawn, MobType};
-use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::map_instance::MapInstanceState;
 
 static EMPTY_MAP: OnceLock<Map> = OnceLock::new();
@@ -148,7 +148,10 @@ pub fn create_spawning_map_instance(
         Default::default(),
     )));
     Arc::new(MapInstance::from_map(
-        Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value())),
+        Arc::new(Vm::new(
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+            DebugFlag::None.value(),
+        )),
         map,
         0,
         vec![CellType::Walkable.as_flag(); 100 * 100 + 1],
@@ -175,7 +178,10 @@ pub fn create_named_map_instance_with_items(
         Default::default(),
     )));
     MapInstance::from_map(
-        Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value())),
+        Arc::new(Vm::new(
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+            DebugFlag::None.value(),
+        )),
         map,
         0,
         vec![CellType::Walkable.as_flag(); 100 * 100 + 1],

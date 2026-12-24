@@ -104,7 +104,9 @@ mod tests {
         SentPacket,
     };
     use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
-    use crate::tests::common::map_instance_helper::{create_empty_map_instance, create_empty_map_instance_state, create_named_map_instance};
+    use crate::tests::common::map_instance_helper::{
+        create_empty_map_instance, create_empty_map_instance_state, create_named_map_instance,
+    };
     use crate::tests::common::mob_helper::create_mob;
     use crate::tests::common::mocked_repository;
     use crate::tests::common::server_helper::create_empty_server_state;
