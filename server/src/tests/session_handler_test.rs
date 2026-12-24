@@ -121,3 +121,21 @@ fn enter2_with_wrong_auth_code_closes_only_caller() {
     assert!(same_socket(&session.char_server_socket, &victim_socket));
 }
 
+
+#[test]
+fn enter2_before_char_select_is_rejected_without_poisoning() {
+    let server = server();
+    let (char_socket, _char_peer) = socket_pair();
+    server.add_session(session_with_char_socket(&char_socket));
+    let (map_socket, mut map_peer) = socket_pair();
+
+    let outcome = run(&server, &map_socket, || cz_enter2(ACCOUNT_ID, CHAR_ID, AUTH_CODE));
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    assert!(!sessions_poisoned(&server), "sessions lock was poisoned by client input");
+    server
+        .server
+        .state()
+        .add_session(ACCOUNT_ID + 1, Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1, packetver())));
+    assert!(peer_sees_closed_connection(&mut map_peer));
+}
