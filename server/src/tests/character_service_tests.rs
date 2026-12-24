@@ -3363,6 +3363,19 @@ mod flinch_and_attack_order_tests {
     }
 
     #[test]
+    fn attack_request_stale_after_move_is_ignored() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = walking_character(10, get_tick());
+        character.timing.set_last_move_request_tick(1000);
+        // When
+        context.character_service.handle_attack_request(&mut character, attack_request(990));
+        // Then
+        assert!(!character.is_attacking());
+        assert!(character.is_moving());
+    }
+
+    #[test]
     fn attack_request_after_move_is_applied() {
         // Given
         let context = before_each(mocked_repository());
