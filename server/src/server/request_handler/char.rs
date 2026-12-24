@@ -306,26 +306,19 @@ pub fn handle_select_char(server: &Server, context: Request) {
 }
 
 pub fn handle_enter_game(server: &Server, context: Request) {
-    let aid;
-    let auth_code;
     info!("handle_enter_game");
-    if context.packet().as_any().downcast_ref::<PacketCzEnter2>().is_some() {
-        let packet_enter_game = cast!(context.packet(), PacketCzEnter2);
-        aid = packet_enter_game.aid;
-        auth_code = packet_enter_game.auth_code;
-    } else {
+    let Some(packet_enter_game) = context.packet().as_any().downcast_ref::<PacketCzEnter2>() else {
         error!("Not recognized PacketCzEnterX");
         return;
-    }
-    let Some(session) = server.state().get_session(aid) else {
-        close_caller_socket(&context);
-        return;
     };
-    if auth_code != session.auth_code {
-        close_caller_socket(&context);
-        return;
-    }
-    let Some(char_id) = session.char_id else {
+    let aid = packet_enter_game.aid;
+    let entered_session = server
+        .state()
+        .get_session(aid)
+        .filter(|session| session.auth_code == packet_enter_game.auth_code)
+        .and_then(|session| session.char_id.filter(|char_id| *char_id == packet_enter_game.gid).map(|char_id| (session, char_id)))
+        .filter(|(_, char_id)| server.state().get_character(*char_id).is_some());
+    let Some((session, char_id)) = entered_session else {
         close_caller_socket(&context);
         return;
     };
