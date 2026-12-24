@@ -290,6 +290,7 @@ impl MapInstance {
     }
 
     pub fn state(&self) -> MyRef<MapInstanceState> {
+        debug_assert!(self.is_owner_or_unbound(), "map instance state read outside its owner thread");
         self.state.borrow()
     }
 

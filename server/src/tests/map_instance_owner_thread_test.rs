@@ -181,8 +181,8 @@ mod loop_binding {
         instance.shutdown();
         loop_thread.join().expect("map instance loop thread must not panic");
         assert_eq!(instance.owner_thread_id(), Some(loop_thread_id));
-        let state = instance.state();
-        let mob = state.get_mob(MOB_GID).unwrap();
+        let view = instance.view();
+        let mob = view.get_mob(MOB_GID).unwrap();
         assert_eq!((mob.x, mob.y), (91, 90), "mob movement must run on the owner thread");
     }
 }
