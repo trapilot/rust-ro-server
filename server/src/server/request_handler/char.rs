@@ -644,13 +644,21 @@ mod delete_char_tests {
 
 #[cfg(test)]
 mod make_char_tests {
+    use std::sync::Arc;
+
     use configuration::configuration::{GameConfig, MapPosition, NewCharConfig};
     use packets::packets::{CharacterInfoNeoUnion, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketCzPlayerChat};
 
-    use super::{apply_game_config_to_char_info, char_insert_model_from_packet};
+    use configuration::configuration::NewCharRules;
+    use packets::packets::Packet;
+
+    use super::{MakeCharRefusal, apply_game_config_to_char_info, char_insert_model_from_packet, handle_make_char, validate_make_char};
     use crate::repository::model::char_model::CharInsertModel;
+    use crate::server::model::session::Session;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common;
+    use crate::tests::common::mocked_repository::MockedRepository;
+    use crate::tests::common::server_helper::{create_test_server, socket_pair};
 
     const PACKETVER: u32 = 20120307;
 
@@ -752,6 +760,96 @@ mod make_char_tests {
         let packet = PacketCzPlayerChat::new(PACKETVER);
 
         assert!(char_insert_model_from_packet(&packet, 2000000, &game_config()).is_none());
+    }
+
+    fn valid_make_char() -> PacketChMakeChar {
+        let mut packet = PacketChMakeChar::new(PACKETVER);
+        packet.set_name(name_chars("Bob"));
+        packet.set_str(9);
+        packet.set_int(1);
+        packet.set_agi(5);
+        packet.set_luk(5);
+        packet.set_vit(5);
+        packet.set_dex(5);
+        packet.set_char_num(0);
+        packet.set_head(1);
+        packet.set_head_pal(0);
+        packet
+    }
+
+    #[test]
+    fn make_char_rejects_stats_out_of_range() {
+        let mut packet = valid_make_char();
+        packet.set_str(255);
+
+        assert_eq!(validate_make_char(&packet, &NewCharRules::default()), Err(MakeCharRefusal::InvalidStats));
+    }
+
+    #[test]
+    fn make_char_rejects_unbalanced_stat_pairs() {
+        let mut packet = valid_make_char();
+        packet.set_luk(6);
+
+        assert_eq!(validate_make_char(&packet, &NewCharRules::default()), Err(MakeCharRefusal::InvalidStats));
+    }
+
+    #[test]
+    fn make_char_accepts_valid_pre_renewal_stats() {
+        assert_eq!(validate_make_char(&valid_make_char(), &NewCharRules::default()), Ok(()));
+    }
+
+    #[test]
+    fn make_char_rejects_slot_out_of_range() {
+        let mut packet = valid_make_char();
+        packet.set_char_num(12);
+
+        assert_eq!(validate_make_char(&packet, &NewCharRules::default()), Err(MakeCharRefusal::SlotOutOfRange));
+    }
+
+    #[test]
+    fn make_char_rejects_empty_or_control_names() {
+        let rules = NewCharRules::default();
+        let mut packet = valid_make_char();
+
+        packet.set_name(name_chars(""));
+        assert_eq!(validate_make_char(&packet, &rules), Err(MakeCharRefusal::InvalidName));
+        packet.set_name(name_chars("Bo\u{1}b"));
+        assert_eq!(validate_make_char(&packet, &rules), Err(MakeCharRefusal::InvalidName));
+        packet.set_name(name_chars("Bo\u{7f}b"));
+        assert_eq!(validate_make_char(&packet, &rules), Err(MakeCharRefusal::InvalidName));
+        packet.set_name(name_chars("Bo\u{b0}b"));
+        assert_eq!(validate_make_char(&packet, &rules), Ok(()));
+    }
+
+    #[test]
+    fn make_char_rejects_hair_out_of_range() {
+        let rules = NewCharRules::default();
+        for (hair, hair_color) in [(0, 0), (28, 0), (1, 9), (1, -1)] {
+            let mut packet = valid_make_char();
+            packet.set_head(hair);
+            packet.set_head_pal(hair_color);
+
+            assert_eq!(
+                validate_make_char(&packet, &rules),
+                Err(MakeCharRefusal::InvalidAppearance),
+                "hair {hair} color {hair_color}"
+            );
+        }
+    }
+
+    #[test]
+    fn make_char_refuses_occupied_slot() {
+        let server = create_test_server(MockedRepository::default());
+        let (char_socket, _char_peer) = socket_pair();
+        let session = Arc::new(Session::create_empty(2000000, 42, 7, PACKETVER).recreate_with_char_socket(char_socket.clone()));
+        let packet = valid_make_char();
+
+        handle_make_char(&server.server, server.request_with_session(&char_socket, &packet, session));
+
+        assert_eq!(server.repository.character_insert_calls(), 0);
+        let responses = server.drain_responses();
+        assert_eq!(responses.len(), 1);
+        assert_eq!(responses[0], vec![0x6e, 0x00, 0xFF]);
     }
 
     #[test]
