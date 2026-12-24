@@ -317,27 +317,18 @@ pub fn handle_enter_game(server: &Server, context: Request) {
         error!("Not recognized PacketCzEnterX");
         return;
     }
-    let mut sessions_guard = write_lock!(server.state().sessions());
-    let session = sessions_guard.get(&aid);
-    if session.is_none() {
-        write_lock!(context.socket())
-            .shutdown(Both)
-            .expect("Unable to shutdown incoming socket. Shutdown was done because session does not exists");
+    let Some(session) = server.state().get_session(aid) else {
+        close_caller_socket(&context);
         return;
-    }
-    let session = session.unwrap();
+    };
     if auth_code != session.auth_code {
-        write_lock!(context.socket())
-            .shutdown(Both)
-            .expect("Unable to shutdown incoming socket. Shutdown was done because packet auth_code mismatching session auth_code");
-        server.state().remove_session(aid);
+        close_caller_socket(&context);
         return;
     }
-    let is_not_simulated = !session.is_simulated;
     let char_id = session.char_id();
-    if is_not_simulated {
+    if !session.is_simulated {
         let session = Arc::new(session.recreate_with_map_socket(context.socket()));
-        sessions_guard.insert(aid, session.clone());
+        server.state().add_session(aid, session);
     }
     let mut packet_map_connection = PacketMapConnection::new(GlobalConfigService::instance().packetver());
     packet_map_connection.set_aid(aid);
@@ -382,6 +373,12 @@ pub fn handle_enter_game(server: &Server, context: Request) {
      * Inventory
      */
     server.add_to_next_tick(CharacterInitInventory(char_id));
+}
+
+fn close_caller_socket(context: &Request) {
+    if let Ok(socket) = context.socket().write() {
+        let _ = socket.shutdown(Both);
+    }
 }
 
 pub fn handle_restart(server: &Server, context: Request) {
