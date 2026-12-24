@@ -325,7 +325,10 @@ pub fn handle_enter_game(server: &Server, context: Request) {
         close_caller_socket(&context);
         return;
     }
-    let char_id = session.char_id();
+    let Some(char_id) = session.char_id else {
+        close_caller_socket(&context);
+        return;
+    };
     if !session.is_simulated {
         let session = Arc::new(session.recreate_with_map_socket(context.socket()));
         server.state().add_session(aid, session);
