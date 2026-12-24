@@ -64,11 +64,12 @@ fn is_char_server_packet(packet: &dyn Packet) -> bool {
 }
 
 fn packet_allowed_in_stage(server: &Server, session: &Session, role: SocketRole, packet: &dyn Packet) -> bool {
-    let character_in_game = session.char_id.is_some_and(|char_id| server.state().get_character(char_id).is_some());
+    let character_in_game = session
+        .char_id
+        .is_some_and(|char_id| server.state().get_character(char_id).is_some());
     if is_char_server_packet(packet) {
-        let simulated_select = session.is_simulated
-            && role == SocketRole::Map
-            && packet.as_any().downcast_ref::<PacketChSelectChar>().is_some();
+        let simulated_select =
+            session.is_simulated && role == SocketRole::Map && packet.as_any().downcast_ref::<PacketChSelectChar>().is_some();
         return !character_in_game && (role == SocketRole::Char || simulated_select);
     }
     role == SocketRole::Map && character_in_game

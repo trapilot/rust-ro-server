@@ -81,7 +81,11 @@ pub fn join_within(handle: JoinHandle<()>, limit: Duration) -> HandlerOutcome {
 }
 
 impl TestServer {
-    pub fn dispatch(&self, socket: &Arc<RwLock<TcpStream>>, make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static) -> JoinHandle<()> {
+    pub fn dispatch(
+        &self,
+        socket: &Arc<RwLock<TcpStream>>,
+        make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static,
+    ) -> JoinHandle<()> {
         let server = self.server.clone();
         let socket = socket.clone();
         let response_sender = self.response_sender.clone();
@@ -102,7 +106,12 @@ impl TestServer {
         })
     }
 
-    pub fn request_with_session<'a>(&'a self, socket: &Arc<RwLock<TcpStream>>, packet: &'a dyn Packet, session: Arc<Session>) -> Request<'a, 'a> {
+    pub fn request_with_session<'a>(
+        &'a self,
+        socket: &Arc<RwLock<TcpStream>>,
+        packet: &'a dyn Packet,
+        session: Arc<Session>,
+    ) -> Request<'a, 'a> {
         let mut request = Request::new(
             GlobalConfigService::instance().config(),
             None,
@@ -117,7 +126,12 @@ impl TestServer {
     }
 
     pub fn add_session(&self, session: Session) {
-        self.server.state().sessions().write().unwrap().insert(session.account_id, Arc::new(session));
+        self.server
+            .state()
+            .sessions()
+            .write()
+            .unwrap()
+            .insert(session.account_id, Arc::new(session));
     }
 
     pub fn session(&self, account_id: u32) -> Option<Arc<Session>> {

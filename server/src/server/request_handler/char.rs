@@ -3,8 +3,8 @@ use std::net::Shutdown::Both;
 use std::sync::{Arc, Mutex};
 
 use configuration::configuration::{GameConfig, NewCharRules};
-use movement::position::Position;
 use models::status::KnownSkill;
+use movement::position::Position;
 use packets::packets::{
     CharacterInfoNeoUnion, Packet, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved,
     PacketChDeleteChar4Reserved, PacketChEnter, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketChSelectChar,
@@ -16,18 +16,18 @@ use packets::packets::{
 };
 
 use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
+use crate::server::Server;
 use crate::server::model::events::game_event::GameEvent::{CharacterInitInventory, CharacterJoinGame};
 use crate::server::model::events::game_event::{CharacterRemoveFromMap, GameEvent};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map::{Map, RANDOM_CELL};
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::request::Request;
+use crate::server::model::session::Session;
 use crate::server::model::status::StatusFromDb;
 use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
-use crate::server::Server;
-use crate::server::model::session::Session;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
 use crate::util::tick::get_tick_client;
@@ -98,11 +98,18 @@ pub fn handle_make_char(server: &Server, context: Request) {
         error!("Char model is not initialized, probably packet was not recognized");
         return;
     };
-    let slot_occupied = server
-        .runtime()
-        .block_on(async { server.repository.character_fetch(char_model.account_id as u32, char_model.char_num as u8).await.is_ok() });
+    let slot_occupied = server.runtime().block_on(async {
+        server
+            .repository
+            .character_fetch(char_model.account_id as u32, char_model.char_num as u8)
+            .await
+            .is_ok()
+    });
     if slot_occupied {
-        debug!("Refused char creation: slot {} of account {} is occupied", char_model.char_num, char_model.account_id);
+        debug!(
+            "Refused char creation: slot {} of account {} is occupied",
+            char_model.char_num, char_model.account_id
+        );
         send_refuse_makechar(&context);
         return;
     }
@@ -261,7 +268,10 @@ pub fn handle_select_char(server: &Server, context: Request) {
     let char_model = match char_model {
         Ok(char_model) => char_model,
         Err(error) => {
-            warn!("Select char {} of account {session_id} failed: {error}", packet_select_char.char_num);
+            warn!(
+                "Select char {} of account {session_id} failed: {error}",
+                packet_select_char.char_num
+            );
             send_refuse_enter(&context);
             return;
         }
@@ -350,7 +360,12 @@ pub fn handle_enter_game(server: &Server, context: Request) {
         .state()
         .get_session(aid)
         .filter(|session| session.auth_code == packet_enter_game.auth_code)
-        .and_then(|session| session.char_id.filter(|char_id| *char_id == packet_enter_game.gid).map(|char_id| (session, char_id)))
+        .and_then(|session| {
+            session
+                .char_id
+                .filter(|char_id| *char_id == packet_enter_game.gid)
+                .map(|char_id| (session, char_id))
+        })
         .filter(|(_, char_id)| server.state().get_character(*char_id).is_some());
     let Some((session, char_id)) = entered_session else {
         close_caller_socket(&context);
@@ -566,9 +581,21 @@ struct MakeCharFields {
 fn make_char_fields(packet: &dyn Packet) -> Option<MakeCharFields> {
     let any = packet.as_any();
     if let Some(packet) = any.downcast_ref::<PacketChMakeChar3>() {
-        Some(MakeCharFields { char_num: packet.char_num, name: packet.name, head: packet.head, head_pal: packet.head_pal, stats: None })
+        Some(MakeCharFields {
+            char_num: packet.char_num,
+            name: packet.name,
+            head: packet.head,
+            head_pal: packet.head_pal,
+            stats: None,
+        })
     } else if let Some(packet) = any.downcast_ref::<PacketChMakeChar2>() {
-        Some(MakeCharFields { char_num: packet.char_num, name: packet.name, head: packet.head, head_pal: packet.head_pal, stats: None })
+        Some(MakeCharFields {
+            char_num: packet.char_num,
+            name: packet.name,
+            head: packet.head,
+            head_pal: packet.head_pal,
+            stats: None,
+        })
     } else if let Some(packet) = any.downcast_ref::<PacketChMakeChar>() {
         Some(MakeCharFields {
             char_num: packet.char_num,
@@ -601,7 +628,9 @@ pub(crate) fn validate_make_char(packet: &dyn Packet, rules: &NewCharRules) -> R
             return Err(MakeCharRefusal::InvalidStats);
         }
     }
-    if !(rules.min_hair_style..=rules.max_hair_style).contains(&fields.head) || !(rules.min_hair_color..=rules.max_hair_color).contains(&fields.head_pal) {
+    if !(rules.min_hair_style..=rules.max_hair_style).contains(&fields.head)
+        || !(rules.min_hair_color..=rules.max_hair_color).contains(&fields.head_pal)
+    {
         return Err(MakeCharRefusal::InvalidAppearance);
     }
     Ok(())
@@ -856,7 +885,10 @@ mod make_char_tests {
         let mut packet = valid_make_char();
         packet.set_str(255);
 
-        assert_eq!(validate_make_char(&packet, &NewCharRules::default()), Err(MakeCharRefusal::InvalidStats));
+        assert_eq!(
+            validate_make_char(&packet, &NewCharRules::default()),
+            Err(MakeCharRefusal::InvalidStats)
+        );
     }
 
     #[test]
@@ -864,7 +896,10 @@ mod make_char_tests {
         let mut packet = valid_make_char();
         packet.set_luk(6);
 
-        assert_eq!(validate_make_char(&packet, &NewCharRules::default()), Err(MakeCharRefusal::InvalidStats));
+        assert_eq!(
+            validate_make_char(&packet, &NewCharRules::default()),
+            Err(MakeCharRefusal::InvalidStats)
+        );
     }
 
     #[test]
@@ -877,7 +912,10 @@ mod make_char_tests {
         let mut packet = valid_make_char();
         packet.set_char_num(12);
 
-        assert_eq!(validate_make_char(&packet, &NewCharRules::default()), Err(MakeCharRefusal::SlotOutOfRange));
+        assert_eq!(
+            validate_make_char(&packet, &NewCharRules::default()),
+            Err(MakeCharRefusal::SlotOutOfRange)
+        );
     }
 
     #[test]
@@ -923,7 +961,7 @@ mod make_char_tests {
         assert_eq!(server.repository.character_insert_calls(), 0);
         let responses = server.drain_responses();
         assert_eq!(responses.len(), 1);
-        assert_eq!(responses[0], vec![0x6e, 0x00, 0xFF]);
+        assert_eq!(responses[0], vec![0x6E, 0x00, 0xFF]);
     }
 
     #[test]

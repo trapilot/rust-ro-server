@@ -3,7 +3,8 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use packets::packets::{
-    Packet, PacketChEnter, PacketChMakeChar2, PacketChSelectChar, PacketCzEnter2, PacketCzReqDisconnect2, PacketCzRequestMove, PacketCzRestart,
+    Packet, PacketChEnter, PacketChMakeChar2, PacketChSelectChar, PacketCzEnter2, PacketCzReqDisconnect2, PacketCzRequestMove,
+    PacketCzRestart,
 };
 
 use crate::server::model::events::game_event::GameEvent;
@@ -11,14 +12,16 @@ use crate::server::model::session::Session;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::mocked_repository::MockedRepository;
-use crate::tests::common::server_helper::{HandlerOutcome, TestServer, create_test_server, join_within, peer_sees_closed_connection, socket_pair};
+use crate::tests::common::server_helper::{
+    HandlerOutcome, TestServer, create_test_server, join_within, peer_sees_closed_connection, socket_pair,
+};
 
 const ACCOUNT_ID: u32 = 2000000;
 const CHAR_ID: u32 = 150000;
 const AUTH_CODE: i32 = 42;
 const USER_LEVEL: u32 = 7;
 const HANDLER_TIME_LIMIT: Duration = Duration::from_secs(1);
-const HC_REFUSE_ENTER: [u8; 2] = [0x6c, 0x00];
+const HC_REFUSE_ENTER: [u8; 2] = [0x6C, 0x00];
 
 fn packetver() -> u32 {
     GlobalConfigService::instance().packetver()
@@ -77,7 +80,11 @@ fn ch_make_char2() -> Box<dyn Packet> {
     Box::new(packet)
 }
 
-fn run(server: &TestServer, socket: &Arc<RwLock<TcpStream>>, make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static) -> HandlerOutcome {
+fn run(
+    server: &TestServer,
+    socket: &Arc<RwLock<TcpStream>>,
+    make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static,
+) -> HandlerOutcome {
     join_within(server.dispatch(socket, make_packet), HANDLER_TIME_LIMIT)
 }
 
@@ -100,7 +107,10 @@ fn ch_enter_with_wrong_auth_code_refuses_without_touching_victim_session() {
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     let session = server.session(ACCOUNT_ID).expect("victim session must survive");
-    assert!(same_socket(&session.char_server_socket, &victim_socket), "victim char socket was replaced");
+    assert!(
+        same_socket(&session.char_server_socket, &victim_socket),
+        "victim char socket was replaced"
+    );
     let responses = server.drain_responses();
     assert_eq!(responses.len(), 1);
     assert_eq!(responses[0][..2], HC_REFUSE_ENTER);
@@ -121,7 +131,6 @@ fn enter2_with_wrong_auth_code_closes_only_caller() {
     assert!(same_socket(&session.char_server_socket, &victim_socket));
 }
 
-
 #[test]
 fn enter2_before_char_select_is_rejected_without_poisoning() {
     let server = server();
@@ -133,10 +142,10 @@ fn enter2_before_char_select_is_rejected_without_poisoning() {
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert!(!sessions_poisoned(&server), "sessions lock was poisoned by client input");
-    server
-        .server
-        .state()
-        .add_session(ACCOUNT_ID + 1, Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1, packetver())));
+    server.server.state().add_session(
+        ACCOUNT_ID + 1,
+        Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1, packetver())),
+    );
     assert!(peer_sees_closed_connection(&mut map_peer));
 }
 
@@ -151,7 +160,10 @@ fn cz_req_disconnect2() -> Box<dyn Packet> {
 fn assert_nothing_happened(server: &TestServer) {
     assert!(!sessions_poisoned(server), "sessions lock was poisoned");
     assert!(server.drain_responses().is_empty(), "dropped packet must not be answered");
-    assert!(server.queued_events().iter().all(|tick| tick.is_empty()), "dropped packet must not schedule events");
+    assert!(
+        server.queued_events().iter().all(|tick| tick.is_empty()),
+        "dropped packet must not schedule events"
+    );
 }
 
 #[test]
@@ -274,9 +286,9 @@ fn disconnect_in_game_schedules_leave_game() {
         "tick 1 must remove the character from its map: {ticks:?}"
     );
     assert!(
-        ticks
-            .get(2)
-            .is_some_and(|events| events.iter().any(|event| matches!(event, GameEvent::CharacterLeaveGame((CHAR_ID, 0))))),
+        ticks.get(2).is_some_and(|events| events
+            .iter()
+            .any(|event| matches!(event, GameEvent::CharacterLeaveGame((CHAR_ID, 0))))),
         "tick 2 must make the character leave the game: {ticks:?}"
     );
     assert!(server.session(ACCOUNT_ID).is_none());
@@ -296,7 +308,10 @@ fn simulated_session_still_selects_and_enters() {
 
     let select = run(&server, &server_side_socket, || ch_select_char(0));
     assert_eq!(select, HandlerOutcome::Completed);
-    assert!(server.server.state().get_character(CHAR_ID).is_some(), "simulated select must load the character");
+    assert!(
+        server.server.state().get_character(CHAR_ID).is_some(),
+        "simulated select must load the character"
+    );
 
     let enter = run(&server, &server_side_socket, || cz_enter2(ACCOUNT_ID, CHAR_ID, 0));
     assert_eq!(enter, HandlerOutcome::Completed);
