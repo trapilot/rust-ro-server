@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use models::enums::EnumWithMaskValueU16;
 use models::enums::cell::CellType;
@@ -16,7 +17,7 @@ pub struct MapInstanceState {
     x_size: u16,
     y_size: u16,
     // index in this array will give x and y position of the cell.
-    cells: Vec<u16>,
+    cells: Arc<Vec<u16>>,
     mobs: HashMap<u32, Mob, NoopHasherU32>,
     map_items: MapItems,
     dropped_items: hashbrown::HashMap<u32, DroppedItem, NoopHasherU32>,
@@ -25,6 +26,18 @@ pub struct MapInstanceState {
     characters: Vec<MapItemSnapshot>,
 
     mob_movement_paused: bool,
+}
+
+pub fn is_warp_cell_in(cells: &[u16], x_size: u16, x: u16, y: u16) -> bool {
+    if cells.is_empty() {
+        warn!("Cannot call is_warp_cell as cells are not initialized, returning false");
+        return false;
+    }
+    let i = coordinate::get_cell_index_of(x, y, x_size);
+    match cells.get(i) {
+        Some(value) => (value & CellType::Warp.as_flag()) == CellType::Warp.as_flag(),
+        None => false,
+    }
 }
 
 pub struct MobSpawnTrack {
@@ -56,7 +69,7 @@ impl MapInstanceState {
         key: MapInstanceKey,
         x_size: u16,
         y_size: u16,
-        cells: Vec<u16>,
+        cells: Arc<Vec<u16>>,
         map_items: MapItems,
         mob_spawns_tracks: HashMap<u32, MobSpawnTrack>,
     ) -> MapInstanceState {
@@ -80,15 +93,7 @@ impl MapInstanceState {
     }
 
     pub fn is_warp_cell(&self, x: u16, y: u16) -> bool {
-        if self.cells().is_empty() {
-            warn!("Cannot call is_warp_cell as cells are not initialized, returning false");
-            return false;
-        }
-        let i = self.get_cell_index_of(x, y);
-        match self.cells().get(i) {
-            Some(value) => (value & CellType::Warp.as_flag()) == CellType::Warp.as_flag(),
-            None => false,
-        }
+        is_warp_cell_in(self.cells(), self.x_size, x, y)
     }
 
     pub fn insert_item(&mut self, map_item: MapItem) {
@@ -182,10 +187,6 @@ impl MapInstanceState {
 
     pub fn cells(&self) -> &Vec<u16> {
         &self.cells
-    }
-
-    pub fn cells_mut(&mut self) -> &mut Vec<u16> {
-        &mut self.cells
     }
 
     pub fn x_size(&self) -> u16 {

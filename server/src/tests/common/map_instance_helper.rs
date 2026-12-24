@@ -20,7 +20,7 @@ pub fn create_empty_map_instance_state() -> MapInstanceState {
         MapInstanceKey::new("empty.gat".to_string(), 0),
         100,
         100,
-        cells,
+        Arc::new(cells),
         MapItems::new(0),
         Default::default(),
     )

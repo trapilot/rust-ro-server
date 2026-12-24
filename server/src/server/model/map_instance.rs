@@ -17,7 +17,7 @@ use crate::server::model::script::Script;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::model::warp::Warp;
 use crate::server::script::MapScriptHandler;
-use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack};
+use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack, is_warp_cell_in};
 use crate::util::cell::{MyRef, MyRefMut, MyUnsafeCell};
 use crate::util::string::StringUtil;
 use crate::util::tick::delayed_tick;
@@ -72,6 +72,7 @@ pub struct MapInstance {
     tasks_queue: Arc<TasksQueue<MapEvent>>,
     map: &'static Map,
     scripts: Vec<Arc<Script>>,
+    cells: Arc<Vec<u16>>,
     state: MyUnsafeCell<MapInstanceState>,
     shutdown: AtomicBool,
     owner_thread: OnceLock<ThreadId>,
@@ -105,12 +106,14 @@ impl MapInstance {
             scripts.push(script_arc);
         });
         let key = MapInstanceKey::new(map.name().to_string(), id);
+        let cells = Arc::new(cells);
         MapInstance {
             key: key.clone(),
             client_notification_channel,
             tasks_queue,
             map,
             scripts,
+            cells: cells.clone(),
             state: MyUnsafeCell::new(MapInstanceState::new(
                 key,
                 map.x_size(),
@@ -230,6 +233,14 @@ impl MapInstance {
             return self.map().y_size() - 1;
         }
         y
+    }
+
+    pub fn cells(&self) -> &Vec<u16> {
+        &self.cells
+    }
+
+    pub fn is_warp_cell(&self, x: u16, y: u16) -> bool {
+        is_warp_cell_in(&self.cells, self.x_size(), x, y)
     }
 
     pub fn key(&self) -> &MapInstanceKey {
