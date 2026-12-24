@@ -6,8 +6,8 @@ use models::enums::cell::CellType;
 use models::item::DroppedItem;
 
 use crate::server::model::map_instance::MapInstanceKey;
-use crate::server::model::map_item::{MapItem, MapItems, MapItemSnapshot, ToMapItem};
-use crate::server::state::map_instance_view::MapInstanceView;
+use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems, ToMapItem};
+use crate::server::state::map_instance_view::{MapInstanceView, MobView};
 use crate::server::state::mob::Mob;
 use crate::util::coordinate;
 use crate::util::hasher::NoopHasherU32;
@@ -183,7 +183,23 @@ impl MapInstanceState {
     }
 
     pub fn to_view(&self) -> MapInstanceView {
-        todo!("MapInstanceState::to_view")
+        let mobs: HashMap<u32, MobView, NoopHasherU32> = self
+            .mobs
+            .values()
+            .filter(|mob| mob.is_present())
+            .map(|mob| (mob.id, MobView::from(mob)))
+            .collect();
+        let map_items = self
+            .map_items()
+            .iter()
+            .filter(|(id, item)| !matches!(item.object_type(), MapItemType::Mob) || mobs.contains_key(id))
+            .map(|(id, item)| (*id, *item))
+            .collect();
+        MapInstanceView {
+            map_items,
+            mobs,
+            dropped_items: self.dropped_items.clone(),
+        }
     }
 
     pub fn key(&self) -> &MapInstanceKey {

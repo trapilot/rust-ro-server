@@ -43,8 +43,16 @@ impl MobView {
 }
 
 impl From<&Mob> for MobView {
-    fn from(_mob: &Mob) -> Self {
-        todo!("MobView::from")
+    fn from(mob: &Mob) -> Self {
+        Self {
+            id: mob.id,
+            mob_id: mob.mob_id,
+            name_english: mob.name_english.clone(),
+            x: mob.x,
+            y: mob.y,
+            status: mob.status.clone(),
+            movements: mob.movements.clone(),
+        }
     }
 }
 

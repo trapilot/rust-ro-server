@@ -109,6 +109,17 @@ impl MapInstance {
         });
         let key = MapInstanceKey::new(map.name().to_string(), id);
         let cells = Arc::new(cells);
+        let state = MapInstanceState::new(
+            key.clone(),
+            map.x_size(),
+            map.y_size(),
+            cells.clone(),
+            map_items,
+            map.mob_spawns()
+                .iter()
+                .map(|spawn| (spawn.id, MobSpawnTrack::default(spawn.id)))
+                .collect::<HashMap<u32, MobSpawnTrack>>(),
+        );
         MapInstance {
             key: key.clone(),
             client_notification_channel,
@@ -116,18 +127,8 @@ impl MapInstance {
             map,
             scripts,
             cells: cells.clone(),
-            view: RwLock::new(Arc::new(MapInstanceView::default())),
-            state: MyUnsafeCell::new(MapInstanceState::new(
-                key,
-                map.x_size(),
-                map.y_size(),
-                cells,
-                map_items,
-                map.mob_spawns()
-                    .iter()
-                    .map(|spawn| (spawn.id, MobSpawnTrack::default(spawn.id)))
-                    .collect::<HashMap<u32, MobSpawnTrack>>(),
-            )),
+            view: RwLock::new(Arc::new(state.to_view())),
+            state: MyUnsafeCell::new(state),
             shutdown: AtomicBool::new(false),
             owner_thread: OnceLock::new(),
         }
@@ -150,7 +151,8 @@ impl MapInstance {
     }
 
     pub fn publish_view(&self) {
-        todo!("MapInstance::publish_view")
+        let view = Arc::new(self.state().to_view());
+        *self.view.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = view;
     }
 
     pub fn shutdown(&self) {
