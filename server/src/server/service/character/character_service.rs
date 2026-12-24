@@ -1586,8 +1586,16 @@ impl CharacterService {
     }
 
     pub fn flinch_on_damage(&self, character: &mut Character, damage: &Damage, tick: u128) -> bool {
-        let _ = (character, damage, tick);
-        todo!()
+        character.clear_pending_skill();
+        if damage.damage > 0 {
+            character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
+            if let Some(next_cell) = character.peek_movement().map(|movement| *movement.position()) {
+                character.update_position(next_cell.x, next_cell.y);
+                character.clear_movement();
+                self.notify_stop_move(character);
+            }
+        }
+        self.take_damage(character, damage.damage)
     }
 
     pub fn handle_attack_request(&self, character: &mut Character, attack: CharacterAttack) {
@@ -1617,7 +1625,10 @@ impl CharacterService {
         }
 
         character.clear_movement();
+        self.notify_stop_move(character);
+    }
 
+    fn notify_stop_move(&self, character: &Character) {
         let mut packet_zc_stop_move = PacketZcStopmove::new(GlobalConfigService::instance().packetver());
         packet_zc_stop_move.set_x_pos(character.x as i16);
         packet_zc_stop_move.set_y_pos(character.y as i16);
