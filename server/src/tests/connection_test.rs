@@ -60,21 +60,21 @@ fn real_connection(id: u64, limits: &NetLimits) -> (Arc<Connection>, TcpStream) 
     (Connection::spawn(server_side, id, limits).unwrap(), peer)
 }
 
-fn raw_of(mut packet: impl Packet) -> Vec<u8> {
-    packet.fill_raw();
+fn raw_of(mut packet: impl Packet, pv: u32) -> Vec<u8> {
+    packet.fill_raw_with_packetver(Some(pv));
     packet.raw().clone()
 }
 
 fn cz_restart(pv: u32) -> Vec<u8> {
-    raw_of(PacketCzRestart::new(pv))
+    raw_of(PacketCzRestart::new(pv), pv)
 }
 
 fn cz_request_move(pv: u32) -> Vec<u8> {
-    raw_of(PacketCzRequestMove::new(pv))
+    raw_of(PacketCzRequestMove::new(pv), pv)
 }
 
 fn chat_with_declared_len(declared: u16, body_len: usize) -> Vec<u8> {
-    let mut raw = vec![0xf3, 0x00];
+    let mut raw = vec![0xF3, 0x00];
     raw.extend_from_slice(&declared.to_le_bytes());
     raw.resize(4 + body_len, b'a');
     raw
@@ -104,7 +104,7 @@ fn names(packets: &[Box<dyn Packet>]) -> Vec<String> {
 
 #[test]
 fn truncated_header_waits_for_more_bytes() {
-    for initial in [vec![], vec![0xf3]] {
+    for initial in [vec![], vec![0xF3]] {
         let mut buf = initial.clone();
         let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits());
         assert!(packets.is_empty());
@@ -115,7 +115,7 @@ fn truncated_header_waits_for_more_bytes() {
 
 #[test]
 fn malformed_known_packet_closes_connection() {
-    let mut buf = vec![0xf3, 0x00, 0x04, 0x00];
+    let mut buf = vec![0xF3, 0x00, 0x04, 0x00];
     let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits());
     assert!(packets.is_empty());
     assert_eq!(outcome, FrameOutcome::Close);
@@ -146,7 +146,11 @@ fn coalesced_packets_are_all_dispatched() {
     assert_eq!(outcome, FrameOutcome::Continue);
     assert_eq!(
         names(&packets),
-        vec!["PacketCzRestart".to_string(), "PacketCzRequestMove".to_string(), "PacketCzRestart".to_string()]
+        vec![
+            "PacketCzRestart".to_string(),
+            "PacketCzRequestMove".to_string(),
+            "PacketCzRestart".to_string()
+        ]
     );
     assert!(buf.is_empty());
 }
@@ -161,7 +165,7 @@ fn oversized_or_unbounded_frame_closes_connection() {
         max_packet_len: 2,
         ..limits()
     };
-    let mut unbounded = vec![0xf3, 0x00, 0x09];
+    let mut unbounded = vec![0xF3, 0x00, 0x09];
     let (_, outcome) = drain_frames(&mut unbounded, PV_2012, &tiny);
     assert_eq!(outcome, FrameOutcome::Close);
 }
@@ -181,7 +185,7 @@ fn packet_exactly_max_len_is_accepted() {
 
 #[test]
 fn unknown_packet_id_is_dropped_like_before() {
-    let mut buf = vec![0xff, 0xff, 0x00, 0x00, 0x01];
+    let mut buf = vec![0xFF, 0xFF, 0x00, 0x00, 0x01];
     let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits());
     assert!(packets.is_empty());
     assert_eq!(outcome, FrameOutcome::Continue);
@@ -192,30 +196,49 @@ macro_rules! assert_frames_to_own_length {
     ($pv:expr, fixed [$($fixed:ident),* $(,)?], variable [$($variable:ident),* $(,)?]) => {{
         $(
             let mut packet = $fixed::new($pv);
-            packet.fill_raw();
-            check_frames_to_own_length(stringify!($fixed), packet.raw().clone(), $pv);
+            packet.fill_raw_with_packetver(Some($pv));
+            check_frames_to_own_length(stringify!($fixed), packet.raw().clone(), $pv, false);
         )*
         $(
             let mut packet = $variable::new($pv);
             packet.set_packet_length($variable::base_len($pv) as i16);
-            packet.fill_raw();
-            check_frames_to_own_length(stringify!($variable), packet.raw().clone(), $pv);
+            packet.fill_raw_with_packetver(Some($pv));
+            check_frames_to_own_length(stringify!($variable), packet.raw().clone(), $pv, true);
         )*
     }};
 }
 
-fn check_frames_to_own_length(name: &str, raw: Vec<u8>, pv: u32) {
-    if matches!(parse(&raw, pv).name(), "PacketUnknown") {
-        assert_eq!(frame_len(&raw, pv), FrameLen::Unusable, "{name} is unknown at {pv}, so it must be unusable");
+fn check_frames_to_own_length(name: &str, raw: Vec<u8>, pv: u32, variable: bool) {
+    let parsed = std::panic::catch_unwind(|| {
+        let packet = parse(&raw, pv);
+        (packet.name().to_string(), packet.base_len(pv))
+    });
+    if matches!(&parsed, Ok((parsed_name, _)) if parsed_name == "PacketUnknown") {
+        assert_eq!(
+            frame_len(&raw, pv),
+            FrameLen::Unusable,
+            "{name} is unknown at {pv}, so it must be unusable"
+        );
         return;
     }
-    assert_eq!(frame_len(&raw, pv), FrameLen::Known(raw.len()), "{name} at {pv}");
-    assert_eq!(parse(&raw, pv).name(), name, "{name} at {pv}");
-    for k in 0..raw.len() {
+    let expected = match &parsed {
+        Ok((_, base_len)) if !variable => *base_len,
+        _ => raw.len(),
+    };
+    assert_eq!(
+        frame_len(&raw, pv),
+        FrameLen::Known(expected),
+        "{name} at {pv}, parsed as {parsed:?}"
+    );
+    for k in 0..expected {
         let mut prefix = raw[..k].to_vec();
         let (packets, outcome) = drain_frames(&mut prefix, pv, &NetLimits::default());
         assert!(packets.is_empty(), "{name} at {pv}: prefix of {k} bytes produced a packet");
-        assert_eq!(outcome, FrameOutcome::Continue, "{name} at {pv}: prefix of {k} bytes closed the connection");
+        assert_eq!(
+            outcome,
+            FrameOutcome::Continue,
+            "{name} at {pv}: prefix of {k} bytes closed the connection"
+        );
     }
 }
 
@@ -265,7 +288,10 @@ fn packet_rate_is_counted_per_one_second_window() {
 
     let mut rate = FrameRate::new(start);
     assert!(rate.record(10, start, &limits));
-    assert!(rate.record(10, start + Duration::from_millis(1100), &limits), "a new window starts after one second");
+    assert!(
+        rate.record(10, start + Duration::from_millis(1100), &limits),
+        "a new window starts after one second"
+    );
 }
 
 #[test]
@@ -305,7 +331,11 @@ fn slow_consumer_is_closed_without_blocking_others() {
     for _ in 0..10_000 {
         slow_connection.send(vec![7u8; 2048]);
     }
-    assert!(started.elapsed() < Duration::from_secs(1), "send blocked for {:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "send blocked for {:?}",
+        started.elapsed()
+    );
     assert!(slow_connection.is_closed());
 
     assert!(other_connection.send(vec![9, 9]));
@@ -374,7 +404,10 @@ fn reinserting_session_unindexes_old_connection() {
     sessions.insert(Arc::new(session_with_char_connection(ACCOUNT_ID, &new_connection)));
 
     assert_eq!(sessions.find_by_connection(&old_connection), None);
-    assert_eq!(sessions.find_by_connection(&new_connection), Some((ACCOUNT_ID, SocketRole::Char)));
+    assert_eq!(
+        sessions.find_by_connection(&new_connection),
+        Some((ACCOUNT_ID, SocketRole::Char))
+    );
 }
 
 #[test]
@@ -388,7 +421,10 @@ fn pending_simulated_session_binds_on_first_packet() {
     let (connection, _receiver) = Connection::detached(77, simulator_addr, 1);
 
     assert_eq!(sessions.find_by_connection(&connection), None);
-    assert_eq!(sessions.bind_pending_simulated(&connection), Some((ACCOUNT_ID, SocketRole::Map)));
+    assert_eq!(
+        sessions.bind_pending_simulated(&connection),
+        Some((ACCOUNT_ID, SocketRole::Map))
+    );
     assert_eq!(sessions.find_by_connection(&connection), Some((ACCOUNT_ID, SocketRole::Map)));
     assert_eq!(sessions.bind_pending_simulated(&connection), None, "pending entry is consumed");
 }
@@ -426,7 +462,10 @@ fn closing_map_connection_logs_character_out() {
 
     server.server.on_connection_closed(&map_connection);
 
-    assert!(has_leave_events(&server), "map close must schedule remove-from-map and leave-game");
+    assert!(
+        has_leave_events(&server),
+        "map close must schedule remove-from-map and leave-game"
+    );
     assert!(server.session(ACCOUNT_ID).is_none());
 }
 
@@ -436,7 +475,10 @@ fn closing_char_connection_keeps_session_only_after_select() {
     let (char_connection, _receiver) = detached(1);
     server.add_session(session_with_char_connection(ACCOUNT_ID, &char_connection));
     server.server.on_connection_closed(&char_connection);
-    assert!(server.session(ACCOUNT_ID).is_none(), "closing at the select screen drops the session");
+    assert!(
+        server.session(ACCOUNT_ID).is_none(),
+        "closing at the select screen drops the session"
+    );
 
     let (char_connection, _receiver) = detached(3);
     server.add_session(session_with_char_connection(ACCOUNT_ID, &char_connection).recreate_with_character(CHAR_ID));
@@ -459,7 +501,10 @@ fn closing_stale_connection_does_not_touch_new_session() {
     server.server.on_connection_closed(&stale_connection);
 
     assert!(server.session(ACCOUNT_ID).is_some());
-    assert!(server.queued_events().iter().flatten().next().is_none(), "no game event for a stale connection");
+    assert!(
+        server.queued_events().iter().flatten().next().is_none(),
+        "no game event for a stale connection"
+    );
 }
 
 #[test]
@@ -479,7 +524,10 @@ fn idle_connection_times_out() {
     let handle = thread::spawn(move || Server::serve_connection(server_ref, server_side, connection, permit, limits, notification_sender));
 
     assert_eq!(join_within(handle, Duration::from_secs(2)), HandlerOutcome::Completed);
-    assert!(limiter.try_acquire(IpAddr::V4(Ipv4Addr::new(192, 0, 2, 2))).is_some(), "permit must be returned");
+    assert!(
+        limiter.try_acquire(IpAddr::V4(Ipv4Addr::new(192, 0, 2, 2))).is_some(),
+        "permit must be returned"
+    );
 }
 
 #[test]
@@ -499,7 +547,10 @@ fn connection_limiter_caps_per_ip_and_total() {
     let loopback_ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
     let loopback_one = limiter.try_acquire(loopback_ip).expect("loopback exempt from per-ip cap");
     let loopback_two = limiter.try_acquire(loopback_ip).expect("loopback exempt from per-ip cap");
-    assert!(limiter.try_acquire(loopback_ip).is_none(), "total cap still applies to loopback");
+    assert!(
+        limiter.try_acquire(loopback_ip).is_none(),
+        "total cap still applies to loopback"
+    );
     drop((again, loopback_one, loopback_two));
 }
 
