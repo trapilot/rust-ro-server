@@ -153,7 +153,11 @@ mod tests {
         // item_id -> (name, expected drops, variance); PORING drops "apple" twice with different rates
         let mut expectations: HashMap<i32, (String, f64, f64)> = HashMap::new();
         for drop in poring.drops.iter() {
-            let rate_multiplier = if drop.is_card { game_config.drop_rate_card } else { game_config.drop_rate };
+            let rate_multiplier = if drop.is_card {
+                game_config.drop_rate_card
+            } else {
+                game_config.drop_rate
+            };
             let effective_rate = (drop.rate as f32 * rate_multiplier).round() as u32;
             let p = effective_rate.min(10000) as f64 / 10000.0;
             let entry = expectations.entry(drop.item_id).or_insert((drop.item_name.clone(), 0.0, 0.0));
@@ -188,7 +192,11 @@ mod tests {
             }
         }
         for item_id in drops_per_item.keys() {
-            assert!(expectations.contains_key(item_id), "Unexpected item {} dropped by PORING", item_id);
+            assert!(
+                expectations.contains_key(item_id),
+                "Unexpected item {} dropped by PORING",
+                item_id
+            );
         }
     }
 
