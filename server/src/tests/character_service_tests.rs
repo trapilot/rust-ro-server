@@ -3275,9 +3275,15 @@ mod act_start_time_tests {
 mod flinch_and_attack_order_tests {
     use std::time::Duration;
 
-    use packets::packets::{Packet, PacketZcStopmove};
+    use models::enums::action::ActionType;
+    use models::enums::client_effect_icon::ClientEffectIcon;
+    use models::enums::EnumWithNumberValue;
+    use packets::packets::{Packet, PacketZcMsgStateChange, PacketZcNotifyAct, PacketZcStopmove};
+    use packets::packets_parser::parse;
 
+    use crate::cast;
     use crate::server::model::action::Damage;
+    use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::CharacterAttack;
     use crate::server::model::movement::{Movable, Movement};
     use crate::server::service::global_config_service::GlobalConfigService;
@@ -3468,5 +3474,146 @@ mod flinch_and_attack_order_tests {
         // Then
         assert!(character.is_moving());
         assert!(matches!(character.action, CharacterAction::Moving));
+    }
+
+    fn sitting_character(hp: u32) -> crate::server::state::character::Character {
+        let mut character = create_character();
+        character.status.set_hp(hp);
+        character.action = CharacterAction::Sitting;
+        character
+    }
+
+    fn stand_notifications(
+        context: &crate::tests::character_service_tests::CharacterServiceTestContext,
+    ) -> Vec<(PacketZcMsgStateChange, PacketZcNotifyAct)> {
+        let packetver = GlobalConfigService::instance().packetver();
+        let mut act_template = PacketZcNotifyAct::new(packetver);
+        act_template.fill_raw();
+        let act_len = act_template.raw.len();
+        let received = context.test_context.received_notification();
+        let guard = received.lock().unwrap();
+        guard
+            .iter()
+            .filter(|notification| notification.packet(packetver).id(packetver) == PacketZcMsgStateChange::packet_id(packetver))
+            .map(|notification| {
+                let state_change = cast!(notification.packet(packetver), PacketZcMsgStateChange).clone();
+                let raw = match notification {
+                    Notification::Char(char_notification) => char_notification.serialized_packet(),
+                    Notification::Area(_) => panic!("expected a char notification"),
+                };
+                let act = cast!(parse(&raw[raw.len() - act_len..], packetver), PacketZcNotifyAct).clone();
+                (state_change, act)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn flinch_hit_while_sitting_stands_up() {
+        // Given
+        let context = before_each(mocked_repository());
+        let tick = get_tick();
+        let mut character = sitting_character(100);
+        let damage = damage_on(&character, 10, tick);
+        // When
+        context.character_service.flinch_on_damage(&mut character, &damage, tick);
+        // Then
+        context.test_context.increment_latch().wait_expected_count_with_timeout(2, Duration::from_millis(200));
+        assert!(character.is_idle());
+        assert_eq!(character.status.hp(), 90);
+        let stands = stand_notifications(&context);
+        assert_eq!(stands.len(), 1);
+        let (state_change, act) = &stands[0];
+        assert_eq!(state_change.index, ClientEffectIcon::Sit as i16);
+        assert!(!state_change.state);
+        assert_eq!(act.action, ActionType::Stand.value() as u8);
+    }
+
+    #[test]
+    fn flinch_miss_while_sitting_keeps_sitting() {
+        // Given
+        let context = before_each(mocked_repository());
+        let tick = get_tick();
+        let mut character = sitting_character(100);
+        let damage = damage_on(&character, 0, tick);
+        // When
+        context.character_service.flinch_on_damage(&mut character, &damage, tick);
+        // Then
+        context.test_context.increment_latch().wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        assert!(character.is_sitting());
+        assert!(stand_notifications(&context).is_empty());
+    }
+
+    #[test]
+    fn attack_after_hit_while_sitting_starts_attack() {
+        // Given
+        let context = before_each(mocked_repository());
+        let tick = get_tick();
+        let mut character = sitting_character(100);
+        let damage = damage_on(&character, 10, tick);
+        context.character_service.flinch_on_damage(&mut character, &damage, tick);
+        // When
+        character.request_attack(3000, true);
+        // Then
+        assert!(character.is_attacking());
+    }
+
+    #[test]
+    fn flinch_lethal_hit_while_sitting_stands_and_reports_death() {
+        // Given
+        let context = before_each(mocked_repository());
+        let tick = get_tick();
+        let mut character = sitting_character(5);
+        let damage = damage_on(&character, 10, tick);
+        // When
+        let died = context.character_service.flinch_on_damage(&mut character, &damage, tick);
+        // Then
+        context.test_context.increment_latch().wait_expected_count_with_timeout(2, Duration::from_millis(200));
+        assert!(died);
+        assert_eq!(character.status.hp(), 0);
+        let stands = stand_notifications(&context);
+        assert_eq!(stands.len(), 1);
+        assert_eq!(stands[0].1.action, ActionType::Stand.value() as u8);
+    }
+
+    #[test]
+    fn flinch_hit_while_standing_sends_no_stand() {
+        // Given
+        let context = before_each(mocked_repository());
+        let tick = get_tick();
+        let mut character = create_character();
+        character.status.set_hp(100);
+        let damage = damage_on(&character, 10, tick);
+        // When
+        context.character_service.flinch_on_damage(&mut character, &damage, tick);
+        // Then
+        context.test_context.increment_latch().wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        assert!(character.is_idle());
+        assert!(stand_notifications(&context).is_empty());
+    }
+
+    #[test]
+    fn sitting_character_rejects_move_request() {
+        let character = sitting_character(100);
+        assert!(!character.accepts_move_request());
+    }
+
+    #[test]
+    fn active_character_accepts_move_request() {
+        let idle = create_character();
+        let mut moving = create_character();
+        moving.action = CharacterAction::Moving;
+        let mut attacking = create_character();
+        attacking.request_attack(3000, true);
+        assert!(attacking.is_attacking());
+        assert!(idle.accepts_move_request());
+        assert!(moving.accepts_move_request());
+        assert!(attacking.accepts_move_request());
+    }
+
+    #[test]
+    fn dead_character_rejects_move_request() {
+        let mut character = create_character();
+        character.transition_to_dead();
+        assert!(!character.accepts_move_request());
     }
 }

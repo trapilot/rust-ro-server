@@ -421,6 +421,9 @@ impl Server {
                 for task in tasks {
                     if let GameEvent::CharacterMove(character_movement) = task {
                         let character = server_state_mut.characters_mut().get_mut(&character_movement.char_id).unwrap();
+                        if !character.accepts_move_request() {
+                            continue;
+                        }
                         if character_movement.cancel_attack {
                             character.clear_attack();
                             character.clear_pending_skill();
