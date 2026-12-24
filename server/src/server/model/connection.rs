@@ -1,16 +1,19 @@
 use std::collections::HashMap;
-use std::io;
-use std::net::{IpAddr, SocketAddr, TcpStream};
+use std::io::{self, Write};
+use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::AtomicBool;
-use std::sync::mpsc::SyncSender;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use configuration::configuration::NetLimits;
 use packets::framing::{FrameLen, frame_len};
 use packets::packets::Packet;
 use packets::packets_parser::parse;
+
+use crate::util::packet::{PacketDirection, debug_packets_from_vec};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameOutcome {
@@ -102,24 +105,45 @@ pub struct Connection {
     id: u64,
     peer_addr: SocketAddr,
     outbound: SyncSender<Vec<u8>>,
-    closed: AtomicBool,
+    closed: Arc<AtomicBool>,
     shutdown_handle: Option<TcpStream>,
 }
 
+const MAX_COALESCED_WRITE: usize = 64 * 1024;
+
 impl Connection {
     pub fn spawn(stream: TcpStream, id: u64, limits: &NetLimits) -> io::Result<Arc<Connection>> {
-        let _ = (stream, id, limits);
-        todo!("Connection::spawn")
+        Self::spawn_traced(stream, id, limits, None)
+    }
+
+    pub fn spawn_traced(stream: TcpStream, id: u64, limits: &NetLimits, trace_packetver: Option<u32>) -> io::Result<Arc<Connection>> {
+        let peer_addr = stream.peer_addr()?;
+        stream.set_write_timeout(Some(Duration::from_millis(limits.write_timeout_ms)))?;
+        let writer_stream = stream.try_clone()?;
+        let (outbound, receiver) = sync_channel(limits.outbound_queue_len);
+        let closed = Arc::new(AtomicBool::new(false));
+        let connection = Arc::new(Connection {
+            id,
+            peer_addr,
+            outbound,
+            closed: closed.clone(),
+            shutdown_handle: Some(stream),
+        });
+        let shutdown_on_error = connection.shutdown_handle.as_ref().map(TcpStream::try_clone).transpose()?;
+        thread::Builder::new()
+            .name(format!("client_{id}_writer"))
+            .spawn(move || write_loop(writer_stream, receiver, closed, shutdown_on_error, peer_addr, trace_packetver))?;
+        Ok(connection)
     }
 
     #[cfg(test)]
-    pub fn detached(id: u64, peer_addr: SocketAddr, queue_len: usize) -> (Arc<Connection>, std::sync::mpsc::Receiver<Vec<u8>>) {
-        let (outbound, receiver) = std::sync::mpsc::sync_channel(queue_len);
+    pub fn detached(id: u64, peer_addr: SocketAddr, queue_len: usize) -> (Arc<Connection>, Receiver<Vec<u8>>) {
+        let (outbound, receiver) = sync_channel(queue_len);
         let connection = Connection {
             id,
             peer_addr,
             outbound,
-            closed: AtomicBool::new(false),
+            closed: Arc::new(AtomicBool::new(false)),
             shutdown_handle: None,
         };
         (Arc::new(connection), receiver)
@@ -134,18 +158,71 @@ impl Connection {
     }
 
     pub fn send(&self, data: Vec<u8>) -> bool {
-        let _ = (data, &self.outbound);
-        todo!("Connection::send")
+        if self.is_closed() {
+            return false;
+        }
+        match self.outbound.try_send(data) {
+            Ok(()) => true,
+            Err(TrySendError::Full(_)) => {
+                warn!("slow consumer {}, closing connection {}", self.peer_addr, self.id);
+                self.close();
+                false
+            }
+            Err(TrySendError::Disconnected(_)) => {
+                self.close();
+                false
+            }
+        }
     }
 
     pub fn close(&self) {
-        let _ = &self.shutdown_handle;
-        todo!("Connection::close")
+        if self.closed.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        if let Some(stream) = &self.shutdown_handle {
+            let _ = stream.shutdown(Shutdown::Both);
+        }
+        let _ = self.outbound.try_send(Vec::new());
     }
 
     pub fn is_closed(&self) -> bool {
-        let _ = &self.closed;
-        todo!("Connection::is_closed")
+        self.closed.load(Ordering::Acquire)
+    }
+}
+
+fn write_loop(
+    mut stream: TcpStream,
+    receiver: Receiver<Vec<u8>>,
+    closed: Arc<AtomicBool>,
+    shutdown_handle: Option<TcpStream>,
+    peer_addr: SocketAddr,
+    trace_packetver: Option<u32>,
+) {
+    let mut batch = Vec::new();
+    while let Ok(first) = receiver.recv() {
+        if closed.load(Ordering::Acquire) {
+            break;
+        }
+        batch.clear();
+        batch.extend_from_slice(&first);
+        while batch.len() < MAX_COALESCED_WRITE {
+            match receiver.try_recv() {
+                Ok(next) => batch.extend_from_slice(&next),
+                Err(_) => break,
+            }
+        }
+        debug!("Respond to {:?} with: {:02X?}", peer_addr, batch);
+        if let Some(packetver) = trace_packetver {
+            debug_packets_from_vec(Some(&peer_addr), PacketDirection::Backward, packetver, &batch, &None);
+        }
+        if let Err(error) = stream.write_all(&batch).and_then(|_| stream.flush()) {
+            debug!("Write to {peer_addr} failed: {error}");
+            closed.store(true, Ordering::Release);
+            if let Some(handle) = shutdown_handle {
+                let _ = handle.shutdown(Shutdown::Both);
+            }
+            break;
+        }
     }
 }
 
@@ -177,13 +254,37 @@ impl ConnectionLimiter {
     }
 
     pub fn try_acquire(&self, ip: IpAddr) -> Option<ConnectionPermit> {
-        let _ = (ip, &self.state, self.max_connections, self.max_connections_per_ip);
-        todo!("ConnectionLimiter::try_acquire")
+        let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if state.total >= self.max_connections {
+            return None;
+        }
+        let per_ip_exempt = ip.is_loopback();
+        if !per_ip_exempt {
+            if state.per_ip.get(&ip).copied().unwrap_or(0) >= self.max_connections_per_ip {
+                return None;
+            }
+            *state.per_ip.entry(ip).or_insert(0) += 1;
+        }
+        state.total += 1;
+        Some(ConnectionPermit {
+            state: self.state.clone(),
+            ip,
+        })
     }
 }
 
 impl Drop for ConnectionPermit {
     fn drop(&mut self) {
-        let _ = (&self.state, self.ip);
+        let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.total = state.total.saturating_sub(1);
+        if self.ip.is_loopback() {
+            return;
+        }
+        if let Some(count) = state.per_ip.get_mut(&self.ip) {
+            *count -= 1;
+            if *count == 0 {
+                state.per_ip.remove(&self.ip);
+            }
+        }
     }
 }
