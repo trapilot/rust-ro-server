@@ -5,7 +5,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::map_instance::MapInstance;
-use crate::server::model::movement::{Movable, Movement};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::map_instance_service::MapInstanceService;
 use crate::util::tick::get_tick;
@@ -131,47 +130,7 @@ impl MapInstanceLoop {
                         break;
                     }
                     let tick = get_tick();
-                    let mut map_instance_state = map_instance.state_mut();
-
-                    map_instance_service.remove_dead_mobs(&mut map_instance_state);
-                    let mobs = map_instance_state.mobs_mut();
-                    for mob in mobs.values_mut() {
-                        // Update flinch state - transition to Idle when done
-                        mob.update_flinch(tick);
-
-                        // Skip movement if not moving
-                        if !mob.is_moving() {
-                            continue;
-                        }
-
-                        let speed = mob.status.speed();
-                        if let Some(movement) = mob.peek_movement() {
-                            if tick >= movement.move_at() {
-                                // Check state machine - skip if flinching
-                                if !mob.can_move(tick) || mob.is_flinching() {
-                                    #[cfg(feature = "debug_mob_movement")]
-                                    {
-                                        info!("Mob delayed movement because he is flinching");
-                                    }
-                                    continue;
-                                }
-                                let movement = mob.pop_movement().unwrap();
-                                #[cfg(feature = "debug_mob_movement")]
-                                {
-                                    info!("mob {} move {} at {}", mob.id, movement.position(), movement.move_at());
-                                }
-                                mob.set_last_moved_at(tick);
-                                mob.update_position(movement.position().x, movement.position().y);
-
-                                if let Some(next_movement) = mob.peek_mut_movement() {
-                                    next_movement.set_move_at(tick + Movement::delay(speed, next_movement.is_diagonal()))
-                                } else {
-                                    // Movement complete - transition to Idle
-                                    mob.update_movement_complete();
-                                }
-                            }
-                        }
-                    }
+                    map_instance_service.mobs_movement_step(map_instance.state_mut().as_mut(), tick);
                     let time_spent = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() - tick;
                     let sleep_duration = (MOVEMENT_TICK_RATE as i128 - time_spent as i128).max(0) as u64;
                     if sleep_duration < 5 {

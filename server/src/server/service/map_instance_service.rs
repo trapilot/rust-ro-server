@@ -21,6 +21,7 @@ use crate::server::model::events::map_event::{
 };
 use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstanceKey;
+use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::map_item::MapItemSnapshot;
 use crate::server::model::status::StatusFromDb;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -261,7 +262,7 @@ impl MapInstanceService {
             // Transition to flinching state and set attacker as target for retaliation
             mob.transition_to_flinching_with_attacker(damage.attacker_id, tick);
             if mob.should_die() {
-                let delay = damage.attacked_at - tick;
+                let delay = damage.attacked_at.saturating_sub(tick);
                 let id = mob.id;
                 Self::add_to_delayed_tick(
                     map_instance_tasks_queue.as_ref(),
@@ -339,8 +340,46 @@ impl MapInstanceService {
         todo!("mob_status_request")
     }
 
-    pub fn mobs_movement_step(&self, _map_instance_state: &mut MapInstanceState, _tick: u128) {
-        todo!("mobs_movement_step")
+    pub fn mobs_movement_step(&self, map_instance_state: &mut MapInstanceState, tick: u128) {
+        self.remove_dead_mobs(map_instance_state);
+        let mobs = map_instance_state.mobs_mut();
+        for mob in mobs.values_mut() {
+            // Update flinch state - transition to Idle when done
+            mob.update_flinch(tick);
+
+            // Skip movement if not moving
+            if !mob.is_moving() {
+                continue;
+            }
+
+            let speed = mob.status.speed();
+            if let Some(movement) = mob.peek_movement() {
+                if tick >= movement.move_at() {
+                    // Check state machine - skip if flinching
+                    if !mob.can_move(tick) || mob.is_flinching() {
+                        #[cfg(feature = "debug_mob_movement")]
+                        {
+                            info!("Mob delayed movement because he is flinching");
+                        }
+                        continue;
+                    }
+                    let movement = mob.pop_movement().unwrap();
+                    #[cfg(feature = "debug_mob_movement")]
+                    {
+                        info!("mob {} move {} at {}", mob.id, movement.position(), movement.move_at());
+                    }
+                    mob.set_last_moved_at(tick);
+                    mob.update_position(movement.position().x, movement.position().y);
+
+                    if let Some(next_movement) = mob.peek_mut_movement() {
+                        next_movement.set_move_at(tick + Movement::delay(speed, next_movement.is_diagonal()))
+                    } else {
+                        // Movement complete - transition to Idle
+                        mob.update_movement_complete();
+                    }
+                }
+            }
+        }
     }
 
     pub fn remove_dead_mobs(&self, map_instance_state: &mut MapInstanceState) {
