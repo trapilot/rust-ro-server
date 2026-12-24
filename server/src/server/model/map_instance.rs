@@ -1,9 +1,9 @@
 #![allow(dead_code)]
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
-use std::sync::OnceLock;
 use std::thread::{self, ThreadId};
 
 use rathena_script_lang_interpreter::lang::vm::Vm;
