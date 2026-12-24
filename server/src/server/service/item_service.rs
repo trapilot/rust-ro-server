@@ -90,7 +90,10 @@ impl ItemService {
                 if maybe_script_ref.is_some() {
                     let script = maybe_script_ref.as_ref().unwrap();
                     let (tx, _rx) = mpsc::channel(1);
-                    let session = server_ref.state().get_session(character.account_id);
+                    let session = server_ref
+                        .state()
+                        .get_session(character.account_id)
+                        .expect("character in game must have a session");
                     session.set_script_handler_channel_sender(tx);
                     let script_result = Vm::repl(
                         self.item_script_vm.clone(),

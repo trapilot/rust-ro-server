@@ -84,7 +84,9 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     if session_id.is_none() {
         return;
     }
-    let session = server.state().get_session(session_id.unwrap());
+    let Some(session) = server.state().get_session(session_id.unwrap()) else {
+        return;
+    };
     if let Some(session_record) = server.get_recording_session(session_id.unwrap()) {
         session_record.record(
             get_tick(),

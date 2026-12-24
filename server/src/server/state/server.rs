@@ -50,10 +50,9 @@ impl ServerState {
         sessions.insert(session_id, session);
     }
 
-    pub fn get_session(&self, session_id: u32) -> Arc<Session> {
+    pub fn get_session(&self, session_id: u32) -> Option<Arc<Session>> {
         let sessions = self.sessions.read().unwrap();
-        let session_ref = sessions.get(&session_id).unwrap();
-        session_ref.clone()
+        sessions.get(&session_id).cloned()
     }
 
     pub fn get_character_unsafe(&self, char_id: u32) -> &Character {
