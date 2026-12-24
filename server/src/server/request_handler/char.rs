@@ -228,23 +228,34 @@ pub fn delete_confirm_result(info: Option<&CharDeleteInfo>, sent_birth: &str) ->
 pub fn handle_select_char(server: &Server, context: Request) {
     let packet_select_char = cast!(context.packet(), PacketChSelectChar);
     let session_id = context.session().account_id;
-    let char_model: CharSelectModel = server.runtime().block_on(async {
+    let char_model: Result<CharSelectModel, _> = server.runtime().block_on(async {
         if let Some(char_id) = context.session().char_id {
-            server.repository.character_with_id_fetch(char_id).await.unwrap()
+            server.repository.character_with_id_fetch(char_id).await
         } else {
-            server
-                .repository
-                .character_fetch(session_id, packet_select_char.char_num)
-                .await
-                .unwrap()
+            server.repository.character_fetch(session_id, packet_select_char.char_num).await
         }
     });
-    let skills: Vec<KnownSkill> = server
-        .runtime()
-        .block_on(async { server.repository.character_skills(char_model.char_id as u32).await.unwrap() });
-    let hotkeys: Vec<Hotkey> = server
-        .runtime()
-        .block_on(async { server.repository.load_hotkeys(char_model.char_id as u32).await.unwrap() });
+    let char_model = match char_model {
+        Ok(char_model) => char_model,
+        Err(error) => {
+            warn!("Select char {} of account {session_id} failed: {error}", packet_select_char.char_num);
+            send_refuse_enter(&context);
+            return;
+        }
+    };
+    let loaded = server.runtime().block_on(async {
+        let skills = server.repository.character_skills(char_model.char_id as u32).await?;
+        let hotkeys = server.repository.load_hotkeys(char_model.char_id as u32).await?;
+        Ok::<(Vec<KnownSkill>, Vec<Hotkey>), sqlx::Error>((skills, hotkeys))
+    });
+    let (skills, hotkeys) = match loaded {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            error!("Failed to load skills or hotkeys of char {}: {error}", char_model.char_id);
+            send_refuse_enter(&context);
+            return;
+        }
+    };
 
     let camera_view = server
         .runtime()
