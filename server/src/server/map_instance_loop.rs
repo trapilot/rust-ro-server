@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::thread::sleep;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -15,12 +15,12 @@ pub const MOVEMENT_TICK_RATE: u128 = 20;
 pub const MAP_LOOP_TICK_RATE: u128 = 40;
 
 impl MapInstanceLoop {
-    pub fn start_map_instance_thread(map_instance: Arc<MapInstance>, map_instance_service: MapInstanceService) {
+    pub fn start_map_instance_thread(map_instance: Arc<MapInstance>, map_instance_service: MapInstanceService) -> JoinHandle<()> {
         let map_instance_clone_for_thread = map_instance.clone();
         let map_instance_service = Arc::new(map_instance_service);
         info!("Start thread for {}", map_instance.name());
         let map_instance_service_clone = map_instance_service.clone();
-        thread::Builder::new()
+        let loop_thread = thread::Builder::new()
             .name(format!("map_instance_{}_loop_thread", map_instance.name()))
             .spawn(move || {
                 let map_instance = map_instance_clone_for_thread;
@@ -145,5 +145,6 @@ impl MapInstanceLoop {
                 info!("Shutdown map_instance_{}_mob_movement_thread", map_instance.name());
             })
             .unwrap();
+        loop_thread
     }
 }
