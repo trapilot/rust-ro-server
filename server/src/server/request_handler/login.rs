@@ -11,6 +11,7 @@ use packets::packets_parser::parse;
 use rand::Rng;
 
 use crate::server::Server;
+use crate::server::model::connection::Connection;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -194,4 +195,14 @@ fn proxy_login(server: Arc<Server>, packet: &dyn Packet, tcp_stream: Arc<RwLock<
         .expect("Failed to write packet for remote login server");
     remote_login_server.flush().expect("Failed to flush packet for remote login server");
     handle.join().expect("Failed to await login request proxy");
+}
+
+pub(crate) fn refuse_login_packet(packetver: u32) -> Box<dyn Packet> {
+    let _ = packetver;
+    todo!("refuse_login_packet")
+}
+
+pub(crate) fn proxy_login_to(server: &Server, packet: &dyn Packet, connection: &Arc<Connection>) {
+    let _ = (server, packet, connection);
+    todo!("proxy_login_to")
 }

@@ -8,7 +8,7 @@ use std::thread;
 use std::thread::Scope;
 use std::time::Duration;
 
-use configuration::configuration::Config;
+use configuration::configuration::{Config, NetLimits};
 use model::events::client_notification::{AreaNotificationRangeType, Notification};
 use model::events::game_event::GameEvent;
 use model::events::persistence_event::PersistenceEvent;
@@ -19,6 +19,7 @@ use tokio::runtime::Runtime;
 
 use crate::repository::Repository;
 use crate::server::game_loop::GAME_TICK_RATE;
+use crate::server::model::connection::{Connection, ConnectionPermit};
 use crate::server::model::map_item::MapItems;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
@@ -621,6 +622,23 @@ impl Server {
                 packets_by_session.push(buffer);
             }
         }
+    }
+
+    pub(crate) fn serve_connection(
+        server: Arc<Server>,
+        stream: TcpStream,
+        connection: Arc<Connection>,
+        permit: ConnectionPermit,
+        limits: NetLimits,
+        client_notification_sender: SyncSender<Notification>,
+    ) {
+        let _ = (server, stream, connection, permit, limits, client_notification_sender);
+        todo!("Server::serve_connection")
+    }
+
+    pub fn on_connection_closed(&self, connection: &Connection) {
+        let _ = connection;
+        todo!("Server::on_connection_closed")
     }
 
     pub fn ensure_session_exists(&self, tcp_stream: &Arc<RwLock<TcpStream>>) -> Option<(u32, SocketRole)> {

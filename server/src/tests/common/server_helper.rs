@@ -158,6 +158,11 @@ impl TestServer {
 
 pub fn create_test_server(repository: MockedRepository) -> TestServer {
     common::before_all();
+    create_test_server_with_config(repository, GlobalConfigService::instance().config())
+}
+
+pub fn create_test_server_with_config(repository: MockedRepository, configuration: &'static configuration::configuration::Config) -> TestServer {
+    common::before_all();
     let repository = Arc::new(repository);
     let (client_notification_sender, client_notification_receiver) = create_mpsc::<Notification>();
     let (persistence_event_sender, persistence_event_receiver) = create_mpsc::<PersistenceEvent>();
@@ -228,7 +233,7 @@ pub fn create_test_server(repository: MockedRepository) -> TestServer {
         ),
     );
     let runtime = Arc::new(Runtime::new().unwrap());
-    let server = ServerBuilder::new(GlobalConfigService::instance().config(), server_service, runtime)
+    let server = ServerBuilder::new(configuration, server_service, runtime)
         .tasks_queue(tasks_queue.clone())
         .shared_repository(repository.clone())
         .build();

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::hash::Hash;
 use std::io::Write;
-use std::net::{Shutdown, TcpStream};
+use std::net::{Shutdown, SocketAddr, TcpStream};
 use std::sync::{Arc, Mutex, RwLock};
 
 use packets::packets::{Packet, PacketUnknown};
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use tokio::sync::mpsc::Sender;
 
+use crate::server::model::connection::Connection;
 use crate::server::state::character::Character;
 
 pub struct Session {
@@ -233,7 +234,60 @@ impl SessionsIter for HashMap<u32, Arc<Session>> {
     }
 }
 
+#[derive(Default)]
+pub struct Sessions {
+    by_account: HashMap<u32, Arc<Session>>,
+    by_connection: HashMap<u64, (u32, SocketRole)>,
+    pending_simulated: HashMap<SocketAddr, u32>,
+}
+
+impl Sessions {
+    pub fn insert(&mut self, session: Arc<Session>) {
+        let _ = (session, &mut self.by_account, &mut self.by_connection);
+        todo!("Sessions::insert")
+    }
+
+    pub fn remove(&mut self, account_id: u32) -> Option<Arc<Session>> {
+        let _ = account_id;
+        todo!("Sessions::remove")
+    }
+
+    pub fn get(&self, account_id: u32) -> Option<Arc<Session>> {
+        let _ = account_id;
+        todo!("Sessions::get")
+    }
+
+    pub fn values(&self) -> impl Iterator<Item = &Arc<Session>> {
+        self.by_account.values()
+    }
+
+    pub fn find_by_connection(&self, connection: &Connection) -> Option<(u32, SocketRole)> {
+        let _ = (connection, &self.by_connection);
+        todo!("Sessions::find_by_connection")
+    }
+
+    pub fn add_pending_simulated(&mut self, client_addr: SocketAddr, account_id: u32) {
+        let _ = (client_addr, account_id, &mut self.pending_simulated);
+        todo!("Sessions::add_pending_simulated")
+    }
+
+    pub fn bind_pending_simulated(&mut self, connection: &Arc<Connection>) -> Option<(u32, SocketRole)> {
+        let _ = connection;
+        todo!("Sessions::bind_pending_simulated")
+    }
+}
+
 impl Session {
+    pub fn recreate_with_char_connection(&self, connection: Arc<Connection>) -> Session {
+        let _ = connection;
+        todo!("Session::recreate_with_char_connection")
+    }
+
+    pub fn recreate_with_map_connection(&self, connection: Arc<Connection>) -> Session {
+        let _ = connection;
+        todo!("Session::recreate_with_map_connection")
+    }
+
     pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32, packetver: u32) -> Session {
         Session {
             char_server_socket: None,

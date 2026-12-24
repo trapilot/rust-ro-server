@@ -45,6 +45,34 @@ pub struct ServerConfig {
     pub packetver: u32,
     #[serde(default = "default_simulator_replay_restart_delay_ms")]
     pub simulator_replay_restart_delay_ms: u64,
+    #[serde(default)]
+    pub network: NetLimits,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(default)]
+pub struct NetLimits {
+    pub max_connections: usize,
+    pub max_connections_per_ip: u16,
+    pub idle_timeout_ms: u64,
+    pub write_timeout_ms: u64,
+    pub outbound_queue_len: usize,
+    pub max_packet_len: usize,
+    pub max_packets_per_second: u32,
+}
+
+impl Default for NetLimits {
+    fn default() -> Self {
+        Self {
+            max_connections: 4096,
+            max_connections_per_ip: 16,
+            idle_timeout_ms: 120_000,
+            write_timeout_ms: 10_000,
+            outbound_queue_len: 1024,
+            max_packet_len: 8192,
+            max_packets_per_second: 300,
+        }
+    }
 }
 
 fn default_simulator_replay_restart_delay_ms() -> u64 {

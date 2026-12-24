@@ -1,5 +1,6 @@
 pub mod action;
 pub mod camera_view;
+pub mod connection;
 pub mod events;
 pub mod hotkey;
 pub mod item;
