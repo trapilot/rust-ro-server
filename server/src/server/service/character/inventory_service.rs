@@ -735,6 +735,21 @@ impl InventoryService {
         takeoff_equipement
     }
 
+    pub fn can_slot_card(
+        card: &InventoryItemModel,
+        card_info: &ItemModel,
+        equipment: &InventoryItemModel,
+        equipment_info: &ItemModel,
+    ) -> bool {
+        card_info.item_type.is_card()
+            && equipment_info.item_type.is_equipment()
+            && card_info.location & equipment_info.location != 0
+            && equipment.equip == 0
+            && equipment.is_identified
+            && !equipment.is_damaged
+            && equipment.has_free_slot(equipment_info)
+    }
+
     pub fn send_card_composition_list(&self, character: &mut Character, char_equip_item: CharacterEquipItem) {
         let mut packet_zc_item_composition_list = PacketZcItemCompositionList::new();
 
@@ -742,17 +757,11 @@ impl InventoryService {
 
         if let Some(card_item) = character.get_item_from_inventory(char_equip_item.index) {
             let card_info = self.configuration_service.get_item(card_item.item_id);
-
-            if card_info.item_type.is_card() {
-                for (index, inventory_item) in character.inventory.iter().enumerate() {
-                    if let Some(item) = inventory_item {
-                        let item_info = self.configuration_service.get_item(item.item_id);
-                        if item.has_free_slot(item_info) {
-                            debug!("Item has free slot {:?}", item);
-                            if item_info.item_type.is_equipment() && card_info.location & item_info.location != 0 {
-                                slotable_items.push(index as u16);
-                            }
-                        }
+            for (index, inventory_item) in character.inventory.iter().enumerate() {
+                if let Some(item) = inventory_item {
+                    let item_info = self.configuration_service.get_item(item.item_id);
+                    if Self::can_slot_card(card_item, card_info, item, item_info) {
+                        slotable_items.push(index as u16);
                     }
                 }
             }
@@ -770,97 +779,63 @@ impl InventoryService {
             .unwrap_or_else(|_| error!("Failed to send PacketZcItemCompositionList to client"));
     }
 
-    pub fn slot_card(&self, runtime: &Runtime, character: &mut Character, slot_card_args: CharacterSlotCard) {
-        // Get card and equipment items from character inventory
-        let mut card_inventory_item = None;
-        let mut equipment_inventory_item = None;
-        if let Some(card) = character.inventory.get(slot_card_args.card_index) {
-            if let Some(card) = card {
-                card_inventory_item = Some(card.clone());
-            }
-        };
-        if card_inventory_item.is_none() {
-            error!("Card item not found at index {}", slot_card_args.card_index);
-            // Send negative ACK to client
-            let mut packet_zc_ack_item_composition = PacketZcAckItemComposition::new();
-            packet_zc_ack_item_composition.set_result(1);
-            packet_zc_ack_item_composition.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packet_zc_ack_item_composition.raw,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
-            return;
-        }
-
-        if let Some(equipment) = character.inventory.get(slot_card_args.equip_index) {
-            if let Some(equipment) = equipment {
-                equipment_inventory_item = Some(equipment.clone());
-            }
-        }
-        if equipment_inventory_item.is_none() {
-            error!("Equipment item not found at index {}", slot_card_args.equip_index);
-            let mut packet_zc_ack_item_composition = PacketZcAckItemComposition::new();
-            packet_zc_ack_item_composition.set_result(1);
-            packet_zc_ack_item_composition.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packet_zc_ack_item_composition.raw,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
-            return;
-        }
-
-        let equipment_inventory_item = equipment_inventory_item.unwrap();
-        let item_info = self.configuration_service.get_item(equipment_inventory_item.item_id);
-        if !equipment_inventory_item.has_free_slot(item_info) {
-            error!("Equipment item has no free slot {}", slot_card_args.equip_index);
-            let mut packet_zc_ack_item_composition = PacketZcAckItemComposition::new();
-            packet_zc_ack_item_composition.set_result(1);
-            packet_zc_ack_item_composition.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packet_zc_ack_item_composition.raw,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
-            return;
-        }
-
-        let card = card_inventory_item.unwrap();
-        let result = runtime.block_on(async {
-            self.repository
-                .character_slot_card(slot_card_args.char_id as i32, &card, &equipment_inventory_item)
-                .await
-        });
-
+    fn send_card_composition_ack(&self, char_id: u32, result: u8, indexes: Option<(usize, usize)>) {
         let mut packet_zc_ack_item_composition = PacketZcAckItemComposition::new();
-        packet_zc_ack_item_composition.set_card_index(slot_card_args.card_index as i16);
-        packet_zc_ack_item_composition.set_equip_index(slot_card_args.equip_index as i16);
-        match result {
-            Ok(slot_index) => {
-                self.remove_single_item_from_inventory(runtime, slot_card_args.card_index, character, false);
-                if let Some(equipment) = character.inventory.get_mut(slot_card_args.equip_index) {
-                    if let Some(equipment) = equipment {
-                        equipment.set_card_at(slot_index as usize, card.item_id as i16);
-                    }
-                }
-                packet_zc_ack_item_composition.set_result(0);
-            }
-            Err(err) => {
-                error!("failed to slotted card: {}", err);
-                packet_zc_ack_item_composition.set_result(1);
-            }
+        if let Some((card_index, equip_index)) = indexes {
+            packet_zc_ack_item_composition.set_card_index(card_index as i16);
+            packet_zc_ack_item_composition.set_equip_index(equip_index as i16);
         }
-
+        packet_zc_ack_item_composition.set_result(result);
         packet_zc_ack_item_composition.fill_raw();
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
-                character.char_id,
+                char_id,
                 packet_zc_ack_item_composition.raw,
             )))
             .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
+    }
+
+    pub fn slot_card(&self, runtime: &Runtime, character: &mut Character, slot_card_args: CharacterSlotCard) {
+        let card = character.get_item_from_inventory(slot_card_args.card_index).cloned();
+        let equipment = character.get_item_from_inventory(slot_card_args.equip_index).cloned();
+        let (Some(card), Some(equipment)) = (card, equipment) else {
+            error!(
+                "Card {} or equipment {} not found in inventory",
+                slot_card_args.card_index, slot_card_args.equip_index
+            );
+            self.send_card_composition_ack(character.char_id, 1, None);
+            return;
+        };
+        let card_info = self.configuration_service.get_item(card.item_id);
+        let equipment_info = self.configuration_service.get_item(equipment.item_id);
+        if slot_card_args.card_index == slot_card_args.equip_index || !Self::can_slot_card(&card, card_info, &equipment, equipment_info) {
+            warn!(
+                "Rejected card slotting of char {}: card {} equipment {}",
+                character.char_id, slot_card_args.card_index, slot_card_args.equip_index
+            );
+            self.send_card_composition_ack(character.char_id, 1, None);
+            return;
+        }
+
+        let result = runtime.block_on(async {
+            self.repository
+                .character_slot_card(slot_card_args.char_id as i32, &card, &equipment)
+                .await
+        });
+
+        let indexes = Some((slot_card_args.card_index, slot_card_args.equip_index));
+        match result {
+            Ok(slot_index) => {
+                self.remove_single_item_from_inventory(runtime, slot_card_args.card_index, character, false);
+                if let Some(Some(equipment)) = character.inventory.get_mut(slot_card_args.equip_index) {
+                    equipment.set_card_at(slot_index as usize, card.item_id as i16);
+                }
+                self.send_card_composition_ack(character.char_id, 0, indexes);
+            }
+            Err(err) => {
+                error!("failed to slotted card: {}", err);
+                self.send_card_composition_ack(character.char_id, 1, indexes);
+            }
+        }
     }
 }
