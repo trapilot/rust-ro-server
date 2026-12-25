@@ -604,7 +604,14 @@ impl Character {
                     .map(|(index, i)| (index, i.as_mut().unwrap()))
                     .find(|(_index, i)| i.item_id == item.item_id)
                 {
-                    item_in_inventory.amount += item.amount;
+                    let Some(new_amount) = item_in_inventory.amount.checked_add(item.amount) else {
+                        error!(
+                            "Stack overflow adding {} of item {} to character {}",
+                            item.amount, item.item_id, self.char_id
+                        );
+                        continue;
+                    };
+                    item_in_inventory.amount = new_amount;
                     added_items.push((index, item.clone()));
                     continue;
                 }
@@ -612,6 +619,13 @@ impl Character {
             added_items.push((self.add_in_inventory(item.clone()), item));
         }
         added_items
+    }
+
+    pub fn find_stackable_item(&self, item_id: i32) -> Option<&InventoryItemModel> {
+        self.inventory
+            .iter()
+            .flatten()
+            .find(|item| item.item_id == item_id && item.item_type().is_stackable())
     }
 
     pub fn add_in_inventory(&mut self, item: InventoryItemModel) -> usize {
