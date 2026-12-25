@@ -88,7 +88,7 @@ fn default_atcommand_symbol() -> char {
 }
 
 fn default_atcommand_min_group_id() -> i16 {
-    0
+    99
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]

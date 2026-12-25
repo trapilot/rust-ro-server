@@ -30,6 +30,7 @@
     "default_char_speed": 150,
     "player_fov": 20,
     "atcommand_symbol": "@",
+    "atcommand_min_group_id": 99,
     "new_char": {
       "zeny": 10000,
       "start": {
