@@ -335,9 +335,13 @@ pub(crate) fn sell_entries_from_script(char_id: u32, indexes: &[i32], amounts: &
 }
 
 pub(crate) fn total_weight(weights: &[(i32, i32)], amounts: &[(i32, i32)]) -> Option<u32> {
-    let total: i32 = weights
-        .iter()
-        .map(|(id, weight)| weight * amounts.iter().find(|(iid, _)| iid == id).map_or(0, |(_, amount)| *amount))
-        .sum();
-    Some(total as u32)
+    let mut total: i64 = 0;
+    for (id, amount) in amounts {
+        if *amount < 1 {
+            return None;
+        }
+        let weight = weights.iter().find(|(weight_id, _)| weight_id == id).map_or(0, |(_, weight)| *weight);
+        total += *amount as i64 * weight as i64;
+    }
+    u32::try_from(total).ok()
 }
