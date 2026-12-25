@@ -40,7 +40,6 @@ use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
 use crate::server::model::map_item::{MapItem, MapItemType};
 use crate::server::model::movement::Movable;
-use crate::server::model::path::manhattan_distance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -1307,34 +1306,22 @@ impl CharacterService {
         server_state: &ServerState,
         character: &mut Character,
         map_instance_view: &MapInstanceView,
-        _grid: &FovGrid,
+        grid: &FovGrid,
     ) {
-        let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
-        for (_, item) in map_instance_view.map_items().iter() {
-            if let Some(position) = server_state.map_item_x_y(item, character.current_map_name(), character.current_map_instance()) {
-                if item.id() != character.char_id
-                    && manhattan_distance(character.x(), character.y(), position.x, position.y)
-                        <= self.configuration_service.config().game.player_fov
-                {
-                    // info!("seeing {}", item.object_type());
-                    new_map_view.insert(*item);
-                }
+        let player_fov = self.configuration_service.config().game.player_fov;
+        let mut candidates: Vec<(MapItem, Position)> = Vec::new();
+        grid.for_each_in_range(character.x(), character.y(), player_fov, |item, position| {
+            if item.id() != character.char_id {
+                candidates.push((*item, position));
             }
-        }
+        });
+        let new_map_view: HashSet<MapItem> = candidates.iter().map(|(item, _)| *item).collect();
 
         let mut packets = vec![];
-        for map_item in new_map_view.iter() {
+        for (map_item, position) in candidates.iter() {
+            let position = *position;
             if !character.map_view.contains(map_item) {
-                let default_name = "unknown".to_string();
-                let map_item_name = server_state
-                    .map_item_name(map_item, character.current_map_name(), character.current_map_instance())
-                    .unwrap_or(default_name);
-                let position = server_state
-                    .map_item_x_y(map_item, character.current_map_name(), character.current_map_instance())
-                    .unwrap();
                 debug!("See map_item {} at {},{}", map_item.object_type(), position.x(), position.y());
-                let mut name = [0 as char; 24];
-                map_item_name.fill_char_array(name.as_mut());
                 if matches!(map_item.object_type(), MapItemType::DroppedItem) {
                     if let Some(item) = map_instance_view.get_dropped_item(map_item.id()) {
                         let mut packet_zc_item_entry = PacketZcItemEntry::new();
