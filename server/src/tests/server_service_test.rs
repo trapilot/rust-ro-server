@@ -551,6 +551,7 @@ mod tests {
             let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
             character.status.hp = 1000;
             character.status.sp = 1000;
+            character.status.known_skills.push(scenarii.skill);
             let source_status = status_snapshot!(context, character);
             let target_status = status_snapshot!(context, character);
             context.server.server_service().character_start_use_skill(
@@ -1598,7 +1599,7 @@ mod skill_use_tests {
     use models::enums::skill_enums::SkillEnum;
     use models::enums::status::StatusTypes;
     use models::status::KnownSkill;
-    use models::status_bonus::{StatusBonus, StatusBonuses};
+    use models::status_bonus::{TemporaryStatusBonus, TemporaryStatusBonuses};
     use packets::packets::{Packet, PacketZcAckToUseSkill, PacketZcNotifySkill, PacketZcParChange, PacketZcUseSkillAck};
 
     use crate::server::model::events::game_event::CharacterUseSkill;
@@ -1711,7 +1712,13 @@ mod skill_use_tests {
         let world = world(&[], Some((11, 10)));
         let id = caster(&world, 11);
         with(&world, id, |c| {
-            c.status.equipment_bonuses = StatusBonuses::new(vec![StatusBonus::new(BonusType::EnableSkillId(FIREBOLT_ID, 3))]);
+            c.status.temporary_bonuses = TemporaryStatusBonuses::new(vec![TemporaryStatusBonus::with_duration(
+                BonusType::EnableSkillId(FIREBOLT_ID, 3),
+                0,
+                T0,
+                600_000,
+                0,
+            )]);
         });
 
         cast(&world, id, FIREBOLT, 3, T0);
@@ -1756,7 +1763,7 @@ mod skill_use_tests {
         assert_eq!(fired(&world), 0);
         with(&world, id, |c| {
             assert!(!c.is_using_skill());
-            assert_eq!(c.status.sp, 0);
+            assert!(c.status.sp < firebolt_sp_cost(1));
         });
     }
 

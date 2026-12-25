@@ -2693,10 +2693,16 @@ mod tests {
         character.status.job = JobName::Swordsman.value() as u32;
         character.status.job_level = 10;
         character.status.skill_point = 2;
-        character.status.known_skills = vec![KnownSkill {
-            value: SkillEnum::SmBash,
-            level: 9,
-        }];
+        character.status.known_skills = vec![
+            KnownSkill {
+                value: SkillEnum::NvBasic,
+                level: 9,
+            },
+            KnownSkill {
+                value: SkillEnum::SmBash,
+                level: 9,
+            },
+        ];
         assert!(context.character_service.allocate_skill_point(&mut character, SkillEnum::SmBash));
         assert_eq!(character.status.skill_point, 1);
         // When
@@ -2704,7 +2710,7 @@ mod tests {
         // Then
         assert!(!result);
         assert_eq!(character.status.skill_point, 1);
-        assert_eq!(character.status.known_skills[0].level, 10);
+        assert_eq!(character.status.known_skills[1].level, 10);
         std::thread::sleep(Duration::from_millis(100));
         let increases = context
             .test_context

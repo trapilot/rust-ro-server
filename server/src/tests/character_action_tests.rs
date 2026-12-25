@@ -4,6 +4,7 @@ use std::sync::Arc;
 use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::skill_enums::SkillEnum;
+use models::status::KnownSkill;
 use movement::Movable;
 use movement::path::in_attack_range;
 use movement::position::Position;
@@ -476,6 +477,12 @@ fn chase_replans_only_when_target_cell_changes() {
 fn skill_chase_stops_at_skill_range() {
     let world = world(&[], Some((25, 10)));
     let id = add_char(&world, 10, 10);
+    with(&world, id, |c| {
+        c.status.known_skills.push(KnownSkill {
+            value: SkillEnum::MgFirebolt,
+            level: 1,
+        })
+    });
     let skill_range = skills::skill_enums::to_object(SkillEnum::from_id(19), 1).unwrap().range() as i32;
     world.ctx.server.add_to_next_tick(GameEvent::CharacterUseSkill(CharacterUseSkill {
         char_id: id,
