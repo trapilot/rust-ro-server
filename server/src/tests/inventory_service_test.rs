@@ -1854,4 +1854,22 @@ mod tests {
         );
         assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 6);
     }
+
+    #[test]
+    fn test_character_sell_items_should_pass_server_computed_zeny() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each(repository.clone());
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Jellopy", 2);
+        // When
+        context.inventory_service.character_sell_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, true, vec![(index, 2, 100000)]),
+        );
+        // Then
+        assert_eq!(*repository.remove_calls.lock().unwrap(), vec![Some(200000)]);
+    }
 }
