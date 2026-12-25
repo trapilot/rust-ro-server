@@ -1,8 +1,8 @@
 #[cfg(test)]
 #[cfg(feature = "integration_tests")]
 mod tests {
-    use std::sync::Arc;
     use std::sync::mpsc::sync_channel;
+    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
     use tokio::runtime::Runtime;
 
@@ -20,6 +20,12 @@ mod tests {
 
     const CHAR_ID: i32 = 150000;
     const RED_POTION: i32 = 501;
+
+    static CHAR_INVENTORY: Mutex<()> = Mutex::new(());
+
+    fn exclusive_char_inventory() -> MutexGuard<'static, ()> {
+        CHAR_INVENTORY.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 
     fn buy_update(amount: i16) -> InventoryItemUpdate {
         InventoryItemUpdate {
@@ -46,6 +52,7 @@ mod tests {
     async fn character_inventory_update_add_should_rollback_negative_buy() {
         before_all().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             runtime.block_on(async move {
                 // Given
                 let server = server();
@@ -241,6 +248,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[KNIFE]));
             let zeny_before = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
             // When
@@ -261,6 +269,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[KNIFE]));
             // When
             pick_up_knife_then_remove(repository.clone(), runtime, false);
@@ -278,6 +287,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             let zeny_before = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
             let mut unknown = create_inventory_item("Knife", 0);
             unknown.id = 2_000_000_000;
@@ -303,6 +313,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[KNIFE, RED_POTION]));
             let (service, _receivers) = service_with_repository(repository.clone());
             let mut character = create_character();
@@ -347,6 +358,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[RED_POTION, YELLOW_POTION, KNIFE]));
             let existing = runtime
                 .block_on(repository.character_inventory_update_add(&[stackable_update(RED_POTION, 2)], false))
