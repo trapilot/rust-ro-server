@@ -329,7 +329,12 @@ pub fn handle_enter_game(server: &Server, context: Request) {
                 .filter(|char_id| *char_id == packet_enter_game.gid)
                 .map(|char_id| (session, char_id))
         })
-        .filter(|(_, char_id)| server.state().get_character(*char_id).is_some());
+        .filter(|(_, char_id)| {
+            let char_id = *char_id;
+            server
+                .on_game_thread(move |_, state| state.get_character(char_id).is_some())
+                .unwrap_or(false)
+        });
     let Some((session, char_id)) = entered_session else {
         close_caller_socket(&context);
         return;
@@ -349,30 +354,34 @@ pub fn handle_enter_game(server: &Server, context: Request) {
     packet_inventory_expansion_info.fill_raw();
     let mut packet_overweight_percent = PacketZcOverweightPercent::new();
     packet_overweight_percent.fill_raw();
-    let character = server.state().get_character_unsafe(char_id);
     let mut packet_accept_enter = PacketZcAcceptEnter::new();
     packet_accept_enter.set_start_time(get_tick_client());
     packet_accept_enter.set_x_size(5); // Commented as not used, set at 5 in Hercules
     packet_accept_enter.set_y_size(5); // Commented as not used, set at 5 in Hercules
     packet_accept_enter.set_font(0);
-    packet_accept_enter.set_pos_dir(
-        Position {
+    let entered = server.on_game_thread(move |server, state| {
+        let Some(character) = state.get_character(char_id) else {
+            warn!("Char {char_id} left the game before entering the map");
+            return None;
+        };
+        let position = Position {
             x: character.x(),
             y: character.y(),
             dir: character.dir(),
-        }
-        .to_pos(),
-    );
+        };
+        let map_name = Map::name_without_ext(character.current_map_name());
+        server.add_to_next_tick(CharacterJoinGame(char_id));
+        server
+            .server_service
+            .schedule_warp_to_walkable_cell(state, &map_name, position.x, position.y, char_id);
+        Some(position)
+    });
+    let Some(Some(position)) = entered else {
+        close_caller_socket(&context);
+        return;
+    };
+    packet_accept_enter.set_pos_dir(position.to_pos());
     packet_accept_enter.fill_raw();
-
-    server.add_to_next_tick(CharacterJoinGame(char_id));
-    server.server_service.schedule_warp_to_walkable_cell(
-        server.state_mut().as_mut(),
-        &Map::name_without_ext(character.current_map_name()),
-        character.x(),
-        character.y(),
-        char_id,
-    );
     socket_send!(context, packet_accept_enter);
 
     /*
@@ -389,14 +398,19 @@ fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) {
     let Some(char_id) = session.char_id else {
         return;
     };
-    let Some(character) = server.state().get_character(char_id) else {
+    let leaving = server.on_game_thread(move |_, state| {
+        state
+            .get_character(char_id)
+            .map(|character| (character.current_map_name().clone(), character.current_map_instance()))
+    });
+    let Some(Some((map_name, instance_id))) = leaving else {
         return;
     };
     server.add_to_tick(
         GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
             char_id,
-            map_name: character.current_map_name().clone(),
-            instance_id: character.current_map_instance(),
+            map_name,
+            instance_id,
         }),
         1,
     );
