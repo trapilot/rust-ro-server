@@ -111,6 +111,25 @@ fn persistence_drops_only_permanently_failing_write() {
     assert_eq!(server.repository.last_status(CHAR_ID, "bad_col"), None);
 }
 
+#[test]
+fn persistence_does_not_retry_increment_after_ambiguous_error() {
+    let repository = MockedRepository {
+        ambiguous_failures: true,
+        transient_write_failures: 1.into(),
+        ..Default::default()
+    };
+    let (server, sender, handle) = start(repository);
+
+    let _ = sender.send(increase_skill());
+    let _ = sender.send(reset_skills());
+    let _ = sender.send(PersistenceEvent::Shutdown);
+
+    assert_eq!(join_within(handle, JOIN_LIMIT), HandlerOutcome::Completed);
+    let log = server.repository.write_log();
+    assert!(!log.iter().any(|entry| entry.starts_with("skill_up:")), "{log:?}");
+    assert!(log.contains(&format!("reset_skills:{CHAR_ID}")), "{log:?}");
+}
+
 const COLUMNS: [&str; 3] = ["base_exp", "job_exp", "zeny"];
 
 fn flood(sender: &SyncSender<PersistenceEvent>) -> (HashMap<(u32, &'static str), u32>, bool) {
