@@ -584,7 +584,10 @@ impl Character {
                 self.status.look.as_mut().unwrap().robe = value as u32;
                 "robe"
             }
-            _ => "shoes",
+            LookType::Job | LookType::Shoes => {
+                warn!("change_look {look:?} has no persisted column, char_id {}", self.char_id);
+                return None;
+            }
         };
         Some(db_column.to_string())
     }

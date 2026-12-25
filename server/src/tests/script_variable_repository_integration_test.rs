@@ -55,4 +55,32 @@ mod tests {
         // Then
         assert_eq!(254, value.chars().count());
     }
+
+    #[tokio::test]
+    async fn script_variable_save_rejects_long_key() {
+        // Given
+        let repository = repository().await;
+        let long_key = "t_".to_string() + &"k".repeat(38);
+        assert_eq!(40, long_key.chars().count());
+        // When
+        let rows = off_runtime(|| {
+            repository.script_variable_char_num_save(CHAR_ID, long_key.clone(), 0, 7);
+            repository.script_variable_char_num_fetch_all(CHAR_ID, long_key.clone())
+        });
+        // Then
+        assert!(rows.is_empty());
+    }
+
+    #[tokio::test]
+    async fn server_num_fetch_non_numeric_is_zero() {
+        // Given
+        let repository = repository().await;
+        // When
+        let value = off_runtime(|| {
+            repository.script_variable_server_str_save("$t_nan".to_string(), 0, "abc".to_string());
+            repository.script_variable_server_num_fetch_one("$t_nan".to_string(), 0)
+        });
+        // Then
+        assert_eq!(0, value);
+    }
 }

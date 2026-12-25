@@ -323,6 +323,30 @@ mod tests {
     }
 
     #[test]
+    fn change_look_maps_every_persisted_look_to_column() {
+        // Given
+        let mut character = create_character();
+        let expected = [
+            (LookType::Hair, "hair"),
+            (LookType::HairColor, "hair_color"),
+            (LookType::ClothesColor, "clothes_color"),
+            (LookType::Body, "body"),
+            (LookType::Weapon, "weapon"),
+            (LookType::Shield, "shield"),
+            (LookType::HeadBottom, "head_bottom"),
+            (LookType::HeadTop, "head_top"),
+            (LookType::HeadMid, "head_mid"),
+            (LookType::Robe, "robe"),
+        ];
+        for (look, column) in expected {
+            // When
+            let result = character.change_look(look, 3);
+            // Then
+            assert_eq!(Some(column.to_string()), result, "{look:?}");
+        }
+    }
+
+    #[test]
     fn test_change_look_should_notify_area() {
         // Given
         let context = before_each(mocked_repository());
