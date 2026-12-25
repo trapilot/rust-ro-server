@@ -14,7 +14,6 @@ mod tests {
         // Given
         let server = before_all().await;
         // When
-        server.state();
         println!("test1");
         let char_id = character_join_game().await;
         let map_instance = server
@@ -34,9 +33,8 @@ mod tests {
     #[tokio::test]
     async fn test_server2() {
         // Given
-        let server = before_all().await;
+        before_all().await;
         // When
-        server.state();
         character_join_game().await;
         println!("test2");
         // Then
