@@ -196,12 +196,8 @@ impl MapInstance {
     }
 
     pub fn get_warp_at(&self, x: u16, y: u16) -> Option<Warp> {
-        for warp in self.map().warps().iter() {
-            if x >= warp.x - warp.x_size && x <= warp.x + warp.x_size && y >= warp.y - warp.y_size && y <= warp.y + warp.y_size {
-                return Some(warp.clone());
-            }
-        }
-        None
+        let (x_size, y_size) = (self.x_size(), self.y_size());
+        self.map().warps().iter().find(|warp| warp.covers(x, y, x_size, y_size)).cloned()
     }
 
     pub fn get_warp(&self, warp_id: u32) -> Option<Warp> {

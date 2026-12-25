@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use crate::server::model::Npc;
 use crate::server::model::map_item::{MapItem, MapItemType, ToMapItem};
 
@@ -35,6 +37,20 @@ impl Warp {
             to_x: 0,
             to_y: 0,
         }
+    }
+
+    pub fn area(&self, map_x_size: u16, map_y_size: u16) -> Option<(RangeInclusive<u16>, RangeInclusive<u16>)> {
+        if self.x >= map_x_size || self.y >= map_y_size {
+            return None;
+        }
+        let x_range = self.x.saturating_sub(self.x_size)..=self.x.saturating_add(self.x_size).min(map_x_size - 1);
+        let y_range = self.y.saturating_sub(self.y_size)..=self.y.saturating_add(self.y_size).min(map_y_size - 1);
+        Some((x_range, y_range))
+    }
+
+    pub fn covers(&self, x: u16, y: u16, map_x_size: u16, map_y_size: u16) -> bool {
+        self.area(map_x_size, map_y_size)
+            .is_some_and(|(x_range, y_range)| x_range.contains(&x) && y_range.contains(&y))
     }
 
     pub fn x(&self) -> u16 {
