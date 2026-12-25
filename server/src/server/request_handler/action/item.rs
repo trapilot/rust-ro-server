@@ -14,7 +14,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 
 pub fn handle_player_use_item(server: &Server, context: Request) {
     let packet_cz_use_item = cast!(context.packet(), PacketCzUseItem);
-    if packet_cz_use_item.index > context.configuration().game.max_inventory {
+    if packet_cz_use_item.index >= context.configuration().game.max_inventory {
         error!("packet_cz_use_item index is out of max inventory size");
         let mut packet_zc_use_item_ack2 = PacketZcUseItemAck::new();
         packet_zc_use_item_ack2.set_aid(packet_cz_use_item.aid);
