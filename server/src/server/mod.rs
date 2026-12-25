@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::thread;
@@ -55,6 +55,9 @@ pub mod state;
 pub type StateJob = Box<dyn FnOnce(&Server, &mut ServerState) + Send>;
 
 const STATE_JOB_QUEUE_LEN: usize = 1024;
+const JOB_PENDING: u8 = 0;
+const JOB_RUNNING: u8 = 1;
+const JOB_ABANDONED: u8 = 2;
 const STATE_JOB_REPLY_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub struct Server {
@@ -128,7 +131,15 @@ impl Server {
             return Some(f(self, state.as_mut()));
         }
         let (reply_sender, reply_receiver) = mpsc::sync_channel(1);
+        let claim = Arc::new(AtomicU8::new(JOB_PENDING));
+        let job_claim = claim.clone();
         let mut job: StateJob = Box::new(move |server, state| {
+            if job_claim
+                .compare_exchange(JOB_PENDING, JOB_RUNNING, Ordering::AcqRel, Ordering::Acquire)
+                .is_err()
+            {
+                return;
+            }
             let _ = reply_sender.send(f(server, state));
         });
         let deadline = Instant::now() + STATE_JOB_REPLY_TIMEOUT;
@@ -147,10 +158,16 @@ impl Server {
         }
         match reply_receiver.recv_timeout(deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(1))) {
             Ok(result) => Some(result),
-            Err(error) => {
-                warn!("Game thread did not answer a state job: {}", error);
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if claim
+                    .compare_exchange(JOB_PENDING, JOB_ABANDONED, Ordering::AcqRel, Ordering::Acquire)
+                    .is_ok()
+                {
+                    warn!("Game thread did not answer a state job in time, job abandoned");
+                }
                 None
             }
+            Err(mpsc::RecvTimeoutError::Disconnected) => None,
         }
     }
 
