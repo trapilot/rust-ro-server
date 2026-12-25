@@ -1184,13 +1184,13 @@ mod departed_character_tests {
     use movement::{Movable, Movement};
     use packets::packets::{Packet, PacketZcNotifyMove, PacketZcNotifyPlayerMove};
 
+    use crate::assert_sent_packet_in_current_packetver;
     use crate::server::Server;
     use crate::server::model::events::game_event::{CharacterAttack, CharacterMovement, CharacterUseSkill, GameEvent};
     use crate::tests::common::assert_helper::{NotificationExpectation, SentPacket, has_sent_notification};
     use crate::tests::common::character_helper::create_character;
     use crate::tests::common::server_helper::create_empty_server_state;
     use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
-    use crate::assert_sent_packet_in_current_packetver;
 
     const MISSING_CHAR_ID: u32 = 42;
     const START_TICK: u128 = 1_000;

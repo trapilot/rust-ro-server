@@ -110,7 +110,7 @@ This section contains guidance for common implementation tasks
 - Add a new GameEvent in `server/src/server/model/events/game_event.rs`. If there is more than 1 argument to provide in the event, a structure containing those arguments should be created aswell
 - Arguments of the events are generally, the `char_id` of type `u32` and other `Packet` structure fields except: `packet_id`, `raw`, `*_raw` 
 - Implement the handling of this GameEvent in the game loop `server/src/server/game_loop.rs`
-- Inside `server/src/server/game_loop.rs` a mutable reference of character can be obtain by calling: `let character = server_state_mut.characters_mut().get_mut(&game_event_arguments.char_id).unwrap();`
+- Inside `server/src/server/game_loop.rs` a mutable reference of character can be obtain by calling: `let Some(character) = server_state_mut.characters_mut().get_mut(&game_event_arguments.char_id) else { continue; };`. Never `.unwrap()` this lookup: the character may have left the game before a delayed event runs, and a panic kills the loop thread
 - Implement the business logic in a service present in `server/src/server/service/` a service function usually have following signature: `pub fn use_item(&self, server_ref: &Server, runtime: &Runtime, character: &mut Character, game_event_arguments: MyGameEventArguments)`
 - In addition to business logic the service can also send packet to the client using: `self.client_notification_sender.send(Notification::Char(CharNotification::new(character.char_id, packet_to_send.raw)))
                         .unwrap_or_else(|_| error!("Failed to send notification packet_to_send to client"));`
