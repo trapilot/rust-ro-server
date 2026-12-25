@@ -260,7 +260,7 @@ impl ServerService {
                 character.clear_attack();
                 return;
             };
-            let is_in_range = in_attack_range(
+            let mut is_in_range = in_attack_range(
                 character.x as i32,
                 character.y as i32,
                 target_position.x as i32,
@@ -272,23 +272,35 @@ impl ServerService {
                 character.clear_attack();
                 return;
             };
-            if !is_in_range && !character.is_moving() {
-                self.movement_task_queue
-                    .add_to_first_index(GameEvent::CharacterMove(CharacterMovement {
-                        char_id: character.char_id,
-                        requested_at: character.attack().requested_at,
-                        kind: MovementKind::Chase {
-                            target_id: map_item.id(),
-                            target_x: target_position.x,
-                            target_y: target_position.y,
-                            range: range as i32,
-                            purpose: ChasePurpose::Attack,
-                        },
-                    }));
-            } else if is_in_range {
-                if character.is_moving() {
-                    self.character_service.cancel_movement(character, tick);
+            if is_in_range && character.is_moving() {
+                self.character_service.stop_at_nearest_cell(character, tick);
+                is_in_range = in_attack_range(
+                    character.x as i32,
+                    character.y as i32,
+                    target_position.x as i32,
+                    target_position.y as i32,
+                    range as i32,
+                );
+            }
+            if !is_in_range {
+                let target_cell = (target_position.x, target_position.y);
+                let already_chasing_target_cell = character.is_moving() && character.attack().chase_goal == Some(target_cell);
+                if !already_chasing_target_cell {
+                    character.attack.as_mut().unwrap().chase_goal = Some(target_cell);
+                    self.movement_task_queue
+                        .add_to_first_index(GameEvent::CharacterMove(CharacterMovement {
+                            char_id: character.char_id,
+                            requested_at: character.attack().requested_at,
+                            kind: MovementKind::Chase {
+                                target_id: map_item.id(),
+                                target_x: target_position.x,
+                                target_y: target_position.y,
+                                range: range as i32,
+                                purpose: ChasePurpose::Attack,
+                            },
+                        }));
                 }
+            } else {
                 let snapshot = server_state
                     .map_item_snapshot(map_item.id(), character.current_map_name(), character.current_map_instance())
                     .unwrap();
@@ -406,9 +418,6 @@ impl ServerService {
         );
 
         if !is_in_range {
-            if character.is_moving() {
-                self.character_service.cancel_movement(character, tick);
-            }
             character.set_pending_skill(
                 character_use_skill.target_id,
                 character_use_skill.skill_id,
@@ -431,7 +440,7 @@ impl ServerService {
         }
 
         if character.is_moving() {
-            self.character_service.cancel_movement(character, tick);
+            self.character_service.stop_at_nearest_cell(character, tick);
         }
         let skill_use_response = self.skill_service.start_use_skill(
             character,
@@ -485,7 +494,7 @@ impl ServerService {
         if is_in_range {
             character.clear_pending_skill();
             if character.is_moving() {
-                self.character_service.cancel_movement(character, tick);
+                self.character_service.stop_at_nearest_cell(character, tick);
             }
             let skill_use_response = self.skill_service.start_use_skill(
                 character,
@@ -500,6 +509,19 @@ impl ServerService {
             if skill_use_response.is_valid() && skill_use_response.has_no_delay() {
                 self.character_use_skill(server_state, tick, character);
             }
+        } else if !character.is_moving() {
+            self.movement_task_queue
+                .add_to_first_index(GameEvent::CharacterMove(CharacterMovement {
+                    char_id: character.char_id,
+                    requested_at: pending.requested_at,
+                    kind: MovementKind::Chase {
+                        target_id: pending.target_id,
+                        target_x: target_snapshot.position.x,
+                        target_y: target_snapshot.position.y,
+                        range: effective_range as i32,
+                        purpose: ChasePurpose::Skill,
+                    },
+                }));
         }
     }
 
