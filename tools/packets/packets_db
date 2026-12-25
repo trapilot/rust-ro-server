@@ -20,20 +20,6 @@ struct PACKET_CH_SELECT_CHAR {
   short PacketId
   unsigned char CharNum
  }
-0x0067
-struct PACKET_CH_MAKE_CHAR {
-  short PacketId
-  unsigned char name[24]
-  unsigned char Str
-  unsigned char Agi
-  unsigned char Vit
-  unsigned char Int
-  unsigned char Dex
-  unsigned char Luk
-  unsigned char CharNum
-  short headPal
-  short head
- }
 0x0970
 struct PACKET_CH_MAKE_CHAR2 {
   short PacketId
@@ -41,12 +27,6 @@ struct PACKET_CH_MAKE_CHAR2 {
   unsigned char CharNum
   short headPal
   short head
- }
-0x0068
-struct PACKET_CH_DELETE_CHAR {
-  short PacketId
-  unsigned long GID
-  char key[40]
  }
 0x0069
 struct PACKET_AC_ACCEPT_LOGIN {
@@ -66,34 +46,6 @@ struct PACKET_AC_ACCEPT_LOGIN {
   unsigned short state
   unsigned short property
   }
- }
-0x0ac4
-struct PACKET_AC_ACCEPT_LOGIN2 {
-  short PacketId
-  short PacketLength
-  int AuthCode
-  unsigned long AID
-  unsigned long userLevel
-  unsigned long lastLoginIP
-  char lastLoginTime[26]
-  unsigned char Sex
-  char twitterAuthToken[16]
-  unsigned char twitterFlag
-  struct SERVER_ADDR2 ServerList[...] { // Size 160
-  unsigned long ip
-  short port
-  unsigned char name[20]
-  unsigned short userCount
-  unsigned short state
-  unsigned short property
-  char unknown2[128]
-  }
- }
-0x006a
-struct PACKET_AC_REFUSE_LOGIN {
-  short PacketId
-  unsigned char ErrorCode
-  char blockDate[20]
  }
 0x006b
 struct PACKET_HC_ACCEPT_ENTER_NEO_UNION {
@@ -194,23 +146,6 @@ struct PACKET_HC_NOTIFY_ZONESVR {
   short port
   }
  }
-0x0072
-struct PACKET_CZ_ENTER {
-  short PacketId
-  unsigned long AID
-  unsigned long GID
-  int AuthCode
-  unsigned long clientTime
-  unsigned char Sex
- }
-0x0073
-struct PACKET_ZC_ACCEPT_ENTER {
-  short PacketId
-  unsigned long startTime
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
- }
 0x0074
 struct PACKET_ZC_REFUSE_ENTER {
   short PacketId
@@ -236,66 +171,6 @@ struct PACKET_ZC_NOTIFY_UPDATEPLAYER {
   short PacketId
   short Style
   unsigned char Item
- }
-0x0078
-struct PACKET_ZC_NOTIFY_STANDENTRY {
-  short PacketId
-  unsigned char objecttype
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  short effectState
-  short job
-  short head
-  short weapon
-  short accessory
-  short shield
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  short virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  unsigned char state
-  short clevel
- }
-0x0079
-struct PACKET_ZC_NOTIFY_NEWENTRY {
-  short PacketId
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  short effectState
-  short job
-  short head
-  short weapon
-  short accessory
-  short shield
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  short virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
  }
 0x7a
 struct PACKET_ZC_NOTIFY_ACTENTRY {
@@ -326,36 +201,6 @@ struct PACKET_ZC_NOTIFY_ACTENTRY {
   unsigned char ySize
   unsigned char action
   unsigned long actStartTime
-  short clevel
- }
-0x7b
-struct PACKET_ZC_NOTIFY_MOVEENTRY {
-  short PacketId
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  short effectState
-  short job
-  short head
-  short weapon
-  short accessory
-  unsigned long moveStartTime
-  short shield
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  short virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte MoveData[6]
-  unsigned char xSize
-  unsigned char ySize
   short clevel
  }
 0x7c
@@ -543,12 +388,6 @@ struct PACKET_ZC_NOTIFY_ACT_POSITION {
   short damage
   short count
   unsigned char action
- }
-0x8c
-struct PACKET_CZ_REQUEST_CHAT {
-  short PacketId
-  short PacketLength
-  char msg[...]
  }
 0x8d
 struct PACKET_ZC_NOTIFY_CHAT {
@@ -743,25 +582,6 @@ struct PACKET_CZ_ITEM_PICKUP {
   #V RANGE 20090408 20101124 unsigned byte p14[5]
   unsigned long ITAID
  }
-0xa0
-struct PACKET_ZC_ITEM_PICKUP_ACK {
-  short PacketId
-  unsigned short Index
-  unsigned short count
-  unsigned short ITID
-  bool IsIdentified
-  bool IsDamaged
-  unsigned char refiningLevel
-  struct EQUIPSLOTINFO slot { // Size 8 // Size 8
-  unsigned short card1
-  unsigned short card2
-  unsigned short card3
-  unsigned short card4
-  }
-  unsigned short location
-  unsigned char type
-  unsigned char result
- }
 0xa1
 struct PACKET_ZC_ITEM_DISAPPEAR {
   short PacketId
@@ -806,74 +626,6 @@ struct PACKET_CZ_ITEM_THROW {
   short count
  }
 
-0xa3
-struct PACKET_ZC_NORMAL_ITEMLIST {
-  short PacketId
-  short PacketLength
-  struct NORMALITEM_EXTRAINFO itemInfo[...] { // Size 10
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  short count
-  unsigned short WearState
-  }
- }
-0xa4
-struct PACKET_ZC_EQUIPMENT_ITEMLIST {
-  short PacketId
-  short PacketLength
-  struct EQUIPMENTITEM_EXTRAINFO itemInfo[...] { // Size 20
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  unsigned short location
-  unsigned short WearState
-  bool IsDamaged
-  unsigned char RefiningLevel
-  struct EQUIPSLOTINFO slot { // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  }
- }
-0xa5
-struct PACKET_ZC_STORE_NORMAL_ITEMLIST {
-  short PacketId
-  short PacketLength
-  struct NORMALITEM_EXTRAINFO itemInfo[...] { // Size 10
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  short count
-  unsigned short WearState
-  }
- }
-0xa6
-struct PACKET_ZC_STORE_EQUIPMENT_ITEMLIST {
-  short PacketId
-  short PacketLength
-  struct EQUIPMENTITEM_EXTRAINFO itemInfo[...] { // Size 20
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  unsigned short location
-  unsigned short WearState
-  bool IsDamaged
-  unsigned char RefiningLevel
-  struct EQUIPSLOTINFO slot { // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  }
- }
 0x0439, 0x00a7:20040705, 0x00f5:20040726, 0x0072:20040906, 0x0190:20041129, 0x009f:20050110, 0x0439:20080910, 0x0439:20120307
 struct PACKET_CZ_USE_ITEM {
   short PacketId
@@ -910,26 +662,11 @@ struct PACKET_CZ_USE_ITEM {
   #V RANGE 20080827 20080910 unsigned byte b14[11]
   unsigned long AID
  }
-0xa8
-struct PACKET_ZC_USE_ITEM_ACK {
-  short PacketId
-  unsigned short index
-  short count
-  bool result
- }
 0xa9
 struct PACKET_CZ_REQ_WEAR_EQUIP {
   short PacketId
   unsigned short index
   unsigned short wearLocation
- }
-0xaa
-struct PACKET_ZC_REQ_WEAR_EQUIP_ACK {
-  short PacketId
-  unsigned short index
-  unsigned short wearLocation
-  #V GTE 20101123 unsigned short viewId
-  unsigned char result
  }
 0x08d0
 struct PACKET_ZC_REQ_WEAR_EQUIP_ACK2 {
@@ -943,13 +680,6 @@ struct PACKET_ZC_REQ_WEAR_EQUIP_ACK2 {
 struct PACKET_CZ_REQ_TAKEOFF_EQUIP {
   short PacketId
   unsigned short index
- }
-0xac
-struct PACKET_ZC_REQ_TAKEOFF_EQUIP_ACK {
-  short PacketId
-  unsigned short index
-  unsigned short wearLocation
-  unsigned char result
  }
 0x08d1
 struct PACKET_ZC_REQ_TAKEOFF_EQUIP_ACK2 {
@@ -1094,13 +824,6 @@ struct PACKET_CZ_REQ_USER_COUNT {
 struct PACKET_ZC_USER_COUNT {
   short PacketId
   int count
- }
-0xc3
-struct PACKET_ZC_SPRITE_CHANGE {
-  short PacketId
-  unsigned long GID
-  unsigned char type
-  unsigned char value
  }
 0xc4
 struct PACKET_ZC_SELECT_DEALTYPE {
@@ -1510,11 +1233,6 @@ struct PACKET_CZ_CLOSE_STORE {
 struct PACKET_ZC_CLOSE_STORE {
   short PacketId
  }
-0xf9
-struct PACKET_CZ_MAKE_GROUP {
-  short PacketId
-  char groupName[24]
- }
 0xfa
 struct PACKET_ZC_ACK_MAKE_GROUP {
   short PacketId
@@ -1749,20 +1467,6 @@ struct PACKET_CZ_USE_SKILL {
   #V RANGE 20080827 20080910 unsigned byte c17[1]
   unsigned long targetID
  }
-0x114
-struct PACKET_ZC_NOTIFY_SKILL {
-  short PacketId
-  unsigned short SKID
-  unsigned long AID
-  unsigned long targetID
-  unsigned long startTime
-  int attackMT
-  int attackedMT
-  short damage
-  short level
-  short count
-  unsigned char action
- }
 0x115
 struct PACKET_ZC_NOTIFY_SKILL_POSITION {
   short PacketId
@@ -1931,40 +1635,6 @@ struct PACKET_ZC_NOTIFY_CARTITEM_COUNTINFO {
   int curWeight
   int maxWeight
  }
-0x122
-struct PACKET_ZC_CART_EQUIPMENT_ITEMLIST {
-  short PacketId
-  short PacketLength
-  struct EQUIPMENTITEM_EXTRAINFO itemInfo[...] { // Size 20
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  unsigned short location
-  unsigned short WearState
-  bool IsDamaged
-  unsigned char RefiningLevel
-  struct EQUIPSLOTINFO slot { // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  }
- }
-0x123
-struct PACKET_ZC_CART_NORMAL_ITEMLIST {
-  short PacketId
-  short PacketLength
-  struct NORMALITEM_EXTRAINFO itemInfo[...] { // Size 10
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  short count
-  unsigned short WearState
-  }
- }
 0x124
 struct PACKET_ZC_ADD_ITEM_TO_CART {
   short PacketId
@@ -2038,17 +1708,6 @@ struct PACKET_ZC_ACK_OPENSTORE2 {
 struct PACKET_CZ_REQ_CLOSESTORE {
   short PacketId
  }
-0x12f
-struct PACKET_CZ_REQ_OPENSTORE {
-  short PacketId
-  short PacketLength
-  char storeName[80]
-  struct STORE_ITEM storeList[...] { // Size 8
-  short index
-  short count
-  int Price
-  }
- }
 0x130
 struct PACKET_CZ_REQ_BUY_FROMMC {
   short PacketId
@@ -2064,38 +1723,6 @@ struct PACKET_ZC_STORE_ENTRY {
 struct PACKET_ZC_DISAPPEAR_ENTRY {
   short PacketId
   unsigned long makerAID
- }
-0x133
-struct PACKET_ZC_PC_PURCHASE_ITEMLIST_FROMMC {
-  short PacketId
-  short PacketLength
-  unsigned long AID
-  struct PURCHASE_ITEM_FROMMC itemList[...] { // Size 22
-  int price
-  short count
-  short index
-  unsigned char type
-  unsigned short ITID
-  unsigned char IsIdentified
-  unsigned char IsDamaged
-  unsigned char refiningLevel
-  struct EQUIPSLOTINFO slot { // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  }
- }
-0x134
-struct PACKET_CZ_PC_PURCHASE_ITEMLIST_FROMMC {
-  short PacketId
-  short PacketLength
-  unsigned long AID
-  struct CZ_PURCHASE_ITEM_FROMMC itemList[...] { // Size 4
-  short count
-  short index
-  }
  }
 0x135
 struct PACKET_ZC_PC_PURCHASE_RESULT_FROMMC {
@@ -2168,17 +1795,6 @@ struct PACKET_ZC_RECOVERY {
   short varID
   short amount
  }
-0x13e
-struct PACKET_ZC_USESKILL_ACK {
-  short PacketId
-  unsigned long AID
-  unsigned long targetID
-  short xPos
-  short yPos
-  unsigned short SKID
-  unsigned long property
-  unsigned long delayTime
- }
 0x013f
 struct PACKET_CZ_ITEM_CREATE {
   short PacketId
@@ -2218,12 +1834,6 @@ struct PACKET_ZC_COMPASS {
   int yPos
   unsigned char id
   unsigned long color
- }
-0x0145
-struct PACKET_ZC_SHOW_IMAGE {
-  short PacketId
-  char imageName[16]
-  unsigned char type
  }
 0x0146
 struct PACKET_CZ_CLOSE_DIALOG {
@@ -2719,11 +2329,6 @@ struct PACKET_COLLECTORDEAD {
   short PacketId
   unsigned long ServerID
  }
-0x187
-struct PACKET_PING {
-  short PacketId
-  unsigned long AID
- }
 0x188
 struct PACKET_ZC_ACK_ITEMREFINING {
   short PacketId
@@ -2868,11 +2473,6 @@ struct PACKET_CZ_CHANGE_MAPTYPE {
   short PacketId
   short xPos
   short yPos
-  short type
- }
-0x199
-struct PACKET_ZC_NOTIFY_MAPPROPERTY {
-  short PacketId
   short type
  }
 0x19a
@@ -3292,92 +2892,6 @@ struct PACKET_ZC_SPRITE_CHANGE2 {
   unsigned short value
   unsigned short value2
  }
-0x1d8
-struct PACKET_ZC_NOTIFY_STANDENTRY2 {
-  short PacketId
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  short effectState
-  short job
-  short head
-  int weapon
-  short accessory
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  short virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  unsigned char state
-  short clevel
- }
-0x1d9
-struct PACKET_ZC_NOTIFY_NEWENTRY2 {
-  short PacketId
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  short effectState
-  short job
-  short head
-  int weapon
-  short accessory
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  short virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
- }
-0x1da
-struct PACKET_ZC_NOTIFY_MOVEENTRY2 {
-  short PacketId
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  short effectState
-  short job
-  short head
-  int weapon
-  short accessory
-  unsigned long moveStartTime
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  short virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte MoveData[6]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
- }
 0x1db
 struct PACKET_CA_REQ_HASH {
   short PacketId
@@ -3387,14 +2901,6 @@ struct PACKET_AC_ACK_HASH {
   short PacketId
   short PacketLength
   unsigned char secret[...]
- }
-0x1dd
-struct PACKET_CA_LOGIN2 {
-  short PacketId
-  unsigned long Version
-  unsigned char ID[24]
-  unsigned char PasswdMD5[16]
-  unsigned char clienttype
  }
 0x1de
 struct PACKET_ZC_NOTIFY_SKILL2 {
@@ -3503,63 +3009,6 @@ struct PACKET_ZC_GUILD_MEMBER_MAP_CHANGE {
 struct PACKET_CZ_CHOPOKGI {
   short PacketId
  }
-0x1ee
-struct PACKET_ZC_NORMAL_ITEMLIST2 {
-  short PacketId
-  short PacketLength
-  struct NORMALITEM_EXTRAINFO2 ItemInfo[...] { // Size 18
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  short count
-  unsigned short WearState
-  struct EQUIPSLOTINFO slot { // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  }
- }
-0x1ef
-struct PACKET_ZC_CART_NORMAL_ITEMLIST2 {
-  short PacketId
-  short PacketLength
-  struct NORMALITEM_EXTRAINFO2 ItemInfo[...] { // Size 18
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  short count
-  unsigned short WearState
-  struct EQUIPSLOTINFO slot { // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  }
- }
-0x1f0
-struct PACKET_ZC_STORE_NORMAL_ITEMLIST2 {
-  short PacketId
-  short PacketLength
-  struct NORMALITEM_EXTRAINFO2 ItemInfo[...] { // Size 18
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  short count
-  unsigned short WearState
-  struct EQUIPSLOTINFO slot { // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  }
- }
 0x1f1
 struct PACKET_AC_NOTIFY_ERROR {
   short PacketId
@@ -3618,21 +3067,6 @@ struct PACKET_ZC_START_BABY {
 struct PACKET_CZ_REQ_JOIN_BABY {
   short PacketId
   unsigned long AID
- }
-0x1fa
-struct PACKET_CA_LOGIN3 {
-  short PacketId
-  unsigned long Version
-  unsigned char ID[24]
-  unsigned char PasswdMD5[16]
-  unsigned char clienttype
-  unsigned char ClientInfo
- }
-0x1fb
-struct PACKET_CH_DELETE_CHAR2 {
-  short PacketId
-  unsigned long GID
-  char key[50]
  }
 0x1fc
 struct PACKET_ZC_REPAIRITEMLIST {
@@ -3748,12 +3182,6 @@ struct PACKET_ZC_DELETE_FRIENDS {
   short PacketId
   unsigned long AID
   unsigned long GID
- }
-0x020b
-struct PACKET_AC_REFUSE_LOGIN_R3 {
-  short PacketId
-  unsigned int ErrorCode
-  char blockDate[20]
  }
 0x20c
 struct PACKET_CZ_EXE_HASHCHECK {
@@ -3971,93 +3399,6 @@ struct PACKET_ZC_STATE_CHANGE3 {
   short healthState
   int effectState
   bool isPKModeON
- }
-0x22a
-struct PACKET_ZC_NOTIFY_STANDENTRY3 {
-  short PacketId
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  int weapon
-  short accessory
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  unsigned char state
-  short clevel
- }
-0x22b
-struct PACKET_ZC_NOTIFY_NEWENTRY3 {
-  short PacketId
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  int weapon
-  short accessory
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
- }
-0x22c
-struct PACKET_ZC_NOTIFY_MOVEENTRY3 {
-  short PacketId
-  #V GTE 20071106 unsigned char objecttype
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  int weapon
-  short accessory
-  unsigned long moveStartTime
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte MoveData[6]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
  }
 0x22d
 struct PACKET_CZ_COMMAND_MER {
@@ -4521,17 +3862,6 @@ struct PACKET_ZC_ACK_MAIL_RETURN {
   int MailID
   short Result
  }
-0x275
-struct PACKET_CH_ENTER2 {
-  short PacketId
-  unsigned long AID
-  int AuthCode
-  unsigned long userLevel
-  unsigned short clientType
-  unsigned char Sex
-  char macData[16]
-  int iAccountSID
- }
 0x276
 struct PACKET_CA_ACCEPT_LOGIN2 {
   short PacketId
@@ -4580,15 +3910,6 @@ struct PACKET_ZC_PCBANG_EFFECT {
   int ExpFactor2
   int DropFactor
  }
-0x27c
-struct PACKET_CA_LOGIN4 {
-  short PacketId
-  unsigned long Version
-  unsigned char ID[24]
-  unsigned char PasswdMD5[16]
-  unsigned char clienttype
-  char macData[13]
- }
 0x27d
 struct PACKET_ZC_PROPERTY_MERCE {
   short PacketId
@@ -4629,11 +3950,6 @@ struct PACKET_ZC_GANGSI_POINT {
   short PacketId
   int Point
   int TotalPoint
-  short PacketSwitch
- }
-0x281
-struct PACKET_CZ_GANGSI_RANK {
-  short PacketId
   short PacketSwitch
  }
 0x282
@@ -4754,72 +4070,6 @@ struct PACKET_ZC_READ_BOOK {
   unsigned long bookID
   unsigned long page
  }
-0x295
-struct PACKET_ZC_EQUIPMENT_ITEMLIST2 {
-  short PacketId
-  short PacketLength
-  struct EQUIPMENTITEM_EXTRAINFO2 ItemInfo[...] { // Size 24
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  unsigned short location
-  unsigned short WearState
-  bool IsDamaged
-  unsigned char RefiningLevel
-  struct EQUIPSLOTINFO slot { // Size 8 // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  long HireExpireDate
-  }
- }
-0x296
-struct PACKET_ZC_STORE_EQUIPMENT_ITEMLIST2 {
-  short PacketId
-  short PacketLength
-  struct EQUIPMENTITEM_EXTRAINFO2 ItemInfo[...] { // Size 24
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  unsigned short location
-  unsigned short WearState
-  bool IsDamaged
-  unsigned char RefiningLevel
-  struct EQUIPSLOTINFO slot { // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  long HireExpireDate
-  }
- }
-0x297
-struct PACKET_ZC_CART_EQUIPMENT_ITEMLIST2 {
-  short PacketId
-  short PacketLength
-  struct EQUIPMENTITEM_EXTRAINFO2 ItemInfo[...] { // Size 24
-  short index
-  unsigned short ITID
-  unsigned char type
-  bool IsIdentified
-  unsigned short location
-  unsigned short WearState
-  bool IsDamaged
-  unsigned char RefiningLevel
-  struct EQUIPSLOTINFO slot { // Size 8
-   unsigned short card1
-   unsigned short card2
-   unsigned short card3
-   unsigned short card4
-   }
-  long HireExpireDate
-  }
- }
 0x298
 struct PACKET_ZC_CASH_TIME_COUNTER {
   short PacketId
@@ -4831,26 +4081,6 @@ struct PACKET_ZC_CASH_ITEM_DELETE {
   short PacketId
   short index
   unsigned short ITID
- }
-0x29a
-struct PACKET_ZC_ITEM_PICKUP_ACK2 {
-  short PacketId
-  unsigned short Index
-  unsigned short count
-  unsigned short ITID
-  bool IsIdentified
-  bool IsDamaged
-  unsigned char refiningLevel
-  struct EQUIPSLOTINFO slot { // Size 8
-  unsigned short card1
-  unsigned short card2
-  unsigned short card3
-  unsigned short card4
-  }
-  unsigned short location
-  unsigned char type
-  unsigned char result
-  long HireExpireDate
  }
 0x29b
 struct PACKET_ZC_MER_INIT {
@@ -4925,20 +4155,6 @@ struct PACKET_ZC_MER_SKILLINFO_UPDATE {
 struct PACKET_CZ_MER_COMMAND {
   short PacketId
   char command
- }
-0x2a0
-struct UNUSED_PACKET_CZ_MER_USE_SKILL {
-
-  short PacketId
-  short selectedLevel
-  unsigned short SKID
-  unsigned long targetID
- }
-0x2a1
-struct UNUSED_PACKET_CZ_MER_UPGRADE_SKILLLEVEL {
-
-  short PacketId
-  unsigned short SKID
  }
 0x2a2
 struct PACKET_ZC_MER_PAR_CHANGE {
@@ -5410,19 +4626,6 @@ struct PACKET_ZC_BATTLEFIELD_NOTIFY_HP {
   short hp
   short maxHp
  }
-0x2e1
-struct PACKET_ZC_NOTIFY_ACT2 {
-  short PacketId
-  unsigned long GID
-  unsigned long targetGID
-  unsigned long startTime
-  int attackMT
-  int attackedMT
-  int damage
-  short count
-  unsigned char action
-  int leftDamage
- }
 0x2e6
 struct PACKET_CZ_BOT_CHECK {
   short PacketId
@@ -5502,96 +4705,6 @@ struct PACKET_ZC_ACCEPT_ENTER2 {
   unsigned byte PosDir[3]
   unsigned char xSize
   unsigned char ySize
-  short font
- }
-0x02ec
-struct PACKET_ZC_NOTIFY_MOVEENTRY4 {
-  short PacketId
-  unsigned char objecttype
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  int weapon
-  short accessory
-  unsigned long moveStartTime
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte MoveData[6]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
-  short font
- }
-0x02ed
-struct PACKET_ZC_NOTIFY_NEWENTRY4 {
-  short PacketId
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  int weapon
-  short accessory
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
-  short font
- }
-0x02ee
-struct PACKET_ZC_NOTIFY_STANDENTRY4 {
-  short PacketId
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  int weapon
-  short accessory
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  unsigned char state
-  short clevel
   short font
  }
 0x02ef
@@ -5703,19 +4816,6 @@ struct PACKET_CZ_ENTER2 {
   int AuthCode
   unsigned long clientTime
   unsigned char Sex
- }
-0x438
-struct PACKET_CZ_USE_SKILL2 {
-  short PacketId
-  short selectedLevel
-  unsigned short SKID
-  unsigned long targetID
- }
-0x439
-struct PACKET_CZ_USE_ITEM2 {
-  short PacketId
-  unsigned short index
-  unsigned long AID
  }
 0x43d
 struct PACKET_ZC_SKILL_POSTDELAY {
@@ -6475,14 +5575,6 @@ struct PACKET_ZC_EL_PAR_CHANGE {
   unsigned short var
   int value
  }
-0x81f
-struct PACKET_ZC_BROADCAST4 {
-  short PakcetType
-  short PacketLength
-  unsigned char Msgtype
-  unsigned long ColorRGB
-  char msg[...]
- }
 0x820
 struct PACKET_ZC_COSTUME_SPRITE_CHANGE {
   short PacketId
@@ -6631,13 +5723,6 @@ struct PACKET_ZC_OPEN_SEARCH_STORE_INFO {
 struct PACKET_CZ_CLOSE_SEARCH_STORE_INFO {
   short PacketId
  }
-0x83c
-struct PACKET_CZ_SSILIST_ITEM_CLICK {
-  short PacketId
-  unsigned long AID
-  unsigned long SSIID
-  unsigned short ITID
- }
 0x83d
 struct PACKET_ZC_SSILIST_ITEM_CLICK_ACK {
   short PacketId
@@ -6665,11 +5750,6 @@ struct PACKET_HC_NOTIFY_ACCESSIBLE_MAPNAME {
   char mapName[16]
   }
  }
-0x035f
-struct PACKET_CZ_REQUEST_MOVE2 {
- short PacketId
- unsigned short dest[3]
-}
 0x0ac5
 struct PACKET_CH_SEND_MAP_INFO {
   short PacketId
@@ -6697,16 +5777,6 @@ struct PACKET_CZ_PING {
    short PacketId
    unsigned long AID
  }
-0x0187
-struct PACKET_ZC_AID2 {
-   short PacketId
-   unsigned long AID
- }
-0x0283
-struct PACKET_MAP_CONNECTION {
-   short PacketId
-   unsigned long AID
- }
 0x08b9
 struct PACKET_PINCODE_LOGINSTATE {
   short PacketId
@@ -6715,29 +5785,7 @@ struct PACKET_PINCODE_LOGINSTATE {
   short response
 }
 
-0x0a39
-struct PACKET_CH_MAKE_CHAR3 {
-  short PacketId
-  unsigned char name[24]
-  unsigned char CharNum
-  short headPal
-  short head
-  int class
-  unsigned char sex
- }
 
-0x0827
-struct PACKET_CH_DELETE_CHAR4_RESERVED {
-  short PacketId
-  unsigned long GID
- }
-0x0828
-struct PACKET_HC_DELETE_CHAR4_RESERVED {
-  short PacketId
-  unsigned long GID
-  int Result
-  long DeleteReservedDate
-}
 0x0b18
 struct PACKET_ZC_INVENTORY_EXPANSION_INFO {
   short PacketId
@@ -6748,37 +5796,7 @@ struct PACKET_ZC_OVERWEIGHT_PERCENT {
   short PacketId
   int percent
 }
-0x018a
-struct PACKET_CZ_REQ_DISCONNECT2 {
-  short PacketId
-  short empty
-}
-0x018b
-struct PACKET_ZC_REQ_DISCONNECT_ACK2 {
-  short PacketId
-  short empty
-}
-0x0368
-struct PACKET_CZ_REQNAMEALL2 {
-  short PacketId
-  unsigned long GID
-}
-0x0a30
-struct PACKET_ZC_ACK_REQNAMEALL2 {
-  short PacketId
-  unsigned long GID
-  unsigned char name[24]
-  unsigned char party_name[24]
-  unsigned char guild_name[24]
-  unsigned char position_name[24]
-  int titleId
-}
 
-0x0360
-struct PACKET_CZ_REQUEST_TIME2 {
-  short PacketId
-  unsigned long clientTime
- }
 0x09cd
 struct PACKET_ZC_MSG_COLOR {
   short PacketId
@@ -6807,46 +5825,6 @@ struct PACKET_CZ_BLOCKING_PLAY_CANCEL {
 struct PACKET_ZC_LOAD_CONFIRM {
   short PacketId
 }
-0x09ff
-struct PACKET_ZC_NOTIFY_STANDENTRY6 {
-  short PacketId
-  short PacketLength
-  unsigned char objecttype
-  unsigned long AID
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  unsigned long weapon
-  unsigned short accessory
-  unsigned long shield
-  unsigned short accessory2
-  unsigned short accessory3
-  unsigned short headpalette
-  unsigned short bodypalette
-  unsigned short headDir
-  unsigned short robe
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  unsigned char state
-  short clevel
-  short font
-  unsigned long maxHP
-  unsigned long hp
-  bool isBoss
-  short body
-  unsigned char name[24]
- }
 
 0x0915
 struct PACKET_ZC_NOTIFY_STANDENTRY_7 {
@@ -6888,137 +5866,9 @@ struct PACKET_ZC_NOTIFY_STANDENTRY_7 {
 #V GTE 20150513 short body
  }
 
-0x090f
-struct PACKET_ZC_NOTIFY_NEWENTRY7 {
-  short PacketId
-#V GTE 20091103 short PacketLength
-#V GTE 20091103  unsigned char objecttype
-#V GTE 20131223  unsigned long AID
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  unsigned long weapon
-  unsigned short accessory
-#V GTE 20181121 unsigned long shield
-  unsigned short accessory2
-  unsigned short accessory3
-  unsigned short headpalette
-  unsigned short bodypalette
-  unsigned short headDir
-#V GTE 20101124 unsigned short robe
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
-#V GTE 20080102 short font
-#V GTE 20120221 unsigned long maxHP
-#V GTE 20120221 unsigned long hp
-#V GTE 20120221 bool isBoss
-#V GTE 20150513 short body
- }
 
-0x09fd
-struct PACKET_ZC_NOTIFY_MOVEENTRY8 {
-  short PacketId
-  short PacketLength
-  unsigned char objecttype
-  unsigned long AID
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  unsigned long weapon
-  unsigned short accessory
-  unsigned int moveStartTime
-  unsigned long shield
-  unsigned short accessory2
-  unsigned short accessory3
-  unsigned short headpalette
-  unsigned short bodypalette
-  unsigned short headDir
-  unsigned short robe
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte PosDir[3]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
-  short font
-  unsigned long maxHP
-  unsigned long hp
-  bool isBoss
-  short body
-  unsigned char name[24]
-}
 
-0x0914
-struct PACKET_ZC_NOTIFY_MOVEENTRY9 {
-  short PacketId
-  short PacketLength
-  unsigned char objecttype
-  unsigned long GID
-  short speed
-  short bodyState
-  short healthState
-  int effectState
-  short job
-  short head
-  unsigned long weapon
-  short accessory
-  unsigned long moveStartTime
-  short accessory2
-  short accessory3
-  short headpalette
-  short bodypalette
-  short headDir
-  short robe
-  unsigned long GUID
-  short GEmblemVer
-  short honor
-  int virtue
-  bool isPKModeON
-  unsigned char sex
-  unsigned byte MoveData[6]
-  unsigned char xSize
-  unsigned char ySize
-  short clevel
-  short font
-  unsigned long hp
-  unsigned long maxHP
-  bool isBoss
- }
 
-0x08c8
-struct PACKET_ZC_NOTIFY_ACT3 {
-  short PacketId
-  unsigned long GID
-  unsigned long targetGID
-  unsigned long startTime
-  int attackMT
-  int attackedMT
-  int damage
-  bool isSpDamaged
-  short count
-  unsigned char action
-  int leftDamage
- }
 0x0f00
 struct PACKET_CZ_CAMERA_VIEW_SAVE {
   short PacketId

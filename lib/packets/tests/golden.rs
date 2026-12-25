@@ -10,6 +10,30 @@ use packets::{
 const GOLDEN: &str = include_str!("golden_20120307.tsv");
 const TEMPLATE_CONFIG: &str = include_str!("../../../config.template.json");
 
+const FIXED_WITH_LENGTH_FIELD: [&str; 13] = [
+    "PacketZcNotifyInitchar",
+    "PacketCaAcceptLogin2",
+    "PacketZcEsList",
+    "PacketCzItemlistwinRes",
+    "PacketChCheckbot",
+    "PacketHcCheckbotResult",
+    "PacketZcNotifyMoveentry7",
+    "PacketZcNotifyNewentry5",
+    "PacketZcNotifyStandentry5",
+    "PacketZcDefineCheck",
+    "PacketAcOtpAuthAck",
+    "PacketCzSearchStoreInfo",
+    "PacketZcNotifyStandentry7",
+];
+
+const BOOL_OFFSETS: [(&str, usize); 5] = [
+    ("PacketZcNotifyMoveentry7", 57),
+    ("PacketZcNotifyNewentry5", 53),
+    ("PacketZcNotifyStandentry5", 53),
+    ("PacketZcNotifyStandentry7", 53),
+    ("PacketZcNotifyStandentry7", 73),
+];
+
 const REMOVED_DUPLICATES: [&str; 76] = [
     "PacketAcAcceptLogin2",
     "PacketAcRefuseLogin",
@@ -205,23 +229,33 @@ fn every_packet_matches_golden_20120307() {
                 if row.variable && raw.len() >= 4 {
                     raw.drain(2..4);
                 }
-                (name, format!("{:016x}", fnv1a64(&raw)))
+                (name, format!("{:016x}", fnv1a64(&raw)), p.raw().clone())
             })
         }));
         let label = format!("{} {:?} extra={}", row.name, row.dir, row.extra);
         match outcome {
             Err(_) => failures.push(format!("{label}: panic")),
             Ok(Err(e)) => failures.push(format!("{label}: {e:?}")),
-            Ok(Ok((name, hash))) => {
+            Ok(Ok((name, hash, full_raw))) => {
                 if name != row.name {
                     failures.push(format!("{label}: decoded as {name}"));
+                } else if FIXED_WITH_LENGTH_FIELD.contains(&row.name.as_str()) {
+                    let mut expected = buf[..full_raw.len()].to_vec();
+                    let len = expected.len() as u16;
+                    expected[2..4].copy_from_slice(&len.to_le_bytes());
+                    for (_, offset) in BOOL_OFFSETS.iter().filter(|(packet, _)| *packet == row.name) {
+                        expected[*offset] = (expected[*offset] == 1) as u8;
+                    }
+                    if full_raw != expected {
+                        failures.push(format!("{label}: expected the input with its own length in bytes 2..4 and bools normalised"));
+                    }
                 } else if row.result == row.name && hash != row.hash {
                     failures.push(format!("{label}: hash {hash} != golden {}", row.hash));
                 }
             }
         }
     }
-    assert!(failures.is_empty(), "{} mismatches, first: {:#?}", failures.len(), &failures[..failures.len().min(10)]);
+    assert!(failures.is_empty(), "{} mismatches: {:#?}", failures.len(), failures);
 }
 
 #[test]

@@ -5,5 +5,3 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-byteorder = {workspace = true}
-json-flat-parser = {workspace = true}
