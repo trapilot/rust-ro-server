@@ -484,6 +484,7 @@ mod act_start_time_tests {
 
     use packets::packets::PacketZcNotifyAct;
 
+    use crate::server::model::events::game_event::GameEvent;
     use crate::server::model::events::map_event::MobAttackCharacter;
     use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
     use crate::tests::map_instance_service_test::before_each;
@@ -525,6 +526,43 @@ mod act_start_time_tests {
             packet.start_time,
             tick_before_call
         );
+    }
+
+    #[test]
+    fn test_mob_attack_damage_display_clamped_to_i16() {
+        let context = before_each();
+        let map_instance_state = create_empty_map_instance_state();
+        let char_id = 150000;
+
+        context.map_instance_service.mob_attack_character(
+            &map_instance_state,
+            MobAttackCharacter {
+                mob_id: 82322,
+                target_char_id: char_id,
+                damage: 40_000,
+                attack_motion: 1000,
+                mob_x: 50,
+                mob_y: 50,
+            },
+            get_tick(),
+        );
+
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let packets = context.test_context.get_sent_packet(vec![PacketZcNotifyAct::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcNotifyAct);
+        assert_eq!(packet.damage, i16::MAX);
+        let mut real_damages = vec![];
+        while let Some(events) = context.server_task_queue.pop() {
+            for event in events {
+                if let GameEvent::CharacterDamage(damage) = event {
+                    real_damages.push(damage.damage);
+                }
+            }
+        }
+        assert_eq!(real_damages, vec![40_000]);
     }
 }
 

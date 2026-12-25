@@ -219,6 +219,7 @@ mod tests {
             target_id: 100,
             last_attack_at: 10000,
         };
+        mob.timing.set_canattack_tick(10000 + 1872);
         let characters = vec![create_character_snapshot(100, 51, 50)];
         let cells: Vec<u16> = vec![1; 100 * 100];
 
@@ -272,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn test_flinching_mob_cannot_act() {
+    fn test_flinching_mob_attacks_target_in_range() {
         let context = before_each();
         let mut mob = create_mob_with_mode_at(1, 50, 50, aggressive_mode(), 1, 12);
         mob.action = MobAction::Flinching { until: 20000 };
@@ -282,10 +283,126 @@ mod tests {
 
         let action = context.mob_service.action_ai(&mut mob, &characters, &cells, 100, 100, 10000);
 
+        assert!(matches!(action, Some(MobAIAction::Attack(_))));
+        assert!(matches!(mob.action, MobAction::Flinching { until: 20000 }));
+        assert_eq!(mob.target_id, Some(100));
+    }
+
+    #[test]
+    fn test_flinching_mob_does_not_chase() {
+        let context = before_each();
+        let mut mob = create_mob_with_mode_at(1, 50, 50, aggressive_mode(), 1, 12);
+        mob.action = MobAction::Flinching { until: 20000 };
+        mob.target_id = Some(100);
+        let characters = vec![create_character_snapshot(100, 55, 50)];
+        let cells: Vec<u16> = vec![1; 100 * 100];
+
+        let action = context.mob_service.action_ai(&mut mob, &characters, &cells, 100, 100, 10000);
+
         assert!(action.is_none());
         assert!(matches!(mob.action, MobAction::Flinching { .. }));
-        // Target should be preserved for after flinch
-        assert_eq!(mob.target_id, Some(100));
+        assert!(mob.movements.is_empty());
+    }
+
+    #[test]
+    fn test_flinching_mob_respects_attack_cooldown() {
+        let context = before_each();
+        let mut mob = create_mob_with_mode_at(1, 50, 50, aggressive_mode(), 1, 12);
+        mob.action = MobAction::Flinching { until: 20000 };
+        mob.target_id = Some(100);
+        mob.timing.set_canattack_tick(11000);
+        let characters = vec![create_character_snapshot(100, 51, 50)];
+        let cells: Vec<u16> = vec![1; 100 * 100];
+
+        let action = context.mob_service.action_ai(&mut mob, &characters, &cells, 100, 100, 10000);
+
+        assert!(action.is_none());
+    }
+
+    #[test]
+    fn test_provoked_idle_mob_respects_attack_cooldown() {
+        let context = before_each();
+        let mut mob = create_mob_with_mode_at(1, 50, 50, passive_mode(), 1, 12);
+        mob.target_id = Some(100);
+        mob.timing.set_canattack_tick(11000);
+        let characters = vec![create_character_snapshot(100, 51, 50)];
+        let cells: Vec<u16> = vec![1; 100 * 100];
+
+        let action = context.mob_service.action_ai(&mut mob, &characters, &cells, 100, 100, 10000);
+
+        assert!(!matches!(action, Some(MobAIAction::Attack(_))));
+    }
+
+    #[test]
+    fn test_aggressive_idle_mob_respects_attack_cooldown() {
+        let context = before_each();
+        let mut mob = create_mob_with_mode_at(1, 50, 50, aggressive_mode(), 1, 12);
+        mob.timing.set_canattack_tick(11000);
+        let characters = vec![create_character_snapshot(100, 51, 50)];
+        let cells: Vec<u16> = vec![1; 100 * 100];
+
+        let action = context.mob_service.action_ai(&mut mob, &characters, &cells, 100, 100, 10000);
+
+        assert!(!matches!(action, Some(MobAIAction::Attack(_))));
+    }
+
+    #[test]
+    fn test_chasing_mob_respects_attack_cooldown() {
+        let context = before_each();
+        let mut mob = create_mob_with_mode_at(1, 50, 50, aggressive_mode(), 1, 12);
+        mob.action = MobAction::Chasing { target_id: 100 };
+        mob.timing.set_canattack_tick(11000);
+        let characters = vec![create_character_snapshot(100, 51, 50)];
+        let cells: Vec<u16> = vec![1; 100 * 100];
+
+        let action = context.mob_service.action_ai(&mut mob, &characters, &cells, 100, 100, 10000);
+
+        assert!(!matches!(action, Some(MobAIAction::Attack(_))));
+        assert!(matches!(mob.action, MobAction::Attacking { target_id: 100, .. }));
+    }
+
+    #[test]
+    fn test_mob_without_can_attack_does_not_retaliate() {
+        let context = before_each();
+        let mut mob = create_mob_with_mode_at(1, 50, 50, MobMode::CanMove.as_flag(), 1, 12);
+        mob.target_id = Some(100);
+        let characters = vec![create_character_snapshot(100, 51, 50)];
+        let cells: Vec<u16> = vec![1; 100 * 100];
+
+        let action = context.mob_service.action_ai(&mut mob, &characters, &cells, 100, 100, 10000);
+
+        assert!(!matches!(action, Some(MobAIAction::Attack(_))));
+        assert!(mob.target_id.is_none());
+    }
+
+    #[test]
+    fn mob_attack_rate_bounded_by_atk_delay_under_repeated_hits() {
+        const AI_STEP_MS: u128 = 200;
+        const DURATION_MS: u128 = 60_000;
+        for hit_every_ms in [Some(400u128), Some(800), None] {
+            let context = before_each();
+            let mut mob = create_mob_with_mode_at(1, 50, 50, aggressive_mode(), 1, 12);
+            let characters = vec![create_character_snapshot(100, 51, 50)];
+            let cells: Vec<u16> = vec![1; 100 * 100];
+            let mut attacks = 0;
+            let mut tick = 10_000u128;
+            let end = tick + DURATION_MS;
+            let mut next_hit = tick;
+            while tick < end {
+                if let Some(every) = hit_every_ms {
+                    if tick >= next_hit {
+                        mob.transition_to_flinching_with_attacker(100, tick);
+                        next_hit += every;
+                    }
+                }
+                let action = context.mob_service.action_ai(&mut mob, &characters, &cells, 100, 100, tick);
+                if matches!(action, Some(MobAIAction::Attack(_))) {
+                    attacks += 1;
+                }
+                tick += AI_STEP_MS;
+            }
+            assert!((29..=31).contains(&attacks), "hit_every={hit_every_ms:?} attacks={attacks}");
+        }
     }
 
     #[test]
