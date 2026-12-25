@@ -8,7 +8,7 @@ use models::enums::bonus::BonusType;
 use packets::packets::{Packet, PacketZcUseItemAck};
 use rathena_script_lang_interpreter::lang::chunk::ClassFile;
 use rathena_script_lang_interpreter::lang::chunk::OpCode::{CallNative, LoadConstant, LoadGlobal, LoadValue};
-use rathena_script_lang_interpreter::lang::compiler::{Compiler, DebugFlag};
+use rathena_script_lang_interpreter::lang::compiler::Compiler;
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
@@ -24,8 +24,9 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 use crate::util::cell::{MyRef, MyUnsafeCell};
 
-pub fn decode_item_script(_script_compilation: &str) -> Option<ClassFile> {
-    todo!()
+pub fn decode_item_script(script_compilation: &str) -> Option<ClassFile> {
+    let binary = general_purpose::STANDARD.decode(script_compilation).ok()?;
+    Compiler::from_binary(&binary).ok()?.pop()
 }
 
 #[allow(dead_code)]
@@ -56,41 +57,26 @@ impl ItemService {
         }
     }
 
-    pub fn get_item_script(&self, item_id: i32, runtime: &Runtime) -> Option<MyRef<ClassFile>> {
-        if !self.item_script_cache.borrow().contains_key(&(item_id as u32)) {
-            if let Ok(script) = runtime.block_on(async { self.repository.get_item_script(item_id).await }) {
-                let compilation_result = Compiler::compile_script(
-                    format!("item_script_{item_id}"),
-                    script.as_str(),
-                    file_paths::script::NATIVE_FUNCTIONS,
-                    DebugFlag::None.value(),
-                );
-                if compilation_result.is_err() {
-                    error!("Failed to compile item script for item id: {}, due to", item_id);
-                    compilation_result.err().unwrap().iter().for_each(|e| error!("{}", e));
-                    return None;
-                }
-                self.item_script_cache
-                    .borrow_mut()
-                    .insert(item_id as u32, compilation_result.unwrap().pop().unwrap());
-            }
+    pub fn get_item_script(&self, item_id: i32) -> Option<MyRef<'_, ClassFile>> {
+        let key = item_id as u32;
+        if !self.item_script_cache.borrow().contains_key(&key) {
+            let compilation = self.configuration_service.get_item_safe(item_id)?.script_compilation.as_ref()?;
+            let Some(class_file) = decode_item_script(compilation) else {
+                error!("Corrupted script compilation for item id: {item_id}");
+                return None;
+            };
+            self.item_script_cache.borrow_mut().insert(key, class_file);
         }
-        if self.item_script_cache.borrow().contains_key(&(item_id as u32)) {
-            return Some(MyRef::map(self.item_script_cache.borrow(), |scripts| {
-                scripts.get(&(item_id as u32)).unwrap()
-            }));
-        }
-        None
+        Some(MyRef::map(self.item_script_cache.borrow(), |scripts| scripts.get(&key).unwrap()))
     }
 
     #[metrics::elapsed]
-    pub fn use_item(&self, server_ref: &Server, runtime: &Runtime, character_user_item: CharacterUseItem, character: &mut Character) {
+    pub fn use_item(&self, server_ref: &Server, _runtime: &Runtime, character_user_item: CharacterUseItem, character: &mut Character) {
         if let Some(item) = character.get_item_from_inventory(character_user_item.index) {
             if item.item_type().is_consumable() {
                 // TODO check if char can use (class restriction, level restriction)
-                //TODO rework, this is deprecated, items script are now compiled. In addition
-                // it is not efficient to instantiate PlayerScriptHandler each time
-                let maybe_script_ref = self.get_item_script(item.item_id, runtime);
+                //TODO rework, it is not efficient to instantiate PlayerScriptHandler each time
+                let maybe_script_ref = self.get_item_script(item.item_id);
                 if maybe_script_ref.is_some() {
                     let script = maybe_script_ref.as_ref().unwrap();
                     let (tx, _rx) = mpsc::channel(1);

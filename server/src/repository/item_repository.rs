@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use sqlx::{Error, Row};
+use sqlx::Error;
 
 use crate::repository::model::item_model::{GetItemModel, ItemBuySellModel, ItemModel};
 use crate::repository::{ItemRepository, PgRepository};
@@ -32,14 +32,6 @@ impl ItemRepository for PgRepository {
         .bind(names)
         .fetch_all(&self.pool)
         .await
-    }
-
-    async fn get_item_script(&self, id: i32) -> Result<String, Error> {
-        sqlx::query("SELECT script FROM item_db WHERE id = $1 AND script is not null")
-            .bind(id)
-            .fetch_one(&self.pool)
-            .await
-            .map(|row| row.get::<String, _>(0))
     }
 
     async fn get_weight(&self, ids: Vec<i32>) -> Result<Vec<(i32, i32)>, Error> {

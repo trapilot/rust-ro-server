@@ -156,21 +156,27 @@ impl InventoryRepository for PgRepository {
     }
 
     async fn character_inventory_delete(&self, delete_items: DeleteItems) -> Result<PgQueryResult, Error> {
-        if delete_items.amount > 0 && delete_items.unique_id == 0 {
+        let result = if delete_items.amount > 0 && delete_items.unique_id == 0 {
             sqlx::query("UPDATE inventory SET amount = $1 WHERE char_id = $2 AND id = $3 ")
                 .bind(delete_items.amount)
                 .bind(delete_items.char_id)
                 .bind(delete_items.item_inventory_id)
                 .execute(&self.pool)
-                .await
+                .await?
         } else {
             sqlx::query("DELETE FROM inventory WHERE char_id = $1 AND id = $2")
                 .bind(delete_items.char_id)
                 .bind(delete_items.item_inventory_id)
-                .bind(delete_items.unique_id)
                 .execute(&self.pool)
-                .await
+                .await?
+        };
+        if result.rows_affected() == 0 {
+            warn!(
+                "No inventory row matched for char {} row {} amount {}",
+                delete_items.char_id, delete_items.item_inventory_id, delete_items.amount
+            );
         }
+        Ok(result)
     }
 
     async fn character_inventory_fetch(&self, char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
