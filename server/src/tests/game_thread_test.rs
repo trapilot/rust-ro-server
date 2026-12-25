@@ -268,6 +268,48 @@ fn late_schedule_does_not_burst() {
 }
 
 #[test]
+fn panic_in_step_does_not_stop_game_thread() {
+    let server = server_with_stored_char();
+    server
+        .server
+        .state_mut()
+        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"));
+    server
+        .tasks_queue
+        .add_to_first_index(GameEvent::CharacterKillMonster(CharacterKillMonster {
+            char_id: CHAR_ID,
+            mob_id: 1002,
+            mob_x: 10,
+            mob_y: 10,
+            map_instance_key: MapInstanceKey::new("no_such_map".to_string(), 0),
+            mob_base_exp: 1,
+            mob_job_exp: 1,
+        }));
+    server.tasks_queue.add_to_index(GameEvent::CharacterJoinGame(CHAR_ID), 1);
+    let mut schedule = StepSchedule::starting_at(1_000);
+    let notifications = server.test_context.received_notification();
+    let notification_sender = server.test_context.client_notification_sender();
+    let persistence_sender = server.test_context.persistence_event_sender();
+
+    server
+        .server
+        .run_due_steps(1_000, &mut schedule, &notification_sender, &persistence_sender);
+    server
+        .server
+        .run_due_steps(1_040, &mut schedule, &notification_sender, &persistence_sender);
+
+    assert_eq!(server.server.game_thread_panics(), 1);
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while notifications.lock().unwrap().is_empty() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        !notifications.lock().unwrap().is_empty(),
+        "CharacterJoinGame after the panic was not processed"
+    );
+}
+
+#[test]
 fn panic_in_job_returns_none_and_loop_continues() {
     let server = server_with_stored_char();
     let _driver = JobDriver::start(&server.server);
