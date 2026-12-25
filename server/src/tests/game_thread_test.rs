@@ -126,6 +126,64 @@ fn select_char_inserts_character_on_game_thread() {
 }
 
 #[test]
+fn concurrent_first_entry_creates_one_map_instance() {
+    let server = server_with_stored_char();
+    let second_char_id = CHAR_ID + 1;
+    let second_account_id = ACCOUNT_ID + 1;
+    let first_connection = server.connection();
+    let second_connection = server.connection();
+    {
+        let mut state = server.server.state_mut();
+        state.insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, REAL_MAP));
+        state.insert_character(character_on_map(second_char_id, second_account_id, REAL_MAP));
+    }
+    server.add_session(
+        Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL)
+            .recreate_with_char_connection(first_connection.clone())
+            .recreate_with_character(CHAR_ID),
+    );
+    server.add_session(
+        Session::create_empty(second_account_id, AUTH_CODE, USER_LEVEL)
+            .recreate_with_char_connection(second_connection.clone())
+            .recreate_with_character(second_char_id),
+    );
+    let _driver = JobDriver::start(&server.server);
+    let barrier = Arc::new(Barrier::new(2));
+
+    let first = {
+        let barrier = barrier.clone();
+        server.dispatch(&first_connection, move || {
+            barrier.wait();
+            cz_enter2(ACCOUNT_ID, CHAR_ID)
+        })
+    };
+    let second = {
+        let barrier = barrier.clone();
+        server.dispatch(&second_connection, move || {
+            barrier.wait();
+            cz_enter2(second_account_id, second_char_id)
+        })
+    };
+
+    assert_eq!(join_within(first, HANDLER_TIME_LIMIT), HandlerOutcome::Completed);
+    assert_eq!(join_within(second, HANDLER_TIME_LIMIT), HandlerOutcome::Completed);
+    let instances = server.server.state().map_instances().get(REAL_MAP).map(|instances| instances.len());
+    assert_eq!(instances, Some(1));
+    assert_eq!(server.server.state().map_instances_count().load(Ordering::SeqCst), 1);
+    let events: Vec<(u32, String, u8)> = server
+        .queued_events()
+        .into_iter()
+        .flatten()
+        .filter_map(|event| match event {
+            GameEvent::CharacterChangeMap(change) => Some((change.char_id, change.new_map_name, change.new_instance_id)),
+            _ => None,
+        })
+        .collect();
+    assert!(events.contains(&(CHAR_ID, REAL_MAP.to_string(), 0)), "{events:?}");
+    assert!(events.contains(&(second_char_id, REAL_MAP.to_string(), 0)), "{events:?}");
+}
+
+#[test]
 fn warp_paths_run_on_game_thread() {
     let server = server_with_stored_char();
     server
