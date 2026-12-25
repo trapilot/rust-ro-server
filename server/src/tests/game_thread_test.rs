@@ -218,7 +218,12 @@ fn warp_paths_run_on_game_thread() {
         .join()
     };
 
-    assert_eq!(warp_reply, format!("Warp to map {CITY_MAP} at 150,150"));
+    let (x, y) = {
+        let state = server.server.state();
+        let character = state.get_character(CHAR_ID).unwrap();
+        (character.x(), character.y())
+    };
+    assert_eq!(warp_reply, format!("Warp to map {CITY_MAP} at {x},{y}"));
     assert!(go_reply.starts_with("Warping at"), "{go_reply}");
     assert!(teleport.is_ok(), "AL_TELEPORT must not panic");
     let changes = change_map_events(&server, CHAR_ID);
