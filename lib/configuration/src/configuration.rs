@@ -87,6 +87,10 @@ fn default_atcommand_symbol() -> char {
     '@'
 }
 
+fn default_atcommand_min_group_id() -> i16 {
+    99
+}
+
 #[derive(Deserialize, Debug, Clone, PartialEq)]
 pub struct MapPosition {
     pub map: String,
@@ -152,6 +156,8 @@ pub struct GameConfig {
     pub player_fov: u16,
     #[serde(default = "default_atcommand_symbol")]
     pub atcommand_symbol: char,
+    #[serde(default = "default_atcommand_min_group_id")]
+    pub atcommand_min_group_id: i16,
     pub max_inventory: u16,
     pub max_base_level: u32,
     pub mob_density: f32,
@@ -1239,6 +1245,16 @@ mod tests {
                 y: 20
             }
         );
+    }
+
+    #[test]
+    fn atcommand_min_group_id_defaults_to_99() {
+        let config: GameConfig = serde_json::from_str(&game_config_json("")).unwrap();
+        let template = fs::read_to_string(file_paths::at("../..", "config.template.json")).unwrap();
+        let template_config: Config = serde_json::from_str(&template).unwrap();
+
+        assert_eq!(config.atcommand_min_group_id, 99);
+        assert_eq!(template_config.game.atcommand_min_group_id, 99);
     }
 
     #[test]

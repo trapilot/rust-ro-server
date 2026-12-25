@@ -185,13 +185,13 @@ mod tests {
 
     #[test]
     fn test_send_to_script_should_return_false_without_running_script() {
-        let session = Session::create_empty(1, 1, 0);
+        let session = Session::create_empty(1, 1, 0, 0);
         assert!(!send_to_script(&session, vec![0]));
     }
 
     #[test]
     fn test_send_to_script_should_not_block_when_channel_full() {
-        let session = Session::create_empty(1, 1, 0);
+        let session = Session::create_empty(1, 1, 0, 0);
         let (tx, _rx) = tokio_mpsc::channel(1);
         tx.try_send(vec![1]).unwrap();
         session.set_script_handler_channel_sender(tx);
@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn test_send_to_script_should_deliver_when_channel_has_room() {
-        let session = Session::create_empty(1, 1, 0);
+        let session = Session::create_empty(1, 1, 0, 0);
         let (tx, mut rx) = tokio_mpsc::channel(1);
         session.set_script_handler_channel_sender(tx);
         assert!(send_to_script(&session, vec![5]));

@@ -11,3 +11,4 @@ dep.graph
 graph.png
 .vs
 .claude/settings.local.json
+graphify-out/

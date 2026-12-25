@@ -33,7 +33,7 @@ fn server() -> TestServer {
 }
 
 fn char_session() -> Session {
-    Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL)
+    Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL, 0)
 }
 
 fn session_with_char_connection(char_connection: &Arc<Connection>) -> Session {
@@ -139,7 +139,7 @@ fn enter2_before_char_select_is_rejected_without_poisoning() {
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert!(!sessions_poisoned(&server), "sessions lock was poisoned by client input");
-    server.server.add_session(Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1)));
+    server.server.add_session(Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1, 0)));
     assert!(peer_sees_closed_connection(&mut map_peer));
 }
 
@@ -439,4 +439,27 @@ fn handle_player_use_item_should_reject_index_equal_to_max_inventory() {
             .any(|event| matches!(event, GameEvent::CharacterUseItem(_))),
         "no CharacterUseItem must be queued"
     );
+}
+
+#[test]
+fn session_keeps_group_id_across_recreate() {
+    let server = server();
+    let char_connection = server.connection();
+    let map_connection = server.connection();
+    let session = Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL, 99);
+
+    let recreated = [
+        session.recreate_with_char_connection(char_connection.clone()),
+        session.recreate_with_map_connection(map_connection.clone()),
+        session.recreate_with_character(CHAR_ID),
+        session
+            .recreate_with_character(CHAR_ID)
+            .recreate_with_map_connection(map_connection.clone())
+            .recreate_without_character(),
+        session.snapshot(),
+    ];
+
+    assert_eq!(session.group_id, 99);
+    assert!(recreated.iter().all(|recreated| recreated.group_id == 99));
+    assert_eq!(Session::create_simulated(ACCOUNT_ID, CHAR_ID).group_id, 0);
 }

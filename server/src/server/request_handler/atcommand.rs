@@ -38,6 +38,18 @@ pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlay
     };
     debug!("Received atcommand: {} {:?}", command, args);
     let command = command.as_str();
+    if !can_use_atcommand(context.session().group_id, server.configuration.game.atcommand_min_group_id) {
+        warn!(
+            "Account {} (group {}) denied atcommand {}",
+            context.session().account_id,
+            context.session().group_id,
+            command
+        );
+        let mut denied = PacketZcNotifyPlayerChat::new();
+        denied.set_msg(format!("{symbol}{command} is an Unknown Command."));
+        send_chat_reply(&context, denied);
+        return;
+    }
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerChat::new();
     // let mut packets = vec![];
@@ -107,9 +119,13 @@ pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlay
             packet_zc_notify_playerchat.set_msg(format!("{symbol}{command} is an Unknown Command."));
         }
     }
-    packet_zc_notify_playerchat.set_packet_length((4 + packet_zc_notify_playerchat.msg.len()) as i16);
-    packet_zc_notify_playerchat.fill_raw();
-    socket_send!(context, packet_zc_notify_playerchat);
+    send_chat_reply(&context, packet_zc_notify_playerchat);
+}
+
+fn send_chat_reply(context: &Request, mut packet: PacketZcNotifyPlayerChat) {
+    packet.set_packet_length((4 + packet.msg.len()) as i16);
+    packet.fill_raw();
+    socket_send!(context, packet);
 }
 
 fn client_map_name(city_name: &str) -> &str {
@@ -130,34 +146,39 @@ fn client_map_name(city_name: &str) -> &str {
     }
 }
 
+pub(crate) fn can_use_atcommand(group_id: i16, min_group_id: i16) -> bool {
+    group_id >= min_group_id
+}
+
+pub(crate) fn city_index(arg: &str, cities_len: usize) -> Option<usize> {
+    arg.parse::<usize>().ok().filter(|index| *index < cities_len)
+}
+
+pub(crate) fn find_city<'a>(cities: &'a [CityConfig], arg: &str) -> Option<&'a CityConfig> {
+    if let Some(city) = city_index(arg, cities.len()).and_then(|index| cities.get(index)) {
+        return Some(city);
+    }
+    let name = match arg {
+        "old_moc" => "morroc".to_string(),
+        "morocc" => "morroc".to_string(),
+        "lutie" => "xmas".to_string(),
+        "juno" => "yuno".to_string(),
+        "kunlun" => "gornyun".to_string(),
+        "luoyang" => "louyang".to_string(),
+        "new1-1" => "novice".to_string(),
+        "startpoint" => "novice".to_string(),
+        "beginning" => "novice".to_string(),
+        "prison" => "jail".to_string(),
+        "sec_pri" => "jail".to_string(),
+        "rael" => "rachel".to_string(),
+        _ => arg.to_string(),
+    };
+    cities.iter().find(|city| city.name == name)
+}
+
 pub fn handle_go(server: &Server, session: Arc<Session>, args: Vec<&str>) -> String {
-    let cities_len = server.configuration.maps.cities.len();
     let cleaned_arg = args[0].trim();
-    let mut maybe_city: Option<&CityConfig> = None;
-    if let Ok(index) = cleaned_arg.parse::<i8>() {
-        if index < cities_len as i8 {
-            maybe_city = unsafe { Some(server.configuration.maps.cities.get_unchecked(index as usize)) } // it safe, bounds are checked
-        }
-    }
-    if maybe_city.is_none() {
-        // aliases
-        let name = match cleaned_arg {
-            "old_moc" => "morroc".to_string(),
-            "morocc" => "morroc".to_string(),
-            "lutie" => "xmas".to_string(),
-            "juno" => "yuno".to_string(),
-            "kunlun" => "gornyun".to_string(),
-            "luoyang" => "louyang".to_string(),
-            "new1-1" => "novice".to_string(),
-            "startpoint" => "novice".to_string(),
-            "beginning" => "novice".to_string(),
-            "prison" => "jail".to_string(),
-            "sec_pri" => "jail".to_string(),
-            "rael" => "rachel".to_string(),
-            _ => cleaned_arg.to_string(),
-        };
-        maybe_city = server.configuration.maps.cities.iter().find(|city| city.name == name);
-    }
+    let maybe_city = find_city(&server.configuration.maps.cities, cleaned_arg);
     if maybe_city.is_none() {
         return format!("Can't find map by index or name with given argument: {cleaned_arg}");
     }

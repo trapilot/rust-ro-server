@@ -21,6 +21,7 @@ pub struct Session {
     pub auth_code: i32,
     // random value, known as login_id2 in hercules
     pub user_level: u32,
+    pub group_id: i16,
     pub char_id: Option<u32>,
     pub is_simulated: bool,
     pub script_handler_channel_sender: Mutex<Option<Sender<Vec<u8>>>>, /* TODO keep track on creation. Abort script thread after X
@@ -257,13 +258,14 @@ impl Sessions {
 }
 
 impl Session {
-    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32) -> Session {
+    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32, group_id: i16) -> Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
             account_id,
             auth_code,
             user_level,
+            group_id,
             char_id: None,
             is_simulated: false,
             script_handler_channel_sender: Mutex::new(None),
@@ -277,6 +279,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: self.char_id,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
@@ -290,6 +293,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: self.char_id,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
@@ -303,6 +307,7 @@ impl Session {
             account_id,
             auth_code: 0,
             user_level: 99,
+            group_id: 0,
             char_id: Some(char_id),
             is_simulated: true,
             script_handler_channel_sender: Mutex::new(None),
@@ -316,6 +321,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: Some(char_id),
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
@@ -329,6 +335,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: None,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
@@ -342,6 +349,7 @@ impl Session {
             account_id: self.account_id,
             auth_code: self.auth_code,
             user_level: self.user_level,
+            group_id: self.group_id,
             char_id: self.char_id,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),

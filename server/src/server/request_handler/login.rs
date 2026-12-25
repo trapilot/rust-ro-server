@@ -15,7 +15,7 @@ use crate::server::model::session::Session;
 
 pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
     let packet_ca_login = cast!(context.packet(), PacketCaLogin);
-    let mut res = server
+    let (mut res, group_id) = server
         .runtime()
         .block_on(async { authenticate(server.as_ref(), packet_ca_login).await });
     let accepted = res
@@ -29,13 +29,13 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
             proxy_login_to(server.as_ref(), context.packet(), context.connection());
             return;
         }
-        let new_user_session = Session::create_empty(account_id, auth_code, user_level);
+        let new_user_session = Session::create_empty(account_id, auth_code, user_level, group_id);
         server.add_session(Arc::new(new_user_session));
     }
     socket_send!(context, res);
 }
 
-pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Packet> {
+pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> (Box<dyn Packet>, i16) {
     let mut rng = rand::thread_rng();
     let mut username = String::new();
     let mut password = String::new();
@@ -55,7 +55,8 @@ pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Pa
     }
     let row_result = server.repository.login(username, password).await;
     if row_result.is_ok() {
-        let account_id = row_result.unwrap();
+        let account = row_result.unwrap();
+        let account_id = account.account_id;
         let mut ac_accept_login = PacketAcAcceptLogin::new();
         ac_accept_login.set_aid(account_id);
         ac_accept_login.set_auth_code(rng.r#gen::<i32>());
@@ -69,7 +70,7 @@ pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Pa
         server_addr.set_name(name_chars);
         ac_accept_login.set_server_list(vec![server_addr]);
         ac_accept_login.fill_raw();
-        return Box::new(ac_accept_login);
+        return (Box::new(ac_accept_login), account.group_id);
     }
     let option = row_result.err().unwrap();
     if let Some(db_error) = option.as_database_error() {
@@ -77,7 +78,7 @@ pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Pa
     } else {
         error!("{:?}", option);
     }
-    refuse_login_packet()
+    (refuse_login_packet(), 0)
 }
 
 pub(crate) fn refuse_login_packet() -> Box<dyn Packet> {

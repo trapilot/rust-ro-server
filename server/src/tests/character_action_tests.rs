@@ -31,7 +31,7 @@ use crate::tests::common::create_mpsc;
 fn request_for<'a>(char_id: u32, packet: &'a dyn Packet) -> Request<'static, 'a> {
     let (connection, _outbound) = Connection::detached(1, SocketAddr::from(([127, 0, 0, 1], 40000)), 1);
     let (notification_sender, _) = create_mpsc();
-    let mut session = Session::create_empty(2000000, 0, 0);
+    let mut session = Session::create_empty(2000000, 0, 0, 0);
     session.char_id = Some(char_id);
     let mut request = Request::new(
         GlobalConfigService::instance().config(),
