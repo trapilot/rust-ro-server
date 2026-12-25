@@ -281,24 +281,6 @@ impl Server {
         }
     }
 
-    pub async fn shutdown(&self) {
-        self.shutdown.store(true, Ordering::Relaxed);
-        self.state
-            .borrow()
-            .map_instances()
-            .iter()
-            .for_each(|(_, instances)| instances.iter().for_each(|instance| instance.shutdown()));
-        self.character_service()
-            .save_characters_state(self.state.borrow().characters().values().collect(), get_tick())
-            .await;
-        self.state_mut()
-            .sessions()
-            .write()
-            .unwrap()
-            .values()
-            .for_each(|session| session.disconnect());
-    }
-
     pub fn request_shutdown(&self) {
         self.shutdown.store(true, Ordering::Relaxed);
     }
@@ -594,25 +576,21 @@ impl Server {
                 info!("Server does not listen client requests");
             }
             let server_ref_clone = server_ref.clone();
+            let game_thread_notification_sender = client_notification_sender.clone();
+            let game_thread_persistence_sender = persistence_event_sender.clone();
+            let state_jobs = server_ref.take_state_jobs_receiver().expect("state job receiver is already taken");
+            let (game_thread_done_sender, game_thread_done) = mpsc::sync_channel::<()>(1);
             thread::Builder::new()
-                .name("game_loop_thread".to_string())
+                .name("game_thread".to_string())
                 .spawn_scoped(server_thread_scope, move || {
-                    Self::game_loop(server_ref_clone);
-                    info!("Shutdown game_loop_thread");
-                })
-                .unwrap();
-            let server_ref_clone = server_ref.clone();
-            let client_notification_sender_clone = client_notification_sender.clone();
-            let persistence_event_sender_clone = persistence_event_sender.clone();
-            thread::Builder::new()
-                .name("movement_loop_thread".to_string())
-                .spawn_scoped(server_thread_scope, move || {
-                    Self::character_movement_loop(
+                    Self::game_thread_loop(
                         server_ref_clone,
-                        client_notification_sender_clone,
-                        persistence_event_sender_clone,
+                        game_thread_notification_sender,
+                        game_thread_persistence_sender,
+                        state_jobs,
                     );
-                    info!("Shutdown movement_loop_thread");
+                    let _ = game_thread_done_sender.try_send(());
+                    info!("Shutdown game_thread");
                 })
                 .unwrap();
             let server_ref_clone = server_ref.clone();
@@ -633,8 +611,8 @@ impl Server {
                 .spawn_scoped(server_thread_scope, move || {
                     server_ref_clone.runtime.block_on(async {
                         tokio::signal::ctrl_c().await.unwrap();
-                        persistence_event_sender.send(PersistenceEvent::Shutdown).unwrap();
-                        server_ref_clone.shutdown().await;
+                        server_ref_clone.request_shutdown();
+                        let _ = game_thread_done.recv();
                         info!("Hello ctrl+c");
                         TcpStream::connect(format!("127.0.0.1:{port}"))
                             .map(|mut stream| stream.flush())

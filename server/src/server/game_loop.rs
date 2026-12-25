@@ -2,9 +2,9 @@ use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::thread::sleep;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use models::enums::skill_enums::SkillEnum;
 use movement::path::{in_attack_range, path_search_client_side_algorithm, truncate_path_to_range};
@@ -23,6 +23,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::{Server, StateJob};
+use crate::util::tick::get_tick;
 
 const MOVEMENT_TICK_RATE: u128 = 20;
 const PATH_SEARCH_WARN_THRESHOLD: Duration = Duration::from_millis(5);
@@ -101,31 +102,59 @@ impl Server {
     }
 
     pub(crate) fn game_thread_loop(
-        _server_ref: Arc<Server>,
-        _client_notification_sender: SyncSender<Notification>,
-        _persistence_event_sender: SyncSender<PersistenceEvent>,
-        _jobs: Receiver<StateJob>,
+        server_ref: Arc<Server>,
+        client_notification_sender: SyncSender<Notification>,
+        persistence_event_sender: SyncSender<PersistenceEvent>,
+        jobs: Receiver<StateJob>,
     ) {
-        todo!()
+        server_ref.bind_game_thread();
+        let mut schedule = StepSchedule::starting_at(get_tick());
+        while server_ref.is_alive() {
+            server_ref.run_due_steps(
+                get_tick(),
+                &mut schedule,
+                &client_notification_sender,
+                &persistence_event_sender,
+            );
+            while server_ref.is_alive() {
+                let now = get_tick();
+                let deadline = schedule.next_deadline();
+                if now >= deadline {
+                    break;
+                }
+                let wait = Duration::from_millis((deadline - now) as u64);
+                match jobs.recv_timeout(wait) {
+                    Ok(job) => server_ref.run_state_job(job),
+                    Err(RecvTimeoutError::Timeout) => break,
+                    Err(RecvTimeoutError::Disconnected) => {
+                        sleep(wait);
+                        break;
+                    }
+                }
+            }
+        }
+        drop(jobs);
+        server_ref.shutdown_on_game_thread(&persistence_event_sender);
     }
 
-    pub(crate) fn game_loop(server_ref: Arc<Server>) {
-        loop {
-            if !server_ref.is_alive() {
-                break;
-            }
-            let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
-            Self::game_loop_iteration(server_ref.clone().as_ref(), tick);
-            let time_spent = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() - tick;
-            let sleep_duration = (GAME_TICK_RATE as i128 - time_spent as i128).max(0) as u64;
-            if sleep_duration < 5 {
-                warn!(
-                    "Less than 5 milliseconds of sleep, game loop is too slow - {}ms because game loop took {}ms",
-                    sleep_duration, time_spent
-                );
-            }
-            sleep(Duration::from_millis(sleep_duration));
-        }
+    fn shutdown_on_game_thread(&self, persistence_event_sender: &SyncSender<PersistenceEvent>) {
+        self.state()
+            .map_instances()
+            .values()
+            .for_each(|instances| instances.iter().for_each(|instance| instance.shutdown()));
+        self.runtime.block_on(
+            self.character_service()
+                .save_characters_state(self.state().characters().values().collect(), get_tick()),
+        );
+        self.state()
+            .sessions()
+            .write()
+            .unwrap()
+            .values()
+            .for_each(|session| session.disconnect());
+        persistence_event_sender
+            .send(PersistenceEvent::Shutdown)
+            .unwrap_or_else(|_| error!("Failed to send shutdown to persistence"));
     }
 
     pub(crate) fn game_loop_iteration(server_ref: &Server, tick: u128) {
@@ -827,35 +856,6 @@ impl Server {
                     y: character.y(),
                 }))
                 .unwrap_or_else(|_| error!("Failed to send character position to persistence"));
-        }
-    }
-
-    pub(crate) fn character_movement_loop(
-        server_ref: Arc<Server>,
-        client_notification_sender_clone: SyncSender<Notification>,
-        persistence_event_sender: SyncSender<PersistenceEvent>,
-    ) {
-        loop {
-            if !server_ref.is_alive() {
-                break;
-            }
-            let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
-            Self::movement_loop_iteration(
-                server_ref.as_ref(),
-                tick,
-                &client_notification_sender_clone,
-                &persistence_event_sender,
-            );
-
-            let time_spent = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() - tick;
-            let sleep_duration = (MOVEMENT_TICK_RATE as i128 - time_spent as i128).max(0) as u64;
-            if sleep_duration < 5 {
-                warn!(
-                    "Movement loop: less than 5 milliseconds of sleep, movement loop is too slow - {}ms because movement loop took {}ms",
-                    sleep_duration, time_spent
-                );
-            }
-            sleep(Duration::from_millis(sleep_duration));
         }
     }
 }
