@@ -12,13 +12,13 @@ use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{TestContext, create_mpsc};
 
-struct MapInstanceServiceTestContext {
+pub struct MapInstanceServiceTestContext {
     test_context: TestContext,
-    map_instance_service: MapInstanceService,
+    pub map_instance_service: MapInstanceService,
     server_task_queue: Arc<TasksQueue<GameEvent>>,
 }
 
-fn before_each() -> MapInstanceServiceTestContext {
+pub fn before_each() -> MapInstanceServiceTestContext {
     before_each_with_latch(0)
 }
 
@@ -88,7 +88,7 @@ mod tests {
         map_instance_state.insert_item(MapItem::new(mob_item_id, mob.mob_id, MapItemType::Mob));
         map_instance_state.mobs_mut().insert(mob_item_id, mob);
         // When
-        context.map_instance_service.mob_die(&mut map_instance_state, mob_item_id, 0);
+        context.map_instance_service.mob_die(&mut map_instance_state, mob_item_id, 0, 0);
         assert_eq!(map_instance_state.get_mob(mob_item_id).unwrap().is_present(), false);
         context.map_instance_service.remove_dead_mobs(&mut map_instance_state);
         // Then
@@ -119,7 +119,7 @@ mod tests {
         map_instance_state.insert_item(MapItem::new(mob_item_id, mob_id, MapItemType::Mob));
         map_instance_state.mobs_mut().insert(mob_item_id, mob);
         // When
-        context.map_instance_service.mob_die(&mut map_instance_state, mob_item_id, 0);
+        context.map_instance_service.mob_die(&mut map_instance_state, mob_item_id, 0, 0);
         // Then
         task_queue_contains_event_at_tick(
             context.server_task_queue.clone(),
@@ -1052,5 +1052,269 @@ mod mob_death_safety {
 
         assert!(instance.state().mobs().values().all(|mob| !mob.is_present()));
         assert_eq!(instance.panics(), 1);
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod spawn_loader {
+    use crate::server::boot::mob_spawn_loader::parse_spawn_line;
+    use crate::server::model::mob_spawn::MobType;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::tests::common;
+
+    fn parse(line: &str) -> Result<Option<crate::server::model::mob_spawn::MobSpawn>, String> {
+        common::before_all();
+        parse_spawn_line(line, 7, GlobalConfigService::instance().config())
+    }
+
+    #[test]
+    fn spawn_line_parses_respawn_delays() {
+        let spawn = parse("prt_fild08,0,0\tmonster\tPoring\t1002,10,5000,1000").unwrap().unwrap();
+        assert_eq!(spawn.fixed_delay_in_ms, 5000);
+        assert_eq!(spawn.random_variance_delay_in_ms, 1000);
+    }
+
+    #[test]
+    fn spawn_line_parses_boss_respawn_delays() {
+        let spawn = parse("gld_dun01,0,0\tboss_monster\tEddga\t1115,1,28800000,600000,1")
+            .unwrap()
+            .unwrap();
+        assert_eq!(spawn.fixed_delay_in_ms, 28_800_000);
+        assert_eq!(spawn.random_variance_delay_in_ms, 600_000);
+        assert!(matches!(spawn.mob_type, MobType::Mvp));
+    }
+
+    #[test]
+    fn spawn_line_rejects_bad_delay() {
+        let line = "prt_fild08,0,0\tmonster\tPoring\t1002,10,abc,1000";
+        let error = parse(line).unwrap_err();
+        assert!(error.contains(line), "{error}");
+    }
+
+    #[test]
+    fn spawn_line_keeps_existing_fields() {
+        let spawn = parse("pay_fild01,100,120,20,15\tmonster\tPoring\t1002,5").unwrap().unwrap();
+        assert_eq!(spawn.map_name, "pay_fild01");
+        assert_eq!((spawn.x, spawn.y, spawn.x_size, spawn.y_size), (100, 120, 20, 15));
+        assert_eq!((spawn.mob_id, spawn.to_spawn_amount, spawn.id), (1002, 5, 7));
+        assert_eq!((spawn.fixed_delay_in_ms, spawn.random_variance_delay_in_ms), (0, 0));
+        assert!(parse("// pay_fild01,100,120\tmonster\tPoring\t1002,5").unwrap().is_none());
+        assert!(parse("").unwrap().is_none());
+        assert!(parse("prt_fild08,0,0\tscript\tNpc\t1,2").unwrap().is_none());
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod spawn_tests {
+    use crate::server::model::mob_spawn::MobType;
+    use crate::server::state::map_instance::MapInstanceState;
+    use crate::tests::common::map_instance_helper::{PoringSpawn, cells_walkable_only_at, create_spawn_state, walkable_cells};
+    use crate::tests::map_instance_service_test::{MapInstanceServiceTestContext, before_each};
+
+    const T0: u128 = 1_000_000;
+
+    fn present_mobs(state: &MapInstanceState) -> Vec<(u32, u16, u16)> {
+        let mut mobs: Vec<(u32, u16, u16)> = state.mobs().values().filter(|m| m.is_present()).map(|m| (m.id, m.x, m.y)).collect();
+        mobs.sort();
+        mobs
+    }
+
+    fn kill_first_present(context: &MapInstanceServiceTestContext, state: &mut MapInstanceState, tick: u128) {
+        let id = present_mobs(state)[0].0;
+        context.map_instance_service.mob_die(state, id, 0, tick);
+        context.map_instance_service.remove_dead_mobs(state);
+    }
+
+    fn spawn_at_origin_zone(
+        spawn: PoringSpawn,
+        size: u16,
+    ) -> (
+        MapInstanceServiceTestContext,
+        MapInstanceState,
+        &'static crate::server::model::map::Map,
+    ) {
+        let context = before_each();
+        let (map, state) = create_spawn_state(spawn.build(), size, size, walkable_cells(size, size));
+        (context, state, map)
+    }
+
+    #[test]
+    fn mob_respawns_only_after_fixed_delay() {
+        let spawn = PoringSpawn {
+            x: 50,
+            y: 50,
+            fixed_delay_in_ms: 10_000,
+            ..Default::default()
+        };
+        let (context, mut state, map) = spawn_at_origin_zone(spawn, 100);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        assert_eq!(present_mobs(&state).len(), 1);
+        kill_first_present(&context, &mut state, T0);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0 + 9_999);
+        assert_eq!(present_mobs(&state).len(), 0);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0 + 10_000);
+        assert_eq!(present_mobs(&state).len(), 1);
+    }
+
+    #[test]
+    fn mob_respawn_delay_includes_variance() {
+        let spawn = PoringSpawn {
+            x: 50,
+            y: 50,
+            fixed_delay_in_ms: 10_000,
+            random_variance_delay_in_ms: 4_000,
+            ..Default::default()
+        };
+        let (context, mut state, map) = spawn_at_origin_zone(spawn, 100);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        kill_first_present(&context, &mut state, T0);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0 + 9_999);
+        assert_eq!(present_mobs(&state).len(), 0);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0 + 14_000);
+        assert_eq!(present_mobs(&state).len(), 1);
+    }
+
+    #[test]
+    fn mob_without_delay_respawns_next_pass() {
+        let spawn = PoringSpawn {
+            x: 50,
+            y: 50,
+            ..Default::default()
+        };
+        let (context, mut state, map) = spawn_at_origin_zone(spawn, 100);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        kill_first_present(&context, &mut state, T0);
+        assert_eq!(present_mobs(&state).len(), 0);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        assert_eq!(present_mobs(&state).len(), 1);
+    }
+
+    #[test]
+    fn each_dead_mob_respawns_on_its_own_timer() {
+        let spawn = PoringSpawn {
+            x: 50,
+            y: 50,
+            amount: 3,
+            fixed_delay_in_ms: 10_000,
+            ..Default::default()
+        };
+        let (context, mut state, map) = spawn_at_origin_zone(spawn, 100);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        assert_eq!(present_mobs(&state).len(), 3);
+        kill_first_present(&context, &mut state, T0);
+        kill_first_present(&context, &mut state, T0 + 5_000);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0 + 9_999);
+        assert_eq!(present_mobs(&state).len(), 1);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0 + 10_000);
+        assert_eq!(present_mobs(&state).len(), 2);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0 + 15_000);
+        assert_eq!(present_mobs(&state).len(), 3);
+    }
+
+    #[test]
+    fn delayed_spawn_spawns_immediately_on_first_pass() {
+        let spawn = PoringSpawn {
+            x: 50,
+            y: 50,
+            fixed_delay_in_ms: 28_800_000,
+            mob_type: MobType::Mvp,
+            ..Default::default()
+        };
+        let (context, mut state, map) = spawn_at_origin_zone(spawn, 100);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        assert_eq!(present_mobs(&state).len(), 1);
+    }
+
+    #[test]
+    fn zone_spawn_spreads_inside_zone() {
+        let spawn = PoringSpawn {
+            x: 50,
+            y: 50,
+            x_size: 5,
+            y_size: 5,
+            amount: 30,
+            ..Default::default()
+        };
+        let (context, mut state, map) = spawn_at_origin_zone(spawn, 100);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        let mobs = present_mobs(&state);
+        assert_eq!(mobs.len(), 30);
+        assert!(
+            mobs.iter().all(|(_, x, y)| (45..=55).contains(x) && (45..=55).contains(y)),
+            "{mobs:?}"
+        );
+        let distinct: std::collections::HashSet<(u16, u16)> = mobs.iter().map(|(_, x, y)| (*x, *y)).collect();
+        assert!(distinct.len() >= 2);
+    }
+
+    #[test]
+    fn zone_spawn_uses_walkable_cell() {
+        let context = before_each();
+        let spawn = PoringSpawn {
+            x: 50,
+            y: 50,
+            x_size: 5,
+            y_size: 5,
+            amount: 10,
+            ..Default::default()
+        };
+        let (map, mut state) = create_spawn_state(spawn.build(), 100, 100, cells_walkable_only_at(100, 100, &[(53, 52)]));
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        let mobs = present_mobs(&state);
+        assert_eq!(mobs.len(), 10);
+        assert!(mobs.iter().all(|(_, x, y)| (*x, *y) == (53, 52)), "{mobs:?}");
+    }
+
+    #[test]
+    fn fixed_spawn_on_unwalkable_cell_moves_to_nearest_walkable() {
+        let context = before_each();
+        let spawn = PoringSpawn {
+            x: 50,
+            y: 50,
+            amount: 3,
+            ..Default::default()
+        };
+        let (map, mut state) = create_spawn_state(spawn.build(), 100, 100, cells_walkable_only_at(100, 100, &[(51, 50), (80, 80)]));
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        let mobs = present_mobs(&state);
+        assert_eq!(mobs.len(), 3);
+        assert!(mobs.iter().all(|(_, x, y)| (*x, *y) == (51, 50)), "{mobs:?}");
+    }
+
+    #[test]
+    fn zone_spawn_clamps_to_map_bounds() {
+        let spawn = PoringSpawn {
+            x: 2,
+            y: 2,
+            x_size: 10,
+            y_size: 10,
+            amount: 30,
+            ..Default::default()
+        };
+        let (context, mut state, map) = spawn_at_origin_zone(spawn, 100);
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        let mobs = present_mobs(&state);
+        assert_eq!(mobs.len(), 30);
+        assert!(mobs.iter().all(|(_, x, y)| *x <= 12 && *y <= 12), "{mobs:?}");
+    }
+
+    #[test]
+    fn random_spawn_uses_walkable_cell() {
+        let context = before_each();
+        let spawn = PoringSpawn {
+            amount: 10,
+            ..Default::default()
+        };
+        let walkable: Vec<(u16, u16)> = (0..10)
+            .flat_map(|x| (0..10).map(move |y| (x, y)))
+            .filter(|(x, _)| x % 2 == 0)
+            .collect();
+        let (map, mut state) = create_spawn_state(spawn.build(), 10, 10, cells_walkable_only_at(10, 10, &walkable));
+        context.map_instance_service.spawn_mobs_at(map, &mut state, T0);
+        let mobs = present_mobs(&state);
+        assert_eq!(mobs.len(), 10);
+        assert!(mobs.iter().all(|(_, x, y)| walkable.contains(&(*x, *y))), "{mobs:?}");
     }
 }

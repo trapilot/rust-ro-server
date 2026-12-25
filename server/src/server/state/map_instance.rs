@@ -7,6 +7,7 @@ use models::item::DroppedItem;
 
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems, ToMapItem};
+use crate::server::model::mob_spawn::MobSpawn;
 use crate::server::state::map_instance_view::{MapInstanceView, MobView};
 use crate::server::state::mob::Mob;
 use crate::util::coordinate;
@@ -45,6 +46,8 @@ pub struct MobSpawnTrack {
     pub spawn_id: u32,
     pub spawned_amount: i16,
     pub mob_respawn_at: Vec<u128>,
+    pub fixed_delay_in_ms: u32,
+    pub random_variance_delay_in_ms: u32,
 }
 
 impl MobSpawnTrack {
@@ -53,6 +56,16 @@ impl MobSpawnTrack {
             spawn_id,
             spawned_amount: 0,
             mob_respawn_at: Default::default(),
+            fixed_delay_in_ms: 0,
+            random_variance_delay_in_ms: 0,
+        }
+    }
+
+    pub fn from_spawn(spawn: &MobSpawn) -> MobSpawnTrack {
+        MobSpawnTrack {
+            fixed_delay_in_ms: spawn.fixed_delay_in_ms,
+            random_variance_delay_in_ms: spawn.random_variance_delay_in_ms,
+            ..Self::default(spawn.id)
         }
     }
 
