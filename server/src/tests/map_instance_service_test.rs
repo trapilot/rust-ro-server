@@ -887,3 +887,167 @@ mod mob_status_handler_tests {
         assert!(context.test_context.received_notification().lock().unwrap().is_empty());
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod free_cell_around {
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+
+    use models::enums::EnumWithMaskValueU16;
+    use models::enums::cell::CellType;
+
+    use crate::server::model::map::Map;
+    use crate::util::coordinate;
+
+    const SIZE: u16 = 100;
+
+    fn cells_with(walkable: &[(u16, u16)]) -> Vec<u16> {
+        let mut cells = vec![0u16; SIZE as usize * SIZE as usize + 1];
+        for (x, y) in walkable {
+            cells[coordinate::get_cell_index_of(*x, *y, SIZE)] = CellType::Walkable.as_flag();
+        }
+        cells
+    }
+
+    fn all_walkable() -> Vec<u16> {
+        vec![CellType::Walkable.as_flag(); SIZE as usize * SIZE as usize + 1]
+    }
+
+    fn find_within_one_second(cells: Vec<u16>, x: u16, y: u16) -> (u16, u16) {
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || {
+            let mut rng = fastrand::Rng::with_seed(7);
+            let _ = sender.send(Map::find_random_free_cell_around(&cells, SIZE, SIZE, x, y, &mut rng));
+        });
+        receiver
+            .recv_timeout(Duration::from_secs(1))
+            .expect("find_random_free_cell_around did not return within 1 s")
+    }
+
+    #[test]
+    fn free_cell_around_returns_when_center_window_unwalkable() {
+        assert_eq!(find_within_one_second(cells_with(&[(51, 51)]), 50, 50), (51, 51));
+    }
+
+    #[test]
+    fn free_cell_around_falls_back_to_nearest_walkable() {
+        assert_eq!(find_within_one_second(cells_with(&[(10, 10)]), 50, 50), (10, 10));
+    }
+
+    #[test]
+    fn free_cell_around_without_walkable_cell_returns_clamped_position() {
+        assert_eq!(find_within_one_second(cells_with(&[]), 50, 50), (50, 50));
+        assert_eq!(find_within_one_second(cells_with(&[]), 150, 150), (99, 99));
+    }
+
+    #[test]
+    fn free_cell_around_stays_in_3x3_block_and_bounds() {
+        let cells = all_walkable();
+        let mut rng = fastrand::Rng::with_seed(11);
+        for (x, y) in [(0u16, 0u16), (99, 99), (50, 50)] {
+            for _ in 0..200 {
+                let (found_x, found_y) = Map::find_random_free_cell_around(&cells, SIZE, SIZE, x, y, &mut rng);
+                assert!(found_x < SIZE && found_y < SIZE, "({found_x},{found_y}) outside the map");
+                assert!(found_x.abs_diff(x) <= 1 && found_y.abs_diff(y) <= 1, "({found_x},{found_y}) outside 3x3 around ({x},{y})");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod mob_death_safety {
+    use std::sync::Arc;
+    use std::thread;
+
+    use crate::server::map_instance_loop::MapInstanceLoop;
+    use crate::server::model::events::client_notification::Notification;
+    use crate::server::model::events::map_event::{MapEvent, MobDropItems};
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::map_instance_service::MapInstanceService;
+    use crate::server::service::mob_service::MobService;
+    use crate::tests::common;
+    use crate::tests::common::create_mpsc;
+    use crate::tests::common::map_instance_helper::{create_empty_map_instance_state, create_spawning_map_instance};
+    use crate::tests::map_instance_service_test::before_each;
+
+    const HORONG: i16 = 1129;
+    const TREASURE_BOX41: i16 = 1938;
+    const UNKNOWN_DROP_ITEM: i32 = 12999;
+    const GUARANTEED_DROP_ITEM: i32 = 1752;
+    const REQUESTER: u32 = 150000;
+
+    #[test]
+    fn mob_drop_items_skips_unknown_item() {
+        let context = before_each();
+        let mut state = create_empty_map_instance_state();
+        let event = MobDropItems {
+            owner_id: REQUESTER,
+            mob_id: TREASURE_BOX41,
+            mob_x: 10,
+            mob_y: 10,
+        };
+
+        let drops = context.map_instance_service.mob_drop_items(&mut state, event);
+
+        assert!(drops.iter().all(|drop| drop.item_id != UNKNOWN_DROP_ITEM));
+    }
+
+    #[test]
+    fn mob_drop_items_keeps_guaranteed_known_drop() {
+        let context = before_each();
+        let mut state = create_empty_map_instance_state();
+        let event = MobDropItems {
+            owner_id: REQUESTER,
+            mob_id: HORONG,
+            mob_x: 10,
+            mob_y: 10,
+        };
+
+        let drops = context.map_instance_service.mob_drop_items(&mut state, event);
+
+        let guaranteed = drops
+            .iter()
+            .find(|drop| drop.item_id == GUARANTEED_DROP_ITEM)
+            .expect("guaranteed drop missing");
+        assert!(guaranteed.location.x.abs_diff(10) <= 1 && guaranteed.location.y.abs_diff(10) <= 1);
+        assert!(state.get_dropped_item(guaranteed.map_item_id).is_some());
+    }
+
+    #[test]
+    fn map_loop_survives_panicking_event_and_runs_rest_of_batch() {
+        common::before_all();
+        let (sender, receiver) = create_mpsc::<Notification>();
+        thread::spawn(move || for _ in receiver.iter() {});
+        let instance = create_spawning_map_instance("evpanic", 3, 800_000, sender.clone());
+        let service = MapInstanceService::new(
+            sender.clone(),
+            GlobalConfigService::instance(),
+            MobService::new(sender, GlobalConfigService::instance()),
+            Arc::new(TasksQueue::new()),
+        );
+        service.spawn_mobs(instance.map(), instance.state_mut().as_mut());
+        assert!(instance.state().mobs().values().any(|mob| mob.is_present()), "no mob spawned");
+
+        MapInstanceLoop::handle_map_events(
+            &instance,
+            &service,
+            vec![
+                MapEvent::MobDropItems(MobDropItems {
+                    owner_id: REQUESTER,
+                    mob_id: i16::MAX,
+                    mob_x: 10,
+                    mob_y: 10,
+                }),
+                MapEvent::AdminKillAllMobs(REQUESTER),
+            ],
+            0,
+        );
+
+        assert!(instance.state().mobs().values().all(|mob| !mob.is_present()));
+        assert_eq!(instance.panics(), 1);
+    }
+}

@@ -91,7 +91,15 @@ impl Map {
         }
     }
 
-    pub fn find_random_free_cell_around(cells: &Vec<u16>, x_size: u16, x: u16, y: u16) -> (u16, u16) {
+    pub fn find_random_free_cell_around(
+        cells: &[u16],
+        x_size: u16,
+        y_size: u16,
+        x: u16,
+        y: u16,
+        _rng: &mut fastrand::Rng,
+    ) -> (u16, u16) {
+        let _ = y_size;
         let mut rng = fastrand::Rng::new();
 
         loop {

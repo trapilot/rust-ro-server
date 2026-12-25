@@ -70,7 +70,7 @@ impl MapInstanceLoop {
             .unwrap()
     }
 
-    fn handle_map_events(map_instance: &MapInstance, map_instance_service: &MapInstanceService, tasks: Vec<MapEvent>, tick: u128) {
+    pub(crate) fn handle_map_events(map_instance: &MapInstance, map_instance_service: &MapInstanceService, tasks: Vec<MapEvent>, tick: u128) {
         for task in tasks {
             match task {
                 MapEvent::UpdateMobsFov(characters) => {

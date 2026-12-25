@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 use std::collections::HashMap;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, RwLock};
 use std::thread::{self, ThreadId};
@@ -78,6 +78,7 @@ pub struct MapInstance {
     state: MyUnsafeCell<MapInstanceState>,
     shutdown: AtomicBool,
     owner_thread: OnceLock<ThreadId>,
+    panics: AtomicU64,
 }
 unsafe impl Sync for MapInstance {}
 unsafe impl Send for MapInstance {}
@@ -131,6 +132,7 @@ impl MapInstance {
             state: MyUnsafeCell::new(state),
             shutdown: AtomicBool::new(false),
             owner_thread: OnceLock::new(),
+            panics: AtomicU64::new(0),
         }
     }
 
@@ -161,6 +163,15 @@ impl MapInstance {
         );
         let view = Arc::new(self.state().to_view());
         *self.view.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = view;
+    }
+
+    pub fn panics(&self) -> u64 {
+        self.panics.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn record_panic(&self, origin: &str, tick: u128) {
+        self.panics.fetch_add(1, Ordering::Relaxed);
+        error!("Panic in map_instance_{} loop ({}) at tick {}, continuing", self.name(), origin, tick);
     }
 
     pub fn shutdown(&self) {

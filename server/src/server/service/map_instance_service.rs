@@ -504,7 +504,14 @@ impl MapInstanceService {
         amount: u16,
         owner_id: Option<u32>,
     ) -> DroppedItem {
-        let (random_x, random_y) = Map::find_random_free_cell_around(map_instance_state.cells(), map_instance_state.x_size(), x, y);
+        let (random_x, random_y) = Map::find_random_free_cell_around(
+            map_instance_state.cells(),
+            map_instance_state.x_size(),
+            map_instance_state.y_size(),
+            x,
+            y,
+            rng,
+        );
         let map_item_id = map_instance_state.map_items_mut().generate_id();
         let dropped_item = DroppedItem {
             map_item_id,
