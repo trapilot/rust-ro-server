@@ -988,6 +988,23 @@ mod tests {
     }
 
     #[test]
+    fn attack_on_vanished_mob_clears_attack() {
+        let context = before_each();
+        let server_state = state_with_mob(&context, 11, 10, &[]);
+        let mut character = attacking_character(10, 10, 1);
+        let instance = server_state.get_map_instance(&ATTACK_MAP.to_string(), 0).unwrap();
+        instance.state_mut().remove_mob(MOB_ID);
+        instance.publish_view();
+
+        context
+            .server
+            .server_service()
+            .character_attack(&server_state, 1000, &mut character);
+
+        assert!(!character.is_attacking());
+    }
+
+    #[test]
     fn character_attack_should_clear_attack_when_target_gone() {
         let context = before_each();
         let server_state = state_with_mob(&context, 20, 10, &[]);

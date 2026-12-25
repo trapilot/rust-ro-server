@@ -715,3 +715,46 @@ fn warp_flag_without_warp_does_not_panic() {
 
     assert_eq!(position(&world, id), (16, 10));
 }
+
+const SPAM_INTERVAL: u128 = 40;
+
+#[test]
+fn one_shot_attack_spam_respects_aspd() {
+    let world = world(&[], Some((11, 10)));
+    let id = add_char(&world, 10, 10);
+
+    for i in 0..25 {
+        request_attack(&world, id, T0 + i * SPAM_INTERVAL, false);
+        game_tick(&world, T0 + i * SPAM_INTERVAL);
+    }
+
+    assert_eq!(swings(&world, id), 1);
+}
+
+#[test]
+fn mixed_attack_requests_respect_aspd() {
+    let world = world(&[], Some((11, 10)));
+    let id = add_char(&world, 10, 10);
+
+    for i in 0..50 {
+        request_attack(&world, id, T0 + i * SPAM_INTERVAL, i % 2 == 1);
+        game_tick(&world, T0 + i * SPAM_INTERVAL);
+    }
+
+    let swings = swings(&world, id);
+    assert!((1..=2).contains(&swings), "swings {swings}");
+}
+
+#[test]
+fn request_act_with_unknown_action_is_dropped() {
+    let world = world(&[], Some((11, 10)));
+    let id = add_char(&world, 10, 10);
+    let mut packet = PacketCzRequestAct::new();
+    packet.set_target_gid(MOB_ID);
+    packet.set_action(200);
+    packet.fill_raw();
+
+    handle_action(&world.ctx.server, request_for(id, &packet));
+
+    assert!(drain_server_events(&world).is_empty());
+}
