@@ -109,6 +109,10 @@ impl GlobalConfigService {
             .unwrap_or_else(|| panic!("Expected to find item for id {id} but found none"))
     }
 
+    pub fn get_item_safe(&self, id: i32) -> Option<&ItemModel> {
+        self.items.get(&(id as u32))
+    }
+
     pub fn get_item_by_name(&self, name: &str) -> &ItemModel {
         let id = &self.get_item_id_from_name(name);
         self.items

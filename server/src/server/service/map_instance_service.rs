@@ -477,7 +477,10 @@ impl MapInstanceService {
                 (drop.rate as f32 * self.configuration_service.config().game.drop_rate).round() as u16
             };
             if drop_rate >= 10000 || rng.u16(1..=10000) > 10000 - drop_rate {
-                let item = self.configuration_service.get_item(drop.item_id);
+                let Some(item) = self.configuration_service.get_item_safe(drop.item_id) else {
+                    warn!("Mob {} drops unknown item {}, skipping", mob_drop_items.mob_id, drop.item_id);
+                    continue;
+                };
                 item_to_drop.push(self.drop_items(
                     map_instance_state,
                     &mut rng,
@@ -504,7 +507,14 @@ impl MapInstanceService {
         amount: u16,
         owner_id: Option<u32>,
     ) -> DroppedItem {
-        let (random_x, random_y) = Map::find_random_free_cell_around(map_instance_state.cells(), map_instance_state.x_size(), x, y);
+        let (random_x, random_y) = Map::find_random_free_cell_around(
+            map_instance_state.cells(),
+            map_instance_state.x_size(),
+            map_instance_state.y_size(),
+            x,
+            y,
+            rng,
+        );
         let map_item_id = map_instance_state.map_items_mut().generate_id();
         let dropped_item = DroppedItem {
             map_item_id,

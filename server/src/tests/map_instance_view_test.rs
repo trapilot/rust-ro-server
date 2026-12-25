@@ -207,12 +207,17 @@ mod loop_publication {
     use std::time::{Duration, Instant};
 
     use crate::server::map_instance_loop::MapInstanceLoop;
-    use crate::server::model::events::map_event::MapEvent;
+    use models::enums::EnumWithMaskValueU16;
+    use models::enums::cell::CellType;
+
+    use crate::server::model::events::map_event::{MapEvent, MobDropItems};
+    use crate::server::model::map::Map;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::server::service::map_instance_service::MapInstanceService;
     use crate::server::service::mob_service::MobService;
     use crate::tests::common;
-    use crate::tests::common::map_instance_helper::create_spawning_map_instance;
+    use crate::tests::common::map_instance_helper::{create_named_map_instance_with_cells, create_spawning_map_instance};
+    use crate::util::coordinate;
 
     use super::*;
 
@@ -256,6 +261,93 @@ mod loop_publication {
         assert!(spawned, "spawned mobs never reached the published view");
         assert!(killed_gone, "killed mobs are still in the published view");
         assert!(item_gone, "killed mobs are still in the published map items");
+    }
+
+    fn start_loop_with_drain(instance: &Arc<MapInstance>, sender: std::sync::mpsc::SyncSender<Notification>) -> thread::JoinHandle<()> {
+        let service = MapInstanceService::new(
+            sender.clone(),
+            GlobalConfigService::instance(),
+            MobService::new(sender, GlobalConfigService::instance()),
+            Arc::new(TasksQueue::new()),
+        );
+        MapInstanceLoop::start_map_instance_thread(instance.clone(), service)
+    }
+
+    #[test]
+    fn map_loop_keeps_publishing_after_panic() {
+        common::before_all();
+        let (sender, receiver) = create_mpsc::<Notification>();
+        thread::spawn(move || for _ in receiver.iter() {});
+        let instance = create_spawning_map_instance("looppanic", SPAWN_AMOUNT, FIRST_MOB_GID + 1000, sender.clone());
+        let loop_thread = start_loop_with_drain(&instance, sender);
+
+        let spawned = wait_until(|| instance.view().mobs.len() == SPAWN_AMOUNT as usize);
+        let first_generation: Vec<u32> = instance.view().mobs.keys().copied().collect();
+        instance.add_to_next_tick(MapEvent::MobDropItems(MobDropItems {
+            owner_id: REQUESTER,
+            mob_id: i16::MAX,
+            mob_x: 10,
+            mob_y: 10,
+        }));
+        instance.add_to_next_tick(MapEvent::AdminKillAllMobs(REQUESTER));
+        let killed_gone = wait_until(|| first_generation.iter().all(|gid| instance.view().get_mob(*gid).is_none()));
+        let still_running = !loop_thread.is_finished();
+        let panics = instance.panics();
+        instance.shutdown();
+        let joined = loop_thread.join();
+
+        assert!(spawned, "spawned mobs never reached the published view");
+        assert!(killed_gone, "kill after the panicking event never reached the published view");
+        assert!(still_running, "map loop thread died after a panic");
+        assert_eq!(panics, 1);
+        assert!(joined.is_ok());
+    }
+
+    #[test]
+    fn map_loop_keeps_running_after_drop_on_unwalkable_cell() {
+        common::before_all();
+        let (sender, receiver) = create_mpsc::<Notification>();
+        thread::spawn(move || for _ in receiver.iter() {});
+        let mut cells = vec![CellType::Walkable.as_flag(); 100 * 100 + 1];
+        for x in 49..=51u16 {
+            for y in 49..=51u16 {
+                cells[coordinate::get_cell_index_of(x, y, 100)] = 0;
+            }
+        }
+        let instance = Arc::new(create_named_map_instance_with_cells(
+            "loopdrop",
+            100,
+            100,
+            cells,
+            sender.clone(),
+            Arc::new(TasksQueue::new()),
+        ));
+        let loop_thread = start_loop_with_drain(&instance, sender);
+
+        instance.add_to_next_tick(MapEvent::MobDropItems(MobDropItems {
+            owner_id: REQUESTER,
+            mob_id: 1129,
+            mob_x: 50,
+            mob_y: 50,
+        }));
+        let dropped = wait_until(|| instance.view().dropped_items.values().any(|item| item.item_id == 1752));
+        let location = instance
+            .view()
+            .dropped_items
+            .values()
+            .find(|item| item.item_id == 1752)
+            .map(|item| item.location);
+        instance.shutdown();
+        let (joined_sender, joined_receiver) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let _ = joined_sender.send(loop_thread.join());
+        });
+        let joined = joined_receiver.recv_timeout(Duration::from_secs(2));
+
+        assert!(dropped, "dropped item never reached the published view");
+        let location = location.expect("dropped item location");
+        assert!(Map::is_walkable_cell(instance.cells(), 100, 100, location.x, location.y));
+        assert!(matches!(joined, Ok(Ok(()))), "map loop thread did not shut down within 2 s");
     }
 }
 

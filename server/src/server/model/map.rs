@@ -91,22 +91,20 @@ impl Map {
         }
     }
 
-    pub fn find_random_free_cell_around(cells: &Vec<u16>, x_size: u16, x: u16, y: u16) -> (u16, u16) {
-        let mut rng = fastrand::Rng::new();
-
-        loop {
-            let random_x = rng.u16((x.max(1) - 1)..(x.max(1) + 1));
-            let random_y = rng.u16((y.max(1) - 1)..(y.max(1) + 1));
-            let index = coordinate::get_cell_index_of(random_x, random_y, x_size);
-            if cells
-                .get(index)
-                .unwrap_or_else(|| panic!("Expected cell at index {index} to exist"))
-                & CellType::Walkable.as_flag()
-                == 1
-            {
-                return (random_x, random_y);
+    pub fn find_random_free_cell_around(cells: &[u16], x_size: u16, y_size: u16, x: u16, y: u16, rng: &mut fastrand::Rng) -> (u16, u16) {
+        let mut candidates: Vec<(u16, u16)> = Vec::with_capacity(9);
+        for candidate_y in y.saturating_sub(1)..=y.saturating_add(1) {
+            for candidate_x in x.saturating_sub(1)..=x.saturating_add(1) {
+                if Self::is_walkable_cell(cells, x_size, y_size, candidate_x, candidate_y) {
+                    candidates.push((candidate_x, candidate_y));
+                }
             }
         }
+        if !candidates.is_empty() {
+            return candidates[rng.usize(0..candidates.len())];
+        }
+        Self::find_nearest_walkable_cell(cells, x_size, y_size, x, y)
+            .unwrap_or((x.min(x_size.saturating_sub(1)), y.min(y_size.saturating_sub(1))))
     }
 
     pub fn find_random_walkable_cell_in_max_range(
