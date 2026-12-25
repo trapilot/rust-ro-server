@@ -26,6 +26,7 @@ use crate::server::state::character::Character;
 use crate::server::state::map_instance_view::FovScratch;
 use crate::server::state::server::{ServerState, map_name_without_ext};
 use crate::server::{Server, StateJob};
+use crate::util::cell::MyRefMut;
 use crate::util::tick::get_tick;
 
 const MOVEMENT_TICK_RATE: u128 = 20;
@@ -173,467 +174,7 @@ impl Server {
         }
         if let Some(tasks) = server_ref.pop_task() {
             for task in tasks {
-                match task {
-                    GameEvent::CharacterLeaveGame((char_id, _atype)) => {
-                        server_ref.disconnect_character(char_id);
-                    }
-                    GameEvent::CharacterJoinGame(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.skill_tree_service().send_skill_tree(character);
-                        server_ref
-                            .character_service()
-                            .load_temporary_bonuses_from_db(server_ref.runtime.as_ref(), character);
-                    }
-                    GameEvent::CharacterChangeMap(event) => {
-                        let map_instance = server_ref
-                            .state()
-                            .get_map_instance(&event.new_map_name, event.new_instance_id)
-                            .unwrap_or_else(|| {
-                                server_ref.server_service.create_map_instance(
-                                    server_state_mut.as_mut(),
-                                    GlobalConfigService::instance().get_map(&event.new_map_name),
-                                    event.new_instance_id,
-                                )
-                            });
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", event.char_id);
-                            continue;
-                        };
-                        server_ref
-                            .character_service()
-                            .change_map(map_instance.key(), event.new_position.unwrap(), character);
-                        let char_map_item = character.to_map_item();
-                        map_instance.add_to_next_tick(MapEvent::InsertCharToMap(char_map_item));
-                        server_ref.add_to_next_tick(GameEvent::CharacterInitInventory(character.char_id));
-                        let account_id = character.account_id;
-                        server_state_mut.insert_map_item(account_id, char_map_item);
-                    }
-                    GameEvent::CharacterRemoveFromMap(character_remove_from_map) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_from_map.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_remove_from_map.char_id
-                            );
-                            continue;
-                        };
-                        character.movements = vec![];
-                        if let Some(instance) = server_ref
-                            .state()
-                            .get_map_instance(&character_remove_from_map.map_name, character_remove_from_map.instance_id)
-                        {
-                            instance.add_to_next_tick(MapEvent::RemoveCharFromMap(character_remove_from_map.char_id));
-                        }
-                    }
-                    GameEvent::CharacterClearFov(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        character.clear_map_view();
-                    }
-                    GameEvent::CharacterLoadedFromClientSide(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        character.loaded_from_client_side = true;
-                        character.clear_map_view();
-                    }
-                    GameEvent::CharacterMove(_) => {
-                        // handled by dedicated thread
-                    }
-                    GameEvent::CharacterUpdateLook(character_look) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_look.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_look.char_id
-                            );
-                            continue;
-                        };
-                        server_ref.character_service().change_look(character_look, character)
-                    }
-                    GameEvent::CharacterUpdateZeny(zeny_update) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&zeny_update.char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", zeny_update.char_id);
-                            continue;
-                        };
-                        server_ref
-                            .character_service()
-                            .update_zeny(server_ref.runtime.as_ref(), zeny_update, character);
-                    }
-                    GameEvent::CharacterAddItems(add_items) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&add_items.char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", add_items.char_id);
-                            continue;
-                        };
-                        server_ref
-                            .inventory_service()
-                            .add_items_in_inventory(server_ref.runtime.as_ref(), add_items, character);
-                    }
-                    GameEvent::CharacterInitInventory(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref
-                            .inventory_service()
-                            .reload_inventory(server_ref.runtime.as_ref(), char_id, character);
-                        server_ref.inventory_service().reload_equipped_item_sprites(character);
-                        server_ref.character_service().reload_client_side_status(character);
-                        server_ref.character_service().reload_client_side_hotkeys(character);
-                        server_ref.character_service().reload_client_side_camera_view(character);
-                    }
-                    GameEvent::CharacterUpdateWeight(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.character_service().notify_weight(character);
-                    }
-                    GameEvent::CharacterUseItem(character_user_item) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_user_item.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_user_item.char_id
-                            );
-                            continue;
-                        };
-                        server_ref
-                            .item_service()
-                            .use_item(server_ref, server_ref.runtime.as_ref(), character_user_item, character);
-                    }
-                    GameEvent::CharacterAttack(character_attack) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_attack.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_attack.char_id
-                            );
-                            continue;
-                        };
-                        server_ref.character_service().handle_attack_request(character, character_attack);
-                    }
-                    GameEvent::CharacterEquipItem(character_equip_item) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_equip_item.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_equip_item.char_id
-                            );
-                            continue;
-                        };
-                        let equipped_item = server_ref.inventory_service().equip_item(character, character_equip_item);
-                        equipped_item.map(|item| {
-                            server_ref
-                                .inventory_service()
-                                .sprite_change_packet_for_item(character, &item, false)
-                                .map(|packet| {
-                                    server_ref
-                                        .character_service()
-                                        .send_area_notification_around_characters(character, packet)
-                                })
-                        });
-                    }
-                    GameEvent::CharacterTakeoffEquipItem(character_takeoff_equip_item) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_takeoff_equip_item.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_takeoff_equip_item.char_id
-                            );
-                            continue;
-                        };
-                        let index = character_takeoff_equip_item.index;
-                        server_ref.inventory_service().takeoff_equip_item(character, index).map(|item| {
-                            server_ref
-                                .inventory_service()
-                                .sprite_change_packet_for_item(character, &item, true)
-                                .map(|packet| {
-                                    server_ref
-                                        .character_service()
-                                        .send_area_notification_around_characters(character, packet)
-                                })
-                        });
-                    }
-                    GameEvent::CharacterUpdateClientSideStats(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.character_service().reload_client_side_status(character);
-                    }
-                    GameEvent::CharacterChangeLevel(character_change_level) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_change_level.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_change_level.char_id
-                            );
-                            continue;
-                        };
-                        let delta = server_ref.character_service().update_base_level(
-                            character,
-                            character_change_level.set_level,
-                            character_change_level.add_level,
-                        );
-                        if delta < 0 {
-                            // TODO ensure equip required min level
-                        }
-                    }
-                    GameEvent::CharacterChangeJobLevel(character_change_level) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_change_level.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_change_level.char_id
-                            );
-                            continue;
-                        };
-                        let delta = server_ref.character_service().update_job_level(
-                            character,
-                            character_change_level.set_level,
-                            character_change_level.add_level,
-                        );
-                        if delta < 0 {
-                            // TODO ensure equip required min level
-                        }
-                    }
-                    GameEvent::CharacterChangeJob(character_change_job) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_change_job.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_change_job.char_id
-                            );
-                            continue;
-                        };
-                        server_ref.character_service().change_job(
-                            character,
-                            character_change_job.job,
-                            character_change_job.should_reset_skills,
-                        );
-                        // TODO ensure equip required class
-                    }
-                    GameEvent::CharacterKillMonster(character_kill_monster) => {
-                        if let Some(character) = server_state_mut.characters_mut().get_mut(&character_kill_monster.char_id) {
-                            let map_instance = server_ref
-                                .state()
-                                .get_map_instance(
-                                    character_kill_monster.map_instance_key.map_name(),
-                                    character_kill_monster.map_instance_key.map_instance(),
-                                )
-                                .unwrap();
-                            server_ref
-                                .character_service()
-                                .character_kill_monster(character, character_kill_monster, map_instance.as_ref());
-                        }
-                    }
-                    GameEvent::CharacterPickUpItem(character_pickup_item) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_pickup_item.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_pickup_item.char_id
-                            );
-                            continue;
-                        };
-                        let map_instance = server_ref
-                            .state()
-                            .get_map_instance(character.current_map_name(), character.current_map_instance())
-                            .unwrap();
-                        server_ref.server_service.character_pickup_item(
-                            server_ref.state_mut().as_mut(),
-                            character,
-                            character_pickup_item.map_item_id,
-                            map_instance.as_ref(),
-                            server_ref.runtime.as_ref(),
-                        );
-                    }
-                    GameEvent::MapNotifyItemRemoved(map_item_id) => {
-                        server_state_mut.remove_locked_map_item(map_item_id);
-                    }
-                    GameEvent::CharacterUpdateStat(character_update_stat) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_update_stat.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_update_stat.char_id
-                            );
-                            continue;
-                        };
-                        server_ref
-                            .character_service()
-                            .character_increase_stat(character, character_update_stat);
-                    }
-                    GameEvent::CharacterSkillUpgrade(character_skill_upgrade) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_skill_upgrade.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_skill_upgrade.char_id
-                            );
-                            continue;
-                        };
-                        server_ref
-                            .character_service()
-                            .allocate_skill_point(character, SkillEnum::from_id(character_skill_upgrade.skill_id as u32));
-                    }
-                    GameEvent::CharacterDropItem(character_drop_item) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_drop_item.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_drop_item.char_id
-                            );
-                            continue;
-                        };
-                        let map_instance = server_ref
-                            .state()
-                            .get_map_instance(character.current_map_name(), character.current_map_instance())
-                            .unwrap();
-                        let character_remove_items = CharacterRemoveItems {
-                            char_id: character.char_id,
-                            sell: false,
-                            items: vec![character_drop_item],
-                            notify_client: true,
-                        };
-                        server_ref.inventory_service().character_drop_items(
-                            server_ref.runtime.as_ref(),
-                            character,
-                            character_remove_items,
-                            map_instance.as_ref(),
-                        );
-                    }
-                    GameEvent::CharacterSellItems(character_remove_items) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_items.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_remove_items.char_id
-                            );
-                            continue;
-                        };
-                        server_ref
-                            .inventory_service()
-                            .character_sell_items(server_ref.runtime.as_ref(), character, character_remove_items);
-                    }
-                    GameEvent::CharacterResetSkills(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.character_service().reset_skills(character, true);
-                    }
-                    GameEvent::CharacterResetStats(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.character_service().reset_stats(character);
-                    }
-                    GameEvent::CharacterUseSkill(character_use_skill) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_use_skill.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_use_skill.char_id
-                            );
-                            continue;
-                        };
-                        server_ref
-                            .server_service
-                            .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
-                    }
-                    GameEvent::CharacterCancelAttack(char_id) => {
-                        if let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) {
-                            character.cancel_lockon();
-                        }
-                    }
-                    GameEvent::CharacterDamage(damage) => {
-                        if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
-                            let died = server_ref.character_service().flinch_on_damage(character, &damage, tick);
-                            if died {
-                                // TODO: Handle character death - respawn logic, etc.
-                            }
-                        }
-                    }
-                    GameEvent::CharacterUpdateSpeed(char_id, speed) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        character.status.set_speed(speed);
-                        server_ref.character_service().reload_client_side_status(character);
-                    }
-                    GameEvent::CharacterHotkeyAdd(char_id, hotkey) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.character_service().hotkey_add(character, hotkey);
-                    }
-                    GameEvent::CharacterHotkeyRemove(char_id, hotkey_index) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.character_service().hotkey_remove(character, hotkey_index);
-                    }
-                    GameEvent::CharacterCameraViewUpdate(char_id, view) => {
-                        if let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) {
-                            server_ref.character_service().update_camera_view(character, view);
-                        }
-                    }
-                    GameEvent::CharacterRestoreAllHpAndSP(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        let status = StatusService::instance().to_snapshot(&character.status);
-                        server_ref
-                            .character_service()
-                            .update_hp_sp(character, status.max_hp(), status.max_sp());
-                    }
-                    GameEvent::CharacterSit(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.character_service().sit(character, tick);
-                    }
-                    GameEvent::CharacterStand(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.character_service().stand(character);
-                    }
-                    GameEvent::CharacterCancelMove(char_id) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
-                            debug!("Skipping event for character {} who is no longer in game", char_id);
-                            continue;
-                        };
-                        server_ref.character_service().cancel_movement(character, tick);
-                    }
-                    GameEvent::CharacterRequestCardCompositionList(character_request_card_composition_list) => {
-                        let Some(character) = server_state_mut
-                            .characters_mut()
-                            .get_mut(&character_request_card_composition_list.char_id)
-                        else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_request_card_composition_list.char_id
-                            );
-                            continue;
-                        };
-                        server_ref
-                            .inventory_service()
-                            .send_card_composition_list(character, character_request_card_composition_list);
-                    }
-                    GameEvent::CharacterSlotCard(character_slot_card) => {
-                        let Some(character) = server_state_mut.characters_mut().get_mut(&character_slot_card.char_id) else {
-                            debug!(
-                                "Skipping event for character {} who is no longer in game",
-                                character_slot_card.char_id
-                            );
-                            continue;
-                        };
-                        server_ref
-                            .inventory_service()
-                            .slot_card(server_ref.runtime(), character, character_slot_card);
-                    }
-                }
+                Self::process_game_event(server_ref, &mut server_state_mut, task, tick);
             }
         }
         Self::rebuild_fov_grids(&mut server_state_mut);
@@ -670,6 +211,468 @@ impl Server {
             server_ref.character_service().regen_sp(character, tick);
         }
         Self::send_mobs_fov_to_instances(server_ref, &mut server_state_mut);
+    }
+
+    fn process_game_event(server_ref: &Server, server_state_mut: &mut MyRefMut<ServerState>, task: GameEvent, tick: u128) {
+        match task {
+            GameEvent::CharacterLeaveGame((char_id, _atype)) => {
+                server_ref.disconnect_character(char_id);
+            }
+            GameEvent::CharacterJoinGame(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.skill_tree_service().send_skill_tree(character);
+                server_ref
+                    .character_service()
+                    .load_temporary_bonuses_from_db(server_ref.runtime.as_ref(), character);
+            }
+            GameEvent::CharacterChangeMap(event) => {
+                let map_instance = server_ref
+                    .state()
+                    .get_map_instance(&event.new_map_name, event.new_instance_id)
+                    .unwrap_or_else(|| {
+                        server_ref.server_service.create_map_instance(
+                            server_state_mut.as_mut(),
+                            GlobalConfigService::instance().get_map(&event.new_map_name),
+                            event.new_instance_id,
+                        )
+                    });
+                let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", event.char_id);
+                    return;
+                };
+                server_ref
+                    .character_service()
+                    .change_map(map_instance.key(), event.new_position.unwrap(), character);
+                let char_map_item = character.to_map_item();
+                map_instance.add_to_next_tick(MapEvent::InsertCharToMap(char_map_item));
+                server_ref.add_to_next_tick(GameEvent::CharacterInitInventory(character.char_id));
+                let account_id = character.account_id;
+                server_state_mut.insert_map_item(account_id, char_map_item);
+            }
+            GameEvent::CharacterRemoveFromMap(character_remove_from_map) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_from_map.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_remove_from_map.char_id
+                    );
+                    return;
+                };
+                character.movements = vec![];
+                if let Some(instance) = server_ref
+                    .state()
+                    .get_map_instance(&character_remove_from_map.map_name, character_remove_from_map.instance_id)
+                {
+                    instance.add_to_next_tick(MapEvent::RemoveCharFromMap(character_remove_from_map.char_id));
+                }
+            }
+            GameEvent::CharacterClearFov(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                character.clear_map_view();
+            }
+            GameEvent::CharacterLoadedFromClientSide(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                character.loaded_from_client_side = true;
+                character.clear_map_view();
+            }
+            GameEvent::CharacterMove(_) => {
+                // handled by dedicated thread
+            }
+            GameEvent::CharacterUpdateLook(character_look) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_look.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_look.char_id
+                    );
+                    return;
+                };
+                server_ref.character_service().change_look(character_look, character)
+            }
+            GameEvent::CharacterUpdateZeny(zeny_update) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&zeny_update.char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", zeny_update.char_id);
+                    return;
+                };
+                server_ref
+                    .character_service()
+                    .update_zeny(server_ref.runtime.as_ref(), zeny_update, character);
+            }
+            GameEvent::CharacterAddItems(add_items) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&add_items.char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", add_items.char_id);
+                    return;
+                };
+                server_ref
+                    .inventory_service()
+                    .add_items_in_inventory(server_ref.runtime.as_ref(), add_items, character);
+            }
+            GameEvent::CharacterInitInventory(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref
+                    .inventory_service()
+                    .reload_inventory(server_ref.runtime.as_ref(), char_id, character);
+                server_ref.inventory_service().reload_equipped_item_sprites(character);
+                server_ref.character_service().reload_client_side_status(character);
+                server_ref.character_service().reload_client_side_hotkeys(character);
+                server_ref.character_service().reload_client_side_camera_view(character);
+            }
+            GameEvent::CharacterUpdateWeight(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.character_service().notify_weight(character);
+            }
+            GameEvent::CharacterUseItem(character_user_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_user_item.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_user_item.char_id
+                    );
+                    return;
+                };
+                server_ref
+                    .item_service()
+                    .use_item(server_ref, server_ref.runtime.as_ref(), character_user_item, character);
+            }
+            GameEvent::CharacterAttack(character_attack) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_attack.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_attack.char_id
+                    );
+                    return;
+                };
+                server_ref.character_service().handle_attack_request(character, character_attack);
+            }
+            GameEvent::CharacterEquipItem(character_equip_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_equip_item.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_equip_item.char_id
+                    );
+                    return;
+                };
+                let equipped_item = server_ref.inventory_service().equip_item(character, character_equip_item);
+                equipped_item.map(|item| {
+                    server_ref
+                        .inventory_service()
+                        .sprite_change_packet_for_item(character, &item, false)
+                        .map(|packet| {
+                            server_ref
+                                .character_service()
+                                .send_area_notification_around_characters(character, packet)
+                        })
+                });
+            }
+            GameEvent::CharacterTakeoffEquipItem(character_takeoff_equip_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_takeoff_equip_item.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_takeoff_equip_item.char_id
+                    );
+                    return;
+                };
+                let index = character_takeoff_equip_item.index;
+                server_ref.inventory_service().takeoff_equip_item(character, index).map(|item| {
+                    server_ref
+                        .inventory_service()
+                        .sprite_change_packet_for_item(character, &item, true)
+                        .map(|packet| {
+                            server_ref
+                                .character_service()
+                                .send_area_notification_around_characters(character, packet)
+                        })
+                });
+            }
+            GameEvent::CharacterUpdateClientSideStats(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.character_service().reload_client_side_status(character);
+            }
+            GameEvent::CharacterChangeLevel(character_change_level) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_change_level.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_change_level.char_id
+                    );
+                    return;
+                };
+                let delta = server_ref.character_service().update_base_level(
+                    character,
+                    character_change_level.set_level,
+                    character_change_level.add_level,
+                );
+                if delta < 0 {
+                    // TODO ensure equip required min level
+                }
+            }
+            GameEvent::CharacterChangeJobLevel(character_change_level) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_change_level.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_change_level.char_id
+                    );
+                    return;
+                };
+                let delta = server_ref.character_service().update_job_level(
+                    character,
+                    character_change_level.set_level,
+                    character_change_level.add_level,
+                );
+                if delta < 0 {
+                    // TODO ensure equip required min level
+                }
+            }
+            GameEvent::CharacterChangeJob(character_change_job) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_change_job.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_change_job.char_id
+                    );
+                    return;
+                };
+                server_ref
+                    .character_service()
+                    .change_job(character, character_change_job.job, character_change_job.should_reset_skills);
+                // TODO ensure equip required class
+            }
+            GameEvent::CharacterKillMonster(character_kill_monster) => {
+                if let Some(character) = server_state_mut.characters_mut().get_mut(&character_kill_monster.char_id) {
+                    let map_instance = server_ref
+                        .state()
+                        .get_map_instance(
+                            character_kill_monster.map_instance_key.map_name(),
+                            character_kill_monster.map_instance_key.map_instance(),
+                        )
+                        .unwrap();
+                    server_ref
+                        .character_service()
+                        .character_kill_monster(character, character_kill_monster, map_instance.as_ref());
+                }
+            }
+            GameEvent::CharacterPickUpItem(character_pickup_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_pickup_item.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_pickup_item.char_id
+                    );
+                    return;
+                };
+                let map_instance = server_ref
+                    .state()
+                    .get_map_instance(character.current_map_name(), character.current_map_instance())
+                    .unwrap();
+                server_ref.server_service.character_pickup_item(
+                    server_ref.state_mut().as_mut(),
+                    character,
+                    character_pickup_item.map_item_id,
+                    map_instance.as_ref(),
+                    server_ref.runtime.as_ref(),
+                );
+            }
+            GameEvent::MapNotifyItemRemoved(map_item_id) => {
+                server_state_mut.remove_locked_map_item(map_item_id);
+            }
+            GameEvent::CharacterUpdateStat(character_update_stat) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_update_stat.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_update_stat.char_id
+                    );
+                    return;
+                };
+                server_ref
+                    .character_service()
+                    .character_increase_stat(character, character_update_stat);
+            }
+            GameEvent::CharacterSkillUpgrade(character_skill_upgrade) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_skill_upgrade.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_skill_upgrade.char_id
+                    );
+                    return;
+                };
+                server_ref
+                    .character_service()
+                    .allocate_skill_point(character, SkillEnum::from_id(character_skill_upgrade.skill_id as u32));
+            }
+            GameEvent::CharacterDropItem(character_drop_item) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_drop_item.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_drop_item.char_id
+                    );
+                    return;
+                };
+                let map_instance = server_ref
+                    .state()
+                    .get_map_instance(character.current_map_name(), character.current_map_instance())
+                    .unwrap();
+                let character_remove_items = CharacterRemoveItems {
+                    char_id: character.char_id,
+                    sell: false,
+                    items: vec![character_drop_item],
+                    notify_client: true,
+                };
+                server_ref.inventory_service().character_drop_items(
+                    server_ref.runtime.as_ref(),
+                    character,
+                    character_remove_items,
+                    map_instance.as_ref(),
+                );
+            }
+            GameEvent::CharacterSellItems(character_remove_items) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_items.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_remove_items.char_id
+                    );
+                    return;
+                };
+                server_ref
+                    .inventory_service()
+                    .character_sell_items(server_ref.runtime.as_ref(), character, character_remove_items);
+            }
+            GameEvent::CharacterResetSkills(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.character_service().reset_skills(character, true);
+            }
+            GameEvent::CharacterResetStats(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.character_service().reset_stats(character);
+            }
+            GameEvent::CharacterUseSkill(character_use_skill) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_use_skill.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_use_skill.char_id
+                    );
+                    return;
+                };
+                server_ref
+                    .server_service
+                    .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
+            }
+            GameEvent::CharacterCancelAttack(char_id) => {
+                if let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) {
+                    character.cancel_lockon();
+                }
+            }
+            GameEvent::CharacterDamage(damage) => {
+                if let Some(character) = server_state_mut.characters_mut().get_mut(&damage.target_id) {
+                    let died = server_ref.character_service().flinch_on_damage(character, &damage, tick);
+                    if died {
+                        // TODO: Handle character death - respawn logic, etc.
+                    }
+                }
+            }
+            GameEvent::CharacterUpdateSpeed(char_id, speed) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                character.status.set_speed(speed);
+                server_ref.character_service().reload_client_side_status(character);
+            }
+            GameEvent::CharacterHotkeyAdd(char_id, hotkey) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.character_service().hotkey_add(character, hotkey);
+            }
+            GameEvent::CharacterHotkeyRemove(char_id, hotkey_index) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.character_service().hotkey_remove(character, hotkey_index);
+            }
+            GameEvent::CharacterCameraViewUpdate(char_id, view) => {
+                if let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) {
+                    server_ref.character_service().update_camera_view(character, view);
+                }
+            }
+            GameEvent::CharacterRestoreAllHpAndSP(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                let status = StatusService::instance().to_snapshot(&character.status);
+                server_ref
+                    .character_service()
+                    .update_hp_sp(character, status.max_hp(), status.max_sp());
+            }
+            GameEvent::CharacterSit(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.character_service().sit(character, tick);
+            }
+            GameEvent::CharacterStand(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.character_service().stand(character);
+            }
+            GameEvent::CharacterCancelMove(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.character_service().cancel_movement(character, tick);
+            }
+            GameEvent::CharacterRequestCardCompositionList(character_request_card_composition_list) => {
+                let Some(character) = server_state_mut
+                    .characters_mut()
+                    .get_mut(&character_request_card_composition_list.char_id)
+                else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_request_card_composition_list.char_id
+                    );
+                    return;
+                };
+                server_ref
+                    .inventory_service()
+                    .send_card_composition_list(character, character_request_card_composition_list);
+            }
+            GameEvent::CharacterSlotCard(character_slot_card) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&character_slot_card.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        character_slot_card.char_id
+                    );
+                    return;
+                };
+                server_ref
+                    .inventory_service()
+                    .slot_card(server_ref.runtime(), character, character_slot_card);
+            }
+        }
     }
 
     fn rebuild_fov_grids(server_state: &mut ServerState) {
