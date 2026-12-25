@@ -346,6 +346,34 @@ fn on_game_thread_times_out_when_loop_stopped() {
 }
 
 #[test]
+fn timed_out_job_never_runs_later() {
+    let server = server_with_stored_char();
+    let receiver = server.server.take_state_jobs_receiver().unwrap();
+    let barrier = Arc::new(Barrier::new(2));
+    let driver = {
+        let server_ref = server.server.clone();
+        let barrier = barrier.clone();
+        thread::spawn(move || {
+            server_ref.bind_game_thread();
+            barrier.wait();
+            while let Ok(job) = receiver.try_recv() {
+                server_ref.run_state_job(job);
+            }
+        })
+    };
+    let ran = Arc::new(AtomicBool::new(false));
+    let ran_in_job = ran.clone();
+    thread::sleep(Duration::from_millis(50));
+
+    let result = server.server.on_game_thread(move |_, _| ran_in_job.store(true, Ordering::SeqCst));
+    barrier.wait();
+    driver.join().unwrap();
+
+    assert_eq!(result, None);
+    assert!(!ran.load(Ordering::SeqCst), "a job abandoned by its caller ran later");
+}
+
+#[test]
 fn on_game_thread_runs_inline_on_owner_or_unbound() {
     let server = server_with_stored_char();
 
