@@ -272,23 +272,31 @@ pub fn handle_select_char(server: &Server, context: Request) {
         GlobalConfigService::instance().try_get_map(name).is_some()
     });
 
-    let mut character = Character::new(
-        char_model.name.clone(),
-        char_id,
-        session_id,
-        StatusFromDb::from_char_model(&char_model, &server.configuration.game, skills),
-        last_x,
-        last_y,
-        0,
-        last_map,
-        if char_model.sex == "M" { 1 } else { 0 },
-        hotkeys,
-    );
-    character.camera_view = camera_view;
-    let char_id = character.char_id;
-    let mut map_name = [0 as char; 16];
-    character.current_map_name().fill_char_array(map_name.as_mut());
-    server.state_mut().insert_character(character);
+    let sex = if char_model.sex == "M" { 1 } else { 0 };
+    let inserted = server.on_game_thread(move |server, state| {
+        let mut character = Character::new(
+            char_model.name.clone(),
+            char_id,
+            session_id,
+            StatusFromDb::from_char_model(&char_model, &server.configuration.game, skills),
+            last_x,
+            last_y,
+            0,
+            last_map,
+            sex,
+            hotkeys,
+        );
+        character.camera_view = camera_view;
+        let mut map_name = [0 as char; 16];
+        character.current_map_name().fill_char_array(map_name.as_mut());
+        state.insert_character(character);
+        map_name
+    });
+    let Some(map_name) = inserted else {
+        error!("Failed to insert char {char_id} on the game thread");
+        send_refuse_enter(&context);
+        return;
+    };
     if context.session().char_id.is_none() {
         let session = Arc::new(context.session().recreate_with_character(char_id));
         server.state().add_session(session);
