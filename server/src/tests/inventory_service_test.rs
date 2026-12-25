@@ -1626,4 +1626,94 @@ mod tests {
         assert_eq!(packet.value, 0);
         assert_eq!(packet.value2, 0);
     }
+
+    #[derive(Default)]
+    struct RecordingInventoryRepository {
+        remove_calls: Mutex<Vec<Option<i32>>>,
+        slot_card_calls: AtomicUsize,
+        fail_remove: AtomicBool,
+    }
+
+    #[async_trait]
+    impl InventoryRepository for RecordingInventoryRepository {
+        async fn character_inventory_update_remove(
+            &self,
+            _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
+            sell_zeny: Option<i32>,
+        ) -> Result<(), Error> {
+            self.remove_calls.lock().unwrap().push(sell_zeny);
+            if self.fail_remove.load(Ordering::SeqCst) {
+                return Err(Error::Database(Box::new(PersistenceError::new("mocked error".to_string()))));
+            }
+            Ok(())
+        }
+
+        async fn character_slot_card(
+            &self,
+            _char_id: i32,
+            _card_inventory_item: &InventoryItemModel,
+            _equipment_inventory_item: &InventoryItemModel,
+        ) -> Result<i32, Error> {
+            self.slot_card_calls.fetch_add(1, Ordering::SeqCst);
+            Ok(0)
+        }
+    }
+
+    fn remove_request(char_id: u32, sell: bool, items: Vec<(usize, i16, i32)>) -> CharacterRemoveItems {
+        CharacterRemoveItems {
+            char_id,
+            sell,
+            items: items
+                .into_iter()
+                .map(|(index, amount, price)| CharacterRemoveItem {
+                    char_id,
+                    index,
+                    amount,
+                    price,
+                })
+                .collect(),
+            notify_client: true,
+        }
+    }
+
+    fn sell_result_codes(context: &crate::tests::inventory_service_test::InventoryServiceTestContext) -> Vec<u8> {
+        context
+            .test_context
+            .get_sent_packet(vec![PacketZcPcSellResult::PACKET_ID])
+            .iter()
+            .map(|packet| cast!(packet, PacketZcPcSellResult).result)
+            .collect()
+    }
+
+    fn slot_card_result_codes(context: &crate::tests::inventory_service_test::InventoryServiceTestContext) -> Vec<u8> {
+        context
+            .test_context
+            .get_sent_packet(vec![PacketZcAckItemComposition::PACKET_ID])
+            .iter()
+            .map(|packet| cast!(packet, PacketZcAckItemComposition).result)
+            .collect()
+    }
+
+    #[test]
+    fn test_character_drop_items_should_reject_amount_greater_than_owned() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each(repository.clone());
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Red_Potion", 1);
+        let task_queue = Arc::new(TasksQueue::new());
+        let map_instance = create_empty_map_instance(context.test_context.client_notification_sender(), task_queue.clone());
+        // When
+        context.inventory_service.character_drop_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, false, vec![(index, 30000, 0)]),
+            &map_instance,
+        );
+        // Then
+        assert!(repository.remove_calls.lock().unwrap().is_empty());
+        assert_task_queue_is_empty!(task_queue);
+        assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 1);
+    }
 }
