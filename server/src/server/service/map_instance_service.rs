@@ -22,6 +22,7 @@ use crate::server::model::events::map_event::{
 use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::map_item::MapItemSnapshot;
+use crate::server::model::mob_spawn::MobSpawn;
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::status::StatusFromDb;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -30,6 +31,8 @@ use crate::server::service::mob_service::{MobAIAction, MobService};
 use crate::server::state::map_instance::MapInstanceState;
 use crate::server::state::mob::{Mob, MobMovement};
 use crate::util::tick::{delayed_tick, get_tick, get_tick_client};
+
+const MAX_ZONE_SPAWN_ATTEMPTS: usize = 50;
 
 pub fn clamp_mob_level(level: i32) -> i16 {
     level.clamp(0, i16::MAX as i32) as i16
@@ -71,27 +74,17 @@ impl MapInstanceService {
         self.spawn_mobs_at(map, map_instance_state, get_tick());
     }
 
-    pub fn spawn_mobs_at(&self, map: &Map, map_instance_state: &mut MapInstanceState, _tick: u128) {
+    pub fn spawn_mobs_at(&self, map: &Map, map_instance_state: &mut MapInstanceState, tick: u128) {
+        let mut rng = fastrand::Rng::new();
         for mob_spawn in map.mob_spawns().iter() {
             let spawned = {
-                let mob_spawn_track = map_instance_state.mob_spawns_tracks().get(&mob_spawn.id).unwrap();
-                if mob_spawn_track.spawned_amount >= mob_spawn.to_spawn_amount {
-                    continue;
-                }
-                if mob_spawn.has_delay() {
-                    // TODO check when respawn is planned
-                }
-                mob_spawn.to_spawn_amount - mob_spawn_track.spawned_amount
+                let mob_spawn_track = map_instance_state.mob_spawns_tracks_mut().get_mut(&mob_spawn.id).unwrap();
+                mob_spawn_track.mob_respawn_at.retain(|respawn_at| *respawn_at > tick);
+                let pending = mob_spawn_track.mob_respawn_at.len() as i16;
+                (mob_spawn.to_spawn_amount - mob_spawn_track.spawned_amount - pending).max(0)
             };
-            let mut cell: (u16, u16);
             for _ in 0..spawned {
-                if mob_spawn.is_fixed_position() {
-                    cell = (mob_spawn.x, mob_spawn.y);
-                } else {
-                    // if mob_spawn.is_zone_constraint() {
-                    // TODO implement constraint zone
-                    cell = Map::find_random_walkable_cell(map_instance_state.cells(), map.x_size());
-                }
+                let cell = Self::spawn_cell(map_instance_state, mob_spawn, &mut rng);
                 let mob_map_item_id = map_instance_state.map_items_mut().generate_id();
                 let mob = Mob::new(
                     mob_map_item_id,
@@ -119,6 +112,39 @@ impl MapInstanceService {
                 mob_spawn_track.increment_spawn();
             }
         }
+    }
+
+    fn spawn_cell(map_instance_state: &MapInstanceState, mob_spawn: &MobSpawn, rng: &mut fastrand::Rng) -> (u16, u16) {
+        let (x_size, y_size) = (map_instance_state.x_size(), map_instance_state.y_size());
+        let cells = map_instance_state.cells();
+        if !mob_spawn.is_fixed_position() {
+            return Map::find_random_walkable_cell(cells, x_size);
+        }
+        let clamped_center = (
+            mob_spawn.x.min(x_size.saturating_sub(1)),
+            mob_spawn.y.min(y_size.saturating_sub(1)),
+        );
+        if mob_spawn.is_zone_constraint() {
+            let (min_x, max_x) = (
+                mob_spawn.x.saturating_sub(mob_spawn.x_size),
+                (mob_spawn.x as u32 + mob_spawn.x_size as u32),
+            );
+            let (min_y, max_y) = (
+                mob_spawn.y.saturating_sub(mob_spawn.y_size),
+                (mob_spawn.y as u32 + mob_spawn.y_size as u32),
+            );
+            let max_x = max_x.min(x_size.saturating_sub(1) as u32) as u16;
+            let max_y = max_y.min(y_size.saturating_sub(1) as u32) as u16;
+            for _ in 0..MAX_ZONE_SPAWN_ATTEMPTS {
+                let cell = (rng.u16(min_x.min(max_x)..=max_x), rng.u16(min_y.min(max_y)..=max_y));
+                if Map::is_walkable_cell(cells, x_size, y_size, cell.0, cell.1) {
+                    return cell;
+                }
+            }
+        } else if Map::is_walkable_cell(cells, x_size, y_size, mob_spawn.x, mob_spawn.y) {
+            return (mob_spawn.x, mob_spawn.y);
+        }
+        Map::find_nearest_walkable_cell(cells, x_size, y_size, mob_spawn.x, mob_spawn.y).unwrap_or(clamped_center)
     }
 
     pub fn update_mobs_fov(&self, map_instance_state: &mut MapInstanceState, characters: Vec<MapItemSnapshot>) {
@@ -307,7 +333,7 @@ impl MapInstanceService {
         }
     }
 
-    pub fn mob_die(&self, map_instance_state: &mut MapInstanceState, id: u32, delay: u128, _tick: u128) {
+    pub fn mob_die(&self, map_instance_state: &mut MapInstanceState, id: u32, delay: u128, tick: u128) {
         let spawn_id = {
             let instance_key = map_instance_state.key().clone();
             let mob = map_instance_state
@@ -332,6 +358,13 @@ impl MapInstanceService {
         };
         if let Some(spawn) = map_instance_state.mob_spawns_tracks_mut().get_mut(&spawn_id) {
             spawn.decrement_spawn();
+            if spawn.fixed_delay_in_ms > 0 {
+                let variance = match spawn.random_variance_delay_in_ms {
+                    0 => 0,
+                    max => fastrand::u32(0..max),
+                };
+                spawn.mob_respawn_at.push(tick + spawn.fixed_delay_in_ms as u128 + variance as u128);
+            }
         }
     }
 
