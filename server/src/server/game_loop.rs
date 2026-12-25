@@ -517,9 +517,10 @@ impl Server {
                     );
                     return;
                 };
-                server_ref
-                    .character_service()
-                    .allocate_skill_point(character, SkillEnum::from_id(character_skill_upgrade.skill_id as u32));
+                let Ok(skill) = SkillEnum::try_from_value(character_skill_upgrade.skill_id as u32) else {
+                    return;
+                };
+                server_ref.character_service().allocate_skill_point(character, skill);
             }
             GameEvent::CharacterDropItem(character_drop_item) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&character_drop_item.char_id) else {
