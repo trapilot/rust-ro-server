@@ -424,6 +424,22 @@ mod tests {
     }
 
     #[test]
+    fn parse_atcommand_trims_trailing_nul_without_args() {
+        assert_eq!(parse_atcommand("A : @rates\0", '@'), Some(("rates".to_string(), strings(&[""]))));
+        assert_eq!(parse_atcommand("A : @rates\0\0\0", '@'), Some(("rates".to_string(), strings(&[""]))));
+    }
+
+    #[test]
+    fn parse_atcommand_rejects_nul_only_command() {
+        assert_eq!(parse_atcommand("A : @\0", '@'), None);
+    }
+
+    #[test]
+    fn parse_atcommand_trims_space_then_nul() {
+        assert_eq!(parse_atcommand("A : @rates \0", '@'), Some(("rates".to_string(), strings(&[""]))));
+    }
+
+    #[test]
     fn parse_atcommand_uses_custom_symbol() {
         let parsed = parse_atcommand("Bob : !heal", '!');
 
