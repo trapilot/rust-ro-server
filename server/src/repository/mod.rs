@@ -183,7 +183,7 @@ pub trait InventoryRepository {
     async fn character_inventory_update_remove(
         &self,
         _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-        _sell: bool,
+        _sell_zeny: Option<i32>,
     ) -> Result<(), Error> {
         todo!()
     }

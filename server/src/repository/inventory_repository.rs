@@ -84,7 +84,7 @@ impl InventoryRepository for PgRepository {
     async fn character_inventory_update_remove(
         &self,
         inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-        sell: bool,
+        sell_zeny: Option<i32>,
     ) -> Result<(), Error> {
         if inventory_update_items.is_empty() {
             return Ok(());
@@ -100,7 +100,7 @@ impl InventoryRepository for PgRepository {
             .map(|(item, _)| (item.id, item.amount))
             .collect::<Vec<(i32, i16)>>();
 
-        let mut tx = self.pool.begin().await.unwrap();
+        let mut tx = self.pool.begin().await?;
         tx.execute(
             sqlx::query(
                 "UPDATE inventory as inv SET amount = new.amount FROM (select unnest($1::int4[]) as id,unnest($2::int2[]) as amount) as \
@@ -115,18 +115,13 @@ impl InventoryRepository for PgRepository {
                 .bind(item_to_delete),
         )
         .await?;
-        if sell {
-            let mut zeny = 0;
-            inventory_update_items
-                .iter()
-                .for_each(|(_, item)| zeny += item.amount as i32 * item.price);
-            let _updated_zeny = tx
-                .fetch_all(
-                    sqlx::query("UPDATE char set zeny = zeny + $1 WHERE char_id = $2 RETURNING zeny;")
-                        .bind(zeny)
-                        .bind(inventory_update_items[0].1.char_id as i32),
-                )
-                .await?;
+        if let Some(zeny) = sell_zeny {
+            tx.execute(
+                sqlx::query("UPDATE char set zeny = zeny + $1 WHERE char_id = $2")
+                    .bind(zeny)
+                    .bind(inventory_update_items[0].1.char_id as i32),
+            )
+            .await?;
         }
         tx.commit().await
     }
@@ -220,6 +215,28 @@ impl InventoryRepository for PgRepository {
             Some(row) => {
                 let slot_index: i32 = row.get("slot_index");
                 debug!("Card slotted in slot {}", slot_index);
+                let stack_decremented = tx
+                    .execute(
+                        sqlx::query("UPDATE inventory SET amount = amount - 1 WHERE id = $1 AND char_id = $2 AND amount > 1")
+                            .bind(card_inventory_item.id)
+                            .bind(char_id),
+                    )
+                    .await?
+                    .rows_affected();
+                if stack_decremented == 0 {
+                    let card_deleted = tx
+                        .execute(
+                            sqlx::query("DELETE FROM inventory WHERE id = $1 AND char_id = $2 AND amount = 1 AND equip = 0")
+                                .bind(card_inventory_item.id)
+                                .bind(char_id),
+                        )
+                        .await?
+                        .rows_affected();
+                    if card_deleted == 0 {
+                        tx.rollback().await?;
+                        return Err(Error::RowNotFound);
+                    }
+                }
                 tx.commit().await?;
                 Ok(slot_index)
             }

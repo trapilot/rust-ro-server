@@ -695,6 +695,9 @@ impl Character {
     }
 
     pub fn del_item_from_inventory(&mut self, index: usize, amount: i16) -> u16 {
+        if amount <= 0 {
+            return self.get_item_from_inventory(index).map_or(0, |item| item.amount as u16);
+        }
         if let Some(inventory_slot) = self.inventory.get_mut(index) {
             if inventory_slot.is_some() {
                 let item = inventory_slot.as_mut().unwrap();
