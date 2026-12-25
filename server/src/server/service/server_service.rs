@@ -253,9 +253,12 @@ impl ServerService {
         );
         if let Some(map_item) = map_item {
             let range = character.status.attack_range();
-            let target_position = server_state
-                .map_item_x_y(&map_item, character.current_map_name(), character.current_map_instance())
-                .unwrap();
+            let Some(target_position) =
+                server_state.map_item_x_y(&map_item, character.current_map_name(), character.current_map_instance())
+            else {
+                character.clear_attack();
+                return;
+            };
             let is_in_range = in_attack_range(
                 character.x as i32,
                 character.y as i32,
@@ -264,7 +267,10 @@ impl ServerService {
                 range as i32,
             );
             let maybe_map_instance = server_state.get_map_instance(character.current_map_name(), character.current_map_instance());
-            let map_instance = maybe_map_instance.as_ref().unwrap();
+            let Some(map_instance) = maybe_map_instance.as_ref() else {
+                character.clear_attack();
+                return;
+            };
             if !is_in_range && !character.is_moving() {
                 let path = path_search_client_side_algorithm(
                     map_instance.x_size(),
