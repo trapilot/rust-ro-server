@@ -20,4 +20,25 @@ mod tests {
             }
         );
     }
+
+    #[tokio::test]
+    async fn login_rehashes_plaintext_password() {
+        let repository = before_all_with_pg_repository().await;
+
+        let account = repository.login("admin".to_string(), "qwertz".to_string()).await.unwrap();
+
+        assert_eq!(
+            account,
+            LoginAccount {
+                account_id: 2000000,
+                group_id: 99
+            }
+        );
+        let stored: String = sqlx::query_scalar("SELECT user_pass FROM ragnarok.login WHERE account_id = 2000000")
+            .fetch_one(&repository.pool)
+            .await
+            .unwrap();
+        assert!(stored.starts_with("$argon2id$"));
+        assert!(!stored.contains("qwertz"));
+    }
 }
