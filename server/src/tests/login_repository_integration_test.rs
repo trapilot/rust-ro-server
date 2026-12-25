@@ -41,4 +41,15 @@ mod tests {
         assert!(stored.starts_with("$argon2id$"));
         assert!(!stored.contains("qwertz"));
     }
+
+    #[tokio::test]
+    async fn login_rejects_empty_password() {
+        let repository = before_all_with_pg_repository().await;
+        sqlx::query("INSERT INTO ragnarok.login (account_id, userid, user_pass) VALUES (2000100, 'empty_pw', '') ON CONFLICT DO NOTHING")
+            .execute(&repository.pool)
+            .await
+            .unwrap();
+
+        assert!(repository.login("empty_pw".to_string(), String::new()).await.is_err());
+    }
 }
