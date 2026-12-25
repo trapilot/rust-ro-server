@@ -18,7 +18,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::packet::chain_packets;
 
 pub(crate) fn parse_atcommand(text: &str, symbol: char) -> Option<(String, Vec<String>)> {
-    let (_, after_colon) = text.split_once(':')?;
+    let (_, after_colon) = text.trim_end_matches('\0').split_once(':')?;
     let body = after_colon.trim().strip_prefix(symbol)?;
     let command_end = body.find(char::is_whitespace).unwrap_or(body.len());
     let command = &body[..command_end];
@@ -442,6 +442,22 @@ mod tests {
         let parsed = parse_atcommand("Bob : @go 1 2\0\0", '@');
 
         assert_eq!(parsed, Some(("go".to_string(), strings(&["1", "2"]))));
+    }
+
+    #[test]
+    fn parse_atcommand_trims_trailing_nul_without_args() {
+        assert_eq!(parse_atcommand("A : @rates\0", '@'), Some(("rates".to_string(), strings(&[""]))));
+        assert_eq!(parse_atcommand("A : @rates\0\0\0", '@'), Some(("rates".to_string(), strings(&[""]))));
+    }
+
+    #[test]
+    fn parse_atcommand_rejects_nul_only_command() {
+        assert_eq!(parse_atcommand("A : @\0", '@'), None);
+    }
+
+    #[test]
+    fn parse_atcommand_trims_space_then_nul() {
+        assert_eq!(parse_atcommand("A : @rates \0", '@'), Some(("rates".to_string(), strings(&[""]))));
     }
 
     #[test]
