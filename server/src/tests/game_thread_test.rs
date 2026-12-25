@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Barrier, Mutex, mpsc};
 use std::thread::{self, JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
@@ -435,6 +435,8 @@ fn shutdown_saves_after_last_step() {
 #[cfg_attr(debug_assertions, ignore = "stress run, use --release")]
 fn state_jobs_stress_no_race() {
     const THREADS: u32 = 8;
+    const MAX_OWNED_PER_WORKER: usize = 25;
+    const MAX_INSERTS: u32 = 200;
     const RUN: Duration = Duration::from_secs(3);
     let server = create_test_server(MockedRepository::default());
     let receiver = server.server.take_state_jobs_receiver().unwrap();
@@ -448,37 +450,46 @@ fn state_jobs_stress_no_race() {
     let deadline = Instant::now() + RUN;
 
     let inserted_ids: Arc<Mutex<HashSet<u32>>> = Arc::default();
-    let requested_logouts: Arc<Mutex<HashSet<u32>>> = Arc::default();
+    let logged_out_ids: Arc<Mutex<HashSet<u32>>> = Arc::default();
+    let insert_attempts = Arc::new(AtomicU32::new(0));
+    let unanswered_jobs = Arc::new(AtomicU32::new(0));
 
     let workers: Vec<JoinHandle<()>> = (0..THREADS)
         .map(|worker| {
             let server_ref = server.server.clone();
             let inserted_ids = inserted_ids.clone();
-            let requested_logouts = requested_logouts.clone();
+            let logged_out_ids = logged_out_ids.clone();
+            let insert_attempts = insert_attempts.clone();
+            let unanswered_jobs = unanswered_jobs.clone();
             thread::spawn(move || {
                 use rand::{Rng, SeedableRng};
                 let mut rng = rand::rngs::StdRng::seed_from_u64(worker as u64 + 1);
                 let mut owned: Vec<u32> = Vec::new();
                 let mut next_id = 300_000 + worker * 10_000;
                 while Instant::now() < deadline {
-                    match rng.gen_range(0..4) {
+                    let can_insert = owned.len() < MAX_OWNED_PER_WORKER && insert_attempts.load(Ordering::Relaxed) < MAX_INSERTS;
+                    let action = if can_insert { rng.gen_range(0..4) } else { rng.gen_range(1..4) };
+                    match action {
                         0 => {
                             let char_id = next_id;
                             next_id += 1;
-                            let inserted_ids = inserted_ids.clone();
-                            let inserted_on_loop = server_ref.on_game_thread(move |_, state| {
+                            insert_attempts.fetch_add(1, Ordering::Relaxed);
+                            let inserted = server_ref.on_game_thread(move |_, state| {
                                 state.insert_character(character_on_map(char_id, 5_000_000 + char_id, REAL_MAP));
-                                inserted_ids.lock().unwrap().insert(char_id);
                             });
-                            if inserted_on_loop.is_some() {
+                            if inserted.is_some() {
+                                inserted_ids.lock().unwrap().insert(char_id);
                                 owned.push(char_id);
+                            } else {
+                                unanswered_jobs.fetch_add(1, Ordering::Relaxed);
                             }
                         }
                         1 if !owned.is_empty() => {
                             let char_id = owned.swap_remove(rng.gen_range(0..owned.len()));
                             let session = session_of(5_000_000 + char_id, char_id);
-                            requested_logouts.lock().unwrap().insert(char_id);
-                            crate::server::request_handler::char::schedule_character_logout(server_ref.as_ref(), &session);
+                            if crate::server::request_handler::char::schedule_character_logout(server_ref.as_ref(), &session) {
+                                logged_out_ids.lock().unwrap().insert(char_id);
+                            }
                         }
                         2 if !owned.is_empty() => {
                             let char_id = owned[rng.gen_range(0..owned.len())];
@@ -487,7 +498,12 @@ fn state_jobs_stress_no_race() {
                         }
                         _ => {
                             let probe = owned.first().copied().unwrap_or(CHAR_ID);
-                            let _ = server_ref.on_game_thread(move |_, state| state.get_character(probe).map(|c| c.char_id));
+                            if server_ref
+                                .on_game_thread(move |_, state| state.get_character(probe).map(|c| c.char_id))
+                                .is_none()
+                            {
+                                unanswered_jobs.fetch_add(1, Ordering::Relaxed);
+                            }
                         }
                     }
                 }
@@ -511,22 +527,17 @@ fn state_jobs_stress_no_race() {
         previous = current;
     }
     let live = previous.expect("game thread never answered after the workers stopped");
-    // A job that timed out for its caller still runs later, so only the two safe directions are checked.
     let inserted = inserted_ids.lock().unwrap().clone();
-    let requested = requested_logouts.lock().unwrap().clone();
-    let must_survive: HashSet<u32> = inserted.difference(&requested).copied().collect();
+    let logged_out = logged_out_ids.lock().unwrap().clone();
+    let expected: HashSet<u32> = inserted.difference(&logged_out).copied().collect();
     server.server.request_shutdown();
     let outcome = join_within(game_thread, Duration::from_secs(10));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert_eq!(server.server.game_thread_panics(), 0);
-    let phantom: Vec<_> = live.difference(&inserted).collect();
-    assert!(phantom.is_empty(), "characters that were never inserted: {phantom:?}");
-    let lost: Vec<_> = must_survive.difference(&live).collect();
-    assert!(lost.is_empty(), "characters lost without a logout request: {lost:?}");
-    assert!(
-        live.len() < inserted.len(),
-        "no logout was processed, inserted {}",
-        inserted.len()
-    );
+    assert_eq!(unanswered_jobs.load(Ordering::Relaxed), 0, "state jobs went unanswered");
+    assert!(!logged_out.is_empty(), "no logout was exercised");
+    let phantom: Vec<_> = live.difference(&expected).collect();
+    let lost: Vec<_> = expected.difference(&live).collect();
+    assert!(phantom.is_empty() && lost.is_empty(), "phantom: {phantom:?}, lost: {lost:?}");
 }
