@@ -154,6 +154,12 @@ impl TestServer {
             .collect()
     }
 
+    pub fn on_state<R: Send + 'static>(&self, read: impl FnOnce(&ServerState) -> R + Send + 'static) -> R {
+        self.server
+            .on_game_thread(move |_, state| read(state))
+            .expect("game thread answers")
+    }
+
     pub fn queued_events(&self) -> Vec<Vec<GameEvent>> {
         std::iter::from_fn(|| self.tasks_queue.pop()).collect()
     }

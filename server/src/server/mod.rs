@@ -83,6 +83,9 @@ unsafe impl Send for Server {}
 
 impl Server {
     pub fn state(&self) -> &ServerState {
+        // The visual debugger is a development tool that reads live state from its own UI thread.
+        #[cfg(not(feature = "visual_debugger"))]
+        debug_assert!(self.is_game_thread_or_unbound(), "server state read outside the game thread");
         self.state.borrow().as_ref()
     }
 

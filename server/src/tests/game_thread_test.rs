@@ -4,7 +4,7 @@ use std::sync::{Arc, Barrier, Mutex, mpsc};
 use std::thread::{self, JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
 
-use packets::packets::{Packet, PacketChSelectChar, PacketCzEnter};
+use packets::packets::{Packet, PacketChSelectChar, PacketCzEnter, PacketCzRequestMove};
 
 use crate::server::Server;
 use crate::server::game_loop::{Step, StepSchedule};
@@ -14,6 +14,7 @@ use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::session::Session;
 use crate::server::request_handler::atcommand::{handle_go, handle_warp};
+use crate::server::request_handler::movement::handle_char_move;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 use crate::tests::common::character_helper::create_character;
@@ -83,7 +84,7 @@ fn select_char_inserts_character_on_game_thread() {
     let outcome = join_within(server.dispatch(&char_connection, ch_select_char), HANDLER_TIME_LIMIT);
 
     assert_eq!(outcome, HandlerOutcome::Completed);
-    assert!(server.server.state().get_character(CHAR_ID).is_some());
+    assert!(server.on_state(|state| state.get_character(CHAR_ID).is_some()));
 }
 
 #[test]
@@ -128,9 +129,9 @@ fn concurrent_first_entry_creates_one_map_instance() {
 
     assert_eq!(join_within(first, HANDLER_TIME_LIMIT), HandlerOutcome::Completed);
     assert_eq!(join_within(second, HANDLER_TIME_LIMIT), HandlerOutcome::Completed);
-    let instances = server.server.state().map_instances().get(REAL_MAP).map(|instances| instances.len());
+    let instances = server.on_state(|state| state.map_instances().get(REAL_MAP).map(|instances| instances.len()));
     assert_eq!(instances, Some(1));
-    assert_eq!(server.server.state().map_instances_count().load(Ordering::SeqCst), 1);
+    assert_eq!(server.on_state(|state| state.map_instances_count().load(Ordering::SeqCst)), 1);
     let events: Vec<(u32, String, u8)> = server
         .queued_events()
         .into_iter()
@@ -179,11 +180,10 @@ fn warp_paths_run_on_game_thread() {
         .join()
     };
 
-    let (x, y) = {
-        let state = server.server.state();
+    let (x, y) = server.on_state(|state| {
         let character = state.get_character(CHAR_ID).unwrap();
         (character.x(), character.y())
-    };
+    });
     assert_eq!(warp_reply, format!("Warp to map {CITY_MAP} at {x},{y}"));
     assert!(go_reply.starts_with("Warping at"), "{go_reply}");
     assert!(teleport.is_ok(), "AL_TELEPORT must not panic");
@@ -500,4 +500,37 @@ fn state_jobs_stress_no_race() {
     let phantom: Vec<_> = live.difference(&expected).collect();
     let lost: Vec<_> = expected.difference(&live).collect();
     assert!(phantom.is_empty() && lost.is_empty(), "phantom: {phantom:?}, lost: {lost:?}");
+}
+
+#[test]
+fn move_request_reads_character_on_game_thread() {
+    let server = server_with_stored_char();
+    let map_connection = server.connection();
+    let session = session_of(ACCOUNT_ID, CHAR_ID);
+    let _driver = JobDriver::start(&server.server);
+    server
+        .server
+        .on_game_thread(|_, state| state.insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map")))
+        .unwrap();
+
+    let handler = {
+        let server_ref = server.server.clone();
+        let test_server = server.test_context.client_notification_sender();
+        thread::spawn(move || {
+            let mut packet = PacketCzRequestMove::new();
+            packet.set_dest([0, 0, 0]);
+            let request = crate::server::model::request::Request::new(
+                GlobalConfigService::instance().config(),
+                None,
+                map_connection,
+                &packet,
+                test_server,
+            );
+            let mut request = request;
+            request.set_session(session);
+            handle_char_move(server_ref.as_ref(), request);
+        })
+    };
+
+    assert_eq!(join_within(handler, HANDLER_TIME_LIMIT), HandlerOutcome::Completed);
 }
