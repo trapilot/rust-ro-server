@@ -159,13 +159,13 @@ impl Server {
         match reply_receiver.recv_timeout(deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(1))) {
             Ok(result) => Some(result),
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                if claim
-                    .compare_exchange(JOB_PENDING, JOB_ABANDONED, Ordering::AcqRel, Ordering::Acquire)
-                    .is_ok()
-                {
-                    warn!("Game thread did not answer a state job in time, job abandoned");
+                match claim.compare_exchange(JOB_PENDING, JOB_ABANDONED, Ordering::AcqRel, Ordering::Acquire) {
+                    Ok(_) => {
+                        warn!("Game thread did not answer a state job in time, job abandoned");
+                        None
+                    }
+                    Err(_) => reply_receiver.recv().ok(),
                 }
-                None
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => None,
         }
