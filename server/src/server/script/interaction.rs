@@ -9,6 +9,7 @@ use rathena_script_lang_interpreter::lang::value::{Native, Value};
 
 use crate::packets::packets::Packet;
 use crate::server::model::events::game_event::{CharacterRemoveItem, CharacterRemoveItems, GameEvent};
+use crate::server::model::item::MAX_ITEM_STACK;
 use crate::server::script::{PlayerInteractionScriptHandler, VM_THREAD_CONSTANT_INDEX_CHAR_ID, VM_THREAD_CONSTANT_INDEX_NPC_ID};
 use crate::util::string::StringUtil;
 
@@ -132,30 +133,30 @@ impl PlayerInteractionScriptHandler {
                 .map_err(|err| execution_thread.new_runtime_from_temporary(err, "purchaseitems second argument should be array reference"))
                 .unwrap();
             let items_amount_array = execution_thread.vm.array_from_heap_reference(owner_reference, reference).unwrap();
-            let items_amounts: Vec<i16> = execution_thread
+            let raw_amounts: Vec<i32> = execution_thread
                 .array_constants(items_amount_array)
                 .iter()
-                .map(|constant| *constant.value().number_value().as_ref().unwrap() as i16)
-                .collect::<Vec<i16>>();
+                .filter_map(|constant| constant.value().number_value().ok())
+                .collect();
             let mut items_ids_amount: Vec<(crate::server::script::Value, i16)> = vec![];
-            execution_thread
-                .array_constants(items_ids_array)
-                .iter()
-                .enumerate()
-                .for_each(|(i, constant)| {
-                    if constant.value().is_number() {
-                        // TODO handle string
-                        items_ids_amount.push((
-                            crate::server::script::Value::Number(constant.value().number_value().unwrap()),
-                            items_amounts[i],
-                        ))
-                    } else {
-                        items_ids_amount.push((
-                            crate::server::script::Value::String(constant.value().string_value().unwrap().clone()),
-                            items_amounts[i],
-                        ))
-                    }
-                });
+            for (i, constant) in execution_thread.array_constants(items_ids_array).iter().enumerate() {
+                let Some(amount) = raw_amounts.get(i).copied().and_then(checked_stack_amount) else {
+                    warn!("purchaseitems rejected: invalid amount at position {i}");
+                    return true;
+                };
+                if constant.value().is_number() {
+                    // TODO handle string
+                    items_ids_amount.push((
+                        crate::server::script::Value::Number(constant.value().number_value().unwrap()),
+                        amount,
+                    ))
+                } else {
+                    items_ids_amount.push((
+                        crate::server::script::Value::String(constant.value().string_value().unwrap().clone()),
+                        amount,
+                    ))
+                }
+            }
 
             self.server.script_service().schedule_get_items(
                 execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
@@ -195,10 +196,10 @@ impl PlayerInteractionScriptHandler {
             let items_indexes: Vec<i32> = execution_thread
                 .array_constants(items_ids_array)
                 .iter()
-                .filter(|constant| constant.value().is_number())
-                .map(|constant| constant.value().number_value().unwrap())
+                .filter_map(|constant| constant.value().number_value().ok())
                 .collect();
             let Some(items_to_remove) = sell_entries_from_script(char_id, &items_indexes, &items_amounts, &items_prices) else {
+                warn!("sellitems rejected for char {char_id}: invalid index, amount or price");
                 return true;
             };
             self.server.add_to_next_tick(GameEvent::CharacterSellItems(CharacterRemoveItems {
@@ -319,19 +320,27 @@ impl PlayerInteractionScriptHandler {
     }
 }
 
+pub(crate) fn checked_stack_amount(amount: i32) -> Option<i16> {
+    i16::try_from(amount).ok().filter(|amount| (1..=MAX_ITEM_STACK).contains(amount))
+}
+
 pub(crate) fn sell_entries_from_script(char_id: u32, indexes: &[i32], amounts: &[i32], prices: &[i32]) -> Option<Vec<CharacterRemoveItem>> {
-    Some(
-        indexes
-            .iter()
-            .enumerate()
-            .map(|(i, index)| CharacterRemoveItem {
+    if indexes.len() != amounts.len() || indexes.len() != prices.len() {
+        return None;
+    }
+    indexes
+        .iter()
+        .zip(amounts)
+        .zip(prices)
+        .map(|((index, amount), price)| {
+            Some(CharacterRemoveItem {
                 char_id,
-                index: *index as usize,
-                amount: amounts[i] as i16,
-                price: prices[i] as i16 as i32,
+                index: usize::try_from(*index).ok()?,
+                amount: checked_stack_amount(*amount)?,
+                price: *price,
             })
-            .collect(),
-    )
+        })
+        .collect()
 }
 
 pub(crate) fn total_weight(weights: &[(i32, i32)], amounts: &[(i32, i32)]) -> Option<u32> {
