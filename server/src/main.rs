@@ -130,7 +130,8 @@ pub async fn main() {
         maps,
     );
     // Init channel for inter-thread communication
-    let (client_notification_sender, single_client_notification_receiver) = std::sync::mpsc::sync_channel::<Notification>(THREAD_CHANNEL_CAPACITY);
+    let (client_notification_sender, single_client_notification_receiver) =
+        std::sync::mpsc::sync_channel::<Notification>(THREAD_CHANNEL_CAPACITY);
     let (persistence_event_sender, persistence_event_receiver) = std::sync::mpsc::sync_channel::<PersistenceEvent>(THREAD_CHANNEL_CAPACITY);
     // Create server
     let item_script_vm = create_script_vm(file_paths::script::NATIVE_FUNCTIONS);

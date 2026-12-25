@@ -95,7 +95,11 @@ mod tests {
         let waited = started.elapsed();
         row_lock.rollback().await.unwrap();
         // Then
-        assert_eq!(answered_in_time, Ok(true), "game thread waited on a persistence write held by a row lock ({waited:?})");
+        assert_eq!(
+            answered_in_time,
+            Ok(true),
+            "game thread waited on a persistence write held by a row lock ({waited:?})"
+        );
     }
 }
 

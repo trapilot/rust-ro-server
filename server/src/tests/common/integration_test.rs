@@ -10,7 +10,6 @@ use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use testcontainers::{RunnableImage, clients::Cli, images::postgres::Postgres};
 use tokio::runtime::Runtime;
 
-use crate::{MAP_DIR, THREAD_CHANNEL_CAPACITY};
 use crate::repository::model::char_model::CharSelectModel;
 use crate::repository::model::mob_model::{MobModel, MobModels};
 use crate::repository::{CharacterRepository, PgRepository};
@@ -28,6 +27,7 @@ use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::state::character::{Character, CharacterAction, CharacterTiming};
 use crate::tests::common;
 use crate::tests::common::{CONFIGS, create_mpsc};
+use crate::{MAP_DIR, THREAD_CHANNEL_CAPACITY};
 
 static INIT: Once = Once::new();
 pub static SERVER: OnceLock<Arc<Server>> = OnceLock::new();
