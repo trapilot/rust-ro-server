@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
@@ -9,7 +10,7 @@ use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use testcontainers::{RunnableImage, clients::Cli, images::postgres::Postgres};
 use tokio::runtime::Runtime;
 
-use crate::MAP_DIR;
+use crate::{MAP_DIR, THREAD_CHANNEL_CAPACITY};
 use crate::repository::model::char_model::CharSelectModel;
 use crate::repository::model::mob_model::{MobModel, MobModels};
 use crate::repository::{CharacterRepository, PgRepository};
@@ -132,8 +133,9 @@ pub async fn before_all() -> Arc<Server> {
             crate::GlobalConfigService::instance_mut().maps = maps;
         }
         let (not_use_sender, not_use_receiver) = create_mpsc::<Notification>();
-        let (client_notification_sender, client_notification_receiver) = create_mpsc::<Notification>();
-        let (persistence_event_sender, persistence_event_receiver) = create_mpsc::<PersistenceEvent>();
+        // Production capacity: a rendezvous channel makes the game thread wait on every DB write.
+        let (client_notification_sender, client_notification_receiver) = sync_channel::<Notification>(THREAD_CHANNEL_CAPACITY);
+        let (persistence_event_sender, persistence_event_receiver) = sync_channel::<PersistenceEvent>(THREAD_CHANNEL_CAPACITY);
         let server = Server::new(
             CONFIGS.get().unwrap(),
             repository_arc.clone(),
