@@ -1373,30 +1373,14 @@ impl CharacterService {
                 } else if matches!(map_item.object_type(), MapItemType::Character) {
                     if let Some(other_character) = server_state.get_character(map_item.id()) {
                         packets.extend(character_stand_entry(other_character, position).raw);
-                        // if other_character.is_moving() {
-                        //     let mut packet_zc_notify_move =
-                        // PacketZcNotifyMove::new(self.configuration_service.
-                        // packetver());
-                        //     packet_zc_notify_move.set_gid(other_character.
-                        // id);
-                        //     packet_zc_notify_move.move_data =
-                        // other_character.position().
-                        // to_move_data(other_character.movements.first().
-                        // unwrap().position());     // packet_zc_notify_move.
-                        // move_data =
-                        // mob_movement.from.to_move_data(&mob_movement.to);
-                        //     packet_zc_notify_move.
-                        // set_move_start_time(get_tick_client());
-                        //     packet_zc_notify_move.fill_raw();
-                        //     #[cfg(feature = "debug_mob_movement")]
-                        //     {
-                        //         info!("A moving mob appeared! {} moving from
-                        // {} to {}.", other_character.id,
-                        // other_character.position(),
-                        // other_character.movements.first().unwrap().
-                        // position());     }
-                        //     packets.extend(packet_zc_notify_move.raw);
-                        // }
+                        if let Some(destination) = other_character.movements.first() {
+                            let mut packet_zc_notify_move = PacketZcNotifyMove::new();
+                            packet_zc_notify_move.set_gid(other_character.char_id);
+                            packet_zc_notify_move.move_data = position.to_move_data(destination.position());
+                            packet_zc_notify_move.set_move_start_time(get_tick_client());
+                            packet_zc_notify_move.fill_raw();
+                            packets.extend(packet_zc_notify_move.raw);
+                        }
                     }
                 } else {
                     let mut packet_zc_notify_standentry = PacketZcNotifyStandEntry::new();

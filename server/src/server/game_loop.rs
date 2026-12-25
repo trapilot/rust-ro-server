@@ -821,7 +821,7 @@ impl Server {
                     }
                 }
                 character.set_movement(steps);
-                let move_start_time = character.peek_movement().map(|step| step.move_at()).unwrap_or(tick) as u32;
+                let move_start_time = tick as u32;
                 let origin = Position {
                     x: origin.0,
                     y: origin.1,
@@ -867,8 +867,17 @@ impl Server {
                 character.set_last_moved_at(step.move_at());
                 character.update_position(step.position().x, step.position().y);
                 if let Some(map_ref) = server_ref.state().get_map_instance_from_character(character) {
-                    if map_ref.is_warp_cell(step.position().x, step.position().y) {
-                        let warp = map_ref.get_warp_at(step.position().x, step.position().y).unwrap();
+                    let (x, y) = (step.position().x, step.position().y);
+                    let warp = if map_ref.is_warp_cell(x, y) {
+                        let warp = map_ref.get_warp_at(x, y);
+                        if warp.is_none() {
+                            warn!("Warp flag without warp at {},{} on {}", x, y, character.current_map_name());
+                        }
+                        warp
+                    } else {
+                        None
+                    };
+                    if let Some(warp) = warp {
                         let scheduled = server_ref.server_service.schedule_warp_to_walkable_cell(
                             server_ref.state_mut().as_mut(),
                             warp.dest_map_name.as_str(),
