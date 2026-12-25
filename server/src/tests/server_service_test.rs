@@ -46,6 +46,10 @@ pub(crate) fn before_each() -> ServerServiceTestContext {
 }
 
 fn before_each_with_latch(latch_size: usize) -> ServerServiceTestContext {
+    before_each_with_repository(latch_size, MockedRepository::default())
+}
+
+pub(crate) fn before_each_with_repository(latch_size: usize, repository: MockedRepository) -> ServerServiceTestContext {
     common::before_all();
     let (client_notification_sender, client_notification_receiver) = create_mpsc::<Notification>();
     let (persistence_event_sender, persistence_event_receiver) = create_mpsc::<PersistenceEvent>();
@@ -53,7 +57,7 @@ fn before_each_with_latch(latch_size: usize) -> ServerServiceTestContext {
     let movement_task_queue = Arc::new(TasksQueue::new());
     let count_down_latch = CountDownLatch::new(latch_size);
     StatusService::init(GlobalConfigService::instance(), test_script_vm());
-    let repository = Arc::new(MockedRepository::default());
+    let repository = Arc::new(repository);
     let server_service = ServerService::new(
         client_notification_sender.clone(),
         GlobalConfigService::instance(),
@@ -185,8 +189,9 @@ mod tests {
         create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells,
     };
     use crate::tests::common::mob_helper::create_mob_at_position;
+    use crate::tests::common::mocked_repository::MockedRepository;
     use crate::tests::common::server_helper::create_empty_server_state;
-    use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
+    use crate::tests::server_service_test::{ServerServiceTestContext, before_each, before_each_with_repository};
     use crate::util::tick::get_tick;
     use crate::{assert_sent_packet_in_current_packetver, assert_vec_equals, status_snapshot};
 
@@ -639,6 +644,30 @@ mod tests {
     }
 
     #[test]
+    fn character_pickup_item_should_reject_when_overweight() {
+        // Given
+        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 2);
+        let jellopy_weight = GlobalConfigService::instance().get_item_by_name("Jellopy").weight as u32;
+        let capacity = (fixture.context.server.character_service().max_weight(&fixture.character) as f32 * 0.9) as u32;
+        add_items_in_inventory(&mut fixture.character, "Jellopy", (capacity / jellopy_weight) as i16 - 1);
+        let potion_weight = GlobalConfigService::instance().get_item_by_name("Red_Potion").weight as u32;
+        assert!(
+            !fixture
+                .context
+                .server
+                .character_service()
+                .can_carry_weight(&fixture.character, potion_weight * 2)
+        );
+        let slots_used = fixture.character.inventory.iter().flatten().count();
+        // When
+        fixture.pickup();
+        // Then
+        assert_eq!(fixture.character.inventory.iter().flatten().count(), slots_used);
+        assert_eq!(pickup_ack_results(&fixture.context), vec![2]);
+        fixture.assert_item_left_on_ground();
+    }
+
+    #[test]
     fn character_pickup_item_should_reject_when_inventory_full() {
         // Given
         let mut fixture = pickup_fixture(before_each(), "Red_Potion", 2);
@@ -674,6 +703,25 @@ mod tests {
         // Then
         assert_eq!(fixture.character.get_item_from_inventory(potion_index).unwrap().amount, 29995);
         assert_eq!(pickup_ack_results(&fixture.context), vec![5]);
+        fixture.assert_item_left_on_ground();
+    }
+
+    #[test]
+    fn character_pickup_item_should_keep_item_on_ground_when_database_fails() {
+        // Given
+        let context = before_each_with_repository(
+            0,
+            MockedRepository {
+                fail_inventory_add: true,
+                ..Default::default()
+            },
+        );
+        let mut fixture = pickup_fixture(context, "Red_Potion", 2);
+        // When
+        fixture.pickup();
+        // Then
+        assert!(fixture.character.get_item_from_inventory(0).is_none());
+        assert_eq!(pickup_ack_results(&fixture.context), vec![1]);
         fixture.assert_item_left_on_ground();
     }
 
