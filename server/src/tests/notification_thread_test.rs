@@ -147,3 +147,13 @@ fn per_char_packet_order_is_kept_across_buffers() {
     assert_eq!(received_bytes(&outbound, expected.len()), expected);
     notifications.stop();
 }
+
+#[test]
+#[cfg_attr(not(debug_assertions), ignore = "debug assertion is compiled out in release")]
+#[should_panic(expected = "server state read outside the game thread")]
+fn state_read_off_game_thread_is_rejected_in_debug() {
+    let server = test_server();
+    let _driver = JobDriver::start(&server.server);
+
+    let _ = server.server.state().characters().len();
+}
