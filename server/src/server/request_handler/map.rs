@@ -15,32 +15,36 @@ pub fn handle_map_item_name(server: &Server, context: Request) {
     } else {
         0
     };
-    let character = server.state().get_character_from_context_unsafe(&context);
-    let maybe_map_item = server
-        .state()
-        .map_item(gid, character.current_map_name(), character.current_map_instance());
-    if maybe_map_item.is_none() {
+    let Some(char_id) = context.session().char_id else {
+        error!("Map item name requested by a session without character");
+        return;
+    };
+    let item_name = server
+        .on_game_thread(move |_, state| {
+            let character = state.get_character(char_id)?;
+            let map_item = state.map_item(gid, character.current_map_name(), character.current_map_instance())?;
+            #[cfg(feature = "debug_mob_movement")]
+            {
+                Some(map_item.id().to_string())
+            }
+            #[cfg(not(feature = "debug_mob_movement"))]
+            {
+                Some(
+                    state
+                        .map_item_name(&map_item, character.current_map_name(), character.current_map_instance())
+                        .unwrap_or_else(|| "unknown".to_string()),
+                )
+            }
+        })
+        .flatten();
+    let Some(item_name) = item_name else {
         error!("Can't find map item with id: {}", gid);
         return;
-    }
-    let map_item = maybe_map_item.unwrap();
+    };
     let mut packet_zc_ack_reqnameall = PacketZcAckReqNameAll::new();
     packet_zc_ack_reqnameall.set_aid(gid);
     let mut name: [char; 24] = [0 as char; 24];
-    // let aaaaa = format!("{} {}", map_item.x(), map_item.y());
-    // aaaaa.fill_char_array(name.as_mut());
-    #[cfg(feature = "debug_mob_movement")]
-    {
-        map_item.id().to_string().fill_char_array(name.as_mut());
-    }
-    #[cfg(not(feature = "debug_mob_movement"))]
-    {
-        let map_item_name = server
-            .state()
-            .map_item_name(&map_item, character.current_map_name(), character.current_map_instance())
-            .unwrap_or_else(|| "unknown".to_string());
-        map_item_name.fill_char_array(name.as_mut());
-    }
+    item_name.fill_char_array(name.as_mut());
     packet_zc_ack_reqnameall.set_cname(name);
     // TODO handle guild name, guild title
     packet_zc_ack_reqnameall.fill_raw();

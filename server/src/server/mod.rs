@@ -25,6 +25,7 @@ use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
 use crate::server::model::session::{SessionRecord, SocketRole};
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
 use crate::server::service::character::inventory_service::InventoryService;
@@ -35,6 +36,7 @@ use crate::server::service::script_service::ScriptService;
 use crate::server::service::server_service::ServerService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
+use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
 use crate::util::cell::{MyRefMut, MyUnsafeCell};
 use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec, print_packet};
@@ -150,6 +152,26 @@ impl Server {
                 None
             }
         }
+    }
+
+    pub(crate) fn read_character<R: Send + 'static>(&self, char_id: u32, read: impl FnOnce(&Character) -> R + Send + 'static) -> Option<R> {
+        let value = self
+            .on_game_thread(move |_, state| state.get_character(char_id).map(read))
+            .flatten();
+        if value.is_none() {
+            warn!("Character {char_id} is not available on the game thread");
+        }
+        value
+    }
+
+    pub(crate) fn with_script_variable_store<R: Send + 'static>(
+        &self,
+        char_id: u32,
+        access: impl FnOnce(&mut ScriptGlobalVariableStore) -> R + Send + 'static,
+    ) -> Option<R> {
+        self.read_character(char_id, move |character| {
+            access(&mut character.script_variable_store.lock().unwrap())
+        })
     }
 
     pub(crate) fn pop_task(&self) -> Option<Vec<GameEvent>> {

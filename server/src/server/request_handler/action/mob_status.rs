@@ -8,8 +8,14 @@ use crate::server::state::server::ServerState;
 
 pub fn handle_mob_status_request(server: &Server, context: Request) {
     let packet = cast!(context.packet(), PacketCzReqMobStatus);
-    let character = server.state().get_character_from_context_unsafe(&context);
-    enqueue_mob_status_request(server.state(), character, packet.gid);
+    let Some(char_id) = context.session().char_id else {
+        return;
+    };
+    let mob_id = packet.gid;
+    server.on_game_thread(move |_, state| match state.get_character(char_id) {
+        Some(character) => enqueue_mob_status_request(state, character, mob_id),
+        None => warn!("Mob status requested by char {char_id} who is not in game"),
+    });
 }
 
 pub(crate) fn enqueue_mob_status_request(server_state: &ServerState, character: &Character, mob_id: u32) {

@@ -11,13 +11,15 @@ pub(crate) fn is_atcommand(msg: &str, char_name: &str, symbol: char) -> bool {
 pub fn handle_chat(server: &Server, context: Request) {
     let packet_player_chat = cast!(context.packet(), PacketCzPlayerChat);
     let char_id = context.session().char_id();
-    let character = server.state().get_character_unsafe(char_id);
-    debug!("Received chat from {}: {:?}", character.name, packet_player_chat.msg);
-    if is_atcommand(
-        &packet_player_chat.msg,
-        &character.name,
-        server.configuration.game.atcommand_symbol,
-    ) {
+    let Some(char_name) = server
+        .on_game_thread(move |_, state| state.get_character(char_id).map(|character| character.name.clone()))
+        .flatten()
+    else {
+        warn!("Chat received from char {char_id} who is not in game");
+        return;
+    };
+    debug!("Received chat from {}: {:?}", char_name, packet_player_chat.msg);
+    if is_atcommand(&packet_player_chat.msg, &char_name, server.configuration.game.atcommand_symbol) {
         handle_atcommand(server, context, packet_player_chat);
     }
 }
