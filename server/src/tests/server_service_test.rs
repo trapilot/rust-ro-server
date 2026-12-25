@@ -161,7 +161,7 @@ mod tests {
     use movement::Movement;
     use movement::path::path_search_client_side_algorithm;
     use movement::position::Position;
-    use packets::packets::{PacketZcMsgStateChange, PacketZcMsgStateChange2};
+    use packets::packets::{Packet, PacketZcItemPickupAck, PacketZcMsgStateChange, PacketZcMsgStateChange2};
 
     use crate::server::Server;
     use crate::server::model::events::game_event::{
@@ -169,6 +169,7 @@ mod tests {
     };
     use crate::server::model::events::map_event::MapEvent;
     use crate::server::model::map::Map;
+    use crate::server::model::map_instance::MapInstance;
     use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
@@ -177,7 +178,7 @@ mod tests {
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
-    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::character_helper::{add_item_in_inventory, add_items_in_inventory, create_character, create_character_at};
     use crate::tests::common::map_instance_helper::{
         create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells,
     };
@@ -192,7 +193,7 @@ mod tests {
         // Given
         let context = before_each();
         let mut server_state = create_empty_server_state();
-        let mut character_state = create_character();
+        let mut character_state = create_character_at(50, 50);
         let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), Arc::new(TasksQueue::new()));
         let map_item_id = 1000;
         let item = DroppedItem {
@@ -228,7 +229,7 @@ mod tests {
         // Given
         let context = before_each();
         let mut server_state = create_empty_server_state();
-        let mut character_state = create_character();
+        let mut character_state = create_character_at(50, 50);
         let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), Arc::new(TasksQueue::new()));
         let red_potion_map_item_id = 1000;
         let clover_map_item_id = 1001;
@@ -321,7 +322,7 @@ mod tests {
         // Given
         let context = before_each();
         let mut server_state = create_empty_server_state();
-        let mut character_state = create_character();
+        let mut character_state = create_character_at(50, 50);
         let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), Arc::new(TasksQueue::new()));
         let map_item_id = 1000;
         map_instance.state_mut().insert_dropped_item(DroppedItem {
@@ -353,7 +354,7 @@ mod tests {
         // Given
         let context = before_each();
         let mut server_state = create_empty_server_state();
-        let mut character_state = create_character();
+        let mut character_state = create_character_at(50, 50);
         let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), Arc::new(TasksQueue::new()));
         let map_item_id = 1000;
         let item = DroppedItem {
@@ -388,7 +389,7 @@ mod tests {
         // Given
         let context = before_each();
         let mut server_state = create_empty_server_state();
-        let mut character_state = create_character();
+        let mut character_state = create_character_at(50, 50);
         let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), Arc::new(TasksQueue::new()));
         let map_item_id = 1000;
         let item = DroppedItem {
@@ -429,7 +430,7 @@ mod tests {
         // Given
         let context = before_each();
         let mut server_state = create_empty_server_state();
-        let mut character_state = create_character();
+        let mut character_state = create_character_at(50, 50);
         let task_queue = Arc::new(TasksQueue::new());
         let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), task_queue.clone());
         let map_item_id = 1000;
@@ -468,7 +469,7 @@ mod tests {
         // Given
         let context = before_each();
         let mut server_state = create_empty_server_state();
-        let mut character_state = create_character();
+        let mut character_state = create_character_at(50, 50);
         let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), Arc::new(TasksQueue::new()));
         let map_item_id = 1000;
         let item = DroppedItem {
@@ -504,6 +505,174 @@ mod tests {
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
         assert_eq!(item_from_inventory.item_id, 501);
         assert_eq!(item_from_inventory.amount, 2);
+    }
+
+    const PICKUP_X: u16 = 50;
+    const PICKUP_Y: u16 = 50;
+    const DROPPED_ITEM_ID: u32 = 1000;
+
+    fn dropped_item(map_item_id: u32, item_name: &str, amount: u16) -> DroppedItem {
+        DroppedItem {
+            map_item_id,
+            item_id: GlobalConfigService::instance().get_item_id_from_name(item_name) as i32,
+            location: Position {
+                x: PICKUP_X,
+                y: PICKUP_Y,
+                dir: 0,
+            },
+            sub_location: Position { x: 3, y: 3, dir: 0 },
+            owner_id: None,
+            dropped_at: 0,
+            amount,
+            is_identified: true,
+        }
+    }
+
+    fn drop_in_fov_and_publish(map_instance: &MapInstance, characters: &mut [&mut Character], item: DroppedItem) {
+        for character in characters.iter_mut() {
+            character.map_view.insert(item.to_map_item());
+        }
+        map_instance.state_mut().insert_dropped_item(item);
+        map_instance.publish_view();
+    }
+
+    fn pickup_ack_results(context: &ServerServiceTestContext) -> Vec<u8> {
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        context
+            .test_context
+            .get_sent_packet(vec![PacketZcItemPickupAck::PACKET_ID])
+            .iter()
+            .map(|packet| cast!(packet, PacketZcItemPickupAck).result)
+            .collect()
+    }
+
+    fn fill_inventory_with_knives(character: &mut Character, slots: usize) {
+        for _ in 0..slots {
+            add_item_in_inventory(character, "Knife");
+        }
+    }
+
+    struct PickupFixture {
+        context: ServerServiceTestContext,
+        server_state: ServerState,
+        character: Character,
+        map_instance: MapInstance,
+        map_task_queue: Arc<TasksQueue<MapEvent>>,
+    }
+
+    fn pickup_fixture(context: ServerServiceTestContext, item_name: &str, amount: u16) -> PickupFixture {
+        let map_task_queue = Arc::new(TasksQueue::new());
+        let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), map_task_queue.clone());
+        let mut character = create_character_at(PICKUP_X, PICKUP_Y);
+        drop_in_fov_and_publish(
+            &map_instance,
+            &mut [&mut character],
+            dropped_item(DROPPED_ITEM_ID, item_name, amount),
+        );
+        PickupFixture {
+            context,
+            server_state: create_empty_server_state(),
+            character,
+            map_instance,
+            map_task_queue,
+        }
+    }
+
+    impl PickupFixture {
+        fn pickup(&mut self) {
+            self.context.server.server_service().character_pickup_item(
+                &mut self.server_state,
+                &mut self.character,
+                DROPPED_ITEM_ID,
+                &self.map_instance,
+                self.context.runtime(),
+            );
+        }
+
+        fn assert_item_left_on_ground(&self) {
+            assert!(self.map_task_queue.is_empty(), "no RemoveDroppedItemFromMap expected");
+            assert!(!self.server_state.contains_locked_map_item(DROPPED_ITEM_ID));
+        }
+    }
+
+    #[test]
+    fn character_pickup_item_should_reject_item_out_of_range() {
+        // Given
+        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 2);
+        fixture.character.x = PICKUP_X + 5;
+        // When
+        fixture.pickup();
+        // Then
+        assert!(fixture.character.get_item_from_inventory(0).is_none());
+        fixture.assert_item_left_on_ground();
+    }
+
+    #[test]
+    fn character_pickup_item_should_pickup_item_within_range() {
+        // Given
+        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 2);
+        fixture.character.x = PICKUP_X + 2;
+        fixture.character.y = PICKUP_Y - 2;
+        // When
+        fixture.pickup();
+        // Then
+        assert_eq!(fixture.character.get_item_from_inventory(0).unwrap().amount, 2);
+        assert!(!fixture.map_task_queue.is_empty());
+    }
+
+    #[test]
+    fn character_pickup_item_should_ignore_item_just_beyond_range() {
+        // Given
+        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 2);
+        fixture.character.x = PICKUP_X + 3;
+        // When
+        fixture.pickup();
+        // Then
+        assert!(fixture.character.get_item_from_inventory(0).is_none());
+        assert!(pickup_ack_results(&fixture.context).is_empty());
+        fixture.assert_item_left_on_ground();
+    }
+
+    #[test]
+    fn character_pickup_item_should_reject_when_inventory_full() {
+        // Given
+        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 2);
+        fill_inventory_with_knives(&mut fixture.character, 100);
+        // When
+        fixture.pickup();
+        // Then
+        assert_eq!(fixture.character.inventory.iter().flatten().count(), 100);
+        assert_eq!(pickup_ack_results(&fixture.context), vec![4]);
+        fixture.assert_item_left_on_ground();
+    }
+
+    #[test]
+    fn character_pickup_item_should_stack_on_existing_item_when_inventory_full() {
+        // Given
+        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 2);
+        fill_inventory_with_knives(&mut fixture.character, 99);
+        let potion_index = add_items_in_inventory(&mut fixture.character, "Red_Potion", 5);
+        // When
+        fixture.pickup();
+        // Then
+        assert_eq!(fixture.character.get_item_from_inventory(potion_index).unwrap().amount, 7);
+        assert!(!fixture.map_task_queue.is_empty());
+    }
+
+    #[test]
+    fn character_pickup_item_should_reject_stack_over_limit() {
+        // Given
+        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 10);
+        let potion_index = add_items_in_inventory(&mut fixture.character, "Red_Potion", 29995);
+        // When
+        fixture.pickup();
+        // Then
+        assert_eq!(fixture.character.get_item_from_inventory(potion_index).unwrap().amount, 29995);
+        assert_eq!(pickup_ack_results(&fixture.context), vec![5]);
+        fixture.assert_item_left_on_ground();
     }
 
     #[test]
