@@ -556,9 +556,9 @@ mod tests {
             .collect()
     }
 
-    fn fill_inventory_with_knives(character: &mut Character, slots: usize) {
+    fn fill_inventory_with_free_slots(character: &mut Character, slots: usize) {
         for _ in 0..slots {
-            add_item_in_inventory(character, "Knife");
+            add_item_in_inventory(character, "Muramasa_C");
         }
     }
 
@@ -670,8 +670,8 @@ mod tests {
     #[test]
     fn character_pickup_item_should_reject_when_inventory_full() {
         // Given
-        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 2);
-        fill_inventory_with_knives(&mut fixture.character, 100);
+        let mut fixture = pickup_fixture(before_each(), "Dark_Ashes", 2);
+        fill_inventory_with_free_slots(&mut fixture.character, 100);
         // When
         fixture.pickup();
         // Then
@@ -683,9 +683,9 @@ mod tests {
     #[test]
     fn character_pickup_item_should_stack_on_existing_item_when_inventory_full() {
         // Given
-        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 2);
-        fill_inventory_with_knives(&mut fixture.character, 99);
-        let potion_index = add_items_in_inventory(&mut fixture.character, "Red_Potion", 5);
+        let mut fixture = pickup_fixture(before_each(), "Dark_Ashes", 2);
+        fill_inventory_with_free_slots(&mut fixture.character, 99);
+        let potion_index = add_items_in_inventory(&mut fixture.character, "Dark_Ashes", 5);
         // When
         fixture.pickup();
         // Then
@@ -696,8 +696,8 @@ mod tests {
     #[test]
     fn character_pickup_item_should_reject_stack_over_limit() {
         // Given
-        let mut fixture = pickup_fixture(before_each(), "Red_Potion", 10);
-        let potion_index = add_items_in_inventory(&mut fixture.character, "Red_Potion", 29995);
+        let mut fixture = pickup_fixture(before_each(), "Dark_Ashes", 10);
+        let potion_index = add_items_in_inventory(&mut fixture.character, "Dark_Ashes", 29995);
         // When
         fixture.pickup();
         // Then
