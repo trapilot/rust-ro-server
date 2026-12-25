@@ -67,7 +67,9 @@ impl ItemService {
             };
             self.item_script_cache.borrow_mut().insert(key, class_file);
         }
-        Some(MyRef::map(self.item_script_cache.borrow(), |scripts| scripts.get(&key).unwrap()))
+        Some(MyRef::map(self.item_script_cache.borrow(), |scripts| {
+            scripts.get(&key).unwrap()
+        }))
     }
 
     #[metrics::elapsed]
