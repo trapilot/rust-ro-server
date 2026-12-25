@@ -311,6 +311,18 @@ mod tests {
     }
 
     #[test]
+    fn change_look_returns_none_for_unpersisted_look() {
+        // Given
+        let mut character = create_character();
+        // When
+        let shoes_column = character.change_look(LookType::Shoes, 1);
+        let job_column = character.change_look(LookType::Job, 1);
+        // Then
+        assert_eq!(None, shoes_column);
+        assert_eq!(None, job_column);
+    }
+
+    #[test]
     fn test_change_look_should_notify_area() {
         // Given
         let context = before_each(mocked_repository());
