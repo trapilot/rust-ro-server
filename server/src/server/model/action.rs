@@ -95,6 +95,8 @@ pub struct SkillUsed {
     pub attacked_at: u128,
     /// Duration in ms the target cannot move after being hit
     pub damage_motion: u32,
+    pub sp_cost: u32,
+    pub hp_cost: u32,
 }
 
 impl SkillUsed {

@@ -70,8 +70,12 @@ impl SkillService {
             return SkillCasted::invalid();
         }
         let target_snapshot = target.unwrap();
-        let skill = SkillEnum::from_id(skill_id);
-        let mut skill = skills::skill_enums::to_object(skill, skill_level).unwrap();
+        let Ok(skill) = SkillEnum::try_from_value(skill_id) else {
+            return SkillCasted::invalid();
+        };
+        let Some(mut skill) = skills::skill_enums::to_object(skill, skill_level) else {
+            return SkillCasted::invalid();
+        };
 
         let validate_sp = skill.validate_sp(source_status);
         if validate_sp.is_err() {
@@ -128,6 +132,10 @@ impl SkillService {
             return SkillCasted::invalid();
         }
 
+        if !character.is_idle() {
+            return SkillCasted::invalid();
+        }
+
         // TODO use char stats
         skill.update_cast_time((skill.base_cast_time() as f32 * self.status_service.cast_time_reduction(source_status)).ceil() as u32);
         skill.update_after_cast_act_delay(skill.base_after_cast_act_delay());
@@ -171,12 +179,26 @@ impl SkillService {
         tick: u128,
     ) -> Option<SkillUsed> {
         if target.is_none() || target_status.is_none() {
+            character.clear_skill_in_use();
             return None;
         }
 
         if !self.force_no_delay && tick < character.skill_in_use().start_skill_tick + character.skill_in_use().skill.cast_time() as u128 {
             return None;
         }
+        let skill = &character.skill_in_use().skill;
+        let (sp_requirement, hp_requirement) = (skill.validate_sp(source_status), skill.validate_hp(source_status));
+        let (Ok(sp_cost), Ok(hp_cost)) = (sp_requirement.as_ref(), hp_requirement.as_ref()) else {
+            let cause = if sp_requirement.is_err() {
+                UseSkillFailure::SpInsufficient
+            } else {
+                UseSkillFailure::HpInsufficient
+            };
+            character.clear_skill_in_use();
+            self.send_skill_fail_packet(character, cause);
+            return None;
+        };
+        let (sp_cost, hp_cost) = (*sp_cost, *hp_cost);
         let skill = &character.skill_in_use().skill;
         let skill_type = skill.skill_type();
         let mut damage: i32 = 0;
@@ -274,6 +296,8 @@ impl SkillService {
             bonuses,
             attacked_at: tick + attack_motion as u128,
             damage_motion: target_damage_motion,
+            sp_cost,
+            hp_cost,
         })
     }
 
@@ -285,7 +309,7 @@ impl SkillService {
         character.clear_skill_in_use();
     }
 
-    fn send_skill_fail_packet(&self, character: &mut Character, cause: UseSkillFailure) {
+    pub(crate) fn send_skill_fail_packet(&self, character: &mut Character, cause: UseSkillFailure) {
         let mut packet_zc_ack_touseskill = PacketZcAckToUseSkill::new();
         packet_zc_ack_touseskill.set_cause(cause.value() as u8);
         packet_zc_ack_touseskill.set_num(UseSkillFailureClientSideType::SkillFailed.value() as u32);

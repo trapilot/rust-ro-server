@@ -551,6 +551,7 @@ mod tests {
             let character = server_state_mut.characters_mut().get_mut(&char_id).unwrap();
             character.status.hp = 1000;
             character.status.sp = 1000;
+            character.status.known_skills.push(scenarii.skill);
             let source_status = status_snapshot!(context, character);
             let target_status = status_snapshot!(context, character);
             context.server.server_service().character_start_use_skill(
@@ -1586,5 +1587,231 @@ mod fov_game_loop_tests {
             average_ms <= 8.0,
             "average idle tick {average_ms:.2} ms is over the 8 ms budget"
         );
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod skill_use_tests {
+    use models::enums::EnumWithNumberValue;
+    use models::enums::bonus::BonusType;
+    use models::enums::skill::UseSkillFailure;
+    use models::enums::skill_enums::SkillEnum;
+    use models::enums::status::StatusTypes;
+    use models::status::KnownSkill;
+    use models::status_bonus::{TemporaryStatusBonus, TemporaryStatusBonuses};
+    use packets::packets::{Packet, PacketZcAckToUseSkill, PacketZcNotifySkill, PacketZcParChange, PacketZcUseSkillAck};
+
+    use crate::server::model::events::game_event::CharacterUseSkill;
+    use crate::tests::action_harness::*;
+
+    const FIREBOLT: SkillEnum = SkillEnum::MgFirebolt;
+    const FIREBOLT_ID: u32 = 19;
+
+    fn caster(world: &World, mob_x: u16) -> u32 {
+        let _ = mob_x;
+        let id = add_char(world, 10, 10);
+        with(world, id, |c| {
+            c.status.hp = 100;
+            c.status.sp = 1000;
+        });
+        id
+    }
+
+    fn learn(world: &World, id: u32, skill: SkillEnum, level: u8) {
+        with(world, id, |c| c.status.known_skills.push(KnownSkill { value: skill, level }));
+    }
+
+    fn cast_id(world: &World, id: u32, skill_id: u32, level: u8, tick: u128) {
+        let mut state = world.ctx.server.state_mut();
+        let character = state.characters_mut().get_mut(&id).unwrap();
+        world.ctx.server.server_service().character_start_use_skill(
+            world.ctx.server.state(),
+            character,
+            CharacterUseSkill {
+                char_id: id,
+                target_id: MOB_ID,
+                skill_id,
+                skill_level: level,
+                requested_at: tick,
+            },
+            tick,
+        );
+    }
+
+    fn cast(world: &World, id: u32, skill: SkillEnum, level: u8, tick: u128) {
+        cast_id(world, id, skill.id(), level, tick);
+    }
+
+    fn fired(world: &World) -> usize {
+        sent_packets::<PacketZcNotifySkill>(world, PacketZcNotifySkill::PACKET_ID).len()
+    }
+
+    fn failures(world: &World, id: u32) -> Vec<u8> {
+        sent_packets::<PacketZcAckToUseSkill>(world, PacketZcAckToUseSkill::PACKET_ID)
+            .into_iter()
+            .filter(|(delivery, _)| *delivery == Delivery::Char(id))
+            .map(|(_, packet)| packet.cause)
+            .collect()
+    }
+
+    fn firebolt_sp_cost(level: u8) -> u32 {
+        skills::skill_enums::to_object(FIREBOLT, level).unwrap().sp_cost() as u32
+    }
+
+    #[test]
+    fn start_use_skill_unknown_skill_id_is_ignored() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+
+        cast_id(&world, id, 60000, 1, T0);
+
+        with(&world, id, |c| {
+            assert!(c.is_idle());
+            assert!(c.skill_in_use.is_none());
+            assert!(!c.has_pending_skill());
+        });
+        assert!(world.ctx.server.pop_movement_task().is_none());
+    }
+
+    #[test]
+    fn unlearned_skill_is_rejected() {
+        let world = world(&[], Some((25, 10)));
+        let id = caster(&world, 25);
+
+        cast(&world, id, FIREBOLT, 10, T0);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8]);
+        with(&world, id, |c| {
+            assert!(!c.has_pending_skill());
+            assert!(c.skill_in_use.is_none());
+        });
+        assert!(world.ctx.server.pop_movement_task().is_none());
+    }
+
+    #[test]
+    fn skill_level_above_known_is_rejected() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+        learn(&world, id, FIREBOLT, 3);
+
+        cast(&world, id, FIREBOLT, 5, T0);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8]);
+        assert_eq!(fired(&world), 0);
+        assert!(with(&world, id, |c| c.skill_in_use.is_none()));
+
+        clear_packets(&world);
+        cast(&world, id, FIREBOLT, 2, T0 + 40);
+
+        assert_eq!(fired(&world), 1);
+    }
+
+    #[test]
+    fn equipment_granted_skill_is_usable() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+        with(&world, id, |c| {
+            c.status.temporary_bonuses = TemporaryStatusBonuses::new(vec![TemporaryStatusBonus::with_duration(
+                BonusType::EnableSkillId(FIREBOLT_ID, 3),
+                0,
+                T0,
+                600_000,
+                0,
+            )]);
+        });
+
+        cast(&world, id, FIREBOLT, 3, T0);
+
+        assert_eq!(fired(&world), 1);
+    }
+
+    #[test]
+    fn skill_consumes_sp_when_fired() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+        learn(&world, id, FIREBOLT, 1);
+        with(&world, id, |c| c.status.sp = 100);
+        let cost = firebolt_sp_cost(1);
+        assert!(cost > 0);
+
+        cast(&world, id, FIREBOLT, 1, T0);
+
+        assert_eq!(fired(&world), 1);
+        assert_eq!(with(&world, id, |c| c.status.sp), 100 - cost);
+        let sp_changes: Vec<i32> = sent_packets::<PacketZcParChange>(&world, PacketZcParChange::PACKET_ID)
+            .into_iter()
+            .filter(|(_, packet)| packet.var_id == StatusTypes::Sp.value() as u16)
+            .map(|(_, packet)| packet.count)
+            .collect();
+        assert_eq!(sp_changes, vec![(100 - cost) as i32]);
+    }
+
+    #[test]
+    fn skill_fails_when_sp_dropped_during_cast() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+        learn(&world, id, FIREBOLT, 1);
+        with(&world, id, |c| {
+            c.status.sp = 0;
+            c.set_skill_in_use(Some(MOB_ID), T0, skills::skill_enums::to_object(FIREBOLT, 1).unwrap());
+        });
+
+        game_tick(&world, T0 + 40);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::SpInsufficient.value() as u8]);
+        assert_eq!(fired(&world), 0);
+        with(&world, id, |c| {
+            assert!(!c.is_using_skill());
+            assert!(c.status.sp < firebolt_sp_cost(1));
+        });
+    }
+
+    #[test]
+    fn cast_is_cleared_when_target_disappears() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+        learn(&world, id, FIREBOLT, 1);
+        with(&world, id, |c| {
+            c.set_skill_in_use(Some(MOB_ID + 500), T0, skills::skill_enums::to_object(FIREBOLT, 1).unwrap());
+        });
+
+        game_tick(&world, T0 + 40);
+
+        assert!(with(&world, id, |c| !c.is_using_skill()));
+        clear_packets(&world);
+        cast(&world, id, FIREBOLT, 1, T0 + 80);
+        assert_eq!(fired(&world), 1);
+    }
+
+    #[test]
+    fn cast_while_sitting_sends_no_ack() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+        learn(&world, id, FIREBOLT, 1);
+        with(&world, id, |c| {
+            c.action = crate::server::state::character::CharacterAction::Sitting
+        });
+
+        cast(&world, id, FIREBOLT, 1, T0);
+
+        assert!(sent_packets::<PacketZcUseSkillAck>(&world, PacketZcUseSkillAck::PACKET_ID).is_empty());
+        assert!(with(&world, id, |c| c.skill_in_use.is_none()));
+    }
+
+    #[test]
+    fn cast_while_attacking_stops_attack_and_casts() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+        learn(&world, id, FIREBOLT, 1);
+        give_attack(&world, id, T0);
+
+        cast(&world, id, FIREBOLT, 1, T0 + 40);
+
+        assert_eq!(fired(&world), 1);
+        with(&world, id, |c| {
+            assert!(c.attack.is_none());
+            assert!(!c.is_attacking());
+        });
     }
 }

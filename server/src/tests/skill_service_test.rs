@@ -671,6 +671,8 @@ mod tests {
         for scenarii in scenario {
             context.test_context.reset_increment_latch();
             context.test_context.clear_sent_packet();
+            character.status.hp = 1000;
+            character.status.sp = 1000;
             let source_status = status_snapshot!(context, character);
             let target_status = status_snapshot!(context, character);
             character.set_skill_in_use(Some(target.map_item.id()), 0, scenarii.skill.into());
@@ -1016,6 +1018,7 @@ mod act_start_time_tests {
             value: SkillEnum::SmBash,
             level: 10,
         };
+        character.status.sp = 1000;
         character.set_skill_in_use(Some(mob_item_id), 0, known_skill.into());
         let source_status = status_snapshot!(context, character);
         let tick_before_call = get_tick_client();

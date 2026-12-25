@@ -2686,6 +2686,44 @@ mod tests {
     }
 
     #[test]
+    fn allocate_skill_point_stops_at_max_level() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.job = JobName::Swordsman.value() as u32;
+        character.status.job_level = 10;
+        character.status.skill_point = 2;
+        character.status.known_skills = vec![
+            KnownSkill {
+                value: SkillEnum::NvBasic,
+                level: 9,
+            },
+            KnownSkill {
+                value: SkillEnum::SmBash,
+                level: 9,
+            },
+        ];
+        assert!(context.character_service.allocate_skill_point(&mut character, SkillEnum::SmBash));
+        assert_eq!(character.status.skill_point, 1);
+        // When
+        let result = context.character_service.allocate_skill_point(&mut character, SkillEnum::SmBash);
+        // Then
+        assert!(!result);
+        assert_eq!(character.status.skill_point, 1);
+        assert_eq!(character.status.known_skills[1].level, 10);
+        std::thread::sleep(Duration::from_millis(100));
+        let increases = context
+            .test_context
+            .received_persistence_events()
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|event| matches!(event, PersistenceEvent::IncreaseSkillLevel(_)))
+            .count();
+        assert_eq!(increases, 1);
+    }
+
+    #[test]
     fn test_gain_exp_should_update_in_memory_defer_update_in_db_and_send_packet() {
         // Given
         let context = before_each(mocked_repository());

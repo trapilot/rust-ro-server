@@ -1,3 +1,5 @@
+use log::debug;
+use models::enums::skill_enums::SkillEnum;
 use packets::packets::{PacketCzStatusChange, PacketCzUpgradeSkillLevel};
 
 use crate::server::Server;
@@ -17,10 +19,14 @@ pub fn handle_player_status_change(server: &Server, context: Request) {
 
 pub fn handle_player_skill_allocation(server: &Server, context: Request) {
     let packez_cz_upgrade_skill = cast!(context.packet(), PacketCzUpgradeSkillLevel);
+    if SkillEnum::try_from_value(packez_cz_upgrade_skill.skid as u32).is_err() {
+        debug!("Dropped CZ_UPGRADE_SKILLLEVEL with skid {}", packez_cz_upgrade_skill.skid);
+        return;
+    }
     server
         .tasks_queue
         .add_to_first_index(GameEvent::CharacterSkillUpgrade(CharacterSkillUpgrade {
-            char_id: context.session().char_id.unwrap(),
+            char_id: context.session().char_id(),
             skill_id: packez_cz_upgrade_skill.skid,
         }));
 }
