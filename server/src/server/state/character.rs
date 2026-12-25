@@ -137,6 +137,7 @@ pub struct Character {
     /// Contains item being viewed by character, this set is updated at each
     /// tick of the game loop.
     pub map_view: HashSet<MapItem>,
+    pub fov_stamp: Option<FovStamp>,
     /// Some script can store global variable for the character
     pub script_variable_store: Mutex<ScriptGlobalVariableStore>,
 
@@ -165,6 +166,44 @@ impl Movable for Character {
 
     fn set_movement(&mut self, movements: Vec<Movement>) {
         self.movements = movements;
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FovStamp {
+    map_name: String,
+    instance: u8,
+    x: u16,
+    y: u16,
+    generation: u64,
+}
+
+impl FovStamp {
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub fn matches(&self, map_name: &str, instance: u8, x: u16, y: u16) -> bool {
+        self.instance == instance && self.x == x && self.y == y && self.map_name == map_name
+    }
+}
+
+impl Character {
+    pub fn stamp_fov(&mut self, generation: u64) {
+        let (x, y, instance) = (self.x(), self.y(), self.current_map_instance());
+        let stamp = self.fov_stamp.get_or_insert_with(|| FovStamp {
+            map_name: String::new(),
+            instance,
+            x,
+            y,
+            generation,
+        });
+        stamp.map_name.clear();
+        stamp.map_name.push_str(self.map_instance_key.map_name());
+        stamp.instance = instance;
+        stamp.x = x;
+        stamp.y = y;
+        stamp.generation = generation;
     }
 }
 
@@ -197,6 +236,7 @@ impl Character {
             pending_skill: None,
             inventory: vec![],
             map_view: Default::default(),
+            fov_stamp: None,
             script_variable_store: Default::default(),
             last_moved_at: 0,
             last_regen_hp_at: 0,
@@ -445,6 +485,7 @@ impl Character {
 
     pub fn clear_map_view(&mut self) {
         self.map_view = Default::default();
+        self.fov_stamp = None;
     }
 
     pub fn is_map_item_in_fov(&self, id: u32) -> bool {

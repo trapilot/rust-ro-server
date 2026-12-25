@@ -45,7 +45,7 @@ use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
-use crate::server::state::map_instance_view::{FovGrid, MapInstanceView};
+use crate::server::state::map_instance_view::{FovGrid, FovScratch, MapInstanceView};
 use crate::server::state::server::ServerState;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
@@ -1301,6 +1301,7 @@ impl CharacterService {
         character.hotkeys.push(new_hotkey);
     }
 
+    #[cfg(test)]
     pub fn load_units_in_fov(
         &self,
         server_state: &ServerState,
@@ -1308,14 +1309,37 @@ impl CharacterService {
         map_instance_view: &MapInstanceView,
         grid: &FovGrid,
     ) {
+        self.load_units_in_fov_with(server_state, character, map_instance_view, grid, &mut FovScratch::default());
+    }
+
+    pub fn load_units_in_fov_with(
+        &self,
+        server_state: &ServerState,
+        character: &mut Character,
+        map_instance_view: &MapInstanceView,
+        grid: &FovGrid,
+        scratch: &mut FovScratch,
+    ) {
         let player_fov = self.configuration_service.config().game.player_fov;
-        let mut candidates: Vec<(MapItem, Position)> = Vec::new();
-        grid.for_each_in_range(character.x(), character.y(), player_fov, |item, position| {
+        let (x, y) = (character.x(), character.y());
+        if character.fov_stamp.as_ref().is_some_and(|stamp| {
+            stamp.matches(character.current_map_name(), character.current_map_instance(), x, y)
+                && grid.unchanged_since(x, y, player_fov, stamp.generation())
+        }) {
+            return;
+        }
+        let FovScratch {
+            candidates,
+            view: new_map_view,
+        } = scratch;
+        candidates.clear();
+        new_map_view.clear();
+        grid.for_each_in_range(x, y, player_fov, |item, position| {
             if item.id() != character.char_id {
                 candidates.push((*item, position));
+                new_map_view.insert(*item);
             }
         });
-        let new_map_view: HashSet<MapItem> = candidates.iter().map(|(item, _)| *item).collect();
 
         let mut packets = vec![];
         for (map_item, position) in candidates.iter() {
@@ -1431,7 +1455,8 @@ impl CharacterService {
                 .send(Notification::Char(CharNotification::new(character.char_id, packets)))
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_notify_vanish(load unit in fov) to client"));
         }
-        character.map_view = new_map_view;
+        std::mem::swap(&mut character.map_view, new_map_view);
+        character.stamp_fov(grid.generation());
     }
 
     fn send_status_update_and_defer_db_update(&self, char_id: u32, status_type: StatusTypes, new_value: u32) {

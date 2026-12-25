@@ -66,7 +66,7 @@ fn random_items(rng: &mut Lcg, count: u32) -> Vec<(MapItem, Position)> {
 
 fn grid_of(items: &[(MapItem, Position)], cell: u16) -> FovGrid {
     let mut grid = FovGrid::default();
-    grid.rebuild(X_SIZE, Y_SIZE, cell, items.iter().copied());
+    grid.rebuild(X_SIZE, Y_SIZE, cell, items.iter().copied(), 0);
     grid
 }
 
@@ -292,7 +292,7 @@ fn fov_grid_reuses_buckets() {
     let mut grid = grid_of(&items, 20);
     let first = grid.bucket_capacities();
 
-    grid.rebuild(X_SIZE, Y_SIZE, 20, items.iter().copied());
+    grid.rebuild(X_SIZE, Y_SIZE, 20, items.iter().copied(), 0);
 
     let second = grid.bucket_capacities();
     assert_eq!(first.len(), second.len());

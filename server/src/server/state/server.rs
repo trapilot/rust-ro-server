@@ -49,6 +49,7 @@ pub struct ServerState {
     sessions: Arc<RwLock<Sessions>>,
     characters: HashMap<u32, Character, NoopHasherU32>,
     fov_grids: HashMap<String, Vec<FovGrid>>,
+    fov_generation: u64,
     mobs_fov_groups: HashMap<String, Vec<Vec<MapItemSnapshot>>>,
     characters_dirty: bool,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
@@ -67,6 +68,7 @@ impl ServerState {
             sessions: Arc::new(RwLock::new(Sessions::default())),
             characters: Default::default(),
             fov_grids: Default::default(),
+            fov_generation: 0,
             mobs_fov_groups: Default::default(),
             characters_dirty: false,
             locked_map_item: Default::default(),
@@ -85,7 +87,12 @@ impl ServerState {
         self.mobs_fov_groups = groups;
     }
 
-    pub fn rebuild_fov_grid(&mut self, instance: &MapInstance, view: &MapInstanceView, cell: u16) {
+    pub fn advance_fov_generation(&mut self) -> u64 {
+        self.fov_generation += 1;
+        self.fov_generation
+    }
+
+    pub fn rebuild_fov_grid(&mut self, instance: &MapInstance, view: &MapInstanceView, cell: u16, generation: u64) {
         let map_name = instance.name();
         if !self.fov_grids.contains_key(map_name) {
             self.fov_grids.insert(map_name.to_string(), Vec::new());
@@ -100,6 +107,7 @@ impl ServerState {
             instance.y_size(),
             cell,
             fov_items(&self.characters, Some(instance), view),
+            generation,
         );
     }
 

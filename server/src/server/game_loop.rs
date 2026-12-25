@@ -23,6 +23,7 @@ use crate::server::model::movement::{Movable, Movement};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
+use crate::server::state::map_instance_view::FovScratch;
 use crate::server::state::server::{ServerState, map_name_without_ext};
 use crate::server::{Server, StateJob};
 use crate::util::tick::get_tick;
@@ -636,6 +637,7 @@ impl Server {
             }
         }
         Self::rebuild_fov_grids(&mut server_state_mut);
+        let mut fov_scratch = FovScratch::default();
         for (_, character) in server_state_mut
             .characters_mut()
             .iter_mut()
@@ -650,9 +652,13 @@ impl Server {
                     map_name_without_ext(character.current_map_name()),
                     character.current_map_instance(),
                 ) {
-                    server_ref
-                        .character_service()
-                        .load_units_in_fov(server_ref.state(), character, &map_instance_view, grid);
+                    server_ref.character_service().load_units_in_fov_with(
+                        server_ref.state(),
+                        character,
+                        &map_instance_view,
+                        grid,
+                        &mut fov_scratch,
+                    );
                 }
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
@@ -676,9 +682,10 @@ impl Server {
         instances.sort_unstable_by_key(|instance| Arc::as_ptr(instance) as usize);
         instances.dedup_by(|a, b| Arc::ptr_eq(a, b));
         let cell = GlobalConfigService::instance().config().game.player_fov.max(1);
+        let generation = server_state.advance_fov_generation();
         for instance in instances {
             let view = instance.view();
-            server_state.rebuild_fov_grid(&instance, &view, cell);
+            server_state.rebuild_fov_grid(&instance, &view, cell, generation);
         }
     }
 
