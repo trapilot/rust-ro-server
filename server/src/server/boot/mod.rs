@@ -16,6 +16,10 @@ pub mod mob_spawn_loader;
 pub mod script_loader;
 pub mod warps_loader;
 
+pub fn check_packetver(_configured: u32) -> Result<(), String> {
+    Ok(())
+}
+
 pub struct NpcLoader {
     pub(crate) conf_file: File,
     pub(crate) root_path: String,

@@ -2,15 +2,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use packets::packets::{
-    Packet, PacketChEnter, PacketChMakeChar2, PacketChSelectChar, PacketCzEnter2, PacketCzReqDisconnect2, PacketCzRequestMove,
-    PacketCzRestart,
+    Packet, PacketChEnter, PacketChMakeChar2, PacketChSelectChar, PacketCzEnter2, PacketCzPing, PacketCzReqDisconnect2, PacketCzReqname,
+    PacketCzRequestMove, PacketCzRequestTime, PacketCzRestart,
 };
+use packets::packets_parser::parse;
 
 use crate::server::model::connection::Connection;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::session::Session;
+use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::boot::check_packetver;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::tests::common::character_helper::create_character;
+use crate::tests::common::map_instance_helper::create_named_map_instance;
+use crate::tests::common::mob_helper::create_mob;
 use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::server_helper::{
     HandlerOutcome, TestServer, create_test_server, join_within, peer_sees_closed_connection, socket_pair,
@@ -318,4 +323,93 @@ fn simulated_session_still_selects_and_enters() {
             .any(|event| matches!(event, GameEvent::CharacterJoinGame(CHAR_ID))),
         "simulated enter must join the game"
     );
+}
+
+const MOB_MAP: &str = "reqname";
+const MOB_ID: u32 = 82_322;
+
+#[test]
+fn packetver_mismatch_is_rejected_at_boot() {
+    assert!(check_packetver(20111102).is_err());
+    assert!(check_packetver(packets::PACKETVER).is_ok());
+}
+
+#[test]
+fn time_request_is_answered_and_ping_is_ignored() {
+    let server = server();
+    put_character_in_game(&server);
+    let char_connection = server.connection();
+    let map_connection = server.connection();
+    server.add_session(session_in_game(&char_connection, &map_connection));
+
+    let outcome = run(&server, &map_connection, || Box::new(PacketCzRequestTime::new(packetver())));
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    let answered = server.drain_responses();
+    assert_eq!(answered.len(), 1);
+    assert_eq!(answered[0][..2], [0x7f, 0x00]);
+
+    let outcome = run(&server, &map_connection, || Box::new(PacketCzPing::new(packetver())));
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    assert!(server.drain_responses().is_empty());
+}
+
+#[test]
+fn cz_req_disconnect_is_handled_and_acked() {
+    let server = server();
+    put_character_in_game(&server);
+    let char_connection = server.connection();
+    let map_connection = server.connection();
+    server.add_session(session_in_game(&char_connection, &map_connection));
+
+    let outcome = run(&server, &map_connection, || parse(&[0x8a, 0x01, 0x00, 0x00], packetver()));
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    assert_eq!(server.drain_responses(), vec![vec![0x8b, 0x01, 0x00, 0x00]]);
+    assert!(server.session(ACCOUNT_ID).is_none(), "session must be removed on disconnect");
+    assert!(
+        server
+            .queued_events()
+            .iter()
+            .flatten()
+            .any(|event| matches!(event, GameEvent::CharacterLeaveGame((CHAR_ID, _)))),
+        "character must be scheduled to leave the game"
+    );
+}
+
+#[test]
+fn reqname_reply_is_zc_ack_reqnameall() {
+    let server = server();
+    let mob = create_mob(MOB_ID, "PORING");
+    let mob_name = mob.name_english.clone();
+    let instance = create_named_map_instance(MOB_MAP, server.test_context.client_notification_sender(), Arc::new(TasksQueue::new()));
+    instance.state_mut().insert_mob(mob);
+    instance.publish_view();
+    server
+        .server
+        .state_mut()
+        .map_instances_mut()
+        .entry(MOB_MAP.to_string())
+        .or_default()
+        .push(Arc::new(instance));
+    let mut character = create_character();
+    character.set_current_map(MOB_MAP.to_string(), 0);
+    server.server.state_mut().insert_character(character);
+    let char_connection = server.connection();
+    let map_connection = server.connection();
+    server.add_session(session_in_game(&char_connection, &map_connection));
+
+    let outcome = run(&server, &map_connection, || {
+        let mut packet = PacketCzReqname::new(packetver());
+        packet.set_aid(MOB_ID);
+        Box::new(packet)
+    });
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    let responses = server.drain_responses();
+    assert_eq!(responses.len(), 1);
+    let reply = &responses[0];
+    assert_eq!(u16::from_le_bytes([reply[0], reply[1]]), 0x0195);
+    assert_eq!(u32::from_le_bytes([reply[2], reply[3], reply[4], reply[5]]), MOB_ID);
+    let cname: String = reply[6..30].iter().take_while(|b| **b != 0).map(|b| *b as char).collect();
+    assert_eq!(cname, mob_name);
 }
