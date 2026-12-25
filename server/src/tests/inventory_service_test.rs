@@ -1969,4 +1969,209 @@ mod tests {
         assert_eq!(character.get_item_from_inventory(card_index).unwrap().amount, 1);
         assert_eq!(character.get_item_from_inventory(equip_index).unwrap().card0, card_id);
     }
+
+    #[test]
+    fn test_remove_single_item_from_inventory_should_return_err_when_slot_empty() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each(repository);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        // When
+        let result = context
+            .inventory_service
+            .remove_single_item_from_inventory(context.runtime(), 0, &mut character, false);
+        // Then
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_slot_card_should_reject_location_mismatch() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each_with_latch(repository.clone(), 1);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let card_index = add_items_in_inventory(&mut character, "Hydra_Card", 1);
+        let equip_index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
+        // When
+        context.inventory_service.slot_card(
+            context.runtime(),
+            &mut character,
+            CharacterSlotCard {
+                char_id,
+                card_index,
+                equip_index,
+            },
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        assert_eq!(repository.slot_card_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(slot_card_result_codes(&context), vec![1]);
+    }
+
+    #[test]
+    fn test_slot_card_should_reject_equipped_equipment() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each_with_latch(repository.clone(), 1);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let card_index = add_items_in_inventory(&mut character, "Wilow_Card", 1);
+        let equip_index = equip_item_from_name(&mut character, "Sunglasses_");
+        character.inventory[equip_index].as_mut().unwrap().is_identified = true;
+        // When
+        context.inventory_service.slot_card(
+            context.runtime(),
+            &mut character,
+            CharacterSlotCard {
+                char_id,
+                card_index,
+                equip_index,
+            },
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        assert_eq!(repository.slot_card_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(slot_card_result_codes(&context), vec![1]);
+    }
+
+    #[test]
+    fn test_slot_card_should_reject_same_index() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each_with_latch(repository.clone(), 1);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
+        // When
+        context.inventory_service.slot_card(
+            context.runtime(),
+            &mut character,
+            CharacterSlotCard {
+                char_id,
+                card_index: index,
+                equip_index: index,
+            },
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        assert_eq!(repository.slot_card_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(slot_card_result_codes(&context), vec![1]);
+    }
+
+    #[test]
+    fn test_slot_card_should_reject_unidentified_equipment() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each_with_latch(repository.clone(), 1);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let card_index = add_items_in_inventory(&mut character, "Wilow_Card", 1);
+        let equip_index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
+        character.inventory[equip_index].as_mut().unwrap().is_identified = false;
+        // When
+        context.inventory_service.slot_card(
+            context.runtime(),
+            &mut character,
+            CharacterSlotCard {
+                char_id,
+                card_index,
+                equip_index,
+            },
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        assert_eq!(repository.slot_card_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(slot_card_result_codes(&context), vec![1]);
+    }
+
+    #[test]
+    fn test_equip_item_should_reject_unidentified_or_damaged_item() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let unidentified_index = add_item_in_inventory(&mut character, "Knife");
+        character.inventory[unidentified_index].as_mut().unwrap().is_identified = false;
+        let damaged_index = add_item_in_inventory(&mut character, "Knife");
+        character.inventory[damaged_index].as_mut().unwrap().is_damaged = true;
+        // When
+        let unidentified_result = context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: unidentified_index,
+            },
+        );
+        let damaged_result = context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: damaged_index,
+            },
+        );
+        // Then
+        assert!(unidentified_result.is_none());
+        assert!(damaged_result.is_none());
+        assert_eq!(character.get_item_from_inventory(unidentified_index).unwrap().equip, 0);
+        assert_eq!(character.get_item_from_inventory(damaged_index).unwrap().equip, 0);
+    }
+
+    #[test]
+    fn test_character_drop_items_should_drop_valid_amount() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each(repository.clone());
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        let task_queue = Arc::new(TasksQueue::new());
+        let map_instance = create_empty_map_instance(context.test_context.client_notification_sender(), task_queue.clone());
+        // When
+        context.inventory_service.character_drop_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, false, vec![(index, 3, 0)]),
+            &map_instance,
+        );
+        // Then
+        assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 7);
+        assert_eq!(*repository.remove_calls.lock().unwrap(), vec![None]);
+        assert!(!task_queue.is_empty());
+        // When
+        context.inventory_service.character_drop_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, false, vec![(index, 7, 0)]),
+            &map_instance,
+        );
+        // Then
+        assert!(character.get_item_from_inventory(index).is_none());
+    }
+
+    #[test]
+    fn test_send_card_composition_list_should_skip_equipped_equipment() {
+        // Given
+        let context = before_each_with_latch(mocked_repository(), 1);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let card_index = add_items_in_inventory(&mut character, "Wilow_Card", 1);
+        let free_index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
+        let worn_index = equip_item_from_name(&mut character, "Sunglasses_");
+        character.inventory[worn_index].as_mut().unwrap().is_identified = true;
+        // When
+        context.inventory_service.send_card_composition_list(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: card_index,
+            },
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        let packets = context.test_context.get_sent_packet(vec![PacketZcItemCompositionList::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcItemCompositionList);
+        assert_eq!(packet.itidlist, vec![free_index as u16]);
+    }
 }
