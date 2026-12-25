@@ -7,7 +7,8 @@ use std::sync::mpsc::SyncSender;
 
 use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
-use models::enums::skill::SkillType;
+use models::enums::bonus::BonusType;
+use models::enums::skill::{SkillType, UseSkillFailure};
 use models::enums::skill_enums::SkillEnum;
 use models::status::{Status, StatusSnapshot};
 use models::status_bonus::BonusExpiry;
@@ -47,7 +48,7 @@ use crate::server::service::mob_service::MobService;
 use crate::server::service::script_service::ScriptService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
-use crate::server::state::character::Character;
+use crate::server::state::character::{Character, CharacterAction};
 use crate::server::state::server::ServerState;
 use crate::util::tick::{get_tick, get_tick_client};
 
@@ -388,18 +389,31 @@ impl ServerService {
         if character.is_using_skill() {
             return;
         }
+        let Ok(skill_enum) = SkillEnum::try_from_value(character_use_skill.skill_id) else {
+            return;
+        };
+        if matches!(character.action, CharacterAction::Sitting | CharacterAction::Dead) {
+            return;
+        }
         let target = Self::get_target(server_state, character, Some(character_use_skill.target_id));
         if target.is_none() {
             return;
         }
         let target_snapshot = target.as_ref().unwrap();
 
-        let skill_enum = SkillEnum::from_id(character_use_skill.skill_id);
         let skill = skills::skill_enums::to_object(skill_enum, character_use_skill.skill_level);
         if skill.is_none() {
             return;
         }
         let skill = skill.unwrap();
+        let source_status = self.get_status_snapshot(&character.status, tick);
+        if character_use_skill.skill_level > Self::usable_skill_level(character, &source_status, skill_enum) {
+            self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
+            return;
+        }
+        if character.is_attacking() {
+            character.clear_attack();
+        }
         let skill_range = skill.range();
         let effective_range = if skill_range < 0 {
             character.status.attack_range() as i8
@@ -443,7 +457,7 @@ impl ServerService {
         let skill_use_response = self.skill_service.start_use_skill(
             character,
             target,
-            &self.get_status_snapshot(&character.status, tick),
+            &source_status,
             self.get_target_status(server_state, character, Some(character_use_skill.target_id), tick)
                 .as_ref(),
             character_use_skill.skill_id,
@@ -467,13 +481,22 @@ impl ServerService {
         }
         let target_snapshot = target.as_ref().unwrap();
 
-        let skill_enum = SkillEnum::from_id(pending.skill_id);
+        let Ok(skill_enum) = SkillEnum::try_from_value(pending.skill_id) else {
+            character.clear_pending_skill();
+            return;
+        };
         let skill = skills::skill_enums::to_object(skill_enum, pending.skill_level);
         if skill.is_none() {
             character.clear_pending_skill();
             return;
         }
         let skill = skill.unwrap();
+        let source_status = self.get_status_snapshot(&character.status, tick);
+        if pending.skill_level > Self::usable_skill_level(character, &source_status, skill_enum) {
+            character.clear_pending_skill();
+            self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
+            return;
+        }
         let skill_range = skill.range();
         let effective_range = if skill_range < 0 {
             character.status.attack_range() as i8
@@ -497,7 +520,7 @@ impl ServerService {
             let skill_use_response = self.skill_service.start_use_skill(
                 character,
                 target,
-                &self.get_status_snapshot(&character.status, tick),
+                &source_status,
                 self.get_target_status(server_state, character, Some(pending.target_id), tick)
                     .as_ref(),
                 pending.skill_id,
@@ -540,6 +563,11 @@ impl ServerService {
                 tick,
             );
             if let Some(skill_use_response) = skill_use_response {
+                if skill_use_response.sp_cost > 0 || skill_use_response.hp_cost > 0 {
+                    let hp = character.status.hp().saturating_sub(skill_use_response.hp_cost);
+                    let sp = character.status.sp().saturating_sub(skill_use_response.sp_cost);
+                    self.character_service.update_hp_sp(character, hp, sp);
+                }
                 if skill_use_response.skill_type == SkillType::Offensive {
                     let maybe_map_instance = server_state.get_map_instance(character.current_map_name(), character.current_map_instance());
                     let map_instance = maybe_map_instance.as_ref().unwrap();
@@ -556,6 +584,20 @@ impl ServerService {
                 }
             }
         }
+    }
+
+    fn usable_skill_level(character: &Character, source_status: &StatusSnapshot, skill: SkillEnum) -> u8 {
+        let learned = character
+            .status
+            .known_skills
+            .iter()
+            .filter(|known| known.value == skill)
+            .map(|known| known.level);
+        let granted = source_status.bonuses_raw().into_iter().filter_map(|bonus| match bonus {
+            BonusType::EnableSkillId(id, level) if *id == skill.id() => Some(*level),
+            _ => None,
+        });
+        learned.chain(granted).max().unwrap_or(0)
     }
 
     // TODO cache per tick
@@ -583,11 +625,7 @@ impl ServerService {
                         return Some(self.get_status_snapshot(&server_state.get_character_unsafe(target_id).status, tick));
                     }
                     MapItemType::Mob => {
-                        return Some(
-                            server_state
-                                .map_item_mob_status(&map_item, character.current_map_name(), character.current_map_instance())
-                                .unwrap(),
-                        );
+                        return server_state.map_item_mob_status(&map_item, character.current_map_name(), character.current_map_instance());
                     }
                     _ => {
                         return None;
