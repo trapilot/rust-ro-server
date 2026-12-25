@@ -59,6 +59,15 @@ mod tests {
         }
         // Then
     }
+
+    #[tokio::test]
+    async fn before_all_returns_after_game_thread_bound() {
+        let server = before_all().await;
+        assert!(
+            !server.is_game_thread_or_unbound(),
+            "before_all returned before the game thread was bound"
+        );
+    }
 }
 
 #[cfg(test)]
