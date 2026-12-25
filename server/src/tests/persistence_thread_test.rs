@@ -93,6 +93,24 @@ fn persistence_retries_transient_error_without_losing_writes() {
     assert_eq!(server.repository.last_status(CHAR_ID, "zeny"), Some(5));
 }
 
+#[test]
+fn persistence_drops_only_permanently_failing_write() {
+    let repository = MockedRepository {
+        permanent_failure_column: Some("bad_col".to_string()),
+        ..Default::default()
+    };
+    let (server, sender, handle) = start(repository);
+
+    let _ = sender.send(status(CHAR_ID, "bad_col", 1));
+    let _ = sender.send(status(CHAR_ID, "base_exp", 7));
+    let _ = sender.send(status(CHAR_ID, "base_exp", 8));
+    let _ = sender.send(PersistenceEvent::Shutdown);
+
+    assert_eq!(join_within(handle, JOIN_LIMIT), HandlerOutcome::Completed);
+    assert_eq!(server.repository.last_status(CHAR_ID, "base_exp"), Some(8));
+    assert_eq!(server.repository.last_status(CHAR_ID, "bad_col"), None);
+}
+
 const COLUMNS: [&str; 3] = ["base_exp", "job_exp", "zeny"];
 
 fn flood(sender: &SyncSender<PersistenceEvent>) -> (HashMap<(u32, &'static str), u32>, bool) {
