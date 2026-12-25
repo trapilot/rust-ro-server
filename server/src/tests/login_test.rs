@@ -62,10 +62,7 @@ fn throttle_ip_limit_loopback_reset_and_cap() {
 #[test]
 fn throttled_login_packet_uses_rejected_code() {
     let packet = throttled_login_packet();
-    let refuse = packet
-        .as_any()
-        .downcast_ref::<packets::packets::PacketAcRefuseLogin>()
-        .unwrap();
+    let refuse = packet.as_any().downcast_ref::<packets::packets::PacketAcRefuseLogin>().unwrap();
     assert_eq!(refuse.error_code, 3);
 }
 

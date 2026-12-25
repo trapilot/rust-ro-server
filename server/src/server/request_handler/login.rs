@@ -1,6 +1,8 @@
+use std::collections::HashMap;
+use std::hash::Hash;
 use std::io::{Read, Write};
 use std::net::{IpAddr, TcpStream, ToSocketAddrs};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use configuration::configuration::NetLimits;
@@ -94,27 +96,81 @@ pub(crate) fn throttled_login_packet() -> Box<dyn Packet> {
     todo!()
 }
 
-pub(crate) struct LoginThrottle;
+const MAX_THROTTLE_KEYS: usize = 65_536;
+
+static LOGIN_THROTTLE: LazyLock<Mutex<LoginThrottle>> = LazyLock::new(|| Mutex::new(LoginThrottle::new(&NetLimits::default())));
+
+pub(crate) struct LoginThrottle {
+    max_per_account: u32,
+    max_per_ip: u32,
+    window: Duration,
+    accounts: HashMap<String, (u32, Instant)>,
+    ips: HashMap<IpAddr, (u32, Instant)>,
+}
 
 impl LoginThrottle {
-    pub(crate) fn new(_limits: &NetLimits) -> Self {
-        todo!()
+    pub(crate) fn new(limits: &NetLimits) -> Self {
+        let mut throttle = Self {
+            max_per_account: 0,
+            max_per_ip: 0,
+            window: Duration::ZERO,
+            accounts: HashMap::new(),
+            ips: HashMap::new(),
+        };
+        throttle.configure(limits);
+        throttle
     }
 
-    pub(crate) fn check(&self, _username: &str, _ip: IpAddr, _now: Instant) -> bool {
-        todo!()
+    pub(crate) fn configure(&mut self, limits: &NetLimits) {
+        self.max_per_account = limits.login_max_failures_per_account;
+        self.max_per_ip = limits.login_max_failures_per_ip;
+        self.window = Duration::from_millis(limits.login_failure_window_ms);
     }
 
-    pub(crate) fn record_failure(&mut self, _username: &str, _ip: IpAddr, _now: Instant) {
-        todo!()
+    pub(crate) fn check(&self, username: &str, ip: IpAddr, now: Instant) -> bool {
+        if Self::exceeded(self.accounts.get(username), self.max_per_account, self.window, now) {
+            return false;
+        }
+        ip.is_loopback() || !Self::exceeded(self.ips.get(&ip), self.max_per_ip, self.window, now)
     }
 
-    pub(crate) fn record_success(&mut self, _username: &str) {
-        todo!()
+    pub(crate) fn record_failure(&mut self, username: &str, ip: IpAddr, now: Instant) {
+        Self::bump(&mut self.accounts, username.to_string(), self.window, now);
+        if !ip.is_loopback() {
+            Self::bump(&mut self.ips, ip, self.window, now);
+        }
     }
 
+    pub(crate) fn record_success(&mut self, username: &str) {
+        self.accounts.remove(username);
+    }
+
+    #[cfg(test)]
     pub(crate) fn account_entries(&self) -> usize {
-        todo!()
+        self.accounts.len()
+    }
+
+    fn exceeded(entry: Option<&(u32, Instant)>, max: u32, window: Duration, now: Instant) -> bool {
+        entry.is_some_and(|(count, first)| *count >= max && now.saturating_duration_since(*first) < window)
+    }
+
+    fn bump<K: Eq + Hash>(map: &mut HashMap<K, (u32, Instant)>, key: K, window: Duration, now: Instant) {
+        if let Some(entry) = map.get_mut(&key) {
+            if now.saturating_duration_since(entry.1) >= window {
+                *entry = (1, now);
+            } else {
+                entry.0 = entry.0.saturating_add(1);
+            }
+            return;
+        }
+        if map.len() >= MAX_THROTTLE_KEYS {
+            map.retain(|_, (_, first)| now.saturating_duration_since(*first) < window);
+            if map.len() >= MAX_THROTTLE_KEYS {
+                warn!("Login throttle table is full, not tracking a new key");
+                return;
+            }
+        }
+        map.insert(key, (1, now));
     }
 }
 
