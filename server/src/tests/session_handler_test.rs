@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use packets::packets::{
-    Packet, PacketChEnter, PacketChMakeChar2, PacketChSelectChar, PacketCzEnter2, PacketCzPing, PacketCzReqDisconnect, PacketCzReqname,
+    Packet, PacketChEnter, PacketChMakeChar, PacketChSelectChar, PacketCzEnter, PacketCzPing, PacketCzReqDisconnect, PacketCzReqName,
     PacketCzRequestMove, PacketCzRequestTime, PacketCzRestart,
 };
 use packets::parse_client_packet;
@@ -58,7 +58,7 @@ fn ch_enter(aid: u32, auth_code: i32) -> Box<dyn Packet> {
 }
 
 fn cz_enter2(aid: u32, gid: u32, auth_code: i32) -> Box<dyn Packet> {
-    let mut packet = PacketCzEnter2::new();
+    let mut packet = PacketCzEnter::new();
     packet.set_aid(aid);
     packet.set_gid(gid);
     packet.set_auth_code(auth_code);
@@ -72,7 +72,7 @@ fn ch_select_char(char_num: u8) -> Box<dyn Packet> {
 }
 
 fn ch_make_char2() -> Box<dyn Packet> {
-    let mut packet = PacketChMakeChar2::new();
+    let mut packet = PacketChMakeChar::new();
     let mut name = ['\0'; 24];
     "Bob".chars().enumerate().for_each(|(i, c)| name[i] = c);
     packet.set_name(name);
@@ -399,7 +399,7 @@ fn reqname_reply_is_zc_ack_reqnameall() {
     server.add_session(session_in_game(&char_connection, &map_connection));
 
     let outcome = run(&server, &map_connection, || {
-        let mut packet = PacketCzReqname::new();
+        let mut packet = PacketCzReqName::new();
         packet.set_aid(MOB_ID);
         Box::new(packet)
     });

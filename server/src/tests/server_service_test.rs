@@ -1088,7 +1088,7 @@ mod request_handler_tests {
 
     use models::enums::EnumWithMaskValueU16;
     use models::enums::cell::CellType;
-    use packets::packets::{Packet, PacketCzCancelLockon, PacketCzRequestMove};
+    use packets::packets::{Packet, PacketCzCancelLockOn, PacketCzRequestMove};
 
     use crate::server::model::connection::Connection;
     use crate::server::model::events::game_event::GameEvent;
@@ -1124,7 +1124,7 @@ mod request_handler_tests {
     fn cancel_lockon_packet_routes() {
         // Given
         let context = before_each();
-        let packet = PacketCzCancelLockon::new();
+        let packet = PacketCzCancelLockOn::new();
         // When
         handle_cancel_lockon(&context.server, request_for(150000, &packet));
         // Then

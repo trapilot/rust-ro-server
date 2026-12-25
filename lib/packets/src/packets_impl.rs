@@ -257,18 +257,18 @@ impl Packet for PacketChSelectChar {
     }
 }
 
-impl PacketChMakeChar2 {
+impl PacketChMakeChar {
     pub const PACKET_ID: u16 = 0x0970;
     pub const BASE_LEN: usize = 31;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChMakeChar2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChMakeChar, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let name = r.chars::<24>()?;
         let char_num = r.u8()?;
         let head_pal = r.i16()?;
         let head = r.i16()?;
-        Ok(PacketChMakeChar2 {
+        Ok(PacketChMakeChar {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             name,
@@ -278,8 +278,8 @@ impl PacketChMakeChar2 {
         })
     }
 
-    pub fn new() -> PacketChMakeChar2 {
-        PacketChMakeChar2 {
+    pub fn new() -> PacketChMakeChar {
+        PacketChMakeChar {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             name: ['\0'; 24],
@@ -319,12 +319,12 @@ impl PacketChMakeChar2 {
 
 }
 
-impl Packet for PacketChMakeChar2 {
+impl Packet for PacketChMakeChar {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChMakeChar2"
+        "PacketChMakeChar"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -675,23 +675,23 @@ impl Packet for PacketHcRefuseEnter {
     }
 }
 
-impl PacketHcAcceptMakecharNeoUnion {
+impl PacketHcAcceptMakeCharNeoUnion {
     pub const PACKET_ID: u16 = 0x006d;
     pub const BASE_LEN: usize = 2 + CharacterInfoNeoUnion::BASE_LEN;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcAcceptMakecharNeoUnion, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcAcceptMakeCharNeoUnion, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let charinfo = CharacterInfoNeoUnion::from(r.take(CharacterInfoNeoUnion::BASE_LEN)?)?;
-        Ok(PacketHcAcceptMakecharNeoUnion {
+        Ok(PacketHcAcceptMakeCharNeoUnion {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             charinfo,
         })
     }
 
-    pub fn new() -> PacketHcAcceptMakecharNeoUnion {
-        PacketHcAcceptMakecharNeoUnion {
+    pub fn new() -> PacketHcAcceptMakeCharNeoUnion {
+        PacketHcAcceptMakeCharNeoUnion {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             charinfo: CharacterInfoNeoUnion::new(),
@@ -713,12 +713,12 @@ impl PacketHcAcceptMakecharNeoUnion {
 
 }
 
-impl Packet for PacketHcAcceptMakecharNeoUnion {
+impl Packet for PacketHcAcceptMakeCharNeoUnion {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcAcceptMakecharNeoUnion"
+        "PacketHcAcceptMakeCharNeoUnion"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -739,23 +739,23 @@ impl Packet for PacketHcAcceptMakecharNeoUnion {
     }
 }
 
-impl PacketHcRefuseMakechar {
+impl PacketHcRefuseMakeChar {
     pub const PACKET_ID: u16 = 0x006e;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcRefuseMakechar, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcRefuseMakeChar, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.u8()?;
-        Ok(PacketHcRefuseMakechar {
+        Ok(PacketHcRefuseMakeChar {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketHcRefuseMakechar {
-        PacketHcRefuseMakechar {
+    pub fn new() -> PacketHcRefuseMakeChar {
+        PacketHcRefuseMakeChar {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -777,12 +777,12 @@ impl PacketHcRefuseMakechar {
 
 }
 
-impl Packet for PacketHcRefuseMakechar {
+impl Packet for PacketHcRefuseMakeChar {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcRefuseMakechar"
+        "PacketHcRefuseMakeChar"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -803,21 +803,21 @@ impl Packet for PacketHcRefuseMakechar {
     }
 }
 
-impl PacketHcAcceptDeletechar {
+impl PacketHcAcceptDeleteChar {
     pub const PACKET_ID: u16 = 0x006f;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcAcceptDeletechar, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcAcceptDeleteChar, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketHcAcceptDeletechar {
+        Ok(PacketHcAcceptDeleteChar {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketHcAcceptDeletechar {
-        PacketHcAcceptDeletechar {
+    pub fn new() -> PacketHcAcceptDeleteChar {
+        PacketHcAcceptDeleteChar {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -833,12 +833,12 @@ impl PacketHcAcceptDeletechar {
 
 }
 
-impl Packet for PacketHcAcceptDeletechar {
+impl Packet for PacketHcAcceptDeleteChar {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcAcceptDeletechar"
+        "PacketHcAcceptDeleteChar"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -859,23 +859,23 @@ impl Packet for PacketHcAcceptDeletechar {
     }
 }
 
-impl PacketHcRefuseDeletechar {
+impl PacketHcRefuseDeleteChar {
     pub const PACKET_ID: u16 = 0x0070;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcRefuseDeletechar, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcRefuseDeleteChar, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.u8()?;
-        Ok(PacketHcRefuseDeletechar {
+        Ok(PacketHcRefuseDeleteChar {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketHcRefuseDeletechar {
-        PacketHcRefuseDeletechar {
+    pub fn new() -> PacketHcRefuseDeleteChar {
+        PacketHcRefuseDeleteChar {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -897,12 +897,12 @@ impl PacketHcRefuseDeletechar {
 
 }
 
-impl Packet for PacketHcRefuseDeletechar {
+impl Packet for PacketHcRefuseDeleteChar {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcRefuseDeletechar"
+        "PacketHcRefuseDeleteChar"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -923,17 +923,17 @@ impl Packet for PacketHcRefuseDeletechar {
     }
 }
 
-impl PacketHcNotifyZonesvr {
+impl PacketHcNotifyZoneSvr {
     pub const PACKET_ID: u16 = 0x0071;
-    pub const BASE_LEN: usize = 22 + ZserverAddr::BASE_LEN;
+    pub const BASE_LEN: usize = 22 + ZServerAddr::BASE_LEN;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcNotifyZonesvr, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcNotifyZoneSvr, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let map_name = r.chars::<16>()?;
-        let addr = ZserverAddr::from(r.take(ZserverAddr::BASE_LEN)?)?;
-        Ok(PacketHcNotifyZonesvr {
+        let addr = ZServerAddr::from(r.take(ZServerAddr::BASE_LEN)?)?;
+        Ok(PacketHcNotifyZoneSvr {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -942,13 +942,13 @@ impl PacketHcNotifyZonesvr {
         })
     }
 
-    pub fn new() -> PacketHcNotifyZonesvr {
-        PacketHcNotifyZonesvr {
+    pub fn new() -> PacketHcNotifyZoneSvr {
+        PacketHcNotifyZoneSvr {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
             map_name: ['\0'; 16],
-            addr: ZserverAddr::new(),
+            addr: ZServerAddr::new(),
         }
     }
 
@@ -964,7 +964,7 @@ impl PacketHcNotifyZonesvr {
         self.map_name = value;
     }
 
-    pub fn set_addr(&mut self, value: ZserverAddr) {
+    pub fn set_addr(&mut self, value: ZServerAddr) {
         self.addr = value;
     }
 
@@ -977,12 +977,12 @@ impl PacketHcNotifyZonesvr {
 
 }
 
-impl Packet for PacketHcNotifyZonesvr {
+impl Packet for PacketHcNotifyZoneSvr {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcNotifyZonesvr"
+        "PacketHcNotifyZoneSvr"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -1067,18 +1067,18 @@ impl Packet for PacketZcRefuseEnter {
     }
 }
 
-impl PacketZcNotifyInitchar {
+impl PacketZcNotifyInitChar {
     pub const PACKET_ID: u16 = 0x0075;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyInitchar, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyInitChar, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let gid = r.u32()?;
         let style = r.i16()?;
         let item = r.u8()?;
-        Ok(PacketZcNotifyInitchar {
+        Ok(PacketZcNotifyInitChar {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -1088,8 +1088,8 @@ impl PacketZcNotifyInitchar {
         })
     }
 
-    pub fn new() -> PacketZcNotifyInitchar {
-        PacketZcNotifyInitchar {
+    pub fn new() -> PacketZcNotifyInitChar {
+        PacketZcNotifyInitChar {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -1129,12 +1129,12 @@ impl PacketZcNotifyInitchar {
 
 }
 
-impl Packet for PacketZcNotifyInitchar {
+impl Packet for PacketZcNotifyInitChar {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyInitchar"
+        "PacketZcNotifyInitChar"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -1156,17 +1156,17 @@ impl Packet for PacketZcNotifyInitchar {
     }
 }
 
-impl PacketZcNotifyUpdatechar {
+impl PacketZcNotifyUpdateChar {
     pub const PACKET_ID: u16 = 0x0076;
     pub const BASE_LEN: usize = 9;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyUpdatechar, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyUpdateChar, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let style = r.i16()?;
         let item = r.u8()?;
-        Ok(PacketZcNotifyUpdatechar {
+        Ok(PacketZcNotifyUpdateChar {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -1175,8 +1175,8 @@ impl PacketZcNotifyUpdatechar {
         })
     }
 
-    pub fn new() -> PacketZcNotifyUpdatechar {
-        PacketZcNotifyUpdatechar {
+    pub fn new() -> PacketZcNotifyUpdateChar {
+        PacketZcNotifyUpdateChar {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -1210,12 +1210,12 @@ impl PacketZcNotifyUpdatechar {
 
 }
 
-impl Packet for PacketZcNotifyUpdatechar {
+impl Packet for PacketZcNotifyUpdateChar {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyUpdatechar"
+        "PacketZcNotifyUpdateChar"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -1236,16 +1236,16 @@ impl Packet for PacketZcNotifyUpdatechar {
     }
 }
 
-impl PacketZcNotifyUpdateplayer {
+impl PacketZcNotifyUpdatePlayer {
     pub const PACKET_ID: u16 = 0x0077;
     pub const BASE_LEN: usize = 5;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyUpdateplayer, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyUpdatePlayer, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let style = r.i16()?;
         let item = r.u8()?;
-        Ok(PacketZcNotifyUpdateplayer {
+        Ok(PacketZcNotifyUpdatePlayer {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             style,
@@ -1253,8 +1253,8 @@ impl PacketZcNotifyUpdateplayer {
         })
     }
 
-    pub fn new() -> PacketZcNotifyUpdateplayer {
-        PacketZcNotifyUpdateplayer {
+    pub fn new() -> PacketZcNotifyUpdatePlayer {
+        PacketZcNotifyUpdatePlayer {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             style: 0,
@@ -1282,12 +1282,12 @@ impl PacketZcNotifyUpdateplayer {
 
 }
 
-impl Packet for PacketZcNotifyUpdateplayer {
+impl Packet for PacketZcNotifyUpdatePlayer {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyUpdateplayer"
+        "PacketZcNotifyUpdatePlayer"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -1308,11 +1308,11 @@ impl Packet for PacketZcNotifyUpdateplayer {
     }
 }
 
-impl PacketZcNotifyActentry {
+impl PacketZcNotifyActEntry {
     pub const PACKET_ID: u16 = 0x007a;
     pub const BASE_LEN: usize = 58;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyActentry, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyActEntry, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
@@ -1342,7 +1342,7 @@ impl PacketZcNotifyActentry {
         let action = r.u8()?;
         let act_start_time = r.u32()?;
         let clevel = r.i16()?;
-        Ok(PacketZcNotifyActentry {
+        Ok(PacketZcNotifyActEntry {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -1375,8 +1375,8 @@ impl PacketZcNotifyActentry {
         })
     }
 
-    pub fn new() -> PacketZcNotifyActentry {
-        PacketZcNotifyActentry {
+    pub fn new() -> PacketZcNotifyActEntry {
+        PacketZcNotifyActEntry {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -1554,12 +1554,12 @@ impl PacketZcNotifyActentry {
 
 }
 
-impl Packet for PacketZcNotifyActentry {
+impl Packet for PacketZcNotifyActEntry {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyActentry"
+        "PacketZcNotifyActEntry"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -1580,11 +1580,11 @@ impl Packet for PacketZcNotifyActentry {
     }
 }
 
-impl PacketZcNotifyStandentryNpc {
+impl PacketZcNotifyStandEntryNpc {
     pub const PACKET_ID: u16 = 0x007c;
     pub const BASE_LEN: usize = 42;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyStandentryNpc, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyStandEntryNpc, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let objecttype = r.u8()?;
@@ -1608,7 +1608,7 @@ impl PacketZcNotifyStandentryNpc {
         let pos_dir = r.array::<u8, 3>()?;
         let x_size = r.u8()?;
         let y_size = r.u8()?;
-        Ok(PacketZcNotifyStandentryNpc {
+        Ok(PacketZcNotifyStandEntryNpc {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             objecttype,
@@ -1635,8 +1635,8 @@ impl PacketZcNotifyStandentryNpc {
         })
     }
 
-    pub fn new() -> PacketZcNotifyStandentryNpc {
-        PacketZcNotifyStandentryNpc {
+    pub fn new() -> PacketZcNotifyStandEntryNpc {
+        PacketZcNotifyStandEntryNpc {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             objecttype: 0,
@@ -1778,12 +1778,12 @@ impl PacketZcNotifyStandentryNpc {
 
 }
 
-impl Packet for PacketZcNotifyStandentryNpc {
+impl Packet for PacketZcNotifyStandEntryNpc {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyStandentryNpc"
+        "PacketZcNotifyStandEntryNpc"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -1804,21 +1804,21 @@ impl Packet for PacketZcNotifyStandentryNpc {
     }
 }
 
-impl PacketCzNotifyActorinit {
+impl PacketCzNotifyActorInit {
     pub const PACKET_ID: u16 = 0x007d;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzNotifyActorinit, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzNotifyActorInit, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzNotifyActorinit {
+        Ok(PacketCzNotifyActorInit {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzNotifyActorinit {
-        PacketCzNotifyActorinit {
+    pub fn new() -> PacketCzNotifyActorInit {
+        PacketCzNotifyActorInit {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -1834,12 +1834,12 @@ impl PacketCzNotifyActorinit {
 
 }
 
-impl Packet for PacketCzNotifyActorinit {
+impl Packet for PacketCzNotifyActorInit {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzNotifyActorinit"
+        "PacketCzNotifyActorInit"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -2436,16 +2436,16 @@ impl Packet for PacketZcNotifyMove {
     }
 }
 
-impl PacketZcNotifyPlayermove {
+impl PacketZcNotifyPlayerMove {
     pub const PACKET_ID: u16 = 0x0087;
     pub const BASE_LEN: usize = 12;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPlayermove, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPlayerMove, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let move_start_time = r.u32()?;
         let move_data = r.array::<u8, 6>()?;
-        Ok(PacketZcNotifyPlayermove {
+        Ok(PacketZcNotifyPlayerMove {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             move_start_time,
@@ -2453,8 +2453,8 @@ impl PacketZcNotifyPlayermove {
         })
     }
 
-    pub fn new() -> PacketZcNotifyPlayermove {
-        PacketZcNotifyPlayermove {
+    pub fn new() -> PacketZcNotifyPlayerMove {
+        PacketZcNotifyPlayerMove {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             move_start_time: 0,
@@ -2482,12 +2482,12 @@ impl PacketZcNotifyPlayermove {
 
 }
 
-impl Packet for PacketZcNotifyPlayermove {
+impl Packet for PacketZcNotifyPlayerMove {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyPlayermove"
+        "PacketZcNotifyPlayerMove"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -2508,17 +2508,17 @@ impl Packet for PacketZcNotifyPlayermove {
     }
 }
 
-impl PacketZcStopmove {
+impl PacketZcStopMove {
     pub const PACKET_ID: u16 = 0x0088;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcStopmove, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcStopMove, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
-        Ok(PacketZcStopmove {
+        Ok(PacketZcStopMove {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -2527,8 +2527,8 @@ impl PacketZcStopmove {
         })
     }
 
-    pub fn new() -> PacketZcStopmove {
-        PacketZcStopmove {
+    pub fn new() -> PacketZcStopMove {
+        PacketZcStopMove {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -2562,12 +2562,12 @@ impl PacketZcStopmove {
 
 }
 
-impl Packet for PacketZcStopmove {
+impl Packet for PacketZcStopMove {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcStopmove"
+        "PacketZcStopMove"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -2588,17 +2588,17 @@ impl Packet for PacketZcStopmove {
     }
 }
 
-impl PacketZcFastmove {
+impl PacketZcFastMove {
     pub const PACKET_ID: u16 = 0x08d2;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcFastmove, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcFastMove, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
-        Ok(PacketZcFastmove {
+        Ok(PacketZcFastMove {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -2607,8 +2607,8 @@ impl PacketZcFastmove {
         })
     }
 
-    pub fn new() -> PacketZcFastmove {
-        PacketZcFastmove {
+    pub fn new() -> PacketZcFastMove {
+        PacketZcFastMove {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -2642,12 +2642,12 @@ impl PacketZcFastmove {
 
 }
 
-impl Packet for PacketZcFastmove {
+impl Packet for PacketZcFastMove {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcFastmove"
+        "PacketZcFastMove"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -3069,16 +3069,16 @@ impl Packet for PacketZcNotifyChat {
     }
 }
 
-impl PacketZcNotifyPlayerchat {
+impl PacketZcNotifyPlayerChat {
     pub const PACKET_ID: u16 = 0x008e;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPlayerchat, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPlayerChat, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let msg = r.string_rest()?;
-        Ok(PacketZcNotifyPlayerchat {
+        Ok(PacketZcNotifyPlayerChat {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -3086,8 +3086,8 @@ impl PacketZcNotifyPlayerchat {
         })
     }
 
-    pub fn new() -> PacketZcNotifyPlayerchat {
-        PacketZcNotifyPlayerchat {
+    pub fn new() -> PacketZcNotifyPlayerChat {
+        PacketZcNotifyPlayerChat {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -3115,12 +3115,12 @@ impl PacketZcNotifyPlayerchat {
 
 }
 
-impl Packet for PacketZcNotifyPlayerchat {
+impl Packet for PacketZcNotifyPlayerChat {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyPlayerchat"
+        "PacketZcNotifyPlayerChat"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -3206,16 +3206,16 @@ impl Packet for PacketServerEntryAck {
     }
 }
 
-impl PacketCzContactnpc {
+impl PacketCzContactNpc {
     pub const PACKET_ID: u16 = 0x0090;
     pub const BASE_LEN: usize = 7;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzContactnpc, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzContactNpc, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let naid = r.u32()?;
         let atype = r.u8()?;
-        Ok(PacketCzContactnpc {
+        Ok(PacketCzContactNpc {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             naid,
@@ -3223,8 +3223,8 @@ impl PacketCzContactnpc {
         })
     }
 
-    pub fn new() -> PacketCzContactnpc {
-        PacketCzContactnpc {
+    pub fn new() -> PacketCzContactNpc {
+        PacketCzContactNpc {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             naid: 0,
@@ -3252,12 +3252,12 @@ impl PacketCzContactnpc {
 
 }
 
-impl Packet for PacketCzContactnpc {
+impl Packet for PacketCzContactNpc {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzContactnpc"
+        "PacketCzContactNpc"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -3278,17 +3278,17 @@ impl Packet for PacketCzContactnpc {
     }
 }
 
-impl PacketZcNpcackMapmove {
+impl PacketZcNpcAckMapMove {
     pub const PACKET_ID: u16 = 0x0091;
     pub const BASE_LEN: usize = 22;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNpcackMapmove, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNpcAckMapMove, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let map_name = r.chars::<16>()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
-        Ok(PacketZcNpcackMapmove {
+        Ok(PacketZcNpcAckMapMove {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             map_name,
@@ -3297,8 +3297,8 @@ impl PacketZcNpcackMapmove {
         })
     }
 
-    pub fn new() -> PacketZcNpcackMapmove {
-        PacketZcNpcackMapmove {
+    pub fn new() -> PacketZcNpcAckMapMove {
+        PacketZcNpcAckMapMove {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             map_name: ['\0'; 16],
@@ -3332,12 +3332,12 @@ impl PacketZcNpcackMapmove {
 
 }
 
-impl Packet for PacketZcNpcackMapmove {
+impl Packet for PacketZcNpcAckMapMove {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNpcackMapmove"
+        "PacketZcNpcAckMapMove"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -3358,18 +3358,18 @@ impl Packet for PacketZcNpcackMapmove {
     }
 }
 
-impl PacketZcNpcackServermove {
+impl PacketZcNpcAckServerMove {
     pub const PACKET_ID: u16 = 0x0092;
-    pub const BASE_LEN: usize = 22 + ZserverAddr::BASE_LEN;
+    pub const BASE_LEN: usize = 22 + ZServerAddr::BASE_LEN;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNpcackServermove, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNpcAckServerMove, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let map_name = r.chars::<16>()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
-        let addr = ZserverAddr::from(r.take(ZserverAddr::BASE_LEN)?)?;
-        Ok(PacketZcNpcackServermove {
+        let addr = ZServerAddr::from(r.take(ZServerAddr::BASE_LEN)?)?;
+        Ok(PacketZcNpcAckServerMove {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             map_name,
@@ -3379,14 +3379,14 @@ impl PacketZcNpcackServermove {
         })
     }
 
-    pub fn new() -> PacketZcNpcackServermove {
-        PacketZcNpcackServermove {
+    pub fn new() -> PacketZcNpcAckServerMove {
+        PacketZcNpcAckServerMove {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             map_name: ['\0'; 16],
             x_pos: 0,
             y_pos: 0,
-            addr: ZserverAddr::new(),
+            addr: ZServerAddr::new(),
         }
     }
 
@@ -3406,7 +3406,7 @@ impl PacketZcNpcackServermove {
         self.y_pos = value;
     }
 
-    pub fn set_addr(&mut self, value: ZserverAddr) {
+    pub fn set_addr(&mut self, value: ZServerAddr) {
         self.addr = value;
     }
 
@@ -3420,12 +3420,12 @@ impl PacketZcNpcackServermove {
 
 }
 
-impl Packet for PacketZcNpcackServermove {
+impl Packet for PacketZcNpcAckServerMove {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNpcackServermove"
+        "PacketZcNpcAckServerMove"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -3446,21 +3446,21 @@ impl Packet for PacketZcNpcackServermove {
     }
 }
 
-impl PacketZcNpcackEnable {
+impl PacketZcNpcAckEnable {
     pub const PACKET_ID: u16 = 0x0093;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNpcackEnable, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNpcAckEnable, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketZcNpcackEnable {
+        Ok(PacketZcNpcAckEnable {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketZcNpcackEnable {
-        PacketZcNpcackEnable {
+    pub fn new() -> PacketZcNpcAckEnable {
+        PacketZcNpcAckEnable {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -3476,12 +3476,12 @@ impl PacketZcNpcackEnable {
 
 }
 
-impl Packet for PacketZcNpcackEnable {
+impl Packet for PacketZcNpcAckEnable {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNpcackEnable"
+        "PacketZcNpcAckEnable"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -3502,23 +3502,23 @@ impl Packet for PacketZcNpcackEnable {
     }
 }
 
-impl PacketCzReqname {
+impl PacketCzReqName {
     pub const PACKET_ID: u16 = 0x096a;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
-        Ok(PacketCzReqname {
+        Ok(PacketCzReqName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
         })
     }
 
-    pub fn new() -> PacketCzReqname {
-        PacketCzReqname {
+    pub fn new() -> PacketCzReqName {
+        PacketCzReqName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -3540,12 +3540,12 @@ impl PacketCzReqname {
 
 }
 
-impl Packet for PacketCzReqname {
+impl Packet for PacketCzReqName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqname"
+        "PacketCzReqName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -3566,16 +3566,16 @@ impl Packet for PacketCzReqname {
     }
 }
 
-impl PacketZcAckReqname {
+impl PacketZcAckReqName {
     pub const PACKET_ID: u16 = 0x0095;
     pub const BASE_LEN: usize = 30;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckReqname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckReqName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let cname = r.chars::<24>()?;
-        Ok(PacketZcAckReqname {
+        Ok(PacketZcAckReqName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -3583,8 +3583,8 @@ impl PacketZcAckReqname {
         })
     }
 
-    pub fn new() -> PacketZcAckReqname {
-        PacketZcAckReqname {
+    pub fn new() -> PacketZcAckReqName {
+        PacketZcAckReqName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -3612,12 +3612,12 @@ impl PacketZcAckReqname {
 
 }
 
-impl Packet for PacketZcAckReqname {
+impl Packet for PacketZcAckReqName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckReqname"
+        "PacketZcAckReqName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -4754,18 +4754,18 @@ impl Packet for PacketCzReqWearEquip {
     }
 }
 
-impl PacketZcReqWearEquipAck2 {
+impl PacketZcReqWearEquipAck {
     pub const PACKET_ID: u16 = 0x08d0;
     pub const BASE_LEN: usize = 9;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcReqWearEquipAck2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcReqWearEquipAck, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.u16()?;
         let wear_location = r.u16()?;
         let view_id = r.u16()?;
         let result = r.u8()?;
-        Ok(PacketZcReqWearEquipAck2 {
+        Ok(PacketZcReqWearEquipAck {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
@@ -4775,8 +4775,8 @@ impl PacketZcReqWearEquipAck2 {
         })
     }
 
-    pub fn new() -> PacketZcReqWearEquipAck2 {
-        PacketZcReqWearEquipAck2 {
+    pub fn new() -> PacketZcReqWearEquipAck {
+        PacketZcReqWearEquipAck {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -4816,12 +4816,12 @@ impl PacketZcReqWearEquipAck2 {
 
 }
 
-impl Packet for PacketZcReqWearEquipAck2 {
+impl Packet for PacketZcReqWearEquipAck {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcReqWearEquipAck2"
+        "PacketZcReqWearEquipAck"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -4842,23 +4842,23 @@ impl Packet for PacketZcReqWearEquipAck2 {
     }
 }
 
-impl PacketCzReqTakeoffEquip {
+impl PacketCzReqTakeOffEquip {
     pub const PACKET_ID: u16 = 0x00ab;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqTakeoffEquip, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqTakeOffEquip, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.u16()?;
-        Ok(PacketCzReqTakeoffEquip {
+        Ok(PacketCzReqTakeOffEquip {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
         })
     }
 
-    pub fn new() -> PacketCzReqTakeoffEquip {
-        PacketCzReqTakeoffEquip {
+    pub fn new() -> PacketCzReqTakeOffEquip {
+        PacketCzReqTakeOffEquip {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -4880,12 +4880,12 @@ impl PacketCzReqTakeoffEquip {
 
 }
 
-impl Packet for PacketCzReqTakeoffEquip {
+impl Packet for PacketCzReqTakeOffEquip {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqTakeoffEquip"
+        "PacketCzReqTakeOffEquip"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -4906,17 +4906,17 @@ impl Packet for PacketCzReqTakeoffEquip {
     }
 }
 
-impl PacketZcReqTakeoffEquipAck2 {
+impl PacketZcReqTakeOffEquipAck {
     pub const PACKET_ID: u16 = 0x08d1;
     pub const BASE_LEN: usize = 7;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcReqTakeoffEquipAck2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcReqTakeOffEquipAck, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.u16()?;
         let wear_location = r.u16()?;
         let result = r.u8()?;
-        Ok(PacketZcReqTakeoffEquipAck2 {
+        Ok(PacketZcReqTakeOffEquipAck {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
@@ -4925,8 +4925,8 @@ impl PacketZcReqTakeoffEquipAck2 {
         })
     }
 
-    pub fn new() -> PacketZcReqTakeoffEquipAck2 {
-        PacketZcReqTakeoffEquipAck2 {
+    pub fn new() -> PacketZcReqTakeOffEquipAck {
+        PacketZcReqTakeOffEquipAck {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -4960,12 +4960,12 @@ impl PacketZcReqTakeoffEquipAck2 {
 
 }
 
-impl Packet for PacketZcReqTakeoffEquipAck2 {
+impl Packet for PacketZcReqTakeOffEquipAck {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcReqTakeoffEquipAck2"
+        "PacketZcReqTakeOffEquipAck"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -5130,16 +5130,16 @@ impl Packet for PacketZcParChange {
     }
 }
 
-impl PacketZcLongparChange {
+impl PacketZcLongParChange {
     pub const PACKET_ID: u16 = 0x00b1;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcLongparChange, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcLongParChange, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let var_id = r.u16()?;
         let amount = r.i32()?;
-        Ok(PacketZcLongparChange {
+        Ok(PacketZcLongParChange {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             var_id,
@@ -5147,8 +5147,8 @@ impl PacketZcLongparChange {
         })
     }
 
-    pub fn new() -> PacketZcLongparChange {
-        PacketZcLongparChange {
+    pub fn new() -> PacketZcLongParChange {
+        PacketZcLongParChange {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             var_id: 0,
@@ -5176,12 +5176,12 @@ impl PacketZcLongparChange {
 
 }
 
-impl Packet for PacketZcLongparChange {
+impl Packet for PacketZcLongParChange {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcLongparChange"
+        "PacketZcLongParChange"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -6564,23 +6564,23 @@ impl Packet for PacketZcUserCount {
     }
 }
 
-impl PacketZcSelectDealtype {
+impl PacketZcSelectDealType {
     pub const PACKET_ID: u16 = 0x00c4;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSelectDealtype, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSelectDealType, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let naid = r.u32()?;
-        Ok(PacketZcSelectDealtype {
+        Ok(PacketZcSelectDealType {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             naid,
         })
     }
 
-    pub fn new() -> PacketZcSelectDealtype {
-        PacketZcSelectDealtype {
+    pub fn new() -> PacketZcSelectDealType {
+        PacketZcSelectDealType {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             naid: 0,
@@ -6602,12 +6602,12 @@ impl PacketZcSelectDealtype {
 
 }
 
-impl Packet for PacketZcSelectDealtype {
+impl Packet for PacketZcSelectDealType {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSelectDealtype"
+        "PacketZcSelectDealType"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -6628,16 +6628,16 @@ impl Packet for PacketZcSelectDealtype {
     }
 }
 
-impl PacketCzAckSelectDealtype {
+impl PacketCzAckSelectDealType {
     pub const PACKET_ID: u16 = 0x00c5;
     pub const BASE_LEN: usize = 7;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzAckSelectDealtype, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzAckSelectDealType, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let naid = r.u32()?;
         let atype = r.u8()?;
-        Ok(PacketCzAckSelectDealtype {
+        Ok(PacketCzAckSelectDealType {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             naid,
@@ -6645,8 +6645,8 @@ impl PacketCzAckSelectDealtype {
         })
     }
 
-    pub fn new() -> PacketCzAckSelectDealtype {
-        PacketCzAckSelectDealtype {
+    pub fn new() -> PacketCzAckSelectDealType {
+        PacketCzAckSelectDealType {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             naid: 0,
@@ -6674,12 +6674,12 @@ impl PacketCzAckSelectDealtype {
 
 }
 
-impl Packet for PacketCzAckSelectDealtype {
+impl Packet for PacketCzAckSelectDealType {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzAckSelectDealtype"
+        "PacketCzAckSelectDealType"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -6700,11 +6700,11 @@ impl Packet for PacketCzAckSelectDealtype {
     }
 }
 
-impl PacketZcPcPurchaseItemlist {
+impl PacketZcPcPurchaseItemList {
     pub const PACKET_ID: u16 = 0x00c6;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcPcPurchaseItemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcPcPurchaseItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -6713,7 +6713,7 @@ impl PacketZcPcPurchaseItemlist {
         for _ in 0..item_list_count {
             item_list.push(PurchaseItem::from(r.take(PurchaseItem::BASE_LEN)?)?);
         }
-        Ok(PacketZcPcPurchaseItemlist {
+        Ok(PacketZcPcPurchaseItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -6721,8 +6721,8 @@ impl PacketZcPcPurchaseItemlist {
         })
     }
 
-    pub fn new() -> PacketZcPcPurchaseItemlist {
-        PacketZcPcPurchaseItemlist {
+    pub fn new() -> PacketZcPcPurchaseItemList {
+        PacketZcPcPurchaseItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -6750,12 +6750,12 @@ impl PacketZcPcPurchaseItemlist {
 
 }
 
-impl Packet for PacketZcPcPurchaseItemlist {
+impl Packet for PacketZcPcPurchaseItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcPcPurchaseItemlist"
+        "PacketZcPcPurchaseItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -6777,11 +6777,11 @@ impl Packet for PacketZcPcPurchaseItemlist {
     }
 }
 
-impl PacketZcPcSellItemlist {
+impl PacketZcPcSellItemList {
     pub const PACKET_ID: u16 = 0x00c7;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcPcSellItemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcPcSellItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -6790,7 +6790,7 @@ impl PacketZcPcSellItemlist {
         for _ in 0..item_list_count {
             item_list.push(SellItem::from(r.take(SellItem::BASE_LEN)?)?);
         }
-        Ok(PacketZcPcSellItemlist {
+        Ok(PacketZcPcSellItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -6798,8 +6798,8 @@ impl PacketZcPcSellItemlist {
         })
     }
 
-    pub fn new() -> PacketZcPcSellItemlist {
-        PacketZcPcSellItemlist {
+    pub fn new() -> PacketZcPcSellItemList {
+        PacketZcPcSellItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -6827,12 +6827,12 @@ impl PacketZcPcSellItemlist {
 
 }
 
-impl Packet for PacketZcPcSellItemlist {
+impl Packet for PacketZcPcSellItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcPcSellItemlist"
+        "PacketZcPcSellItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -6854,11 +6854,11 @@ impl Packet for PacketZcPcSellItemlist {
     }
 }
 
-impl PacketCzPcPurchaseItemlist {
+impl PacketCzPcPurchaseItemList {
     pub const PACKET_ID: u16 = 0x00c8;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzPcPurchaseItemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzPcPurchaseItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -6867,7 +6867,7 @@ impl PacketCzPcPurchaseItemlist {
         for _ in 0..item_list_count {
             item_list.push(CzPurchaseItem::from(r.take(CzPurchaseItem::BASE_LEN)?)?);
         }
-        Ok(PacketCzPcPurchaseItemlist {
+        Ok(PacketCzPcPurchaseItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -6875,8 +6875,8 @@ impl PacketCzPcPurchaseItemlist {
         })
     }
 
-    pub fn new() -> PacketCzPcPurchaseItemlist {
-        PacketCzPcPurchaseItemlist {
+    pub fn new() -> PacketCzPcPurchaseItemList {
+        PacketCzPcPurchaseItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -6904,12 +6904,12 @@ impl PacketCzPcPurchaseItemlist {
 
 }
 
-impl Packet for PacketCzPcPurchaseItemlist {
+impl Packet for PacketCzPcPurchaseItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzPcPurchaseItemlist"
+        "PacketCzPcPurchaseItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -6931,11 +6931,11 @@ impl Packet for PacketCzPcPurchaseItemlist {
     }
 }
 
-impl PacketCzPcSellItemlist {
+impl PacketCzPcSellItemList {
     pub const PACKET_ID: u16 = 0x00c9;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzPcSellItemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzPcSellItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -6944,7 +6944,7 @@ impl PacketCzPcSellItemlist {
         for _ in 0..item_list_count {
             item_list.push(CzSellItem::from(r.take(CzSellItem::BASE_LEN)?)?);
         }
-        Ok(PacketCzPcSellItemlist {
+        Ok(PacketCzPcSellItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -6952,8 +6952,8 @@ impl PacketCzPcSellItemlist {
         })
     }
 
-    pub fn new() -> PacketCzPcSellItemlist {
-        PacketCzPcSellItemlist {
+    pub fn new() -> PacketCzPcSellItemList {
+        PacketCzPcSellItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -6981,12 +6981,12 @@ impl PacketCzPcSellItemlist {
 
 }
 
-impl Packet for PacketCzPcSellItemlist {
+impl Packet for PacketCzPcSellItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzPcSellItemlist"
+        "PacketCzPcSellItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -7733,11 +7733,11 @@ impl Packet for PacketZcWhisperList {
     }
 }
 
-impl PacketCzCreateChatroom {
+impl PacketCzCreateChatRoom {
     pub const PACKET_ID: u16 = 0x00d5;
     pub const BASE_LEN: usize = 15;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzCreateChatroom, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzCreateChatRoom, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -7745,7 +7745,7 @@ impl PacketCzCreateChatroom {
         let atype = r.u8()?;
         let passwd = r.chars::<8>()?;
         let title = r.string_rest()?;
-        Ok(PacketCzCreateChatroom {
+        Ok(PacketCzCreateChatRoom {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -7756,8 +7756,8 @@ impl PacketCzCreateChatroom {
         })
     }
 
-    pub fn new() -> PacketCzCreateChatroom {
-        PacketCzCreateChatroom {
+    pub fn new() -> PacketCzCreateChatRoom {
+        PacketCzCreateChatRoom {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -7803,12 +7803,12 @@ impl PacketCzCreateChatroom {
 
 }
 
-impl Packet for PacketCzCreateChatroom {
+impl Packet for PacketCzCreateChatRoom {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzCreateChatroom"
+        "PacketCzCreateChatRoom"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -7830,23 +7830,23 @@ impl Packet for PacketCzCreateChatroom {
     }
 }
 
-impl PacketZcAckCreateChatroom {
+impl PacketZcAckCreateChatRoom {
     pub const PACKET_ID: u16 = 0x00d6;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckCreateChatroom, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckCreateChatRoom, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let result = r.u8()?;
-        Ok(PacketZcAckCreateChatroom {
+        Ok(PacketZcAckCreateChatRoom {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             result,
         })
     }
 
-    pub fn new() -> PacketZcAckCreateChatroom {
-        PacketZcAckCreateChatroom {
+    pub fn new() -> PacketZcAckCreateChatRoom {
+        PacketZcAckCreateChatRoom {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             result: 0,
@@ -7868,12 +7868,12 @@ impl PacketZcAckCreateChatroom {
 
 }
 
-impl Packet for PacketZcAckCreateChatroom {
+impl Packet for PacketZcAckCreateChatRoom {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckCreateChatroom"
+        "PacketZcAckCreateChatRoom"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -7894,11 +7894,11 @@ impl Packet for PacketZcAckCreateChatroom {
     }
 }
 
-impl PacketZcRoomNewentry {
+impl PacketZcRoomNewEntry {
     pub const PACKET_ID: u16 = 0x00d7;
     pub const BASE_LEN: usize = 17;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcRoomNewentry, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcRoomNewEntry, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -7908,7 +7908,7 @@ impl PacketZcRoomNewentry {
         let curcount = r.i16()?;
         let atype = r.u8()?;
         let title = r.string_rest()?;
-        Ok(PacketZcRoomNewentry {
+        Ok(PacketZcRoomNewEntry {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -7921,8 +7921,8 @@ impl PacketZcRoomNewentry {
         })
     }
 
-    pub fn new() -> PacketZcRoomNewentry {
-        PacketZcRoomNewentry {
+    pub fn new() -> PacketZcRoomNewEntry {
+        PacketZcRoomNewEntry {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -7980,12 +7980,12 @@ impl PacketZcRoomNewentry {
 
 }
 
-impl Packet for PacketZcRoomNewentry {
+impl Packet for PacketZcRoomNewEntry {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcRoomNewentry"
+        "PacketZcRoomNewEntry"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -8292,16 +8292,16 @@ impl Packet for PacketZcEnterRoom {
     }
 }
 
-impl PacketZcMemberNewentry {
+impl PacketZcMemberNewEntry {
     pub const PACKET_ID: u16 = 0x00dc;
     pub const BASE_LEN: usize = 28;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMemberNewentry, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMemberNewEntry, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let curcount = r.i16()?;
         let name = r.chars::<24>()?;
-        Ok(PacketZcMemberNewentry {
+        Ok(PacketZcMemberNewEntry {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             curcount,
@@ -8309,8 +8309,8 @@ impl PacketZcMemberNewentry {
         })
     }
 
-    pub fn new() -> PacketZcMemberNewentry {
-        PacketZcMemberNewentry {
+    pub fn new() -> PacketZcMemberNewEntry {
+        PacketZcMemberNewEntry {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             curcount: 0,
@@ -8338,12 +8338,12 @@ impl PacketZcMemberNewentry {
 
 }
 
-impl Packet for PacketZcMemberNewentry {
+impl Packet for PacketZcMemberNewEntry {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMemberNewentry"
+        "PacketZcMemberNewEntry"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -8444,11 +8444,11 @@ impl Packet for PacketZcMemberExit {
     }
 }
 
-impl PacketCzChangeChatroom {
+impl PacketCzChangeChatRoom {
     pub const PACKET_ID: u16 = 0x00de;
     pub const BASE_LEN: usize = 15;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzChangeChatroom, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzChangeChatRoom, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -8456,7 +8456,7 @@ impl PacketCzChangeChatroom {
         let atype = r.u8()?;
         let passwd = r.chars::<8>()?;
         let title = r.string_rest()?;
-        Ok(PacketCzChangeChatroom {
+        Ok(PacketCzChangeChatRoom {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -8467,8 +8467,8 @@ impl PacketCzChangeChatroom {
         })
     }
 
-    pub fn new() -> PacketCzChangeChatroom {
-        PacketCzChangeChatroom {
+    pub fn new() -> PacketCzChangeChatRoom {
+        PacketCzChangeChatRoom {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -8514,12 +8514,12 @@ impl PacketCzChangeChatroom {
 
 }
 
-impl Packet for PacketCzChangeChatroom {
+impl Packet for PacketCzChangeChatRoom {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzChangeChatroom"
+        "PacketCzChangeChatRoom"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -8541,11 +8541,11 @@ impl Packet for PacketCzChangeChatroom {
     }
 }
 
-impl PacketZcChangeChatroom {
+impl PacketZcChangeChatRoom {
     pub const PACKET_ID: u16 = 0x00df;
     pub const BASE_LEN: usize = 17;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcChangeChatroom, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcChangeChatRoom, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -8555,7 +8555,7 @@ impl PacketZcChangeChatroom {
         let curcount = r.i16()?;
         let atype = r.u8()?;
         let title = r.string_rest()?;
-        Ok(PacketZcChangeChatroom {
+        Ok(PacketZcChangeChatRoom {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -8568,8 +8568,8 @@ impl PacketZcChangeChatroom {
         })
     }
 
-    pub fn new() -> PacketZcChangeChatroom {
-        PacketZcChangeChatroom {
+    pub fn new() -> PacketZcChangeChatRoom {
+        PacketZcChangeChatRoom {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -8627,12 +8627,12 @@ impl PacketZcChangeChatroom {
 
 }
 
-impl Packet for PacketZcChangeChatroom {
+impl Packet for PacketZcChangeChatRoom {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcChangeChatroom"
+        "PacketZcChangeChatRoom"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -9258,7 +9258,7 @@ impl PacketZcAddExchangeItem {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         Ok(PacketZcAddExchangeItem {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
@@ -9280,7 +9280,7 @@ impl PacketZcAddExchangeItem {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
         }
     }
 
@@ -9308,7 +9308,7 @@ impl PacketZcAddExchangeItem {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -9774,21 +9774,21 @@ impl Packet for PacketZcExecExchangeItem {
     }
 }
 
-impl PacketZcExchangeitemUndo {
+impl PacketZcExchangeItemUndo {
     pub const PACKET_ID: u16 = 0x00f1;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcExchangeitemUndo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcExchangeItemUndo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketZcExchangeitemUndo {
+        Ok(PacketZcExchangeItemUndo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketZcExchangeitemUndo {
-        PacketZcExchangeitemUndo {
+    pub fn new() -> PacketZcExchangeItemUndo {
+        PacketZcExchangeItemUndo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -9804,12 +9804,12 @@ impl PacketZcExchangeitemUndo {
 
 }
 
-impl Packet for PacketZcExchangeitemUndo {
+impl Packet for PacketZcExchangeItemUndo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcExchangeitemUndo"
+        "PacketZcExchangeItemUndo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -9830,16 +9830,16 @@ impl Packet for PacketZcExchangeitemUndo {
     }
 }
 
-impl PacketZcNotifyStoreitemCountinfo {
+impl PacketZcNotifyStoreItemCountInfo {
     pub const PACKET_ID: u16 = 0x00f2;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyStoreitemCountinfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyStoreItemCountInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let cur_count = r.i16()?;
         let max_count = r.i16()?;
-        Ok(PacketZcNotifyStoreitemCountinfo {
+        Ok(PacketZcNotifyStoreItemCountInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             cur_count,
@@ -9847,8 +9847,8 @@ impl PacketZcNotifyStoreitemCountinfo {
         })
     }
 
-    pub fn new() -> PacketZcNotifyStoreitemCountinfo {
-        PacketZcNotifyStoreitemCountinfo {
+    pub fn new() -> PacketZcNotifyStoreItemCountInfo {
+        PacketZcNotifyStoreItemCountInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             cur_count: 0,
@@ -9876,12 +9876,12 @@ impl PacketZcNotifyStoreitemCountinfo {
 
 }
 
-impl Packet for PacketZcNotifyStoreitemCountinfo {
+impl Packet for PacketZcNotifyStoreItemCountInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyStoreitemCountinfo"
+        "PacketZcNotifyStoreItemCountInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -9988,7 +9988,7 @@ impl PacketZcAddItemToStore {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         Ok(PacketZcAddItemToStore {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
@@ -10012,7 +10012,7 @@ impl PacketZcAddItemToStore {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
         }
     }
 
@@ -10044,7 +10044,7 @@ impl PacketZcAddItemToStore {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -10488,10 +10488,10 @@ impl PacketZcGroupList {
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let group_name = r.chars::<24>()?;
-        let group_info_count = r.element_count(GroupmemberInfo::BASE_LEN)?;
+        let group_info_count = r.element_count(GroupMemberInfo::BASE_LEN)?;
         let mut group_info = Vec::with_capacity(group_info_count);
         for _ in 0..group_info_count {
-            group_info.push(GroupmemberInfo::from(r.take(GroupmemberInfo::BASE_LEN)?)?);
+            group_info.push(GroupMemberInfo::from(r.take(GroupMemberInfo::BASE_LEN)?)?);
         }
         Ok(PacketZcGroupList {
             raw: buf[..r.pos()].to_vec(),
@@ -10524,7 +10524,7 @@ impl PacketZcGroupList {
         self.group_name = value;
     }
 
-    pub fn set_group_info(&mut self, value: Vec<GroupmemberInfo>) {
+    pub fn set_group_info(&mut self, value: Vec<GroupMemberInfo>) {
         self.group_info = value;
     }
 
@@ -10557,7 +10557,7 @@ impl Packet for PacketZcGroupList {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.group_info.len() * GroupmemberInfo::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.group_info.len() * GroupMemberInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -10900,23 +10900,23 @@ impl Packet for PacketCzReqLeaveGroup {
     }
 }
 
-impl PacketZcGroupinfoChange {
+impl PacketZcGroupInfoChange {
     pub const PACKET_ID: u16 = 0x0101;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcGroupinfoChange, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcGroupInfoChange, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let exp_option = r.u32()?;
-        Ok(PacketZcGroupinfoChange {
+        Ok(PacketZcGroupInfoChange {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             exp_option,
         })
     }
 
-    pub fn new() -> PacketZcGroupinfoChange {
-        PacketZcGroupinfoChange {
+    pub fn new() -> PacketZcGroupInfoChange {
+        PacketZcGroupInfoChange {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             exp_option: 0,
@@ -10938,12 +10938,12 @@ impl PacketZcGroupinfoChange {
 
 }
 
-impl Packet for PacketZcGroupinfoChange {
+impl Packet for PacketZcGroupInfoChange {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcGroupinfoChange"
+        "PacketZcGroupInfoChange"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -10964,23 +10964,23 @@ impl Packet for PacketZcGroupinfoChange {
     }
 }
 
-impl PacketCzChangeGroupexpoption {
+impl PacketCzChangeGroupExpOption {
     pub const PACKET_ID: u16 = 0x0102;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzChangeGroupexpoption, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzChangeGroupExpOption, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let exp_option = r.u32()?;
-        Ok(PacketCzChangeGroupexpoption {
+        Ok(PacketCzChangeGroupExpOption {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             exp_option,
         })
     }
 
-    pub fn new() -> PacketCzChangeGroupexpoption {
-        PacketCzChangeGroupexpoption {
+    pub fn new() -> PacketCzChangeGroupExpOption {
+        PacketCzChangeGroupExpOption {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             exp_option: 0,
@@ -11002,12 +11002,12 @@ impl PacketCzChangeGroupexpoption {
 
 }
 
-impl Packet for PacketCzChangeGroupexpoption {
+impl Packet for PacketCzChangeGroupExpOption {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzChangeGroupexpoption"
+        "PacketCzChangeGroupExpOption"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -11300,17 +11300,17 @@ impl Packet for PacketZcDeleteMemberFromGroup {
     }
 }
 
-impl PacketZcNotifyHpToGroupm {
+impl PacketZcNotifyHpToGroupM {
     pub const PACKET_ID: u16 = 0x0106;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyHpToGroupm, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyHpToGroupM, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let hp = r.i16()?;
         let maxhp = r.i16()?;
-        Ok(PacketZcNotifyHpToGroupm {
+        Ok(PacketZcNotifyHpToGroupM {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -11319,8 +11319,8 @@ impl PacketZcNotifyHpToGroupm {
         })
     }
 
-    pub fn new() -> PacketZcNotifyHpToGroupm {
-        PacketZcNotifyHpToGroupm {
+    pub fn new() -> PacketZcNotifyHpToGroupM {
+        PacketZcNotifyHpToGroupM {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -11354,12 +11354,12 @@ impl PacketZcNotifyHpToGroupm {
 
 }
 
-impl Packet for PacketZcNotifyHpToGroupm {
+impl Packet for PacketZcNotifyHpToGroupM {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyHpToGroupm"
+        "PacketZcNotifyHpToGroupM"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -11380,17 +11380,17 @@ impl Packet for PacketZcNotifyHpToGroupm {
     }
 }
 
-impl PacketZcNotifyPositionToGroupm {
+impl PacketZcNotifyPositionToGroupM {
     pub const PACKET_ID: u16 = 0x0107;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPositionToGroupm, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPositionToGroupM, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
-        Ok(PacketZcNotifyPositionToGroupm {
+        Ok(PacketZcNotifyPositionToGroupM {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -11399,8 +11399,8 @@ impl PacketZcNotifyPositionToGroupm {
         })
     }
 
-    pub fn new() -> PacketZcNotifyPositionToGroupm {
-        PacketZcNotifyPositionToGroupm {
+    pub fn new() -> PacketZcNotifyPositionToGroupM {
+        PacketZcNotifyPositionToGroupM {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -11434,12 +11434,12 @@ impl PacketZcNotifyPositionToGroupm {
 
 }
 
-impl Packet for PacketZcNotifyPositionToGroupm {
+impl Packet for PacketZcNotifyPositionToGroupM {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyPositionToGroupm"
+        "PacketZcNotifyPositionToGroupM"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -11806,21 +11806,21 @@ impl Packet for PacketZcMvp {
     }
 }
 
-impl PacketZcThrowMvpitem {
+impl PacketZcThrowMvpItem {
     pub const PACKET_ID: u16 = 0x010d;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcThrowMvpitem, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcThrowMvpItem, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketZcThrowMvpitem {
+        Ok(PacketZcThrowMvpItem {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketZcThrowMvpitem {
-        PacketZcThrowMvpitem {
+    pub fn new() -> PacketZcThrowMvpItem {
+        PacketZcThrowMvpItem {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -11836,12 +11836,12 @@ impl PacketZcThrowMvpitem {
 
 }
 
-impl Packet for PacketZcThrowMvpitem {
+impl Packet for PacketZcThrowMvpItem {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcThrowMvpitem"
+        "PacketZcThrowMvpItem"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -11862,11 +11862,11 @@ impl Packet for PacketZcThrowMvpitem {
     }
 }
 
-impl PacketZcSkillinfoUpdate {
+impl PacketZcSkillInfoUpdate {
     pub const PACKET_ID: u16 = 0x010e;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSkillinfoUpdate, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSkillInfoUpdate, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
@@ -11874,7 +11874,7 @@ impl PacketZcSkillinfoUpdate {
         let spcost = r.i16()?;
         let attack_range = r.i16()?;
         let upgradable = r.bool()?;
-        Ok(PacketZcSkillinfoUpdate {
+        Ok(PacketZcSkillInfoUpdate {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -11885,8 +11885,8 @@ impl PacketZcSkillinfoUpdate {
         })
     }
 
-    pub fn new() -> PacketZcSkillinfoUpdate {
-        PacketZcSkillinfoUpdate {
+    pub fn new() -> PacketZcSkillInfoUpdate {
+        PacketZcSkillInfoUpdate {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -11932,12 +11932,12 @@ impl PacketZcSkillinfoUpdate {
 
 }
 
-impl Packet for PacketZcSkillinfoUpdate {
+impl Packet for PacketZcSkillInfoUpdate {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSkillinfoUpdate"
+        "PacketZcSkillInfoUpdate"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -11958,20 +11958,20 @@ impl Packet for PacketZcSkillinfoUpdate {
     }
 }
 
-impl PacketZcSkillinfoList {
+impl PacketZcSkillInfoList {
     pub const PACKET_ID: u16 = 0x010f;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSkillinfoList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSkillInfoList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let skill_list_count = r.element_count(SKILLINFO::BASE_LEN)?;
+        let skill_list_count = r.element_count(SkillInfo::BASE_LEN)?;
         let mut skill_list = Vec::with_capacity(skill_list_count);
         for _ in 0..skill_list_count {
-            skill_list.push(SKILLINFO::from(r.take(SKILLINFO::BASE_LEN)?)?);
+            skill_list.push(SkillInfo::from(r.take(SkillInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcSkillinfoList {
+        Ok(PacketZcSkillInfoList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -11979,8 +11979,8 @@ impl PacketZcSkillinfoList {
         })
     }
 
-    pub fn new() -> PacketZcSkillinfoList {
-        PacketZcSkillinfoList {
+    pub fn new() -> PacketZcSkillInfoList {
+        PacketZcSkillInfoList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -11996,7 +11996,7 @@ impl PacketZcSkillinfoList {
         self.packet_length = value;
     }
 
-    pub fn set_skill_list(&mut self, value: Vec<SKILLINFO>) {
+    pub fn set_skill_list(&mut self, value: Vec<SkillInfo>) {
         self.skill_list = value;
     }
 
@@ -12008,12 +12008,12 @@ impl PacketZcSkillinfoList {
 
 }
 
-impl Packet for PacketZcSkillinfoList {
+impl Packet for PacketZcSkillInfoList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSkillinfoList"
+        "PacketZcSkillInfoList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -12028,25 +12028,25 @@ impl Packet for PacketZcSkillinfoList {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.skill_list.len() * SKILLINFO::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.skill_list.len() * SkillInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketZcAckTouseskill {
+impl PacketZcAckToUseSkill {
     pub const PACKET_ID: u16 = 0x0110;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckTouseskill, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckToUseSkill, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
         let num = r.u32()?;
         let result = r.bool()?;
         let cause = r.u8()?;
-        Ok(PacketZcAckTouseskill {
+        Ok(PacketZcAckToUseSkill {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -12056,8 +12056,8 @@ impl PacketZcAckTouseskill {
         })
     }
 
-    pub fn new() -> PacketZcAckTouseskill {
-        PacketZcAckTouseskill {
+    pub fn new() -> PacketZcAckToUseSkill {
+        PacketZcAckToUseSkill {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -12097,12 +12097,12 @@ impl PacketZcAckTouseskill {
 
 }
 
-impl Packet for PacketZcAckTouseskill {
+impl Packet for PacketZcAckToUseSkill {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckTouseskill"
+        "PacketZcAckToUseSkill"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -12130,7 +12130,7 @@ impl PacketZcAddSkill {
     pub fn from(buf: &[u8]) -> Result<PacketZcAddSkill, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        let data = SKILLINFO::from(r.take(SKILLINFO::BASE_LEN)?)?;
+        let data = SkillInfo::from(r.take(SkillInfo::BASE_LEN)?)?;
         Ok(PacketZcAddSkill {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
@@ -12142,7 +12142,7 @@ impl PacketZcAddSkill {
         PacketZcAddSkill {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
-            data: SKILLINFO::new(),
+            data: SkillInfo::new(),
         }
     }
 
@@ -12150,7 +12150,7 @@ impl PacketZcAddSkill {
         self.packet_id = value;
     }
 
-    pub fn set_data(&mut self, value: SKILLINFO) {
+    pub fn set_data(&mut self, value: SkillInfo) {
         self.data = value;
     }
 
@@ -12187,23 +12187,23 @@ impl Packet for PacketZcAddSkill {
     }
 }
 
-impl PacketCzUpgradeSkilllevel {
+impl PacketCzUpgradeSkillLevel {
     pub const PACKET_ID: u16 = 0x0112;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzUpgradeSkilllevel, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzUpgradeSkillLevel, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
-        Ok(PacketCzUpgradeSkilllevel {
+        Ok(PacketCzUpgradeSkillLevel {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
         })
     }
 
-    pub fn new() -> PacketCzUpgradeSkilllevel {
-        PacketCzUpgradeSkilllevel {
+    pub fn new() -> PacketCzUpgradeSkillLevel {
+        PacketCzUpgradeSkillLevel {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -12225,12 +12225,12 @@ impl PacketCzUpgradeSkilllevel {
 
 }
 
-impl Packet for PacketCzUpgradeSkilllevel {
+impl Packet for PacketCzUpgradeSkillLevel {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzUpgradeSkilllevel"
+        "PacketCzUpgradeSkillLevel"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -12483,18 +12483,18 @@ impl Packet for PacketZcNotifySkillPosition {
     }
 }
 
-impl PacketCzUseSkillToground {
+impl PacketCzUseSkillToGround {
     pub const PACKET_ID: u16 = 0x0438;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzUseSkillToground, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzUseSkillToGround, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let selected_level = r.i16()?;
         let skid = r.u16()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
-        Ok(PacketCzUseSkillToground {
+        Ok(PacketCzUseSkillToGround {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             selected_level,
@@ -12504,8 +12504,8 @@ impl PacketCzUseSkillToground {
         })
     }
 
-    pub fn new() -> PacketCzUseSkillToground {
-        PacketCzUseSkillToground {
+    pub fn new() -> PacketCzUseSkillToGround {
+        PacketCzUseSkillToGround {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             selected_level: 0,
@@ -12545,12 +12545,12 @@ impl PacketCzUseSkillToground {
 
 }
 
-impl Packet for PacketCzUseSkillToground {
+impl Packet for PacketCzUseSkillToGround {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzUseSkillToground"
+        "PacketCzUseSkillToGround"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -12571,11 +12571,11 @@ impl Packet for PacketCzUseSkillToground {
     }
 }
 
-impl PacketZcNotifyGroundskill {
+impl PacketZcNotifyGroundSkill {
     pub const PACKET_ID: u16 = 0x0117;
     pub const BASE_LEN: usize = 18;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyGroundskill, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyGroundSkill, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
@@ -12584,7 +12584,7 @@ impl PacketZcNotifyGroundskill {
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
         let start_time = r.u32()?;
-        Ok(PacketZcNotifyGroundskill {
+        Ok(PacketZcNotifyGroundSkill {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -12596,8 +12596,8 @@ impl PacketZcNotifyGroundskill {
         })
     }
 
-    pub fn new() -> PacketZcNotifyGroundskill {
-        PacketZcNotifyGroundskill {
+    pub fn new() -> PacketZcNotifyGroundSkill {
+        PacketZcNotifyGroundSkill {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -12649,12 +12649,12 @@ impl PacketZcNotifyGroundskill {
 
 }
 
-impl Packet for PacketZcNotifyGroundskill {
+impl Packet for PacketZcNotifyGroundSkill {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyGroundskill"
+        "PacketZcNotifyGroundSkill"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -12675,21 +12675,21 @@ impl Packet for PacketZcNotifyGroundskill {
     }
 }
 
-impl PacketCzCancelLockon {
+impl PacketCzCancelLockOn {
     pub const PACKET_ID: u16 = 0x0118;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzCancelLockon, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzCancelLockOn, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzCancelLockon {
+        Ok(PacketCzCancelLockOn {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzCancelLockon {
-        PacketCzCancelLockon {
+    pub fn new() -> PacketCzCancelLockOn {
+        PacketCzCancelLockOn {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -12705,12 +12705,12 @@ impl PacketCzCancelLockon {
 
 }
 
-impl Packet for PacketCzCancelLockon {
+impl Packet for PacketCzCancelLockOn {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzCancelLockon"
+        "PacketCzCancelLockOn"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -12923,16 +12923,16 @@ impl Packet for PacketZcUseSkill {
     }
 }
 
-impl PacketCzSelectWarppoint {
+impl PacketCzSelectWarpPoint {
     pub const PACKET_ID: u16 = 0x011b;
     pub const BASE_LEN: usize = 20;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzSelectWarppoint, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzSelectWarpPoint, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
         let map_name = r.chars::<16>()?;
-        Ok(PacketCzSelectWarppoint {
+        Ok(PacketCzSelectWarpPoint {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -12940,8 +12940,8 @@ impl PacketCzSelectWarppoint {
         })
     }
 
-    pub fn new() -> PacketCzSelectWarppoint {
-        PacketCzSelectWarppoint {
+    pub fn new() -> PacketCzSelectWarpPoint {
+        PacketCzSelectWarpPoint {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -12969,12 +12969,12 @@ impl PacketCzSelectWarppoint {
 
 }
 
-impl Packet for PacketCzSelectWarppoint {
+impl Packet for PacketCzSelectWarpPoint {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzSelectWarppoint"
+        "PacketCzSelectWarpPoint"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -12995,16 +12995,16 @@ impl Packet for PacketCzSelectWarppoint {
     }
 }
 
-impl PacketZcWarplist {
+impl PacketZcWarpList {
     pub const PACKET_ID: u16 = 0x011c;
     pub const BASE_LEN: usize = 68;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcWarplist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcWarpList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
         let map_name = r.chars::<64>()?;
-        Ok(PacketZcWarplist {
+        Ok(PacketZcWarpList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -13012,8 +13012,8 @@ impl PacketZcWarplist {
         })
     }
 
-    pub fn new() -> PacketZcWarplist {
-        PacketZcWarplist {
+    pub fn new() -> PacketZcWarpList {
+        PacketZcWarpList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -13041,12 +13041,12 @@ impl PacketZcWarplist {
 
 }
 
-impl Packet for PacketZcWarplist {
+impl Packet for PacketZcWarpList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcWarplist"
+        "PacketZcWarpList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -13067,21 +13067,21 @@ impl Packet for PacketZcWarplist {
     }
 }
 
-impl PacketCzRememberWarppoint {
+impl PacketCzRememberWarpPoint {
     pub const PACKET_ID: u16 = 0x011d;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzRememberWarppoint, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzRememberWarpPoint, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzRememberWarppoint {
+        Ok(PacketCzRememberWarpPoint {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzRememberWarppoint {
-        PacketCzRememberWarppoint {
+    pub fn new() -> PacketCzRememberWarpPoint {
+        PacketCzRememberWarpPoint {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -13097,12 +13097,12 @@ impl PacketCzRememberWarppoint {
 
 }
 
-impl Packet for PacketCzRememberWarppoint {
+impl Packet for PacketCzRememberWarpPoint {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzRememberWarppoint"
+        "PacketCzRememberWarpPoint"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -13123,23 +13123,23 @@ impl Packet for PacketCzRememberWarppoint {
     }
 }
 
-impl PacketZcAckRememberWarppoint {
+impl PacketZcAckRememberWarpPoint {
     pub const PACKET_ID: u16 = 0x011e;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckRememberWarppoint, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckRememberWarpPoint, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.u8()?;
-        Ok(PacketZcAckRememberWarppoint {
+        Ok(PacketZcAckRememberWarpPoint {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketZcAckRememberWarppoint {
-        PacketZcAckRememberWarppoint {
+    pub fn new() -> PacketZcAckRememberWarpPoint {
+        PacketZcAckRememberWarpPoint {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -13161,12 +13161,12 @@ impl PacketZcAckRememberWarppoint {
 
 }
 
-impl Packet for PacketZcAckRememberWarppoint {
+impl Packet for PacketZcAckRememberWarpPoint {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckRememberWarppoint"
+        "PacketZcAckRememberWarpPoint"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -13355,18 +13355,18 @@ impl Packet for PacketZcSkillDisappear {
     }
 }
 
-impl PacketZcNotifyCartitemCountinfo {
+impl PacketZcNotifyCartItemCountInfo {
     pub const PACKET_ID: u16 = 0x0121;
     pub const BASE_LEN: usize = 14;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyCartitemCountinfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyCartItemCountInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let cur_count = r.i16()?;
         let max_count = r.i16()?;
         let cur_weight = r.i32()?;
         let max_weight = r.i32()?;
-        Ok(PacketZcNotifyCartitemCountinfo {
+        Ok(PacketZcNotifyCartItemCountInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             cur_count,
@@ -13376,8 +13376,8 @@ impl PacketZcNotifyCartitemCountinfo {
         })
     }
 
-    pub fn new() -> PacketZcNotifyCartitemCountinfo {
-        PacketZcNotifyCartitemCountinfo {
+    pub fn new() -> PacketZcNotifyCartItemCountInfo {
+        PacketZcNotifyCartItemCountInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             cur_count: 0,
@@ -13417,12 +13417,12 @@ impl PacketZcNotifyCartitemCountinfo {
 
 }
 
-impl Packet for PacketZcNotifyCartitemCountinfo {
+impl Packet for PacketZcNotifyCartItemCountInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyCartitemCountinfo"
+        "PacketZcNotifyCartItemCountInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -13456,7 +13456,7 @@ impl PacketZcAddItemToCart {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         Ok(PacketZcAddItemToCart {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
@@ -13480,7 +13480,7 @@ impl PacketZcAddItemToCart {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
         }
     }
 
@@ -13512,7 +13512,7 @@ impl PacketZcAddItemToCart {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -13915,21 +13915,21 @@ impl Packet for PacketCzMoveItemFromCartToStore {
     }
 }
 
-impl PacketCzReqCartoff {
+impl PacketCzReqCartOff {
     pub const PACKET_ID: u16 = 0x012a;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqCartoff, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqCartOff, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzReqCartoff {
+        Ok(PacketCzReqCartOff {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzReqCartoff {
-        PacketCzReqCartoff {
+    pub fn new() -> PacketCzReqCartOff {
+        PacketCzReqCartOff {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -13945,12 +13945,12 @@ impl PacketCzReqCartoff {
 
 }
 
-impl Packet for PacketCzReqCartoff {
+impl Packet for PacketCzReqCartOff {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqCartoff"
+        "PacketCzReqCartOff"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -13971,21 +13971,21 @@ impl Packet for PacketCzReqCartoff {
     }
 }
 
-impl PacketZcCartoff {
+impl PacketZcCartOff {
     pub const PACKET_ID: u16 = 0x012b;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcCartoff, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcCartOff, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketZcCartoff {
+        Ok(PacketZcCartOff {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketZcCartoff {
-        PacketZcCartoff {
+    pub fn new() -> PacketZcCartOff {
+        PacketZcCartOff {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -14001,12 +14001,12 @@ impl PacketZcCartoff {
 
 }
 
-impl Packet for PacketZcCartoff {
+impl Packet for PacketZcCartOff {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcCartoff"
+        "PacketZcCartOff"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -14027,23 +14027,23 @@ impl Packet for PacketZcCartoff {
     }
 }
 
-impl PacketZcAckAdditemToCart {
+impl PacketZcAckAddItemToCart {
     pub const PACKET_ID: u16 = 0x012c;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckAdditemToCart, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckAddItemToCart, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let result = r.u8()?;
-        Ok(PacketZcAckAdditemToCart {
+        Ok(PacketZcAckAddItemToCart {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             result,
         })
     }
 
-    pub fn new() -> PacketZcAckAdditemToCart {
-        PacketZcAckAdditemToCart {
+    pub fn new() -> PacketZcAckAddItemToCart {
+        PacketZcAckAddItemToCart {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             result: 0,
@@ -14065,12 +14065,12 @@ impl PacketZcAckAdditemToCart {
 
 }
 
-impl Packet for PacketZcAckAdditemToCart {
+impl Packet for PacketZcAckAddItemToCart {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckAdditemToCart"
+        "PacketZcAckAddItemToCart"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -14091,23 +14091,23 @@ impl Packet for PacketZcAckAdditemToCart {
     }
 }
 
-impl PacketZcOpenstore {
+impl PacketZcOpenStore {
     pub const PACKET_ID: u16 = 0x012d;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcOpenstore, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcOpenStore, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let itemcount = r.i16()?;
-        Ok(PacketZcOpenstore {
+        Ok(PacketZcOpenStore {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             itemcount,
         })
     }
 
-    pub fn new() -> PacketZcOpenstore {
-        PacketZcOpenstore {
+    pub fn new() -> PacketZcOpenStore {
+        PacketZcOpenStore {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             itemcount: 0,
@@ -14129,12 +14129,12 @@ impl PacketZcOpenstore {
 
 }
 
-impl Packet for PacketZcOpenstore {
+impl Packet for PacketZcOpenStore {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcOpenstore"
+        "PacketZcOpenStore"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -14155,23 +14155,23 @@ impl Packet for PacketZcOpenstore {
     }
 }
 
-impl PacketZcAckOpenstore2 {
+impl PacketZcAckOpenStore {
     pub const PACKET_ID: u16 = 0x0a28;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckOpenstore2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckOpenStore, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let result = r.u8()?;
-        Ok(PacketZcAckOpenstore2 {
+        Ok(PacketZcAckOpenStore {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             result,
         })
     }
 
-    pub fn new() -> PacketZcAckOpenstore2 {
-        PacketZcAckOpenstore2 {
+    pub fn new() -> PacketZcAckOpenStore {
+        PacketZcAckOpenStore {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             result: 0,
@@ -14193,12 +14193,12 @@ impl PacketZcAckOpenstore2 {
 
 }
 
-impl Packet for PacketZcAckOpenstore2 {
+impl Packet for PacketZcAckOpenStore {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckOpenstore2"
+        "PacketZcAckOpenStore"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -14219,21 +14219,21 @@ impl Packet for PacketZcAckOpenstore2 {
     }
 }
 
-impl PacketCzReqClosestore {
+impl PacketCzReqCloseStore {
     pub const PACKET_ID: u16 = 0x012e;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqClosestore, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqCloseStore, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzReqClosestore {
+        Ok(PacketCzReqCloseStore {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzReqClosestore {
-        PacketCzReqClosestore {
+    pub fn new() -> PacketCzReqCloseStore {
+        PacketCzReqCloseStore {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -14249,12 +14249,12 @@ impl PacketCzReqClosestore {
 
 }
 
-impl Packet for PacketCzReqClosestore {
+impl Packet for PacketCzReqCloseStore {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqClosestore"
+        "PacketCzReqCloseStore"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -14275,23 +14275,23 @@ impl Packet for PacketCzReqClosestore {
     }
 }
 
-impl PacketCzReqBuyFrommc {
+impl PacketCzReqBuyFromMc {
     pub const PACKET_ID: u16 = 0x0130;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqBuyFrommc, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqBuyFromMc, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
-        Ok(PacketCzReqBuyFrommc {
+        Ok(PacketCzReqBuyFromMc {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
         })
     }
 
-    pub fn new() -> PacketCzReqBuyFrommc {
-        PacketCzReqBuyFrommc {
+    pub fn new() -> PacketCzReqBuyFromMc {
+        PacketCzReqBuyFromMc {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -14313,12 +14313,12 @@ impl PacketCzReqBuyFrommc {
 
 }
 
-impl Packet for PacketCzReqBuyFrommc {
+impl Packet for PacketCzReqBuyFromMc {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqBuyFrommc"
+        "PacketCzReqBuyFromMc"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -14475,17 +14475,17 @@ impl Packet for PacketZcDisappearEntry {
     }
 }
 
-impl PacketZcPcPurchaseResultFrommc {
+impl PacketZcPcPurchaseResultFromMc {
     pub const PACKET_ID: u16 = 0x0135;
     pub const BASE_LEN: usize = 7;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcPcPurchaseResultFrommc, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcPcPurchaseResultFromMc, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.i16()?;
         let curcount = r.i16()?;
         let result = r.u8()?;
-        Ok(PacketZcPcPurchaseResultFrommc {
+        Ok(PacketZcPcPurchaseResultFromMc {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
@@ -14494,8 +14494,8 @@ impl PacketZcPcPurchaseResultFrommc {
         })
     }
 
-    pub fn new() -> PacketZcPcPurchaseResultFrommc {
-        PacketZcPcPurchaseResultFrommc {
+    pub fn new() -> PacketZcPcPurchaseResultFromMc {
+        PacketZcPcPurchaseResultFromMc {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -14529,12 +14529,12 @@ impl PacketZcPcPurchaseResultFrommc {
 
 }
 
-impl Packet for PacketZcPcPurchaseResultFrommc {
+impl Packet for PacketZcPcPurchaseResultFromMc {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcPcPurchaseResultFrommc"
+        "PacketZcPcPurchaseResultFromMc"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -14555,21 +14555,21 @@ impl Packet for PacketZcPcPurchaseResultFrommc {
     }
 }
 
-impl PacketZcPcPurchaseMyitemlist {
+impl PacketZcPcPurchaseMyItemList {
     pub const PACKET_ID: u16 = 0x0136;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcPcPurchaseMyitemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcPcPurchaseMyItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let aid = r.u32()?;
-        let item_list_count = r.element_count(PurchaseMyitem::BASE_LEN)?;
+        let item_list_count = r.element_count(PurchaseMyItem::BASE_LEN)?;
         let mut item_list = Vec::with_capacity(item_list_count);
         for _ in 0..item_list_count {
-            item_list.push(PurchaseMyitem::from(r.take(PurchaseMyitem::BASE_LEN)?)?);
+            item_list.push(PurchaseMyItem::from(r.take(PurchaseMyItem::BASE_LEN)?)?);
         }
-        Ok(PacketZcPcPurchaseMyitemlist {
+        Ok(PacketZcPcPurchaseMyItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -14578,8 +14578,8 @@ impl PacketZcPcPurchaseMyitemlist {
         })
     }
 
-    pub fn new() -> PacketZcPcPurchaseMyitemlist {
-        PacketZcPcPurchaseMyitemlist {
+    pub fn new() -> PacketZcPcPurchaseMyItemList {
+        PacketZcPcPurchaseMyItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -14600,7 +14600,7 @@ impl PacketZcPcPurchaseMyitemlist {
         self.aid = value;
     }
 
-    pub fn set_item_list(&mut self, value: Vec<PurchaseMyitem>) {
+    pub fn set_item_list(&mut self, value: Vec<PurchaseMyItem>) {
         self.item_list = value;
     }
 
@@ -14613,12 +14613,12 @@ impl PacketZcPcPurchaseMyitemlist {
 
 }
 
-impl Packet for PacketZcPcPurchaseMyitemlist {
+impl Packet for PacketZcPcPurchaseMyItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcPcPurchaseMyitemlist"
+        "PacketZcPcPurchaseMyItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -14633,23 +14633,23 @@ impl Packet for PacketZcPcPurchaseMyitemlist {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * PurchaseMyitem::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * PurchaseMyItem::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketZcDeleteitemFromMcstore {
+impl PacketZcDeleteItemFromMcStore {
     pub const PACKET_ID: u16 = 0x0137;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcDeleteitemFromMcstore, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcDeleteItemFromMcStore, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.i16()?;
         let count = r.i16()?;
-        Ok(PacketZcDeleteitemFromMcstore {
+        Ok(PacketZcDeleteItemFromMcStore {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
@@ -14657,8 +14657,8 @@ impl PacketZcDeleteitemFromMcstore {
         })
     }
 
-    pub fn new() -> PacketZcDeleteitemFromMcstore {
-        PacketZcDeleteitemFromMcstore {
+    pub fn new() -> PacketZcDeleteItemFromMcStore {
+        PacketZcDeleteItemFromMcStore {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -14686,12 +14686,12 @@ impl PacketZcDeleteitemFromMcstore {
 
 }
 
-impl Packet for PacketZcDeleteitemFromMcstore {
+impl Packet for PacketZcDeleteItemFromMcStore {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcDeleteitemFromMcstore"
+        "PacketZcDeleteItemFromMcStore"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -14712,23 +14712,23 @@ impl Packet for PacketZcDeleteitemFromMcstore {
     }
 }
 
-impl PacketCzPkmodeChange {
+impl PacketCzPkModeChange {
     pub const PACKET_ID: u16 = 0x0138;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzPkmodeChange, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzPkModeChange, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let is_turn_on = r.bool()?;
-        Ok(PacketCzPkmodeChange {
+        Ok(PacketCzPkModeChange {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             is_turn_on,
         })
     }
 
-    pub fn new() -> PacketCzPkmodeChange {
-        PacketCzPkmodeChange {
+    pub fn new() -> PacketCzPkModeChange {
+        PacketCzPkModeChange {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             is_turn_on: false,
@@ -14750,12 +14750,12 @@ impl PacketCzPkmodeChange {
 
 }
 
-impl Packet for PacketCzPkmodeChange {
+impl Packet for PacketCzPkModeChange {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzPkmodeChange"
+        "PacketCzPkModeChange"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -15208,17 +15208,17 @@ impl Packet for PacketCzItemCreate {
     }
 }
 
-impl PacketCzMovetoMap {
+impl PacketCzMoveToMap {
     pub const PACKET_ID: u16 = 0x0140;
     pub const BASE_LEN: usize = 22;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzMovetoMap, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzMoveToMap, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let map_name = r.chars::<16>()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
-        Ok(PacketCzMovetoMap {
+        Ok(PacketCzMoveToMap {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             map_name,
@@ -15227,8 +15227,8 @@ impl PacketCzMovetoMap {
         })
     }
 
-    pub fn new() -> PacketCzMovetoMap {
-        PacketCzMovetoMap {
+    pub fn new() -> PacketCzMoveToMap {
+        PacketCzMoveToMap {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             map_name: ['\0'; 16],
@@ -15262,12 +15262,12 @@ impl PacketCzMovetoMap {
 
 }
 
-impl Packet for PacketCzMovetoMap {
+impl Packet for PacketCzMoveToMap {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzMovetoMap"
+        "PacketCzMoveToMap"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -15368,23 +15368,23 @@ impl Packet for PacketZcStatusValues {
     }
 }
 
-impl PacketZcOpenEditdlg {
+impl PacketZcOpenEditDlg {
     pub const PACKET_ID: u16 = 0x0142;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcOpenEditdlg, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcOpenEditDlg, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let naid = r.u32()?;
-        Ok(PacketZcOpenEditdlg {
+        Ok(PacketZcOpenEditDlg {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             naid,
         })
     }
 
-    pub fn new() -> PacketZcOpenEditdlg {
-        PacketZcOpenEditdlg {
+    pub fn new() -> PacketZcOpenEditDlg {
+        PacketZcOpenEditDlg {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             naid: 0,
@@ -15406,12 +15406,12 @@ impl PacketZcOpenEditdlg {
 
 }
 
-impl Packet for PacketZcOpenEditdlg {
+impl Packet for PacketZcOpenEditDlg {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcOpenEditdlg"
+        "PacketZcOpenEditDlg"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -15432,16 +15432,16 @@ impl Packet for PacketZcOpenEditdlg {
     }
 }
 
-impl PacketCzInputEditdlg {
+impl PacketCzInputEditDlg {
     pub const PACKET_ID: u16 = 0x0143;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzInputEditdlg, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzInputEditDlg, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let naid = r.u32()?;
         let value = r.i32()?;
-        Ok(PacketCzInputEditdlg {
+        Ok(PacketCzInputEditDlg {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             naid,
@@ -15449,8 +15449,8 @@ impl PacketCzInputEditdlg {
         })
     }
 
-    pub fn new() -> PacketCzInputEditdlg {
-        PacketCzInputEditdlg {
+    pub fn new() -> PacketCzInputEditDlg {
+        PacketCzInputEditDlg {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             naid: 0,
@@ -15478,12 +15478,12 @@ impl PacketCzInputEditdlg {
 
 }
 
-impl Packet for PacketCzInputEditdlg {
+impl Packet for PacketCzInputEditDlg {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzInputEditdlg"
+        "PacketCzInputEditDlg"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -15672,26 +15672,26 @@ impl Packet for PacketCzCloseDialog {
     }
 }
 
-impl PacketZcAutorunSkill {
+impl PacketZcAutoRunSkill {
     pub const PACKET_ID: u16 = 0x0147;
-    pub const BASE_LEN: usize = 2 + SKILLINFO::BASE_LEN;
+    pub const BASE_LEN: usize = 2 + SkillInfo::BASE_LEN;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAutorunSkill, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAutoRunSkill, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        let data = SKILLINFO::from(r.take(SKILLINFO::BASE_LEN)?)?;
-        Ok(PacketZcAutorunSkill {
+        let data = SkillInfo::from(r.take(SkillInfo::BASE_LEN)?)?;
+        Ok(PacketZcAutoRunSkill {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             data,
         })
     }
 
-    pub fn new() -> PacketZcAutorunSkill {
-        PacketZcAutorunSkill {
+    pub fn new() -> PacketZcAutoRunSkill {
+        PacketZcAutoRunSkill {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
-            data: SKILLINFO::new(),
+            data: SkillInfo::new(),
         }
     }
 
@@ -15699,7 +15699,7 @@ impl PacketZcAutorunSkill {
         self.packet_id = value;
     }
 
-    pub fn set_data(&mut self, value: SKILLINFO) {
+    pub fn set_data(&mut self, value: SkillInfo) {
         self.data = value;
     }
 
@@ -15710,12 +15710,12 @@ impl PacketZcAutorunSkill {
 
 }
 
-impl Packet for PacketZcAutorunSkill {
+impl Packet for PacketZcAutoRunSkill {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAutorunSkill"
+        "PacketZcAutoRunSkill"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -16024,11 +16024,11 @@ impl Packet for PacketZcNotifyMannerPointGiven {
     }
 }
 
-impl PacketZcMyguildBasicInfo {
+impl PacketZcMyGuildBasicInfo {
     pub const PACKET_ID: u16 = 0x014c;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMyguildBasicInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMyGuildBasicInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -16037,7 +16037,7 @@ impl PacketZcMyguildBasicInfo {
         for _ in 0..related_guild_list_count {
             related_guild_list.push(RelatedGuild::from(r.take(RelatedGuild::BASE_LEN)?)?);
         }
-        Ok(PacketZcMyguildBasicInfo {
+        Ok(PacketZcMyGuildBasicInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -16045,8 +16045,8 @@ impl PacketZcMyguildBasicInfo {
         })
     }
 
-    pub fn new() -> PacketZcMyguildBasicInfo {
-        PacketZcMyguildBasicInfo {
+    pub fn new() -> PacketZcMyGuildBasicInfo {
+        PacketZcMyGuildBasicInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -16074,12 +16074,12 @@ impl PacketZcMyguildBasicInfo {
 
 }
 
-impl Packet for PacketZcMyguildBasicInfo {
+impl Packet for PacketZcMyGuildBasicInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMyguildBasicInfo"
+        "PacketZcMyGuildBasicInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -16679,20 +16679,20 @@ impl Packet for PacketCzRegisterGuildEmblemImg {
     }
 }
 
-impl PacketZcMembermgrInfo {
+impl PacketZcMemberMgrInfo {
     pub const PACKET_ID: u16 = 0x0154;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMembermgrInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMemberMgrInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let member_info_count = r.element_count(GuildMembermgrInfo::BASE_LEN)?;
+        let member_info_count = r.element_count(GuildMemberMgrInfo::BASE_LEN)?;
         let mut member_info = Vec::with_capacity(member_info_count);
         for _ in 0..member_info_count {
-            member_info.push(GuildMembermgrInfo::from(r.take(GuildMembermgrInfo::BASE_LEN)?)?);
+            member_info.push(GuildMemberMgrInfo::from(r.take(GuildMemberMgrInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcMembermgrInfo {
+        Ok(PacketZcMemberMgrInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -16700,8 +16700,8 @@ impl PacketZcMembermgrInfo {
         })
     }
 
-    pub fn new() -> PacketZcMembermgrInfo {
-        PacketZcMembermgrInfo {
+    pub fn new() -> PacketZcMemberMgrInfo {
+        PacketZcMemberMgrInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -16717,7 +16717,7 @@ impl PacketZcMembermgrInfo {
         self.packet_length = value;
     }
 
-    pub fn set_member_info(&mut self, value: Vec<GuildMembermgrInfo>) {
+    pub fn set_member_info(&mut self, value: Vec<GuildMemberMgrInfo>) {
         self.member_info = value;
     }
 
@@ -16729,12 +16729,12 @@ impl PacketZcMembermgrInfo {
 
 }
 
-impl Packet for PacketZcMembermgrInfo {
+impl Packet for PacketZcMemberMgrInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMembermgrInfo"
+        "PacketZcMemberMgrInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -16749,18 +16749,18 @@ impl Packet for PacketZcMembermgrInfo {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.member_info.len() * GuildMembermgrInfo::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.member_info.len() * GuildMemberMgrInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketCzReqChangeMemberpos {
+impl PacketCzReqChangeMemberPos {
     pub const PACKET_ID: u16 = 0x0155;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqChangeMemberpos, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqChangeMemberPos, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -16769,7 +16769,7 @@ impl PacketCzReqChangeMemberpos {
         for _ in 0..member_info_count {
             member_info.push(MemberPositionInfo::from(r.take(MemberPositionInfo::BASE_LEN)?)?);
         }
-        Ok(PacketCzReqChangeMemberpos {
+        Ok(PacketCzReqChangeMemberPos {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -16777,8 +16777,8 @@ impl PacketCzReqChangeMemberpos {
         })
     }
 
-    pub fn new() -> PacketCzReqChangeMemberpos {
-        PacketCzReqChangeMemberpos {
+    pub fn new() -> PacketCzReqChangeMemberPos {
+        PacketCzReqChangeMemberPos {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -16806,12 +16806,12 @@ impl PacketCzReqChangeMemberpos {
 
 }
 
-impl Packet for PacketCzReqChangeMemberpos {
+impl Packet for PacketCzReqChangeMemberPos {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqChangeMemberpos"
+        "PacketCzReqChangeMemberPos"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -17627,11 +17627,11 @@ impl Packet for PacketZcPositionInfo {
     }
 }
 
-impl PacketCzRegChangeGuildPositioninfo {
+impl PacketCzRegChangeGuildPositionInfo {
     pub const PACKET_ID: u16 = 0x0161;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzRegChangeGuildPositioninfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzRegChangeGuildPositionInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -17640,7 +17640,7 @@ impl PacketCzRegChangeGuildPositioninfo {
         for _ in 0..member_list_count {
             member_list.push(GuildRegPositionInfo::from(r.take(GuildRegPositionInfo::BASE_LEN)?)?);
         }
-        Ok(PacketCzRegChangeGuildPositioninfo {
+        Ok(PacketCzRegChangeGuildPositionInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -17648,8 +17648,8 @@ impl PacketCzRegChangeGuildPositioninfo {
         })
     }
 
-    pub fn new() -> PacketCzRegChangeGuildPositioninfo {
-        PacketCzRegChangeGuildPositioninfo {
+    pub fn new() -> PacketCzRegChangeGuildPositionInfo {
+        PacketCzRegChangeGuildPositionInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -17677,12 +17677,12 @@ impl PacketCzRegChangeGuildPositioninfo {
 
 }
 
-impl Packet for PacketCzRegChangeGuildPositioninfo {
+impl Packet for PacketCzRegChangeGuildPositionInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzRegChangeGuildPositioninfo"
+        "PacketCzRegChangeGuildPositionInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -17704,21 +17704,21 @@ impl Packet for PacketCzRegChangeGuildPositioninfo {
     }
 }
 
-impl PacketZcGuildSkillinfo {
+impl PacketZcGuildSkillInfo {
     pub const PACKET_ID: u16 = 0x0162;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcGuildSkillinfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcGuildSkillInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let skill_point = r.i16()?;
-        let skill_list_count = r.element_count(SKILLINFO::BASE_LEN)?;
+        let skill_list_count = r.element_count(SkillInfo::BASE_LEN)?;
         let mut skill_list = Vec::with_capacity(skill_list_count);
         for _ in 0..skill_list_count {
-            skill_list.push(SKILLINFO::from(r.take(SKILLINFO::BASE_LEN)?)?);
+            skill_list.push(SkillInfo::from(r.take(SkillInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcGuildSkillinfo {
+        Ok(PacketZcGuildSkillInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -17727,8 +17727,8 @@ impl PacketZcGuildSkillinfo {
         })
     }
 
-    pub fn new() -> PacketZcGuildSkillinfo {
-        PacketZcGuildSkillinfo {
+    pub fn new() -> PacketZcGuildSkillInfo {
+        PacketZcGuildSkillInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -17749,7 +17749,7 @@ impl PacketZcGuildSkillinfo {
         self.skill_point = value;
     }
 
-    pub fn set_skill_list(&mut self, value: Vec<SKILLINFO>) {
+    pub fn set_skill_list(&mut self, value: Vec<SkillInfo>) {
         self.skill_list = value;
     }
 
@@ -17762,12 +17762,12 @@ impl PacketZcGuildSkillinfo {
 
 }
 
-impl Packet for PacketZcGuildSkillinfo {
+impl Packet for PacketZcGuildSkillInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcGuildSkillinfo"
+        "PacketZcGuildSkillInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -17782,7 +17782,7 @@ impl Packet for PacketZcGuildSkillinfo {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.skill_list.len() * SKILLINFO::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.skill_list.len() * SkillInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -18548,17 +18548,17 @@ impl Packet for PacketZcUpdateGdid {
     }
 }
 
-impl PacketZcUpdateCharstat {
+impl PacketZcUpdateCharStat {
     pub const PACKET_ID: u16 = 0x016d;
     pub const BASE_LEN: usize = 14;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcUpdateCharstat, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcUpdateCharStat, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let gid = r.u32()?;
         let status = r.i32()?;
-        Ok(PacketZcUpdateCharstat {
+        Ok(PacketZcUpdateCharStat {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -18567,8 +18567,8 @@ impl PacketZcUpdateCharstat {
         })
     }
 
-    pub fn new() -> PacketZcUpdateCharstat {
-        PacketZcUpdateCharstat {
+    pub fn new() -> PacketZcUpdateCharStat {
+        PacketZcUpdateCharStat {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -18602,12 +18602,12 @@ impl PacketZcUpdateCharstat {
 
 }
 
-impl Packet for PacketZcUpdateCharstat {
+impl Packet for PacketZcUpdateCharStat {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcUpdateCharstat"
+        "PacketZcUpdateCharStat"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -19068,11 +19068,11 @@ impl Packet for PacketZcAckReqAllyGuild {
     }
 }
 
-impl PacketZcAckChangeGuildPositioninfo {
+impl PacketZcAckChangeGuildPositionInfo {
     pub const PACKET_ID: u16 = 0x0174;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckChangeGuildPositioninfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckChangeGuildPositionInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -19081,7 +19081,7 @@ impl PacketZcAckChangeGuildPositioninfo {
         for _ in 0..member_list_count {
             member_list.push(GuildRegPositionInfo::from(r.take(GuildRegPositionInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcAckChangeGuildPositioninfo {
+        Ok(PacketZcAckChangeGuildPositionInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -19089,8 +19089,8 @@ impl PacketZcAckChangeGuildPositioninfo {
         })
     }
 
-    pub fn new() -> PacketZcAckChangeGuildPositioninfo {
-        PacketZcAckChangeGuildPositioninfo {
+    pub fn new() -> PacketZcAckChangeGuildPositionInfo {
+        PacketZcAckChangeGuildPositionInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -19118,12 +19118,12 @@ impl PacketZcAckChangeGuildPositioninfo {
 
 }
 
-impl Packet for PacketZcAckChangeGuildPositioninfo {
+impl Packet for PacketZcAckChangeGuildPositionInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckChangeGuildPositioninfo"
+        "PacketZcAckChangeGuildPositionInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -19273,16 +19273,16 @@ impl Packet for PacketZcAckGuildMemberInfo {
     }
 }
 
-impl PacketZcItemidentifyList {
+impl PacketZcItemIdentifyList {
     pub const PACKET_ID: u16 = 0x0177;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcItemidentifyList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcItemIdentifyList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let itidlist = r.rest_values::<u16>()?;
-        Ok(PacketZcItemidentifyList {
+        Ok(PacketZcItemIdentifyList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -19290,8 +19290,8 @@ impl PacketZcItemidentifyList {
         })
     }
 
-    pub fn new() -> PacketZcItemidentifyList {
-        PacketZcItemidentifyList {
+    pub fn new() -> PacketZcItemIdentifyList {
+        PacketZcItemIdentifyList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -19319,12 +19319,12 @@ impl PacketZcItemidentifyList {
 
 }
 
-impl Packet for PacketZcItemidentifyList {
+impl Packet for PacketZcItemIdentifyList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcItemidentifyList"
+        "PacketZcItemIdentifyList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -19346,23 +19346,23 @@ impl Packet for PacketZcItemidentifyList {
     }
 }
 
-impl PacketCzReqItemidentify {
+impl PacketCzReqItemIdentify {
     pub const PACKET_ID: u16 = 0x0178;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqItemidentify, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqItemIdentify, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.i16()?;
-        Ok(PacketCzReqItemidentify {
+        Ok(PacketCzReqItemIdentify {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
         })
     }
 
-    pub fn new() -> PacketCzReqItemidentify {
-        PacketCzReqItemidentify {
+    pub fn new() -> PacketCzReqItemIdentify {
+        PacketCzReqItemIdentify {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -19384,12 +19384,12 @@ impl PacketCzReqItemidentify {
 
 }
 
-impl Packet for PacketCzReqItemidentify {
+impl Packet for PacketCzReqItemIdentify {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqItemidentify"
+        "PacketCzReqItemIdentify"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -19410,16 +19410,16 @@ impl Packet for PacketCzReqItemidentify {
     }
 }
 
-impl PacketZcAckItemidentify {
+impl PacketZcAckItemIdentify {
     pub const PACKET_ID: u16 = 0x0179;
     pub const BASE_LEN: usize = 5;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemidentify, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemIdentify, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.i16()?;
         let result = r.u8()?;
-        Ok(PacketZcAckItemidentify {
+        Ok(PacketZcAckItemIdentify {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
@@ -19427,8 +19427,8 @@ impl PacketZcAckItemidentify {
         })
     }
 
-    pub fn new() -> PacketZcAckItemidentify {
-        PacketZcAckItemidentify {
+    pub fn new() -> PacketZcAckItemIdentify {
+        PacketZcAckItemIdentify {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -19456,12 +19456,12 @@ impl PacketZcAckItemidentify {
 
 }
 
-impl Packet for PacketZcAckItemidentify {
+impl Packet for PacketZcAckItemIdentify {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckItemidentify"
+        "PacketZcAckItemIdentify"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -19482,23 +19482,23 @@ impl Packet for PacketZcAckItemidentify {
     }
 }
 
-impl PacketCzReqItemcompositionList {
+impl PacketCzReqItemCompositionList {
     pub const PACKET_ID: u16 = 0x017a;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqItemcompositionList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqItemCompositionList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let card_index = r.i16()?;
-        Ok(PacketCzReqItemcompositionList {
+        Ok(PacketCzReqItemCompositionList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             card_index,
         })
     }
 
-    pub fn new() -> PacketCzReqItemcompositionList {
-        PacketCzReqItemcompositionList {
+    pub fn new() -> PacketCzReqItemCompositionList {
+        PacketCzReqItemCompositionList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             card_index: 0,
@@ -19520,12 +19520,12 @@ impl PacketCzReqItemcompositionList {
 
 }
 
-impl Packet for PacketCzReqItemcompositionList {
+impl Packet for PacketCzReqItemCompositionList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqItemcompositionList"
+        "PacketCzReqItemCompositionList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -19546,16 +19546,16 @@ impl Packet for PacketCzReqItemcompositionList {
     }
 }
 
-impl PacketZcItemcompositionList {
+impl PacketZcItemCompositionList {
     pub const PACKET_ID: u16 = 0x017b;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcItemcompositionList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcItemCompositionList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let itidlist = r.rest_values::<u16>()?;
-        Ok(PacketZcItemcompositionList {
+        Ok(PacketZcItemCompositionList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -19563,8 +19563,8 @@ impl PacketZcItemcompositionList {
         })
     }
 
-    pub fn new() -> PacketZcItemcompositionList {
-        PacketZcItemcompositionList {
+    pub fn new() -> PacketZcItemCompositionList {
+        PacketZcItemCompositionList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -19592,12 +19592,12 @@ impl PacketZcItemcompositionList {
 
 }
 
-impl Packet for PacketZcItemcompositionList {
+impl Packet for PacketZcItemCompositionList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcItemcompositionList"
+        "PacketZcItemCompositionList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -19619,16 +19619,16 @@ impl Packet for PacketZcItemcompositionList {
     }
 }
 
-impl PacketCzReqItemcomposition {
+impl PacketCzReqItemComposition {
     pub const PACKET_ID: u16 = 0x017c;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqItemcomposition, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqItemComposition, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let card_index = r.i16()?;
         let equip_index = r.i16()?;
-        Ok(PacketCzReqItemcomposition {
+        Ok(PacketCzReqItemComposition {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             card_index,
@@ -19636,8 +19636,8 @@ impl PacketCzReqItemcomposition {
         })
     }
 
-    pub fn new() -> PacketCzReqItemcomposition {
-        PacketCzReqItemcomposition {
+    pub fn new() -> PacketCzReqItemComposition {
+        PacketCzReqItemComposition {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             card_index: 0,
@@ -19665,12 +19665,12 @@ impl PacketCzReqItemcomposition {
 
 }
 
-impl Packet for PacketCzReqItemcomposition {
+impl Packet for PacketCzReqItemComposition {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqItemcomposition"
+        "PacketCzReqItemComposition"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -19691,17 +19691,17 @@ impl Packet for PacketCzReqItemcomposition {
     }
 }
 
-impl PacketZcAckItemcomposition {
+impl PacketZcAckItemComposition {
     pub const PACKET_ID: u16 = 0x017d;
     pub const BASE_LEN: usize = 7;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemcomposition, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemComposition, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let equip_index = r.i16()?;
         let card_index = r.i16()?;
         let result = r.u8()?;
-        Ok(PacketZcAckItemcomposition {
+        Ok(PacketZcAckItemComposition {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             equip_index,
@@ -19710,8 +19710,8 @@ impl PacketZcAckItemcomposition {
         })
     }
 
-    pub fn new() -> PacketZcAckItemcomposition {
-        PacketZcAckItemcomposition {
+    pub fn new() -> PacketZcAckItemComposition {
+        PacketZcAckItemComposition {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             equip_index: 0,
@@ -19745,12 +19745,12 @@ impl PacketZcAckItemcomposition {
 
 }
 
-impl Packet for PacketZcAckItemcomposition {
+impl Packet for PacketZcAckItemComposition {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckItemcomposition"
+        "PacketZcAckItemComposition"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -20317,23 +20317,23 @@ impl Packet for PacketZcAddRelatedGuild {
     }
 }
 
-impl PacketCollectordead {
+impl PacketCollectorDead {
     pub const PACKET_ID: u16 = 0x0186;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCollectordead, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCollectorDead, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let server_id = r.u32()?;
-        Ok(PacketCollectordead {
+        Ok(PacketCollectorDead {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             server_id,
         })
     }
 
-    pub fn new() -> PacketCollectordead {
-        PacketCollectordead {
+    pub fn new() -> PacketCollectorDead {
+        PacketCollectorDead {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             server_id: 0,
@@ -20355,12 +20355,12 @@ impl PacketCollectordead {
 
 }
 
-impl Packet for PacketCollectordead {
+impl Packet for PacketCollectorDead {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCollectordead"
+        "PacketCollectorDead"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -20381,17 +20381,17 @@ impl Packet for PacketCollectordead {
     }
 }
 
-impl PacketZcAckItemrefining {
+impl PacketZcAckItemRefining {
     pub const PACKET_ID: u16 = 0x0188;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemrefining, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemRefining, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let result = r.i16()?;
         let item_index = r.i16()?;
         let refining_level = r.i16()?;
-        Ok(PacketZcAckItemrefining {
+        Ok(PacketZcAckItemRefining {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             result,
@@ -20400,8 +20400,8 @@ impl PacketZcAckItemrefining {
         })
     }
 
-    pub fn new() -> PacketZcAckItemrefining {
-        PacketZcAckItemrefining {
+    pub fn new() -> PacketZcAckItemRefining {
+        PacketZcAckItemRefining {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             result: 0,
@@ -20435,12 +20435,12 @@ impl PacketZcAckItemrefining {
 
 }
 
-impl Packet for PacketZcAckItemrefining {
+impl Packet for PacketZcAckItemRefining {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckItemrefining"
+        "PacketZcAckItemRefining"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -20461,23 +20461,23 @@ impl Packet for PacketZcAckItemrefining {
     }
 }
 
-impl PacketZcNotifyMapinfo {
+impl PacketZcNotifyMapInfo {
     pub const PACKET_ID: u16 = 0x0189;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyMapinfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyMapInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let atype = r.i16()?;
-        Ok(PacketZcNotifyMapinfo {
+        Ok(PacketZcNotifyMapInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             atype,
         })
     }
 
-    pub fn new() -> PacketZcNotifyMapinfo {
-        PacketZcNotifyMapinfo {
+    pub fn new() -> PacketZcNotifyMapInfo {
+        PacketZcNotifyMapInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             atype: 0,
@@ -20499,12 +20499,12 @@ impl PacketZcNotifyMapinfo {
 
 }
 
-impl Packet for PacketZcNotifyMapinfo {
+impl Packet for PacketZcNotifyMapInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyMapinfo"
+        "PacketZcNotifyMapInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -20781,20 +20781,20 @@ impl Packet for PacketZcMonsterInfo {
     }
 }
 
-impl PacketZcMakableitemlist {
+impl PacketZcMakableItemList {
     pub const PACKET_ID: u16 = 0x018d;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMakableitemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMakableItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let info_count = r.element_count(MakableitemInfo::BASE_LEN)?;
+        let info_count = r.element_count(MakableItemInfo::BASE_LEN)?;
         let mut info = Vec::with_capacity(info_count);
         for _ in 0..info_count {
-            info.push(MakableitemInfo::from(r.take(MakableitemInfo::BASE_LEN)?)?);
+            info.push(MakableItemInfo::from(r.take(MakableItemInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcMakableitemlist {
+        Ok(PacketZcMakableItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -20802,8 +20802,8 @@ impl PacketZcMakableitemlist {
         })
     }
 
-    pub fn new() -> PacketZcMakableitemlist {
-        PacketZcMakableitemlist {
+    pub fn new() -> PacketZcMakableItemList {
+        PacketZcMakableItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -20819,7 +20819,7 @@ impl PacketZcMakableitemlist {
         self.packet_length = value;
     }
 
-    pub fn set_info(&mut self, value: Vec<MakableitemInfo>) {
+    pub fn set_info(&mut self, value: Vec<MakableItemInfo>) {
         self.info = value;
     }
 
@@ -20831,12 +20831,12 @@ impl PacketZcMakableitemlist {
 
 }
 
-impl Packet for PacketZcMakableitemlist {
+impl Packet for PacketZcMakableItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMakableitemlist"
+        "PacketZcMakableItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -20851,33 +20851,33 @@ impl Packet for PacketZcMakableitemlist {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.info.len() * MakableitemInfo::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.info.len() * MakableItemInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketCzReqmakingitem {
+impl PacketCzReqMakingItem {
     pub const PACKET_ID: u16 = 0x018e;
-    pub const BASE_LEN: usize = 2 + MakableitemInfo::BASE_LEN;
+    pub const BASE_LEN: usize = 2 + MakableItemInfo::BASE_LEN;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqmakingitem, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqMakingItem, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        let info = MakableitemInfo::from(r.take(MakableitemInfo::BASE_LEN)?)?;
-        Ok(PacketCzReqmakingitem {
+        let info = MakableItemInfo::from(r.take(MakableItemInfo::BASE_LEN)?)?;
+        Ok(PacketCzReqMakingItem {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             info,
         })
     }
 
-    pub fn new() -> PacketCzReqmakingitem {
-        PacketCzReqmakingitem {
+    pub fn new() -> PacketCzReqMakingItem {
+        PacketCzReqMakingItem {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
-            info: MakableitemInfo::new(),
+            info: MakableItemInfo::new(),
         }
     }
 
@@ -20885,7 +20885,7 @@ impl PacketCzReqmakingitem {
         self.packet_id = value;
     }
 
-    pub fn set_info(&mut self, value: MakableitemInfo) {
+    pub fn set_info(&mut self, value: MakableItemInfo) {
         self.info = value;
     }
 
@@ -20896,12 +20896,12 @@ impl PacketCzReqmakingitem {
 
 }
 
-impl Packet for PacketCzReqmakingitem {
+impl Packet for PacketCzReqMakingItem {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqmakingitem"
+        "PacketCzReqMakingItem"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -20922,16 +20922,16 @@ impl Packet for PacketCzReqmakingitem {
     }
 }
 
-impl PacketZcAckReqmakingitem {
+impl PacketZcAckReqMakingItem {
     pub const PACKET_ID: u16 = 0x018f;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckReqmakingitem, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckReqMakingItem, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let result = r.i16()?;
         let itid = r.u16()?;
-        Ok(PacketZcAckReqmakingitem {
+        Ok(PacketZcAckReqMakingItem {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             result,
@@ -20939,8 +20939,8 @@ impl PacketZcAckReqmakingitem {
         })
     }
 
-    pub fn new() -> PacketZcAckReqmakingitem {
-        PacketZcAckReqmakingitem {
+    pub fn new() -> PacketZcAckReqMakingItem {
+        PacketZcAckReqMakingItem {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             result: 0,
@@ -20968,12 +20968,12 @@ impl PacketZcAckReqmakingitem {
 
 }
 
-impl Packet for PacketZcAckReqmakingitem {
+impl Packet for PacketZcAckReqMakingItem {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckReqmakingitem"
+        "PacketZcAckReqMakingItem"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -20994,11 +20994,11 @@ impl Packet for PacketZcAckReqmakingitem {
     }
 }
 
-impl PacketCzUseSkillTogroundWithtalkbox {
+impl PacketCzUseSkillToGroundWithTalkBox {
     pub const PACKET_ID: u16 = 0x0366;
     pub const BASE_LEN: usize = 90;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzUseSkillTogroundWithtalkbox, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzUseSkillToGroundWithTalkBox, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let selected_level = r.i16()?;
@@ -21006,7 +21006,7 @@ impl PacketCzUseSkillTogroundWithtalkbox {
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
         let contents = r.chars::<80>()?;
-        Ok(PacketCzUseSkillTogroundWithtalkbox {
+        Ok(PacketCzUseSkillToGroundWithTalkBox {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             selected_level,
@@ -21017,8 +21017,8 @@ impl PacketCzUseSkillTogroundWithtalkbox {
         })
     }
 
-    pub fn new() -> PacketCzUseSkillTogroundWithtalkbox {
-        PacketCzUseSkillTogroundWithtalkbox {
+    pub fn new() -> PacketCzUseSkillToGroundWithTalkBox {
+        PacketCzUseSkillToGroundWithTalkBox {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             selected_level: 0,
@@ -21064,12 +21064,12 @@ impl PacketCzUseSkillTogroundWithtalkbox {
 
 }
 
-impl Packet for PacketCzUseSkillTogroundWithtalkbox {
+impl Packet for PacketCzUseSkillToGroundWithTalkBox {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzUseSkillTogroundWithtalkbox"
+        "PacketCzUseSkillToGroundWithTalkBox"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -21090,16 +21090,16 @@ impl Packet for PacketCzUseSkillTogroundWithtalkbox {
     }
 }
 
-impl PacketZcTalkboxChatcontents {
+impl PacketZcTalkBoxChatContents {
     pub const PACKET_ID: u16 = 0x0191;
     pub const BASE_LEN: usize = 86;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcTalkboxChatcontents, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcTalkBoxChatContents, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let contents = r.chars::<80>()?;
-        Ok(PacketZcTalkboxChatcontents {
+        Ok(PacketZcTalkBoxChatContents {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -21107,8 +21107,8 @@ impl PacketZcTalkboxChatcontents {
         })
     }
 
-    pub fn new() -> PacketZcTalkboxChatcontents {
-        PacketZcTalkboxChatcontents {
+    pub fn new() -> PacketZcTalkBoxChatContents {
+        PacketZcTalkBoxChatContents {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -21136,12 +21136,12 @@ impl PacketZcTalkboxChatcontents {
 
 }
 
-impl Packet for PacketZcTalkboxChatcontents {
+impl Packet for PacketZcTalkBoxChatContents {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcTalkboxChatcontents"
+        "PacketZcTalkBoxChatContents"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -21162,18 +21162,18 @@ impl Packet for PacketZcTalkboxChatcontents {
     }
 }
 
-impl PacketZcUpdateMapinfo {
+impl PacketZcUpdateMapInfo {
     pub const PACKET_ID: u16 = 0x0192;
     pub const BASE_LEN: usize = 24;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcUpdateMapinfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcUpdateMapInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
         let atype = r.i16()?;
         let map_name = r.chars::<16>()?;
-        Ok(PacketZcUpdateMapinfo {
+        Ok(PacketZcUpdateMapInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             x_pos,
@@ -21183,8 +21183,8 @@ impl PacketZcUpdateMapinfo {
         })
     }
 
-    pub fn new() -> PacketZcUpdateMapinfo {
-        PacketZcUpdateMapinfo {
+    pub fn new() -> PacketZcUpdateMapInfo {
+        PacketZcUpdateMapInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             x_pos: 0,
@@ -21224,12 +21224,12 @@ impl PacketZcUpdateMapinfo {
 
 }
 
-impl Packet for PacketZcUpdateMapinfo {
+impl Packet for PacketZcUpdateMapInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcUpdateMapinfo"
+        "PacketZcUpdateMapInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -21250,23 +21250,23 @@ impl Packet for PacketZcUpdateMapinfo {
     }
 }
 
-impl PacketCzReqnameBygid {
+impl PacketCzReqNameByGid {
     pub const PACKET_ID: u16 = 0x0368;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqnameBygid, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqNameByGid, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
-        Ok(PacketCzReqnameBygid {
+        Ok(PacketCzReqNameByGid {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
         })
     }
 
-    pub fn new() -> PacketCzReqnameBygid {
-        PacketCzReqnameBygid {
+    pub fn new() -> PacketCzReqNameByGid {
+        PacketCzReqNameByGid {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -21288,12 +21288,12 @@ impl PacketCzReqnameBygid {
 
 }
 
-impl Packet for PacketCzReqnameBygid {
+impl Packet for PacketCzReqNameByGid {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqnameBygid"
+        "PacketCzReqNameByGid"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -21314,16 +21314,16 @@ impl Packet for PacketCzReqnameBygid {
     }
 }
 
-impl PacketZcAckReqnameBygid {
+impl PacketZcAckReqNameByGid {
     pub const PACKET_ID: u16 = 0x0194;
     pub const BASE_LEN: usize = 30;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckReqnameBygid, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckReqNameByGid, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let cname = r.chars::<24>()?;
-        Ok(PacketZcAckReqnameBygid {
+        Ok(PacketZcAckReqNameByGid {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -21331,8 +21331,8 @@ impl PacketZcAckReqnameBygid {
         })
     }
 
-    pub fn new() -> PacketZcAckReqnameBygid {
-        PacketZcAckReqnameBygid {
+    pub fn new() -> PacketZcAckReqNameByGid {
+        PacketZcAckReqNameByGid {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -21360,12 +21360,12 @@ impl PacketZcAckReqnameBygid {
 
 }
 
-impl Packet for PacketZcAckReqnameBygid {
+impl Packet for PacketZcAckReqNameByGid {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckReqnameBygid"
+        "PacketZcAckReqNameByGid"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -21386,11 +21386,11 @@ impl Packet for PacketZcAckReqnameBygid {
     }
 }
 
-impl PacketZcAckReqnameall {
+impl PacketZcAckReqNameAll {
     pub const PACKET_ID: u16 = 0x0195;
     pub const BASE_LEN: usize = 102;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckReqnameall, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckReqNameAll, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
@@ -21398,7 +21398,7 @@ impl PacketZcAckReqnameall {
         let pname = r.chars::<24>()?;
         let gname = r.chars::<24>()?;
         let rname = r.chars::<24>()?;
-        Ok(PacketZcAckReqnameall {
+        Ok(PacketZcAckReqNameAll {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -21409,8 +21409,8 @@ impl PacketZcAckReqnameall {
         })
     }
 
-    pub fn new() -> PacketZcAckReqnameall {
-        PacketZcAckReqnameall {
+    pub fn new() -> PacketZcAckReqNameAll {
+        PacketZcAckReqNameAll {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -21456,12 +21456,12 @@ impl PacketZcAckReqnameall {
 
 }
 
-impl Packet for PacketZcAckReqnameall {
+impl Packet for PacketZcAckReqNameAll {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckReqnameall"
+        "PacketZcAckReqNameAll"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -21626,17 +21626,17 @@ impl Packet for PacketCzReset {
     }
 }
 
-impl PacketCzChangeMaptype {
+impl PacketCzChangeMapType {
     pub const PACKET_ID: u16 = 0x0198;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzChangeMaptype, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzChangeMapType, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
         let atype = r.i16()?;
-        Ok(PacketCzChangeMaptype {
+        Ok(PacketCzChangeMapType {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             x_pos,
@@ -21645,8 +21645,8 @@ impl PacketCzChangeMaptype {
         })
     }
 
-    pub fn new() -> PacketCzChangeMaptype {
-        PacketCzChangeMaptype {
+    pub fn new() -> PacketCzChangeMapType {
+        PacketCzChangeMapType {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             x_pos: 0,
@@ -21680,12 +21680,12 @@ impl PacketCzChangeMaptype {
 
 }
 
-impl Packet for PacketCzChangeMaptype {
+impl Packet for PacketCzChangeMapType {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzChangeMaptype"
+        "PacketCzChangeMapType"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -21858,23 +21858,23 @@ impl Packet for PacketZcNotifyEffect {
     }
 }
 
-impl PacketCzChangeEffectstate {
+impl PacketCzChangeEffectState {
     pub const PACKET_ID: u16 = 0x019d;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzChangeEffectstate, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzChangeEffectState, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let effect_state = r.i32()?;
-        Ok(PacketCzChangeEffectstate {
+        Ok(PacketCzChangeEffectState {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             effect_state,
         })
     }
 
-    pub fn new() -> PacketCzChangeEffectstate {
-        PacketCzChangeEffectstate {
+    pub fn new() -> PacketCzChangeEffectState {
+        PacketCzChangeEffectState {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             effect_state: 0,
@@ -21896,12 +21896,12 @@ impl PacketCzChangeEffectstate {
 
 }
 
-impl Packet for PacketCzChangeEffectstate {
+impl Packet for PacketCzChangeEffectState {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzChangeEffectstate"
+        "PacketCzChangeEffectState"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -21978,23 +21978,23 @@ impl Packet for PacketZcStartCapture {
     }
 }
 
-impl PacketCzTrycaptureMonster {
+impl PacketCzTryCaptureMonster {
     pub const PACKET_ID: u16 = 0x019f;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzTrycaptureMonster, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzTryCaptureMonster, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let target_aid = r.u32()?;
-        Ok(PacketCzTrycaptureMonster {
+        Ok(PacketCzTryCaptureMonster {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             target_aid,
         })
     }
 
-    pub fn new() -> PacketCzTrycaptureMonster {
-        PacketCzTrycaptureMonster {
+    pub fn new() -> PacketCzTryCaptureMonster {
+        PacketCzTryCaptureMonster {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             target_aid: 0,
@@ -22016,12 +22016,12 @@ impl PacketCzTrycaptureMonster {
 
 }
 
-impl Packet for PacketCzTrycaptureMonster {
+impl Packet for PacketCzTryCaptureMonster {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzTrycaptureMonster"
+        "PacketCzTryCaptureMonster"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -22042,23 +22042,23 @@ impl Packet for PacketCzTrycaptureMonster {
     }
 }
 
-impl PacketZcTrycaptureMonster {
+impl PacketZcTryCaptureMonster {
     pub const PACKET_ID: u16 = 0x01a0;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcTrycaptureMonster, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcTryCaptureMonster, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let result = r.u8()?;
-        Ok(PacketZcTrycaptureMonster {
+        Ok(PacketZcTryCaptureMonster {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             result,
         })
     }
 
-    pub fn new() -> PacketZcTrycaptureMonster {
-        PacketZcTrycaptureMonster {
+    pub fn new() -> PacketZcTryCaptureMonster {
+        PacketZcTryCaptureMonster {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             result: 0,
@@ -22080,12 +22080,12 @@ impl PacketZcTrycaptureMonster {
 
 }
 
-impl Packet for PacketZcTrycaptureMonster {
+impl Packet for PacketZcTryCaptureMonster {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcTrycaptureMonster"
+        "PacketZcTryCaptureMonster"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -22354,17 +22354,17 @@ impl Packet for PacketZcFeedPet {
     }
 }
 
-impl PacketZcChangestatePet {
+impl PacketZcChangeStatePet {
     pub const PACKET_ID: u16 = 0x01a4;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcChangestatePet, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcChangeStatePet, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let atype = r.i8()?;
         let gid = r.i32()?;
         let data = r.i32()?;
-        Ok(PacketZcChangestatePet {
+        Ok(PacketZcChangeStatePet {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             atype,
@@ -22373,8 +22373,8 @@ impl PacketZcChangestatePet {
         })
     }
 
-    pub fn new() -> PacketZcChangestatePet {
-        PacketZcChangestatePet {
+    pub fn new() -> PacketZcChangeStatePet {
+        PacketZcChangeStatePet {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             atype: 0,
@@ -22408,12 +22408,12 @@ impl PacketZcChangestatePet {
 
 }
 
-impl Packet for PacketZcChangestatePet {
+impl Packet for PacketZcChangeStatePet {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcChangestatePet"
+        "PacketZcChangeStatePet"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -22498,20 +22498,20 @@ impl Packet for PacketCzRenamePet {
     }
 }
 
-impl PacketZcPeteggList {
+impl PacketZcPetEggList {
     pub const PACKET_ID: u16 = 0x01a6;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcPeteggList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcPetEggList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let egg_list_count = r.element_count(PeteggitemInfo::BASE_LEN)?;
+        let egg_list_count = r.element_count(PetEggItemInfo::BASE_LEN)?;
         let mut egg_list = Vec::with_capacity(egg_list_count);
         for _ in 0..egg_list_count {
-            egg_list.push(PeteggitemInfo::from(r.take(PeteggitemInfo::BASE_LEN)?)?);
+            egg_list.push(PetEggItemInfo::from(r.take(PetEggItemInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcPeteggList {
+        Ok(PacketZcPetEggList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -22519,8 +22519,8 @@ impl PacketZcPeteggList {
         })
     }
 
-    pub fn new() -> PacketZcPeteggList {
-        PacketZcPeteggList {
+    pub fn new() -> PacketZcPetEggList {
+        PacketZcPetEggList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -22536,7 +22536,7 @@ impl PacketZcPeteggList {
         self.packet_length = value;
     }
 
-    pub fn set_egg_list(&mut self, value: Vec<PeteggitemInfo>) {
+    pub fn set_egg_list(&mut self, value: Vec<PetEggItemInfo>) {
         self.egg_list = value;
     }
 
@@ -22548,12 +22548,12 @@ impl PacketZcPeteggList {
 
 }
 
-impl Packet for PacketZcPeteggList {
+impl Packet for PacketZcPetEggList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcPeteggList"
+        "PacketZcPetEggList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -22568,30 +22568,30 @@ impl Packet for PacketZcPeteggList {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.egg_list.len() * PeteggitemInfo::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.egg_list.len() * PetEggItemInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketCzSelectPetegg {
+impl PacketCzSelectPetEgg {
     pub const PACKET_ID: u16 = 0x01a7;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzSelectPetegg, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzSelectPetEgg, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.i16()?;
-        Ok(PacketCzSelectPetegg {
+        Ok(PacketCzSelectPetEgg {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
         })
     }
 
-    pub fn new() -> PacketCzSelectPetegg {
-        PacketCzSelectPetegg {
+    pub fn new() -> PacketCzSelectPetEgg {
+        PacketCzSelectPetEgg {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -22613,12 +22613,12 @@ impl PacketCzSelectPetegg {
 
 }
 
-impl Packet for PacketCzSelectPetegg {
+impl Packet for PacketCzSelectPetEgg {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzSelectPetegg"
+        "PacketCzSelectPetEgg"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -22639,23 +22639,23 @@ impl Packet for PacketCzSelectPetegg {
     }
 }
 
-impl PacketCzPeteggInfo {
+impl PacketCzPetEggInfo {
     pub const PACKET_ID: u16 = 0x01a8;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzPeteggInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzPetEggInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.i16()?;
-        Ok(PacketCzPeteggInfo {
+        Ok(PacketCzPetEggInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
         })
     }
 
-    pub fn new() -> PacketCzPeteggInfo {
-        PacketCzPeteggInfo {
+    pub fn new() -> PacketCzPetEggInfo {
+        PacketCzPetEggInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -22677,12 +22677,12 @@ impl PacketCzPeteggInfo {
 
 }
 
-impl Packet for PacketCzPeteggInfo {
+impl Packet for PacketCzPetEggInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzPeteggInfo"
+        "PacketCzPetEggInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -22983,20 +22983,20 @@ impl Packet for PacketZcSkillUpdate {
     }
 }
 
-impl PacketZcMakingarrowList {
+impl PacketZcMakingArrowList {
     pub const PACKET_ID: u16 = 0x01ad;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMakingarrowList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMakingArrowList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let arrow_list_count = r.element_count(ArrowitemInfo::BASE_LEN)?;
+        let arrow_list_count = r.element_count(ArrowItemInfo::BASE_LEN)?;
         let mut arrow_list = Vec::with_capacity(arrow_list_count);
         for _ in 0..arrow_list_count {
-            arrow_list.push(ArrowitemInfo::from(r.take(ArrowitemInfo::BASE_LEN)?)?);
+            arrow_list.push(ArrowItemInfo::from(r.take(ArrowItemInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcMakingarrowList {
+        Ok(PacketZcMakingArrowList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -23004,8 +23004,8 @@ impl PacketZcMakingarrowList {
         })
     }
 
-    pub fn new() -> PacketZcMakingarrowList {
-        PacketZcMakingarrowList {
+    pub fn new() -> PacketZcMakingArrowList {
+        PacketZcMakingArrowList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -23021,7 +23021,7 @@ impl PacketZcMakingarrowList {
         self.packet_length = value;
     }
 
-    pub fn set_arrow_list(&mut self, value: Vec<ArrowitemInfo>) {
+    pub fn set_arrow_list(&mut self, value: Vec<ArrowItemInfo>) {
         self.arrow_list = value;
     }
 
@@ -23033,12 +23033,12 @@ impl PacketZcMakingarrowList {
 
 }
 
-impl Packet for PacketZcMakingarrowList {
+impl Packet for PacketZcMakingArrowList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMakingarrowList"
+        "PacketZcMakingArrowList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -23053,30 +23053,30 @@ impl Packet for PacketZcMakingarrowList {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.arrow_list.len() * ArrowitemInfo::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.arrow_list.len() * ArrowItemInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketCzReqMakingarrow {
+impl PacketCzReqMakingArrow {
     pub const PACKET_ID: u16 = 0x01ae;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqMakingarrow, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqMakingArrow, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let id = r.u16()?;
-        Ok(PacketCzReqMakingarrow {
+        Ok(PacketCzReqMakingArrow {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             id,
         })
     }
 
-    pub fn new() -> PacketCzReqMakingarrow {
-        PacketCzReqMakingarrow {
+    pub fn new() -> PacketCzReqMakingArrow {
+        PacketCzReqMakingArrow {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             id: 0,
@@ -23098,12 +23098,12 @@ impl PacketCzReqMakingarrow {
 
 }
 
-impl Packet for PacketCzReqMakingarrow {
+impl Packet for PacketCzReqMakingArrow {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqMakingarrow"
+        "PacketCzReqMakingArrow"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -23124,23 +23124,23 @@ impl Packet for PacketCzReqMakingarrow {
     }
 }
 
-impl PacketCzReqChangecart {
+impl PacketCzReqChangeCart {
     pub const PACKET_ID: u16 = 0x01af;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqChangecart, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqChangeCart, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let num = r.i16()?;
-        Ok(PacketCzReqChangecart {
+        Ok(PacketCzReqChangeCart {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             num,
         })
     }
 
-    pub fn new() -> PacketCzReqChangecart {
-        PacketCzReqChangecart {
+    pub fn new() -> PacketCzReqChangeCart {
+        PacketCzReqChangeCart {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             num: 0,
@@ -23162,12 +23162,12 @@ impl PacketCzReqChangecart {
 
 }
 
-impl Packet for PacketCzReqChangecart {
+impl Packet for PacketCzReqChangeCart {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqChangecart"
+        "PacketCzReqChangeCart"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -23188,17 +23188,17 @@ impl Packet for PacketCzReqChangecart {
     }
 }
 
-impl PacketZcNpcspriteChange {
+impl PacketZcNpcSpriteChange {
     pub const PACKET_ID: u16 = 0x01b0;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNpcspriteChange, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNpcSpriteChange, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let atype = r.u8()?;
         let value = r.u32()?;
-        Ok(PacketZcNpcspriteChange {
+        Ok(PacketZcNpcSpriteChange {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -23207,8 +23207,8 @@ impl PacketZcNpcspriteChange {
         })
     }
 
-    pub fn new() -> PacketZcNpcspriteChange {
-        PacketZcNpcspriteChange {
+    pub fn new() -> PacketZcNpcSpriteChange {
+        PacketZcNpcSpriteChange {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -23242,12 +23242,12 @@ impl PacketZcNpcspriteChange {
 
 }
 
-impl Packet for PacketZcNpcspriteChange {
+impl Packet for PacketZcNpcSpriteChange {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNpcspriteChange"
+        "PacketZcNpcSpriteChange"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -23268,16 +23268,16 @@ impl Packet for PacketZcNpcspriteChange {
     }
 }
 
-impl PacketZcShowdigit {
+impl PacketZcShowDigit {
     pub const PACKET_ID: u16 = 0x01b1;
     pub const BASE_LEN: usize = 7;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcShowdigit, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcShowDigit, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let atype = r.u8()?;
         let value = r.i32()?;
-        Ok(PacketZcShowdigit {
+        Ok(PacketZcShowDigit {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             atype,
@@ -23285,8 +23285,8 @@ impl PacketZcShowdigit {
         })
     }
 
-    pub fn new() -> PacketZcShowdigit {
-        PacketZcShowdigit {
+    pub fn new() -> PacketZcShowDigit {
+        PacketZcShowDigit {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             atype: 0,
@@ -23314,12 +23314,12 @@ impl PacketZcShowdigit {
 
 }
 
-impl Packet for PacketZcShowdigit {
+impl Packet for PacketZcShowDigit {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcShowdigit"
+        "PacketZcShowDigit"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -23340,11 +23340,11 @@ impl Packet for PacketZcShowdigit {
     }
 }
 
-impl PacketCzReqOpenstore2 {
+impl PacketCzReqOpenStore {
     pub const PACKET_ID: u16 = 0x01b2;
     pub const BASE_LEN: usize = 85;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqOpenstore2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqOpenStore, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -23355,7 +23355,7 @@ impl PacketCzReqOpenstore2 {
         for _ in 0..store_list_count {
             store_list.push(StoreItem::from(r.take(StoreItem::BASE_LEN)?)?);
         }
-        Ok(PacketCzReqOpenstore2 {
+        Ok(PacketCzReqOpenStore {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -23365,8 +23365,8 @@ impl PacketCzReqOpenstore2 {
         })
     }
 
-    pub fn new() -> PacketCzReqOpenstore2 {
-        PacketCzReqOpenstore2 {
+    pub fn new() -> PacketCzReqOpenStore {
+        PacketCzReqOpenStore {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -23406,12 +23406,12 @@ impl PacketCzReqOpenstore2 {
 
 }
 
-impl Packet for PacketCzReqOpenstore2 {
+impl Packet for PacketCzReqOpenStore {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqOpenstore2"
+        "PacketCzReqOpenStore"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -23433,16 +23433,16 @@ impl Packet for PacketCzReqOpenstore2 {
     }
 }
 
-impl PacketZcShowImage2 {
+impl PacketZcShowImage {
     pub const PACKET_ID: u16 = 0x01b3;
     pub const BASE_LEN: usize = 67;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcShowImage2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcShowImage, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let image_name = r.chars::<64>()?;
         let atype = r.u8()?;
-        Ok(PacketZcShowImage2 {
+        Ok(PacketZcShowImage {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             image_name,
@@ -23450,8 +23450,8 @@ impl PacketZcShowImage2 {
         })
     }
 
-    pub fn new() -> PacketZcShowImage2 {
-        PacketZcShowImage2 {
+    pub fn new() -> PacketZcShowImage {
+        PacketZcShowImage {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             image_name: ['\0'; 64],
@@ -23479,12 +23479,12 @@ impl PacketZcShowImage2 {
 
 }
 
-impl Packet for PacketZcShowImage2 {
+impl Packet for PacketZcShowImage {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcShowImage2"
+        "PacketZcShowImage"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -24297,21 +24297,21 @@ impl Packet for PacketCzRecallGid {
     }
 }
 
-impl PacketAcAskPngameroom {
+impl PacketAcAskPnGameRoom {
     pub const PACKET_ID: u16 = 0x01be;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcAskPngameroom, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcAskPnGameRoom, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketAcAskPngameroom {
+        Ok(PacketAcAskPnGameRoom {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketAcAskPngameroom {
-        PacketAcAskPngameroom {
+    pub fn new() -> PacketAcAskPnGameRoom {
+        PacketAcAskPnGameRoom {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -24327,12 +24327,12 @@ impl PacketAcAskPngameroom {
 
 }
 
-impl Packet for PacketAcAskPngameroom {
+impl Packet for PacketAcAskPnGameRoom {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcAskPngameroom"
+        "PacketAcAskPnGameRoom"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -24353,23 +24353,23 @@ impl Packet for PacketAcAskPngameroom {
     }
 }
 
-impl PacketCaReplyPngameroom {
+impl PacketCaReplyPnGameRoom {
     pub const PACKET_ID: u16 = 0x01bf;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCaReplyPngameroom, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCaReplyPnGameRoom, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let permission = r.u8()?;
-        Ok(PacketCaReplyPngameroom {
+        Ok(PacketCaReplyPnGameRoom {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             permission,
         })
     }
 
-    pub fn new() -> PacketCaReplyPngameroom {
-        PacketCaReplyPngameroom {
+    pub fn new() -> PacketCaReplyPnGameRoom {
+        PacketCaReplyPnGameRoom {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             permission: 0,
@@ -24391,12 +24391,12 @@ impl PacketCaReplyPngameroom {
 
 }
 
-impl Packet for PacketCaReplyPngameroom {
+impl Packet for PacketCaReplyPnGameRoom {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCaReplyPngameroom"
+        "PacketCaReplyPnGameRoom"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -24417,21 +24417,21 @@ impl Packet for PacketCaReplyPngameroom {
     }
 }
 
-impl PacketCzReqRemaintime {
+impl PacketCzReqRemainTime {
     pub const PACKET_ID: u16 = 0x01c0;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqRemaintime, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqRemainTime, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzReqRemaintime {
+        Ok(PacketCzReqRemainTime {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzReqRemaintime {
-        PacketCzReqRemaintime {
+    pub fn new() -> PacketCzReqRemainTime {
+        PacketCzReqRemainTime {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -24447,12 +24447,12 @@ impl PacketCzReqRemaintime {
 
 }
 
-impl Packet for PacketCzReqRemaintime {
+impl Packet for PacketCzReqRemainTime {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqRemaintime"
+        "PacketCzReqRemainTime"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -24473,17 +24473,17 @@ impl Packet for PacketCzReqRemaintime {
     }
 }
 
-impl PacketZcReplyRemaintime {
+impl PacketZcReplyRemainTime {
     pub const PACKET_ID: u16 = 0x01c1;
     pub const BASE_LEN: usize = 14;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcReplyRemaintime, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcReplyRemainTime, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let result = r.i32()?;
         let expiration_date = r.i32()?;
         let remain_time = r.i32()?;
-        Ok(PacketZcReplyRemaintime {
+        Ok(PacketZcReplyRemainTime {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             result,
@@ -24492,8 +24492,8 @@ impl PacketZcReplyRemaintime {
         })
     }
 
-    pub fn new() -> PacketZcReplyRemaintime {
-        PacketZcReplyRemaintime {
+    pub fn new() -> PacketZcReplyRemainTime {
+        PacketZcReplyRemainTime {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             result: 0,
@@ -24527,12 +24527,12 @@ impl PacketZcReplyRemaintime {
 
 }
 
-impl Packet for PacketZcReplyRemaintime {
+impl Packet for PacketZcReplyRemainTime {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcReplyRemaintime"
+        "PacketZcReplyRemainTime"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -24553,16 +24553,16 @@ impl Packet for PacketZcReplyRemaintime {
     }
 }
 
-impl PacketZcInfoRemaintime {
+impl PacketZcInfoRemainTime {
     pub const PACKET_ID: u16 = 0x01c2;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcInfoRemaintime, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcInfoRemainTime, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let atype = r.i32()?;
         let remain_time = r.i32()?;
-        Ok(PacketZcInfoRemaintime {
+        Ok(PacketZcInfoRemainTime {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             atype,
@@ -24570,8 +24570,8 @@ impl PacketZcInfoRemaintime {
         })
     }
 
-    pub fn new() -> PacketZcInfoRemaintime {
-        PacketZcInfoRemaintime {
+    pub fn new() -> PacketZcInfoRemainTime {
+        PacketZcInfoRemainTime {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             atype: 0,
@@ -24599,12 +24599,12 @@ impl PacketZcInfoRemaintime {
 
 }
 
-impl Packet for PacketZcInfoRemaintime {
+impl Packet for PacketZcInfoRemainTime {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcInfoRemaintime"
+        "PacketZcInfoRemainTime"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -24752,7 +24752,7 @@ impl PacketZcAddItemToStore2 {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         Ok(PacketZcAddItemToStore2 {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
@@ -24778,7 +24778,7 @@ impl PacketZcAddItemToStore2 {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
         }
     }
 
@@ -24814,7 +24814,7 @@ impl PacketZcAddItemToStore2 {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -24872,7 +24872,7 @@ impl PacketZcAddItemToCart2 {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         Ok(PacketZcAddItemToCart2 {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
@@ -24898,7 +24898,7 @@ impl PacketZcAddItemToCart2 {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
         }
     }
 
@@ -24934,7 +24934,7 @@ impl PacketZcAddItemToCart2 {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -25106,11 +25106,11 @@ impl Packet for PacketScAckEncryption {
     }
 }
 
-impl PacketZcUseItemAck2 {
+impl PacketZcUseItemAck {
     pub const PACKET_ID: u16 = 0x01c8;
     pub const BASE_LEN: usize = 13;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcUseItemAck2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcUseItemAck, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.u16()?;
@@ -25118,7 +25118,7 @@ impl PacketZcUseItemAck2 {
         let aid = r.u32()?;
         let count = r.i16()?;
         let result = r.bool()?;
-        Ok(PacketZcUseItemAck2 {
+        Ok(PacketZcUseItemAck {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
@@ -25129,8 +25129,8 @@ impl PacketZcUseItemAck2 {
         })
     }
 
-    pub fn new() -> PacketZcUseItemAck2 {
-        PacketZcUseItemAck2 {
+    pub fn new() -> PacketZcUseItemAck {
+        PacketZcUseItemAck {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -25176,12 +25176,12 @@ impl PacketZcUseItemAck2 {
 
 }
 
-impl Packet for PacketZcUseItemAck2 {
+impl Packet for PacketZcUseItemAck {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcUseItemAck2"
+        "PacketZcUseItemAck"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -25322,23 +25322,23 @@ impl Packet for PacketZcSkillEntry2 {
     }
 }
 
-impl PacketCzReqmakinghomun {
+impl PacketCzReqMakingHomun {
     pub const PACKET_ID: u16 = 0x01ca;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqmakinghomun, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqMakingHomun, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let result = r.bool()?;
-        Ok(PacketCzReqmakinghomun {
+        Ok(PacketCzReqMakingHomun {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             result,
         })
     }
 
-    pub fn new() -> PacketCzReqmakinghomun {
-        PacketCzReqmakinghomun {
+    pub fn new() -> PacketCzReqMakingHomun {
+        PacketCzReqMakingHomun {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             result: false,
@@ -25360,12 +25360,12 @@ impl PacketCzReqmakinghomun {
 
 }
 
-impl Packet for PacketCzReqmakinghomun {
+impl Packet for PacketCzReqMakingHomun {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqmakinghomun"
+        "PacketCzReqMakingHomun"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -25562,23 +25562,23 @@ impl Packet for PacketZcMonsterTalk {
     }
 }
 
-impl PacketZcAutospelllist {
+impl PacketZcAutoSpellList {
     pub const PACKET_ID: u16 = 0x01cd;
     pub const BASE_LEN: usize = 30;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAutospelllist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAutoSpellList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.array::<i32, 7>()?;
-        Ok(PacketZcAutospelllist {
+        Ok(PacketZcAutoSpellList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
         })
     }
 
-    pub fn new() -> PacketZcAutospelllist {
-        PacketZcAutospelllist {
+    pub fn new() -> PacketZcAutoSpellList {
+        PacketZcAutoSpellList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: [0; 7],
@@ -25600,12 +25600,12 @@ impl PacketZcAutospelllist {
 
 }
 
-impl Packet for PacketZcAutospelllist {
+impl Packet for PacketZcAutoSpellList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAutospelllist"
+        "PacketZcAutoSpellList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -25626,23 +25626,23 @@ impl Packet for PacketZcAutospelllist {
     }
 }
 
-impl PacketCzSelectautospell {
+impl PacketCzSelectAutoSpell {
     pub const PACKET_ID: u16 = 0x01ce;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzSelectautospell, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzSelectAutoSpell, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.i32()?;
-        Ok(PacketCzSelectautospell {
+        Ok(PacketCzSelectAutoSpell {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
         })
     }
 
-    pub fn new() -> PacketCzSelectautospell {
-        PacketCzSelectautospell {
+    pub fn new() -> PacketCzSelectAutoSpell {
+        PacketCzSelectAutoSpell {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -25664,12 +25664,12 @@ impl PacketCzSelectautospell {
 
 }
 
-impl Packet for PacketCzSelectautospell {
+impl Packet for PacketCzSelectAutoSpell {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzSelectautospell"
+        "PacketCzSelectAutoSpell"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -25690,17 +25690,17 @@ impl Packet for PacketCzSelectautospell {
     }
 }
 
-impl PacketZcDevotionlist {
+impl PacketZcDevotionList {
     pub const PACKET_ID: u16 = 0x01cf;
     pub const BASE_LEN: usize = 28;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcDevotionlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcDevotionList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let my_aid = r.u32()?;
         let aid = r.array::<u32, 5>()?;
         let range = r.i16()?;
-        Ok(PacketZcDevotionlist {
+        Ok(PacketZcDevotionList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             my_aid,
@@ -25709,8 +25709,8 @@ impl PacketZcDevotionlist {
         })
     }
 
-    pub fn new() -> PacketZcDevotionlist {
-        PacketZcDevotionlist {
+    pub fn new() -> PacketZcDevotionList {
+        PacketZcDevotionList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             my_aid: 0,
@@ -25744,12 +25744,12 @@ impl PacketZcDevotionlist {
 
 }
 
-impl Packet for PacketZcDevotionlist {
+impl Packet for PacketZcDevotionList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcDevotionlist"
+        "PacketZcDevotionList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -25842,17 +25842,17 @@ impl Packet for PacketZcSpirits {
     }
 }
 
-impl PacketZcBladestop {
+impl PacketZcBladeStop {
     pub const PACKET_ID: u16 = 0x01d1;
     pub const BASE_LEN: usize = 14;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcBladestop, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcBladeStop, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let src_aid = r.u32()?;
         let dest_aid = r.u32()?;
         let flag = r.i32()?;
-        Ok(PacketZcBladestop {
+        Ok(PacketZcBladeStop {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             src_aid,
@@ -25861,8 +25861,8 @@ impl PacketZcBladestop {
         })
     }
 
-    pub fn new() -> PacketZcBladestop {
-        PacketZcBladestop {
+    pub fn new() -> PacketZcBladeStop {
+        PacketZcBladeStop {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             src_aid: 0,
@@ -25896,12 +25896,12 @@ impl PacketZcBladestop {
 
 }
 
-impl Packet for PacketZcBladestop {
+impl Packet for PacketZcBladeStop {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcBladestop"
+        "PacketZcBladeStop"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -25922,16 +25922,16 @@ impl Packet for PacketZcBladestop {
     }
 }
 
-impl PacketZcCombodelay {
+impl PacketZcComboDelay {
     pub const PACKET_ID: u16 = 0x01d2;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcCombodelay, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcComboDelay, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let delay_time = r.u32()?;
-        Ok(PacketZcCombodelay {
+        Ok(PacketZcComboDelay {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -25939,8 +25939,8 @@ impl PacketZcCombodelay {
         })
     }
 
-    pub fn new() -> PacketZcCombodelay {
-        PacketZcCombodelay {
+    pub fn new() -> PacketZcComboDelay {
+        PacketZcComboDelay {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -25968,12 +25968,12 @@ impl PacketZcCombodelay {
 
 }
 
-impl Packet for PacketZcCombodelay {
+impl Packet for PacketZcComboDelay {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcCombodelay"
+        "PacketZcComboDelay"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -26082,23 +26082,23 @@ impl Packet for PacketZcSound {
     }
 }
 
-impl PacketZcOpenEditdlgstr {
+impl PacketZcOpenEditDlgStr {
     pub const PACKET_ID: u16 = 0x01d4;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcOpenEditdlgstr, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcOpenEditDlgStr, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let naid = r.u32()?;
-        Ok(PacketZcOpenEditdlgstr {
+        Ok(PacketZcOpenEditDlgStr {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             naid,
         })
     }
 
-    pub fn new() -> PacketZcOpenEditdlgstr {
-        PacketZcOpenEditdlgstr {
+    pub fn new() -> PacketZcOpenEditDlgStr {
+        PacketZcOpenEditDlgStr {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             naid: 0,
@@ -26120,12 +26120,12 @@ impl PacketZcOpenEditdlgstr {
 
 }
 
-impl Packet for PacketZcOpenEditdlgstr {
+impl Packet for PacketZcOpenEditDlgStr {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcOpenEditdlgstr"
+        "PacketZcOpenEditDlgStr"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -26146,17 +26146,17 @@ impl Packet for PacketZcOpenEditdlgstr {
     }
 }
 
-impl PacketCzInputEditdlgstr {
+impl PacketCzInputEditDlgStr {
     pub const PACKET_ID: u16 = 0x01d5;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzInputEditdlgstr, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzInputEditDlgStr, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let naid = r.u32()?;
         let msg = r.string_rest()?;
-        Ok(PacketCzInputEditdlgstr {
+        Ok(PacketCzInputEditDlgStr {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -26165,8 +26165,8 @@ impl PacketCzInputEditdlgstr {
         })
     }
 
-    pub fn new() -> PacketCzInputEditdlgstr {
-        PacketCzInputEditdlgstr {
+    pub fn new() -> PacketCzInputEditDlgStr {
+        PacketCzInputEditDlgStr {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -26200,12 +26200,12 @@ impl PacketCzInputEditdlgstr {
 
 }
 
-impl Packet for PacketCzInputEditdlgstr {
+impl Packet for PacketCzInputEditDlgStr {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzInputEditdlgstr"
+        "PacketCzInputEditDlgStr"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -26227,23 +26227,23 @@ impl Packet for PacketCzInputEditdlgstr {
     }
 }
 
-impl PacketZcNotifyMaptypeproperty2 {
+impl PacketZcNotifyMapTypeProperty {
     pub const PACKET_ID: u16 = 0x01d6;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyMaptypeproperty2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyMapTypeProperty, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let atype = r.i16()?;
-        Ok(PacketZcNotifyMaptypeproperty2 {
+        Ok(PacketZcNotifyMapTypeProperty {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             atype,
         })
     }
 
-    pub fn new() -> PacketZcNotifyMaptypeproperty2 {
-        PacketZcNotifyMaptypeproperty2 {
+    pub fn new() -> PacketZcNotifyMapTypeProperty {
+        PacketZcNotifyMapTypeProperty {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             atype: 0,
@@ -26265,12 +26265,12 @@ impl PacketZcNotifyMaptypeproperty2 {
 
 }
 
-impl Packet for PacketZcNotifyMaptypeproperty2 {
+impl Packet for PacketZcNotifyMapTypeProperty {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyMaptypeproperty2"
+        "PacketZcNotifyMapTypeProperty"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -26291,18 +26291,18 @@ impl Packet for PacketZcNotifyMaptypeproperty2 {
     }
 }
 
-impl PacketZcSpriteChange2 {
+impl PacketZcSpriteChange {
     pub const PACKET_ID: u16 = 0x01d7;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSpriteChange2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSpriteChange, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let atype = r.u8()?;
         let value = r.u16()?;
         let value2 = r.u16()?;
-        Ok(PacketZcSpriteChange2 {
+        Ok(PacketZcSpriteChange {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -26312,8 +26312,8 @@ impl PacketZcSpriteChange2 {
         })
     }
 
-    pub fn new() -> PacketZcSpriteChange2 {
-        PacketZcSpriteChange2 {
+    pub fn new() -> PacketZcSpriteChange {
+        PacketZcSpriteChange {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -26353,12 +26353,12 @@ impl PacketZcSpriteChange2 {
 
 }
 
-impl Packet for PacketZcSpriteChange2 {
+impl Packet for PacketZcSpriteChange {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSpriteChange2"
+        "PacketZcSpriteChange"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -26508,11 +26508,11 @@ impl Packet for PacketAcAckHash {
     }
 }
 
-impl PacketZcNotifySkill2 {
+impl PacketZcNotifySkill {
     pub const PACKET_ID: u16 = 0x01de;
     pub const BASE_LEN: usize = 33;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifySkill2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifySkill, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
@@ -26525,7 +26525,7 @@ impl PacketZcNotifySkill2 {
         let level = r.i16()?;
         let count = r.i16()?;
         let action = r.u8()?;
-        Ok(PacketZcNotifySkill2 {
+        Ok(PacketZcNotifySkill {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -26541,8 +26541,8 @@ impl PacketZcNotifySkill2 {
         })
     }
 
-    pub fn new() -> PacketZcNotifySkill2 {
-        PacketZcNotifySkill2 {
+    pub fn new() -> PacketZcNotifySkill {
+        PacketZcNotifySkill {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -26618,12 +26618,12 @@ impl PacketZcNotifySkill2 {
 
 }
 
-impl Packet for PacketZcNotifySkill2 {
+impl Packet for PacketZcNotifySkill {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifySkill2"
+        "PacketZcNotifySkill"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -26644,23 +26644,23 @@ impl Packet for PacketZcNotifySkill2 {
     }
 }
 
-impl PacketCzReqAccountname {
+impl PacketCzReqAccountName {
     pub const PACKET_ID: u16 = 0x01df;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqAccountname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqAccountName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
-        Ok(PacketCzReqAccountname {
+        Ok(PacketCzReqAccountName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
         })
     }
 
-    pub fn new() -> PacketCzReqAccountname {
-        PacketCzReqAccountname {
+    pub fn new() -> PacketCzReqAccountName {
+        PacketCzReqAccountName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -26682,12 +26682,12 @@ impl PacketCzReqAccountname {
 
 }
 
-impl Packet for PacketCzReqAccountname {
+impl Packet for PacketCzReqAccountName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqAccountname"
+        "PacketCzReqAccountName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -26708,16 +26708,16 @@ impl Packet for PacketCzReqAccountname {
     }
 }
 
-impl PacketZcAckAccountname {
+impl PacketZcAckAccountName {
     pub const PACKET_ID: u16 = 0x01e0;
     pub const BASE_LEN: usize = 30;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckAccountname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckAccountName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let name = r.chars::<24>()?;
-        Ok(PacketZcAckAccountname {
+        Ok(PacketZcAckAccountName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -26725,8 +26725,8 @@ impl PacketZcAckAccountname {
         })
     }
 
-    pub fn new() -> PacketZcAckAccountname {
-        PacketZcAckAccountname {
+    pub fn new() -> PacketZcAckAccountName {
+        PacketZcAckAccountName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -26754,12 +26754,12 @@ impl PacketZcAckAccountname {
 
 }
 
-impl Packet for PacketZcAckAccountname {
+impl Packet for PacketZcAckAccountName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckAccountname"
+        "PacketZcAckAccountName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -27132,23 +27132,23 @@ impl Packet for PacketCzReqJoinCouple {
     }
 }
 
-impl PacketZcCouplename {
+impl PacketZcCoupleName {
     pub const PACKET_ID: u16 = 0x01e6;
     pub const BASE_LEN: usize = 26;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcCouplename, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcCoupleName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let couple_name = r.chars::<24>()?;
-        Ok(PacketZcCouplename {
+        Ok(PacketZcCoupleName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             couple_name,
         })
     }
 
-    pub fn new() -> PacketZcCouplename {
-        PacketZcCouplename {
+    pub fn new() -> PacketZcCoupleName {
+        PacketZcCoupleName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             couple_name: ['\0'; 24],
@@ -27170,12 +27170,12 @@ impl PacketZcCouplename {
 
 }
 
-impl Packet for PacketZcCouplename {
+impl Packet for PacketZcCoupleName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcCouplename"
+        "PacketZcCoupleName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -27252,17 +27252,17 @@ impl Packet for PacketCzDoridori {
     }
 }
 
-impl PacketCzMakeGroup2 {
+impl PacketCzMakeGroup {
     pub const PACKET_ID: u16 = 0x01e8;
     pub const BASE_LEN: usize = 28;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzMakeGroup2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzMakeGroup, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let group_name = r.chars::<24>()?;
         let item_pickup_rule = r.u8()?;
         let item_division_rule = r.u8()?;
-        Ok(PacketCzMakeGroup2 {
+        Ok(PacketCzMakeGroup {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             group_name,
@@ -27271,8 +27271,8 @@ impl PacketCzMakeGroup2 {
         })
     }
 
-    pub fn new() -> PacketCzMakeGroup2 {
-        PacketCzMakeGroup2 {
+    pub fn new() -> PacketCzMakeGroup {
+        PacketCzMakeGroup {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             group_name: ['\0'; 24],
@@ -27306,12 +27306,12 @@ impl PacketCzMakeGroup2 {
 
 }
 
-impl Packet for PacketCzMakeGroup2 {
+impl Packet for PacketCzMakeGroup {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzMakeGroup2"
+        "PacketCzMakeGroup"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -27532,17 +27532,17 @@ impl Packet for PacketZcCongratulation {
     }
 }
 
-impl PacketZcNotifyPositionToGuildm {
+impl PacketZcNotifyPositionToGuildM {
     pub const PACKET_ID: u16 = 0x01eb;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPositionToGuildm, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPositionToGuildM, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
-        Ok(PacketZcNotifyPositionToGuildm {
+        Ok(PacketZcNotifyPositionToGuildM {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -27551,8 +27551,8 @@ impl PacketZcNotifyPositionToGuildm {
         })
     }
 
-    pub fn new() -> PacketZcNotifyPositionToGuildm {
-        PacketZcNotifyPositionToGuildm {
+    pub fn new() -> PacketZcNotifyPositionToGuildM {
+        PacketZcNotifyPositionToGuildM {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -27586,12 +27586,12 @@ impl PacketZcNotifyPositionToGuildm {
 
 }
 
-impl Packet for PacketZcNotifyPositionToGuildm {
+impl Packet for PacketZcNotifyPositionToGuildM {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyPositionToGuildm"
+        "PacketZcNotifyPositionToGuildM"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -27821,11 +27821,11 @@ impl Packet for PacketAcNotifyError {
     }
 }
 
-impl PacketZcUpdateCharstat2 {
+impl PacketZcUpdateCharStat2 {
     pub const PACKET_ID: u16 = 0x01f2;
     pub const BASE_LEN: usize = 20;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcUpdateCharstat2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcUpdateCharStat2, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
@@ -27834,7 +27834,7 @@ impl PacketZcUpdateCharstat2 {
         let sex = r.i16()?;
         let head = r.i16()?;
         let head_palette = r.i16()?;
-        Ok(PacketZcUpdateCharstat2 {
+        Ok(PacketZcUpdateCharStat2 {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -27846,8 +27846,8 @@ impl PacketZcUpdateCharstat2 {
         })
     }
 
-    pub fn new() -> PacketZcUpdateCharstat2 {
-        PacketZcUpdateCharstat2 {
+    pub fn new() -> PacketZcUpdateCharStat2 {
+        PacketZcUpdateCharStat2 {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -27899,12 +27899,12 @@ impl PacketZcUpdateCharstat2 {
 
 }
 
-impl Packet for PacketZcUpdateCharstat2 {
+impl Packet for PacketZcUpdateCharStat2 {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcUpdateCharstat2"
+        "PacketZcUpdateCharStat2"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -28437,20 +28437,20 @@ impl Packet for PacketCzReqJoinBaby {
     }
 }
 
-impl PacketZcRepairitemlist {
+impl PacketZcRepairItemList {
     pub const PACKET_ID: u16 = 0x01fc;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcRepairitemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcRepairItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let item_list_count = r.element_count(RepairitemInfo::BASE_LEN)?;
+        let item_list_count = r.element_count(RepairItemInfo::BASE_LEN)?;
         let mut item_list = Vec::with_capacity(item_list_count);
         for _ in 0..item_list_count {
-            item_list.push(RepairitemInfo::from(r.take(RepairitemInfo::BASE_LEN)?)?);
+            item_list.push(RepairItemInfo::from(r.take(RepairItemInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcRepairitemlist {
+        Ok(PacketZcRepairItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -28458,8 +28458,8 @@ impl PacketZcRepairitemlist {
         })
     }
 
-    pub fn new() -> PacketZcRepairitemlist {
-        PacketZcRepairitemlist {
+    pub fn new() -> PacketZcRepairItemList {
+        PacketZcRepairItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -28475,7 +28475,7 @@ impl PacketZcRepairitemlist {
         self.packet_length = value;
     }
 
-    pub fn set_item_list(&mut self, value: Vec<RepairitemInfo>) {
+    pub fn set_item_list(&mut self, value: Vec<RepairItemInfo>) {
         self.item_list = value;
     }
 
@@ -28487,12 +28487,12 @@ impl PacketZcRepairitemlist {
 
 }
 
-impl Packet for PacketZcRepairitemlist {
+impl Packet for PacketZcRepairItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcRepairitemlist"
+        "PacketZcRepairItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -28507,33 +28507,33 @@ impl Packet for PacketZcRepairitemlist {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * RepairitemInfo::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * RepairItemInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketCzReqItemrepair {
+impl PacketCzReqItemRepair {
     pub const PACKET_ID: u16 = 0x01fd;
-    pub const BASE_LEN: usize = 2 + RepairitemInfo::BASE_LEN;
+    pub const BASE_LEN: usize = 2 + RepairItemInfo::BASE_LEN;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqItemrepair, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqItemRepair, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        let target_item_info = RepairitemInfo::from(r.take(RepairitemInfo::BASE_LEN)?)?;
-        Ok(PacketCzReqItemrepair {
+        let target_item_info = RepairItemInfo::from(r.take(RepairItemInfo::BASE_LEN)?)?;
+        Ok(PacketCzReqItemRepair {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             target_item_info,
         })
     }
 
-    pub fn new() -> PacketCzReqItemrepair {
-        PacketCzReqItemrepair {
+    pub fn new() -> PacketCzReqItemRepair {
+        PacketCzReqItemRepair {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
-            target_item_info: RepairitemInfo::new(),
+            target_item_info: RepairItemInfo::new(),
         }
     }
 
@@ -28541,7 +28541,7 @@ impl PacketCzReqItemrepair {
         self.packet_id = value;
     }
 
-    pub fn set_target_item_info(&mut self, value: RepairitemInfo) {
+    pub fn set_target_item_info(&mut self, value: RepairItemInfo) {
         self.target_item_info = value;
     }
 
@@ -28552,12 +28552,12 @@ impl PacketCzReqItemrepair {
 
 }
 
-impl Packet for PacketCzReqItemrepair {
+impl Packet for PacketCzReqItemRepair {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqItemrepair"
+        "PacketCzReqItemRepair"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -28578,16 +28578,16 @@ impl Packet for PacketCzReqItemrepair {
     }
 }
 
-impl PacketZcAckItemrepair {
+impl PacketZcAckItemRepair {
     pub const PACKET_ID: u16 = 0x01fe;
     pub const BASE_LEN: usize = 5;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemrepair, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemRepair, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.i16()?;
         let result = r.u8()?;
-        Ok(PacketZcAckItemrepair {
+        Ok(PacketZcAckItemRepair {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
@@ -28595,8 +28595,8 @@ impl PacketZcAckItemrepair {
         })
     }
 
-    pub fn new() -> PacketZcAckItemrepair {
-        PacketZcAckItemrepair {
+    pub fn new() -> PacketZcAckItemRepair {
+        PacketZcAckItemRepair {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -28624,12 +28624,12 @@ impl PacketZcAckItemrepair {
 
 }
 
-impl Packet for PacketZcAckItemrepair {
+impl Packet for PacketZcAckItemRepair {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckItemrepair"
+        "PacketZcAckItemRepair"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -28650,17 +28650,17 @@ impl Packet for PacketZcAckItemrepair {
     }
 }
 
-impl PacketZcHighjump {
+impl PacketZcHighJump {
     pub const PACKET_ID: u16 = 0x01ff;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcHighjump, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcHighJump, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let x_pos = r.i16()?;
         let y_pos = r.i16()?;
-        Ok(PacketZcHighjump {
+        Ok(PacketZcHighJump {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -28669,8 +28669,8 @@ impl PacketZcHighjump {
         })
     }
 
-    pub fn new() -> PacketZcHighjump {
-        PacketZcHighjump {
+    pub fn new() -> PacketZcHighJump {
+        PacketZcHighJump {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -28704,12 +28704,12 @@ impl PacketZcHighjump {
 
 }
 
-impl Packet for PacketZcHighjump {
+impl Packet for PacketZcHighJump {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcHighjump"
+        "PacketZcHighJump"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -28802,10 +28802,10 @@ impl PacketZcFriendsList {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let friend_list_count = r.element_count(FRIEND::BASE_LEN)?;
+        let friend_list_count = r.element_count(Friend::BASE_LEN)?;
         let mut friend_list = Vec::with_capacity(friend_list_count);
         for _ in 0..friend_list_count {
-            friend_list.push(FRIEND::from(r.take(FRIEND::BASE_LEN)?)?);
+            friend_list.push(Friend::from(r.take(Friend::BASE_LEN)?)?);
         }
         Ok(PacketZcFriendsList {
             raw: buf[..r.pos()].to_vec(),
@@ -28832,7 +28832,7 @@ impl PacketZcFriendsList {
         self.packet_length = value;
     }
 
-    pub fn set_friend_list(&mut self, value: Vec<FRIEND>) {
+    pub fn set_friend_list(&mut self, value: Vec<Friend>) {
         self.friend_list = value;
     }
 
@@ -28864,7 +28864,7 @@ impl Packet for PacketZcFriendsList {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.friend_list.len() * FRIEND::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.friend_list.len() * Friend::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -29007,23 +29007,23 @@ impl Packet for PacketCzDeleteFriends {
     }
 }
 
-impl PacketCaExeHashcheck {
+impl PacketCaExeHashCheck {
     pub const PACKET_ID: u16 = 0x0204;
     pub const BASE_LEN: usize = 18;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCaExeHashcheck, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCaExeHashCheck, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let hash_value = r.chars::<16>()?;
-        Ok(PacketCaExeHashcheck {
+        Ok(PacketCaExeHashCheck {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             hash_value,
         })
     }
 
-    pub fn new() -> PacketCaExeHashcheck {
-        PacketCaExeHashcheck {
+    pub fn new() -> PacketCaExeHashCheck {
+        PacketCaExeHashCheck {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             hash_value: ['\0'; 16],
@@ -29045,12 +29045,12 @@ impl PacketCaExeHashcheck {
 
 }
 
-impl Packet for PacketCaExeHashcheck {
+impl Packet for PacketCaExeHashCheck {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCaExeHashcheck"
+        "PacketCaExeHashCheck"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -29535,16 +29535,16 @@ impl Packet for PacketZcDeleteFriends {
     }
 }
 
-impl PacketCzExeHashcheck {
+impl PacketCzExeHashCheck {
     pub const PACKET_ID: u16 = 0x020c;
     pub const BASE_LEN: usize = 19;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzExeHashcheck, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzExeHashCheck, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let client_type = r.u8()?;
         let hash_value = r.chars::<16>()?;
-        Ok(PacketCzExeHashcheck {
+        Ok(PacketCzExeHashCheck {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             client_type,
@@ -29552,8 +29552,8 @@ impl PacketCzExeHashcheck {
         })
     }
 
-    pub fn new() -> PacketCzExeHashcheck {
-        PacketCzExeHashcheck {
+    pub fn new() -> PacketCzExeHashCheck {
+        PacketCzExeHashCheck {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             client_type: 0,
@@ -29581,12 +29581,12 @@ impl PacketCzExeHashcheck {
 
 }
 
-impl Packet for PacketCzExeHashcheck {
+impl Packet for PacketCzExeHashCheck {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzExeHashcheck"
+        "PacketCzExeHashCheck"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -29684,18 +29684,18 @@ impl Packet for PacketHcBlockCharacter {
     }
 }
 
-impl PacketZcStarskill {
+impl PacketZcStarSkill {
     pub const PACKET_ID: u16 = 0x020e;
     pub const BASE_LEN: usize = 32;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcStarskill, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcStarSkill, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let map_name = r.chars::<24>()?;
         let monster_id = r.i32()?;
         let star = r.u8()?;
         let result = r.u8()?;
-        Ok(PacketZcStarskill {
+        Ok(PacketZcStarSkill {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             map_name,
@@ -29705,8 +29705,8 @@ impl PacketZcStarskill {
         })
     }
 
-    pub fn new() -> PacketZcStarskill {
-        PacketZcStarskill {
+    pub fn new() -> PacketZcStarSkill {
+        PacketZcStarSkill {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             map_name: ['\0'; 24],
@@ -29746,12 +29746,12 @@ impl PacketZcStarskill {
 
 }
 
-impl Packet for PacketZcStarskill {
+impl Packet for PacketZcStarSkill {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcStarskill"
+        "PacketZcStarSkill"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -29772,16 +29772,16 @@ impl Packet for PacketZcStarskill {
     }
 }
 
-impl PacketCzReqPvppoint {
+impl PacketCzReqPvpPoint {
     pub const PACKET_ID: u16 = 0x020f;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqPvppoint, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqPvpPoint, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let gid = r.u32()?;
-        Ok(PacketCzReqPvppoint {
+        Ok(PacketCzReqPvpPoint {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -29789,8 +29789,8 @@ impl PacketCzReqPvppoint {
         })
     }
 
-    pub fn new() -> PacketCzReqPvppoint {
-        PacketCzReqPvppoint {
+    pub fn new() -> PacketCzReqPvpPoint {
+        PacketCzReqPvpPoint {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -29818,12 +29818,12 @@ impl PacketCzReqPvppoint {
 
 }
 
-impl Packet for PacketCzReqPvppoint {
+impl Packet for PacketCzReqPvpPoint {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqPvppoint"
+        "PacketCzReqPvpPoint"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -29844,17 +29844,17 @@ impl Packet for PacketCzReqPvppoint {
     }
 }
 
-impl PacketZcAckPvppoint {
+impl PacketZcAckPvpPoint {
     pub const PACKET_ID: u16 = 0x0210;
-    pub const BASE_LEN: usize = 10 + PVPINFO::BASE_LEN;
+    pub const BASE_LEN: usize = 10 + PvpInfo::BASE_LEN;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckPvppoint, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckPvpPoint, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let gid = r.u32()?;
-        let pvp = PVPINFO::from(r.take(PVPINFO::BASE_LEN)?)?;
-        Ok(PacketZcAckPvppoint {
+        let pvp = PvpInfo::from(r.take(PvpInfo::BASE_LEN)?)?;
+        Ok(PacketZcAckPvpPoint {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -29863,13 +29863,13 @@ impl PacketZcAckPvppoint {
         })
     }
 
-    pub fn new() -> PacketZcAckPvppoint {
-        PacketZcAckPvppoint {
+    pub fn new() -> PacketZcAckPvpPoint {
+        PacketZcAckPvpPoint {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
             gid: 0,
-            pvp: PVPINFO::new(),
+            pvp: PvpInfo::new(),
         }
     }
 
@@ -29885,7 +29885,7 @@ impl PacketZcAckPvppoint {
         self.gid = value;
     }
 
-    pub fn set_pvp(&mut self, value: PVPINFO) {
+    pub fn set_pvp(&mut self, value: PvpInfo) {
         self.pvp = value;
     }
 
@@ -29898,12 +29898,12 @@ impl PacketZcAckPvppoint {
 
 }
 
-impl Packet for PacketZcAckPvppoint {
+impl Packet for PacketZcAckPvpPoint {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckPvppoint"
+        "PacketZcAckPvpPoint"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -29924,23 +29924,23 @@ impl Packet for PacketZcAckPvppoint {
     }
 }
 
-impl PacketZhMovePvpworld {
+impl PacketZhMovePvpWorld {
     pub const PACKET_ID: u16 = 0x0211;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZhMovePvpworld, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZhMovePvpWorld, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
-        Ok(PacketZhMovePvpworld {
+        Ok(PacketZhMovePvpWorld {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
         })
     }
 
-    pub fn new() -> PacketZhMovePvpworld {
-        PacketZhMovePvpworld {
+    pub fn new() -> PacketZhMovePvpWorld {
+        PacketZhMovePvpWorld {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -29962,12 +29962,12 @@ impl PacketZhMovePvpworld {
 
 }
 
-impl Packet for PacketZhMovePvpworld {
+impl Packet for PacketZhMovePvpWorld {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZhMovePvpworld"
+        "PacketZhMovePvpWorld"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -29988,23 +29988,23 @@ impl Packet for PacketZhMovePvpworld {
     }
 }
 
-impl PacketCzReqGiveMannerByname {
+impl PacketCzReqGiveMannerByName {
     pub const PACKET_ID: u16 = 0x0212;
     pub const BASE_LEN: usize = 26;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqGiveMannerByname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqGiveMannerByName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let char_name = r.chars::<24>()?;
-        Ok(PacketCzReqGiveMannerByname {
+        Ok(PacketCzReqGiveMannerByName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             char_name,
         })
     }
 
-    pub fn new() -> PacketCzReqGiveMannerByname {
-        PacketCzReqGiveMannerByname {
+    pub fn new() -> PacketCzReqGiveMannerByName {
+        PacketCzReqGiveMannerByName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             char_name: ['\0'; 24],
@@ -30026,12 +30026,12 @@ impl PacketCzReqGiveMannerByname {
 
 }
 
-impl Packet for PacketCzReqGiveMannerByname {
+impl Packet for PacketCzReqGiveMannerByName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqGiveMannerByname"
+        "PacketCzReqGiveMannerByName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -30380,23 +30380,23 @@ impl Packet for PacketZcAckStatusGm {
     }
 }
 
-impl PacketZcSkillmsg {
+impl PacketZcSkillMsg {
     pub const PACKET_ID: u16 = 0x0215;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSkillmsg, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSkillMsg, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let msg_no = r.i32()?;
-        Ok(PacketZcSkillmsg {
+        Ok(PacketZcSkillMsg {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             msg_no,
         })
     }
 
-    pub fn new() -> PacketZcSkillmsg {
-        PacketZcSkillmsg {
+    pub fn new() -> PacketZcSkillMsg {
+        PacketZcSkillMsg {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             msg_no: 0,
@@ -30418,12 +30418,12 @@ impl PacketZcSkillmsg {
 
 }
 
-impl Packet for PacketZcSkillmsg {
+impl Packet for PacketZcSkillMsg {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSkillmsg"
+        "PacketZcSkillMsg"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -30444,23 +30444,23 @@ impl Packet for PacketZcSkillmsg {
     }
 }
 
-impl PacketZcBabymsg {
+impl PacketZcBabyMsg {
     pub const PACKET_ID: u16 = 0x0216;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcBabymsg, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcBabyMsg, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let msg_no = r.i32()?;
-        Ok(PacketZcBabymsg {
+        Ok(PacketZcBabyMsg {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             msg_no,
         })
     }
 
-    pub fn new() -> PacketZcBabymsg {
-        PacketZcBabymsg {
+    pub fn new() -> PacketZcBabyMsg {
+        PacketZcBabyMsg {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             msg_no: 0,
@@ -30482,12 +30482,12 @@ impl PacketZcBabymsg {
 
 }
 
-impl Packet for PacketZcBabymsg {
+impl Packet for PacketZcBabyMsg {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcBabymsg"
+        "PacketZcBabyMsg"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -30908,23 +30908,23 @@ impl Packet for PacketZcAlchemistPoint {
     }
 }
 
-impl PacketCzLesseffect {
+impl PacketCzLessEffect {
     pub const PACKET_ID: u16 = 0x021d;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzLesseffect, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzLessEffect, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let is_less = r.i32()?;
-        Ok(PacketCzLesseffect {
+        Ok(PacketCzLessEffect {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             is_less,
         })
     }
 
-    pub fn new() -> PacketCzLesseffect {
-        PacketCzLesseffect {
+    pub fn new() -> PacketCzLessEffect {
+        PacketCzLessEffect {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             is_less: 0,
@@ -30946,12 +30946,12 @@ impl PacketCzLesseffect {
 
 }
 
-impl Packet for PacketCzLesseffect {
+impl Packet for PacketCzLessEffect {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzLesseffect"
+        "PacketCzLessEffect"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -30972,23 +30972,23 @@ impl Packet for PacketCzLesseffect {
     }
 }
 
-impl PacketZcLesseffect {
+impl PacketZcLessEffect {
     pub const PACKET_ID: u16 = 0x021e;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcLesseffect, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcLessEffect, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let is_less = r.i32()?;
-        Ok(PacketZcLesseffect {
+        Ok(PacketZcLessEffect {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             is_less,
         })
     }
 
-    pub fn new() -> PacketZcLesseffect {
-        PacketZcLesseffect {
+    pub fn new() -> PacketZcLessEffect {
+        PacketZcLessEffect {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             is_less: 0,
@@ -31010,12 +31010,12 @@ impl PacketZcLesseffect {
 
 }
 
-impl Packet for PacketZcLesseffect {
+impl Packet for PacketZcLessEffect {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcLesseffect"
+        "PacketZcLessEffect"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -31036,19 +31036,19 @@ impl Packet for PacketZcLesseffect {
     }
 }
 
-impl PacketZcNotifyPkinfo {
+impl PacketZcNotifyPkInfo {
     pub const PACKET_ID: u16 = 0x021f;
-    pub const BASE_LEN: usize = 58 + Filetime::BASE_LEN;
+    pub const BASE_LEN: usize = 58 + FileTime::BASE_LEN;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPkinfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPkInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let win_point = r.i32()?;
         let lose_point = r.i32()?;
         let kill_name = r.chars::<24>()?;
         let killed_name = r.chars::<24>()?;
-        let expire_time = Filetime::from(r.take(Filetime::BASE_LEN)?)?;
-        Ok(PacketZcNotifyPkinfo {
+        let expire_time = FileTime::from(r.take(FileTime::BASE_LEN)?)?;
+        Ok(PacketZcNotifyPkInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             win_point,
@@ -31059,15 +31059,15 @@ impl PacketZcNotifyPkinfo {
         })
     }
 
-    pub fn new() -> PacketZcNotifyPkinfo {
-        PacketZcNotifyPkinfo {
+    pub fn new() -> PacketZcNotifyPkInfo {
+        PacketZcNotifyPkInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             win_point: 0,
             lose_point: 0,
             kill_name: ['\0'; 24],
             killed_name: ['\0'; 24],
-            expire_time: Filetime::new(),
+            expire_time: FileTime::new(),
         }
     }
 
@@ -31091,7 +31091,7 @@ impl PacketZcNotifyPkinfo {
         self.killed_name = value;
     }
 
-    pub fn set_expire_time(&mut self, value: Filetime) {
+    pub fn set_expire_time(&mut self, value: FileTime) {
         self.expire_time = value;
     }
 
@@ -31106,12 +31106,12 @@ impl PacketZcNotifyPkinfo {
 
 }
 
-impl Packet for PacketZcNotifyPkinfo {
+impl Packet for PacketZcNotifyPkInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyPkinfo"
+        "PacketZcNotifyPkInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -31132,16 +31132,16 @@ impl Packet for PacketZcNotifyPkinfo {
     }
 }
 
-impl PacketZcNotifyCrazykiller {
+impl PacketZcNotifyCrazyKiller {
     pub const PACKET_ID: u16 = 0x0220;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyCrazykiller, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyCrazyKiller, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let is_crazy_killer = r.i32()?;
-        Ok(PacketZcNotifyCrazykiller {
+        Ok(PacketZcNotifyCrazyKiller {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -31149,8 +31149,8 @@ impl PacketZcNotifyCrazykiller {
         })
     }
 
-    pub fn new() -> PacketZcNotifyCrazykiller {
-        PacketZcNotifyCrazykiller {
+    pub fn new() -> PacketZcNotifyCrazyKiller {
+        PacketZcNotifyCrazyKiller {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -31178,12 +31178,12 @@ impl PacketZcNotifyCrazykiller {
 
 }
 
-impl Packet for PacketZcNotifyCrazykiller {
+impl Packet for PacketZcNotifyCrazyKiller {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyCrazykiller"
+        "PacketZcNotifyCrazyKiller"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -31204,20 +31204,20 @@ impl Packet for PacketZcNotifyCrazykiller {
     }
 }
 
-impl PacketZcNotifyWeaponitemlist {
+impl PacketZcNotifyWeaponItemList {
     pub const PACKET_ID: u16 = 0x0221;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyWeaponitemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyWeaponItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let item_list_count = r.element_count(RepairitemInfo::BASE_LEN)?;
+        let item_list_count = r.element_count(RepairItemInfo::BASE_LEN)?;
         let mut item_list = Vec::with_capacity(item_list_count);
         for _ in 0..item_list_count {
-            item_list.push(RepairitemInfo::from(r.take(RepairitemInfo::BASE_LEN)?)?);
+            item_list.push(RepairItemInfo::from(r.take(RepairItemInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcNotifyWeaponitemlist {
+        Ok(PacketZcNotifyWeaponItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -31225,8 +31225,8 @@ impl PacketZcNotifyWeaponitemlist {
         })
     }
 
-    pub fn new() -> PacketZcNotifyWeaponitemlist {
-        PacketZcNotifyWeaponitemlist {
+    pub fn new() -> PacketZcNotifyWeaponItemList {
+        PacketZcNotifyWeaponItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -31242,7 +31242,7 @@ impl PacketZcNotifyWeaponitemlist {
         self.packet_length = value;
     }
 
-    pub fn set_item_list(&mut self, value: Vec<RepairitemInfo>) {
+    pub fn set_item_list(&mut self, value: Vec<RepairItemInfo>) {
         self.item_list = value;
     }
 
@@ -31254,12 +31254,12 @@ impl PacketZcNotifyWeaponitemlist {
 
 }
 
-impl Packet for PacketZcNotifyWeaponitemlist {
+impl Packet for PacketZcNotifyWeaponItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyWeaponitemlist"
+        "PacketZcNotifyWeaponItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -31274,30 +31274,30 @@ impl Packet for PacketZcNotifyWeaponitemlist {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * RepairitemInfo::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * RepairItemInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketCzReqWeaponrefine {
+impl PacketCzReqWeaponRefine {
     pub const PACKET_ID: u16 = 0x0222;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqWeaponrefine, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqWeaponRefine, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.i32()?;
-        Ok(PacketCzReqWeaponrefine {
+        Ok(PacketCzReqWeaponRefine {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
         })
     }
 
-    pub fn new() -> PacketCzReqWeaponrefine {
-        PacketCzReqWeaponrefine {
+    pub fn new() -> PacketCzReqWeaponRefine {
+        PacketCzReqWeaponRefine {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -31319,12 +31319,12 @@ impl PacketCzReqWeaponrefine {
 
 }
 
-impl Packet for PacketCzReqWeaponrefine {
+impl Packet for PacketCzReqWeaponRefine {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqWeaponrefine"
+        "PacketCzReqWeaponRefine"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -31345,16 +31345,16 @@ impl Packet for PacketCzReqWeaponrefine {
     }
 }
 
-impl PacketZcAckWeaponrefine {
+impl PacketZcAckWeaponRefine {
     pub const PACKET_ID: u16 = 0x0223;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckWeaponrefine, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckWeaponRefine, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let msg = r.i32()?;
         let itid = r.u16()?;
-        Ok(PacketZcAckWeaponrefine {
+        Ok(PacketZcAckWeaponRefine {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             msg,
@@ -31362,8 +31362,8 @@ impl PacketZcAckWeaponrefine {
         })
     }
 
-    pub fn new() -> PacketZcAckWeaponrefine {
-        PacketZcAckWeaponrefine {
+    pub fn new() -> PacketZcAckWeaponRefine {
+        PacketZcAckWeaponRefine {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             msg: 0,
@@ -31391,12 +31391,12 @@ impl PacketZcAckWeaponrefine {
 
 }
 
-impl Packet for PacketZcAckWeaponrefine {
+impl Packet for PacketZcAckWeaponRefine {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckWeaponrefine"
+        "PacketZcAckWeaponRefine"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -32217,18 +32217,18 @@ impl Packet for PacketZcFeedMer {
     }
 }
 
-impl PacketZcChangestateMer {
+impl PacketZcChangeStateMer {
     pub const PACKET_ID: u16 = 0x0230;
     pub const BASE_LEN: usize = 12;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcChangestateMer, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcChangeStateMer, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let atype = r.i8()?;
         let state = r.i8()?;
         let gid = r.i32()?;
         let data = r.i32()?;
-        Ok(PacketZcChangestateMer {
+        Ok(PacketZcChangeStateMer {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             atype,
@@ -32238,8 +32238,8 @@ impl PacketZcChangestateMer {
         })
     }
 
-    pub fn new() -> PacketZcChangestateMer {
-        PacketZcChangestateMer {
+    pub fn new() -> PacketZcChangeStateMer {
+        PacketZcChangeStateMer {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             atype: 0,
@@ -32279,12 +32279,12 @@ impl PacketZcChangestateMer {
 
 }
 
-impl Packet for PacketZcChangestateMer {
+impl Packet for PacketZcChangeStateMer {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcChangestateMer"
+        "PacketZcChangeStateMer"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -32369,16 +32369,16 @@ impl Packet for PacketCzRenameMer {
     }
 }
 
-impl PacketCzRequestMovenpc {
+impl PacketCzRequestMoveNpc {
     pub const PACKET_ID: u16 = 0x0232;
     pub const BASE_LEN: usize = 9;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzRequestMovenpc, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzRequestMoveNpc, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let dest = r.array::<u8, 3>()?;
-        Ok(PacketCzRequestMovenpc {
+        Ok(PacketCzRequestMoveNpc {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -32386,8 +32386,8 @@ impl PacketCzRequestMovenpc {
         })
     }
 
-    pub fn new() -> PacketCzRequestMovenpc {
-        PacketCzRequestMovenpc {
+    pub fn new() -> PacketCzRequestMoveNpc {
+        PacketCzRequestMoveNpc {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -32415,12 +32415,12 @@ impl PacketCzRequestMovenpc {
 
 }
 
-impl Packet for PacketCzRequestMovenpc {
+impl Packet for PacketCzRequestMoveNpc {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzRequestMovenpc"
+        "PacketCzRequestMoveNpc"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -32441,17 +32441,17 @@ impl Packet for PacketCzRequestMovenpc {
     }
 }
 
-impl PacketCzRequestActnpc {
+impl PacketCzRequestActNpc {
     pub const PACKET_ID: u16 = 0x0233;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzRequestActnpc, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzRequestActNpc, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let target_gid = r.u32()?;
         let action = r.u8()?;
-        Ok(PacketCzRequestActnpc {
+        Ok(PacketCzRequestActNpc {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -32460,8 +32460,8 @@ impl PacketCzRequestActnpc {
         })
     }
 
-    pub fn new() -> PacketCzRequestActnpc {
-        PacketCzRequestActnpc {
+    pub fn new() -> PacketCzRequestActNpc {
+        PacketCzRequestActNpc {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -32495,12 +32495,12 @@ impl PacketCzRequestActnpc {
 
 }
 
-impl Packet for PacketCzRequestActnpc {
+impl Packet for PacketCzRequestActNpc {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzRequestActnpc"
+        "PacketCzRequestActNpc"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -32521,23 +32521,23 @@ impl Packet for PacketCzRequestActnpc {
     }
 }
 
-impl PacketCzRequestMovetoowner {
+impl PacketCzRequestMoveToOwner {
     pub const PACKET_ID: u16 = 0x0234;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzRequestMovetoowner, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzRequestMoveToOwner, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
-        Ok(PacketCzRequestMovetoowner {
+        Ok(PacketCzRequestMoveToOwner {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
         })
     }
 
-    pub fn new() -> PacketCzRequestMovetoowner {
-        PacketCzRequestMovetoowner {
+    pub fn new() -> PacketCzRequestMoveToOwner {
+        PacketCzRequestMoveToOwner {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -32559,12 +32559,12 @@ impl PacketCzRequestMovetoowner {
 
 }
 
-impl Packet for PacketCzRequestMovetoowner {
+impl Packet for PacketCzRequestMoveToOwner {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzRequestMovetoowner"
+        "PacketCzRequestMoveToOwner"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -32585,20 +32585,20 @@ impl Packet for PacketCzRequestMovetoowner {
     }
 }
 
-impl PacketZcHoskillinfoList {
+impl PacketZcHoSkillInfoList {
     pub const PACKET_ID: u16 = 0x0235;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcHoskillinfoList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcHoSkillInfoList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let skill_list_count = r.element_count(SKILLINFO::BASE_LEN)?;
+        let skill_list_count = r.element_count(SkillInfo::BASE_LEN)?;
         let mut skill_list = Vec::with_capacity(skill_list_count);
         for _ in 0..skill_list_count {
-            skill_list.push(SKILLINFO::from(r.take(SKILLINFO::BASE_LEN)?)?);
+            skill_list.push(SkillInfo::from(r.take(SkillInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcHoskillinfoList {
+        Ok(PacketZcHoSkillInfoList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -32606,8 +32606,8 @@ impl PacketZcHoskillinfoList {
         })
     }
 
-    pub fn new() -> PacketZcHoskillinfoList {
-        PacketZcHoskillinfoList {
+    pub fn new() -> PacketZcHoSkillInfoList {
+        PacketZcHoSkillInfoList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -32623,7 +32623,7 @@ impl PacketZcHoskillinfoList {
         self.packet_length = value;
     }
 
-    pub fn set_skill_list(&mut self, value: Vec<SKILLINFO>) {
+    pub fn set_skill_list(&mut self, value: Vec<SkillInfo>) {
         self.skill_list = value;
     }
 
@@ -32635,12 +32635,12 @@ impl PacketZcHoskillinfoList {
 
 }
 
-impl Packet for PacketZcHoskillinfoList {
+impl Packet for PacketZcHoSkillInfoList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcHoskillinfoList"
+        "PacketZcHoSkillInfoList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -32655,18 +32655,18 @@ impl Packet for PacketZcHoskillinfoList {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.skill_list.len() * SKILLINFO::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.skill_list.len() * SkillInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketZcHoskillinfoUpdate {
+impl PacketZcHoSkillInfoUpdate {
     pub const PACKET_ID: u16 = 0x0239;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcHoskillinfoUpdate, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcHoSkillInfoUpdate, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
@@ -32674,7 +32674,7 @@ impl PacketZcHoskillinfoUpdate {
         let spcost = r.i16()?;
         let attack_range = r.i16()?;
         let upgradable = r.bool()?;
-        Ok(PacketZcHoskillinfoUpdate {
+        Ok(PacketZcHoSkillInfoUpdate {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -32685,8 +32685,8 @@ impl PacketZcHoskillinfoUpdate {
         })
     }
 
-    pub fn new() -> PacketZcHoskillinfoUpdate {
-        PacketZcHoskillinfoUpdate {
+    pub fn new() -> PacketZcHoSkillInfoUpdate {
+        PacketZcHoSkillInfoUpdate {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -32732,12 +32732,12 @@ impl PacketZcHoskillinfoUpdate {
 
 }
 
-impl Packet for PacketZcHoskillinfoUpdate {
+impl Packet for PacketZcHoSkillInfoUpdate {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcHoskillinfoUpdate"
+        "PacketZcHoSkillInfoUpdate"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -33334,7 +33334,7 @@ impl PacketZcMailReqOpen {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         let msg_len = r.u8()?;
         let msg = r.string_rest()?;
         Ok(PacketZcMailReqOpen {
@@ -33374,7 +33374,7 @@ impl PacketZcMailReqOpen {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
             msg_len: 0,
             msg: String::new(),
         }
@@ -33432,7 +33432,7 @@ impl PacketZcMailReqOpen {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -34658,23 +34658,23 @@ impl Packet for PacketZcAuctionItemReqSearch {
     }
 }
 
-impl PacketZcStarplace {
+impl PacketZcStarPlace {
     pub const PACKET_ID: u16 = 0x0253;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcStarplace, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcStarPlace, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let which = r.i8()?;
-        Ok(PacketZcStarplace {
+        Ok(PacketZcStarPlace {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             which,
         })
     }
 
-    pub fn new() -> PacketZcStarplace {
-        PacketZcStarplace {
+    pub fn new() -> PacketZcStarPlace {
+        PacketZcStarPlace {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             which: 0,
@@ -34696,12 +34696,12 @@ impl PacketZcStarplace {
 
 }
 
-impl Packet for PacketZcStarplace {
+impl Packet for PacketZcStarPlace {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcStarplace"
+        "PacketZcStarPlace"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -34722,23 +34722,23 @@ impl Packet for PacketZcStarplace {
     }
 }
 
-impl PacketCzAgreeStarplace {
+impl PacketCzAgreeStarPlace {
     pub const PACKET_ID: u16 = 0x0254;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzAgreeStarplace, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzAgreeStarPlace, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let which = r.i8()?;
-        Ok(PacketCzAgreeStarplace {
+        Ok(PacketCzAgreeStarPlace {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             which,
         })
     }
 
-    pub fn new() -> PacketCzAgreeStarplace {
-        PacketCzAgreeStarplace {
+    pub fn new() -> PacketCzAgreeStarPlace {
+        PacketCzAgreeStarPlace {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             which: 0,
@@ -34760,12 +34760,12 @@ impl PacketCzAgreeStarplace {
 
 }
 
-impl Packet for PacketCzAgreeStarplace {
+impl Packet for PacketCzAgreeStarPlace {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzAgreeStarplace"
+        "PacketCzAgreeStarPlace"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -35122,16 +35122,16 @@ impl Packet for PacketAcAckGameGuard {
     }
 }
 
-impl PacketZcMakingitemList {
+impl PacketZcMakingItemList {
     pub const PACKET_ID: u16 = 0x025a;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMakingitemList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMakingItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let id_list = r.rest_values::<u16>()?;
-        Ok(PacketZcMakingitemList {
+        Ok(PacketZcMakingItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -35139,8 +35139,8 @@ impl PacketZcMakingitemList {
         })
     }
 
-    pub fn new() -> PacketZcMakingitemList {
-        PacketZcMakingitemList {
+    pub fn new() -> PacketZcMakingItemList {
+        PacketZcMakingItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -35168,12 +35168,12 @@ impl PacketZcMakingitemList {
 
 }
 
-impl Packet for PacketZcMakingitemList {
+impl Packet for PacketZcMakingItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMakingitemList"
+        "PacketZcMakingItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -35195,16 +35195,16 @@ impl Packet for PacketZcMakingitemList {
     }
 }
 
-impl PacketCzReqMakingitem {
+impl PacketCzReqMakingItem2 {
     pub const PACKET_ID: u16 = 0x025b;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzReqMakingitem, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzReqMakingItem2, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let mk_type = r.i16()?;
         let id = r.u16()?;
-        Ok(PacketCzReqMakingitem {
+        Ok(PacketCzReqMakingItem2 {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             mk_type,
@@ -35212,8 +35212,8 @@ impl PacketCzReqMakingitem {
         })
     }
 
-    pub fn new() -> PacketCzReqMakingitem {
-        PacketCzReqMakingitem {
+    pub fn new() -> PacketCzReqMakingItem2 {
+        PacketCzReqMakingItem2 {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             mk_type: 0,
@@ -35241,12 +35241,12 @@ impl PacketCzReqMakingitem {
 
 }
 
-impl Packet for PacketCzReqMakingitem {
+impl Packet for PacketCzReqMakingItem2 {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzReqMakingitem"
+        "PacketCzReqMakingItem2"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -35587,23 +35587,23 @@ impl Packet for PacketZcMailWindows {
     }
 }
 
-impl PacketAcReqLoginOldekey {
+impl PacketAcReqLoginOldEkey {
     pub const PACKET_ID: u16 = 0x0261;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcReqLoginOldekey, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcReqLoginOldEkey, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let m_seed_value = r.chars::<9>()?;
-        Ok(PacketAcReqLoginOldekey {
+        Ok(PacketAcReqLoginOldEkey {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             m_seed_value,
         })
     }
 
-    pub fn new() -> PacketAcReqLoginOldekey {
-        PacketAcReqLoginOldekey {
+    pub fn new() -> PacketAcReqLoginOldEkey {
+        PacketAcReqLoginOldEkey {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             m_seed_value: ['\0'; 9],
@@ -35625,12 +35625,12 @@ impl PacketAcReqLoginOldekey {
 
 }
 
-impl Packet for PacketAcReqLoginOldekey {
+impl Packet for PacketAcReqLoginOldEkey {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcReqLoginOldekey"
+        "PacketAcReqLoginOldEkey"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -35651,23 +35651,23 @@ impl Packet for PacketAcReqLoginOldekey {
     }
 }
 
-impl PacketAcReqLoginNewekey {
+impl PacketAcReqLoginNewEkey {
     pub const PACKET_ID: u16 = 0x0262;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcReqLoginNewekey, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcReqLoginNewEkey, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let m_seed_value = r.chars::<9>()?;
-        Ok(PacketAcReqLoginNewekey {
+        Ok(PacketAcReqLoginNewEkey {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             m_seed_value,
         })
     }
 
-    pub fn new() -> PacketAcReqLoginNewekey {
-        PacketAcReqLoginNewekey {
+    pub fn new() -> PacketAcReqLoginNewEkey {
+        PacketAcReqLoginNewEkey {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             m_seed_value: ['\0'; 9],
@@ -35689,12 +35689,12 @@ impl PacketAcReqLoginNewekey {
 
 }
 
-impl Packet for PacketAcReqLoginNewekey {
+impl Packet for PacketAcReqLoginNewEkey {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcReqLoginNewekey"
+        "PacketAcReqLoginNewEkey"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -35715,23 +35715,23 @@ impl Packet for PacketAcReqLoginNewekey {
     }
 }
 
-impl PacketAcReqLoginCardpass {
+impl PacketAcReqLoginCardPass {
     pub const PACKET_ID: u16 = 0x0263;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcReqLoginCardpass, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcReqLoginCardPass, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let m_seed_value = r.chars::<9>()?;
-        Ok(PacketAcReqLoginCardpass {
+        Ok(PacketAcReqLoginCardPass {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             m_seed_value,
         })
     }
 
-    pub fn new() -> PacketAcReqLoginCardpass {
-        PacketAcReqLoginCardpass {
+    pub fn new() -> PacketAcReqLoginCardPass {
+        PacketAcReqLoginCardPass {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             m_seed_value: ['\0'; 9],
@@ -35753,12 +35753,12 @@ impl PacketAcReqLoginCardpass {
 
 }
 
-impl Packet for PacketAcReqLoginCardpass {
+impl Packet for PacketAcReqLoginCardPass {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcReqLoginCardpass"
+        "PacketAcReqLoginCardPass"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -35779,16 +35779,16 @@ impl Packet for PacketAcReqLoginCardpass {
     }
 }
 
-impl PacketCaAckLoginOldekey {
+impl PacketCaAckLoginOldEkey {
     pub const PACKET_ID: u16 = 0x0264;
     pub const BASE_LEN: usize = 20;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCaAckLoginOldekey, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCaAckLoginOldEkey, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let m_seed_value = r.chars::<9>()?;
         let m_ekey = r.chars::<9>()?;
-        Ok(PacketCaAckLoginOldekey {
+        Ok(PacketCaAckLoginOldEkey {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             m_seed_value,
@@ -35796,8 +35796,8 @@ impl PacketCaAckLoginOldekey {
         })
     }
 
-    pub fn new() -> PacketCaAckLoginOldekey {
-        PacketCaAckLoginOldekey {
+    pub fn new() -> PacketCaAckLoginOldEkey {
+        PacketCaAckLoginOldEkey {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             m_seed_value: ['\0'; 9],
@@ -35825,12 +35825,12 @@ impl PacketCaAckLoginOldekey {
 
 }
 
-impl Packet for PacketCaAckLoginOldekey {
+impl Packet for PacketCaAckLoginOldEkey {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCaAckLoginOldekey"
+        "PacketCaAckLoginOldEkey"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -35851,16 +35851,16 @@ impl Packet for PacketCaAckLoginOldekey {
     }
 }
 
-impl PacketCaAckLoginNewekey {
+impl PacketCaAckLoginNewEkey {
     pub const PACKET_ID: u16 = 0x0265;
     pub const BASE_LEN: usize = 20;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCaAckLoginNewekey, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCaAckLoginNewEkey, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let m_seed_value = r.chars::<9>()?;
         let m_ekey = r.chars::<9>()?;
-        Ok(PacketCaAckLoginNewekey {
+        Ok(PacketCaAckLoginNewEkey {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             m_seed_value,
@@ -35868,8 +35868,8 @@ impl PacketCaAckLoginNewekey {
         })
     }
 
-    pub fn new() -> PacketCaAckLoginNewekey {
-        PacketCaAckLoginNewekey {
+    pub fn new() -> PacketCaAckLoginNewEkey {
+        PacketCaAckLoginNewEkey {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             m_seed_value: ['\0'; 9],
@@ -35897,12 +35897,12 @@ impl PacketCaAckLoginNewekey {
 
 }
 
-impl Packet for PacketCaAckLoginNewekey {
+impl Packet for PacketCaAckLoginNewEkey {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCaAckLoginNewekey"
+        "PacketCaAckLoginNewEkey"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -35923,23 +35923,23 @@ impl Packet for PacketCaAckLoginNewekey {
     }
 }
 
-impl PacketCaAckLoginCardpass {
+impl PacketCaAckLoginCardPass {
     pub const PACKET_ID: u16 = 0x0266;
     pub const BASE_LEN: usize = 30;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCaAckLoginCardpass, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCaAckLoginCardPass, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let mcard_pass = r.chars::<28>()?;
-        Ok(PacketCaAckLoginCardpass {
+        Ok(PacketCaAckLoginCardPass {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             mcard_pass,
         })
     }
 
-    pub fn new() -> PacketCaAckLoginCardpass {
-        PacketCaAckLoginCardpass {
+    pub fn new() -> PacketCaAckLoginCardPass {
+        PacketCaAckLoginCardPass {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             mcard_pass: ['\0'; 28],
@@ -35961,12 +35961,12 @@ impl PacketCaAckLoginCardpass {
 
 }
 
-impl Packet for PacketCaAckLoginCardpass {
+impl Packet for PacketCaAckLoginCardPass {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCaAckLoginCardpass"
+        "PacketCaAckLoginCardPass"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -35987,23 +35987,23 @@ impl Packet for PacketCaAckLoginCardpass {
     }
 }
 
-impl PacketAcAckEkeyFailNotexist {
+impl PacketAcAckEkeyFailNotExist {
     pub const PACKET_ID: u16 = 0x0267;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailNotexist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailNotExist, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.i16()?;
-        Ok(PacketAcAckEkeyFailNotexist {
+        Ok(PacketAcAckEkeyFailNotExist {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketAcAckEkeyFailNotexist {
-        PacketAcAckEkeyFailNotexist {
+    pub fn new() -> PacketAcAckEkeyFailNotExist {
+        PacketAcAckEkeyFailNotExist {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -36025,12 +36025,12 @@ impl PacketAcAckEkeyFailNotexist {
 
 }
 
-impl Packet for PacketAcAckEkeyFailNotexist {
+impl Packet for PacketAcAckEkeyFailNotExist {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcAckEkeyFailNotexist"
+        "PacketAcAckEkeyFailNotExist"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -36051,23 +36051,23 @@ impl Packet for PacketAcAckEkeyFailNotexist {
     }
 }
 
-impl PacketAcAckEkeyFailNotusesekey {
+impl PacketAcAckEkeyFailNotUseSekey {
     pub const PACKET_ID: u16 = 0x0268;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailNotusesekey, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailNotUseSekey, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.i16()?;
-        Ok(PacketAcAckEkeyFailNotusesekey {
+        Ok(PacketAcAckEkeyFailNotUseSekey {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketAcAckEkeyFailNotusesekey {
-        PacketAcAckEkeyFailNotusesekey {
+    pub fn new() -> PacketAcAckEkeyFailNotUseSekey {
+        PacketAcAckEkeyFailNotUseSekey {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -36089,12 +36089,12 @@ impl PacketAcAckEkeyFailNotusesekey {
 
 }
 
-impl Packet for PacketAcAckEkeyFailNotusesekey {
+impl Packet for PacketAcAckEkeyFailNotUseSekey {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcAckEkeyFailNotusesekey"
+        "PacketAcAckEkeyFailNotUseSekey"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -36115,23 +36115,23 @@ impl Packet for PacketAcAckEkeyFailNotusesekey {
     }
 }
 
-impl PacketAcAckEkeyFailNotusedekey {
+impl PacketAcAckEkeyFailNotUsedEkey {
     pub const PACKET_ID: u16 = 0x0269;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailNotusedekey, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailNotUsedEkey, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.i16()?;
-        Ok(PacketAcAckEkeyFailNotusedekey {
+        Ok(PacketAcAckEkeyFailNotUsedEkey {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketAcAckEkeyFailNotusedekey {
-        PacketAcAckEkeyFailNotusedekey {
+    pub fn new() -> PacketAcAckEkeyFailNotUsedEkey {
+        PacketAcAckEkeyFailNotUsedEkey {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -36153,12 +36153,12 @@ impl PacketAcAckEkeyFailNotusedekey {
 
 }
 
-impl Packet for PacketAcAckEkeyFailNotusedekey {
+impl Packet for PacketAcAckEkeyFailNotUsedEkey {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcAckEkeyFailNotusedekey"
+        "PacketAcAckEkeyFailNotUsedEkey"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -36179,23 +36179,23 @@ impl Packet for PacketAcAckEkeyFailNotusedekey {
     }
 }
 
-impl PacketAcAckEkeyFailAuthrefuse {
+impl PacketAcAckEkeyFailAuthRefuse {
     pub const PACKET_ID: u16 = 0x026a;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailAuthrefuse, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailAuthRefuse, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.i16()?;
-        Ok(PacketAcAckEkeyFailAuthrefuse {
+        Ok(PacketAcAckEkeyFailAuthRefuse {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketAcAckEkeyFailAuthrefuse {
-        PacketAcAckEkeyFailAuthrefuse {
+    pub fn new() -> PacketAcAckEkeyFailAuthRefuse {
+        PacketAcAckEkeyFailAuthRefuse {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -36217,12 +36217,12 @@ impl PacketAcAckEkeyFailAuthrefuse {
 
 }
 
-impl Packet for PacketAcAckEkeyFailAuthrefuse {
+impl Packet for PacketAcAckEkeyFailAuthRefuse {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcAckEkeyFailAuthrefuse"
+        "PacketAcAckEkeyFailAuthRefuse"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -36243,23 +36243,23 @@ impl Packet for PacketAcAckEkeyFailAuthrefuse {
     }
 }
 
-impl PacketAcAckEkeyFailInputekey {
+impl PacketAcAckEkeyFailInputEkey {
     pub const PACKET_ID: u16 = 0x026b;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailInputekey, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailInputEkey, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.i16()?;
-        Ok(PacketAcAckEkeyFailInputekey {
+        Ok(PacketAcAckEkeyFailInputEkey {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketAcAckEkeyFailInputekey {
-        PacketAcAckEkeyFailInputekey {
+    pub fn new() -> PacketAcAckEkeyFailInputEkey {
+        PacketAcAckEkeyFailInputEkey {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -36281,12 +36281,12 @@ impl PacketAcAckEkeyFailInputekey {
 
 }
 
-impl Packet for PacketAcAckEkeyFailInputekey {
+impl Packet for PacketAcAckEkeyFailInputEkey {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcAckEkeyFailInputekey"
+        "PacketAcAckEkeyFailInputEkey"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -36371,23 +36371,23 @@ impl Packet for PacketAcAckEkeyFailNotice {
     }
 }
 
-impl PacketAcAckEkeyFailNeedcardpass {
+impl PacketAcAckEkeyFailNeedCardPass {
     pub const PACKET_ID: u16 = 0x026d;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailNeedcardpass, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcAckEkeyFailNeedCardPass, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.i16()?;
-        Ok(PacketAcAckEkeyFailNeedcardpass {
+        Ok(PacketAcAckEkeyFailNeedCardPass {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketAcAckEkeyFailNeedcardpass {
-        PacketAcAckEkeyFailNeedcardpass {
+    pub fn new() -> PacketAcAckEkeyFailNeedCardPass {
+        PacketAcAckEkeyFailNeedCardPass {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -36409,12 +36409,12 @@ impl PacketAcAckEkeyFailNeedcardpass {
 
 }
 
-impl Packet for PacketAcAckEkeyFailNeedcardpass {
+impl Packet for PacketAcAckEkeyFailNeedCardPass {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcAckEkeyFailNeedcardpass"
+        "PacketAcAckEkeyFailNeedCardPass"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -36435,23 +36435,23 @@ impl Packet for PacketAcAckEkeyFailNeedcardpass {
     }
 }
 
-impl PacketAcAckAuthekeyFailNotmatchcardpass {
+impl PacketAcAckAuthEkeyFailNotMatchCardPass {
     pub const PACKET_ID: u16 = 0x026e;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcAckAuthekeyFailNotmatchcardpass, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcAckAuthEkeyFailNotMatchCardPass, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.i16()?;
-        Ok(PacketAcAckAuthekeyFailNotmatchcardpass {
+        Ok(PacketAcAckAuthEkeyFailNotMatchCardPass {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketAcAckAuthekeyFailNotmatchcardpass {
-        PacketAcAckAuthekeyFailNotmatchcardpass {
+    pub fn new() -> PacketAcAckAuthEkeyFailNotMatchCardPass {
+        PacketAcAckAuthEkeyFailNotMatchCardPass {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -36473,12 +36473,12 @@ impl PacketAcAckAuthekeyFailNotmatchcardpass {
 
 }
 
-impl Packet for PacketAcAckAuthekeyFailNotmatchcardpass {
+impl Packet for PacketAcAckAuthEkeyFailNotMatchCardPass {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcAckAuthekeyFailNotmatchcardpass"
+        "PacketAcAckAuthEkeyFailNotMatchCardPass"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -36907,11 +36907,11 @@ impl Packet for PacketZcAckMailReturn {
     }
 }
 
-impl PacketCaAcceptLogin2 {
+impl PacketCaAcceptLogin {
     pub const PACKET_ID: u16 = 0x0276;
     pub const BASE_LEN: usize = 51;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCaAcceptLogin2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCaAcceptLogin, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -36922,7 +36922,7 @@ impl PacketCaAcceptLogin2 {
         let last_login_time = r.chars::<26>()?;
         let sex = r.u8()?;
         let i_account_sid = r.i32()?;
-        Ok(PacketCaAcceptLogin2 {
+        Ok(PacketCaAcceptLogin {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -36936,8 +36936,8 @@ impl PacketCaAcceptLogin2 {
         })
     }
 
-    pub fn new() -> PacketCaAcceptLogin2 {
-        PacketCaAcceptLogin2 {
+    pub fn new() -> PacketCaAcceptLogin {
+        PacketCaAcceptLogin {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -37001,12 +37001,12 @@ impl PacketCaAcceptLogin2 {
 
 }
 
-impl Packet for PacketCaAcceptLogin2 {
+impl Packet for PacketCaAcceptLogin {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCaAcceptLogin2"
+        "PacketCaAcceptLogin"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -37028,11 +37028,11 @@ impl Packet for PacketCaAcceptLogin2 {
     }
 }
 
-impl PacketCaLoginPcbang {
+impl PacketCaLoginPcBang {
     pub const PACKET_ID: u16 = 0x0277;
     pub const BASE_LEN: usize = 84;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCaLoginPcbang, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCaLoginPcBang, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let version = r.u32()?;
@@ -37041,7 +37041,7 @@ impl PacketCaLoginPcbang {
         let clienttype = r.u8()?;
         let ip = r.chars::<16>()?;
         let mac_adress = r.chars::<13>()?;
-        Ok(PacketCaLoginPcbang {
+        Ok(PacketCaLoginPcBang {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             version,
@@ -37053,8 +37053,8 @@ impl PacketCaLoginPcbang {
         })
     }
 
-    pub fn new() -> PacketCaLoginPcbang {
-        PacketCaLoginPcbang {
+    pub fn new() -> PacketCaLoginPcBang {
+        PacketCaLoginPcBang {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             version: 0,
@@ -37106,12 +37106,12 @@ impl PacketCaLoginPcbang {
 
 }
 
-impl Packet for PacketCaLoginPcbang {
+impl Packet for PacketCaLoginPcBang {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCaLoginPcbang"
+        "PacketCaLoginPcBang"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -37132,21 +37132,21 @@ impl Packet for PacketCaLoginPcbang {
     }
 }
 
-impl PacketZcNotifyPcbang {
+impl PacketZcNotifyPcBang {
     pub const PACKET_ID: u16 = 0x0278;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPcbang, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPcBang, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketZcNotifyPcbang {
+        Ok(PacketZcNotifyPcBang {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketZcNotifyPcbang {
-        PacketZcNotifyPcbang {
+    pub fn new() -> PacketZcNotifyPcBang {
+        PacketZcNotifyPcBang {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -37162,12 +37162,12 @@ impl PacketZcNotifyPcbang {
 
 }
 
-impl Packet for PacketZcNotifyPcbang {
+impl Packet for PacketZcNotifyPcBang {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyPcbang"
+        "PacketZcNotifyPcBang"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -37188,21 +37188,21 @@ impl Packet for PacketZcNotifyPcbang {
     }
 }
 
-impl PacketCzHuntinglist {
+impl PacketCzHuntingList {
     pub const PACKET_ID: u16 = 0x0279;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzHuntinglist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzHuntingList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzHuntinglist {
+        Ok(PacketCzHuntingList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzHuntinglist {
-        PacketCzHuntinglist {
+    pub fn new() -> PacketCzHuntingList {
+        PacketCzHuntingList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -37218,12 +37218,12 @@ impl PacketCzHuntinglist {
 
 }
 
-impl Packet for PacketCzHuntinglist {
+impl Packet for PacketCzHuntingList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzHuntinglist"
+        "PacketCzHuntingList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -37244,11 +37244,11 @@ impl Packet for PacketCzHuntinglist {
     }
 }
 
-impl PacketZcHuntinglist {
+impl PacketZcHuntingList {
     pub const PACKET_ID: u16 = 0x027a;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcHuntinglist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcHuntingList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -37257,7 +37257,7 @@ impl PacketZcHuntinglist {
         for _ in 0..hunting_list_count {
             hunting_list.push(PacketMobHunting::from(r.take(PacketMobHunting::BASE_LEN)?)?);
         }
-        Ok(PacketZcHuntinglist {
+        Ok(PacketZcHuntingList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -37265,8 +37265,8 @@ impl PacketZcHuntinglist {
         })
     }
 
-    pub fn new() -> PacketZcHuntinglist {
-        PacketZcHuntinglist {
+    pub fn new() -> PacketZcHuntingList {
+        PacketZcHuntingList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -37294,12 +37294,12 @@ impl PacketZcHuntinglist {
 
 }
 
-impl Packet for PacketZcHuntinglist {
+impl Packet for PacketZcHuntingList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcHuntinglist"
+        "PacketZcHuntingList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -37321,17 +37321,17 @@ impl Packet for PacketZcHuntinglist {
     }
 }
 
-impl PacketZcPcbangEffect {
+impl PacketZcPcBangEffect {
     pub const PACKET_ID: u16 = 0x027b;
     pub const BASE_LEN: usize = 14;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcPcbangEffect, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcPcBangEffect, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let exp_factor = r.i32()?;
         let exp_factor2 = r.i32()?;
         let drop_factor = r.i32()?;
-        Ok(PacketZcPcbangEffect {
+        Ok(PacketZcPcBangEffect {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             exp_factor,
@@ -37340,8 +37340,8 @@ impl PacketZcPcbangEffect {
         })
     }
 
-    pub fn new() -> PacketZcPcbangEffect {
-        PacketZcPcbangEffect {
+    pub fn new() -> PacketZcPcBangEffect {
+        PacketZcPcBangEffect {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             exp_factor: 0,
@@ -37375,12 +37375,12 @@ impl PacketZcPcbangEffect {
 
 }
 
-impl Packet for PacketZcPcbangEffect {
+impl Packet for PacketZcPcBangEffect {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcPcbangEffect"
+        "PacketZcPcBangEffect"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -38194,11 +38194,11 @@ impl Packet for PacketCzDeathQuestion {
     }
 }
 
-impl PacketZcPcCashPointItemlist {
+impl PacketZcPcCashPointItemList {
     pub const PACKET_ID: u16 = 0x0287;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcPcCashPointItemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcPcCashPointItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -38208,7 +38208,7 @@ impl PacketZcPcCashPointItemlist {
         for _ in 0..item_list_count {
             item_list.push(PurchaseItem::from(r.take(PurchaseItem::BASE_LEN)?)?);
         }
-        Ok(PacketZcPcCashPointItemlist {
+        Ok(PacketZcPcCashPointItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -38217,8 +38217,8 @@ impl PacketZcPcCashPointItemlist {
         })
     }
 
-    pub fn new() -> PacketZcPcCashPointItemlist {
-        PacketZcPcCashPointItemlist {
+    pub fn new() -> PacketZcPcCashPointItemList {
+        PacketZcPcCashPointItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -38252,12 +38252,12 @@ impl PacketZcPcCashPointItemlist {
 
 }
 
-impl Packet for PacketZcPcCashPointItemlist {
+impl Packet for PacketZcPcCashPointItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcPcCashPointItemlist"
+        "PacketZcPcCashPointItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -38423,18 +38423,18 @@ impl Packet for PacketZcPcCashPointUpdate {
     }
 }
 
-impl PacketZcNpcShowefstUpdate {
+impl PacketZcNpcShowEfstUpdate {
     pub const PACKET_ID: u16 = 0x028a;
     pub const BASE_LEN: usize = 18;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNpcShowefstUpdate, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNpcShowEfstUpdate, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let effect_state = r.i32()?;
         let clevel = r.i32()?;
         let show_efst = r.i32()?;
-        Ok(PacketZcNpcShowefstUpdate {
+        Ok(PacketZcNpcShowEfstUpdate {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -38444,8 +38444,8 @@ impl PacketZcNpcShowefstUpdate {
         })
     }
 
-    pub fn new() -> PacketZcNpcShowefstUpdate {
-        PacketZcNpcShowefstUpdate {
+    pub fn new() -> PacketZcNpcShowEfstUpdate {
+        PacketZcNpcShowEfstUpdate {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -38485,12 +38485,12 @@ impl PacketZcNpcShowefstUpdate {
 
 }
 
-impl Packet for PacketZcNpcShowefstUpdate {
+impl Packet for PacketZcNpcShowEfstUpdate {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNpcShowefstUpdate"
+        "PacketZcNpcShowEfstUpdate"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -38511,17 +38511,17 @@ impl Packet for PacketZcNpcShowefstUpdate {
     }
 }
 
-impl PacketChSelectCharGoingtobeused {
+impl PacketChSelectCharGoingToBeUsed {
     pub const PACKET_ID: u16 = 0x028c;
     pub const BASE_LEN: usize = 46;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChSelectCharGoingtobeused, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChSelectCharGoingToBeUsed, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let dw_aid = r.u32()?;
         let n_count_selected_char = r.i32()?;
         let ardw_selected_gid = r.array::<u32, 9>()?;
-        Ok(PacketChSelectCharGoingtobeused {
+        Ok(PacketChSelectCharGoingToBeUsed {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             dw_aid,
@@ -38530,8 +38530,8 @@ impl PacketChSelectCharGoingtobeused {
         })
     }
 
-    pub fn new() -> PacketChSelectCharGoingtobeused {
-        PacketChSelectCharGoingtobeused {
+    pub fn new() -> PacketChSelectCharGoingToBeUsed {
+        PacketChSelectCharGoingToBeUsed {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             dw_aid: 0,
@@ -38565,12 +38565,12 @@ impl PacketChSelectCharGoingtobeused {
 
 }
 
-impl Packet for PacketChSelectCharGoingtobeused {
+impl Packet for PacketChSelectCharGoingToBeUsed {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChSelectCharGoingtobeused"
+        "PacketChSelectCharGoingToBeUsed"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -38591,17 +38591,17 @@ impl Packet for PacketChSelectCharGoingtobeused {
     }
 }
 
-impl PacketChReqIsValidCharname {
+impl PacketChReqIsValidCharName {
     pub const PACKET_ID: u16 = 0x028d;
     pub const BASE_LEN: usize = 34;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChReqIsValidCharname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChReqIsValidCharName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let dw_aid = r.u32()?;
         let dw_gid = r.u32()?;
         let sz_char_name = r.chars::<24>()?;
-        Ok(PacketChReqIsValidCharname {
+        Ok(PacketChReqIsValidCharName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             dw_aid,
@@ -38610,8 +38610,8 @@ impl PacketChReqIsValidCharname {
         })
     }
 
-    pub fn new() -> PacketChReqIsValidCharname {
-        PacketChReqIsValidCharname {
+    pub fn new() -> PacketChReqIsValidCharName {
+        PacketChReqIsValidCharName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             dw_aid: 0,
@@ -38645,12 +38645,12 @@ impl PacketChReqIsValidCharname {
 
 }
 
-impl Packet for PacketChReqIsValidCharname {
+impl Packet for PacketChReqIsValidCharName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChReqIsValidCharname"
+        "PacketChReqIsValidCharName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -38671,23 +38671,23 @@ impl Packet for PacketChReqIsValidCharname {
     }
 }
 
-impl PacketHcAckIsValidCharname {
+impl PacketHcAckIsValidCharName {
     pub const PACKET_ID: u16 = 0x028e;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcAckIsValidCharname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcAckIsValidCharName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let s_result = r.i16()?;
-        Ok(PacketHcAckIsValidCharname {
+        Ok(PacketHcAckIsValidCharName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             s_result,
         })
     }
 
-    pub fn new() -> PacketHcAckIsValidCharname {
-        PacketHcAckIsValidCharname {
+    pub fn new() -> PacketHcAckIsValidCharName {
+        PacketHcAckIsValidCharName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             s_result: 0,
@@ -38709,12 +38709,12 @@ impl PacketHcAckIsValidCharname {
 
 }
 
-impl Packet for PacketHcAckIsValidCharname {
+impl Packet for PacketHcAckIsValidCharName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcAckIsValidCharname"
+        "PacketHcAckIsValidCharName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -38735,23 +38735,23 @@ impl Packet for PacketHcAckIsValidCharname {
     }
 }
 
-impl PacketChReqChangeCharname {
+impl PacketChReqChangeCharName {
     pub const PACKET_ID: u16 = 0x028f;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChReqChangeCharname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChReqChangeCharName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let dw_gid = r.u32()?;
-        Ok(PacketChReqChangeCharname {
+        Ok(PacketChReqChangeCharName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             dw_gid,
         })
     }
 
-    pub fn new() -> PacketChReqChangeCharname {
-        PacketChReqChangeCharname {
+    pub fn new() -> PacketChReqChangeCharName {
+        PacketChReqChangeCharName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             dw_gid: 0,
@@ -38773,12 +38773,12 @@ impl PacketChReqChangeCharname {
 
 }
 
-impl Packet for PacketChReqChangeCharname {
+impl Packet for PacketChReqChangeCharName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChReqChangeCharname"
+        "PacketChReqChangeCharName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -38799,23 +38799,23 @@ impl Packet for PacketChReqChangeCharname {
     }
 }
 
-impl PacketHcAckChangeCharname {
+impl PacketHcAckChangeCharName {
     pub const PACKET_ID: u16 = 0x0290;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcAckChangeCharname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcAckChangeCharName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let s_result = r.i16()?;
-        Ok(PacketHcAckChangeCharname {
+        Ok(PacketHcAckChangeCharName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             s_result,
         })
     }
 
-    pub fn new() -> PacketHcAckChangeCharname {
-        PacketHcAckChangeCharname {
+    pub fn new() -> PacketHcAckChangeCharName {
+        PacketHcAckChangeCharName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             s_result: 0,
@@ -38837,12 +38837,12 @@ impl PacketHcAckChangeCharname {
 
 }
 
-impl Packet for PacketHcAckChangeCharname {
+impl Packet for PacketHcAckChangeCharName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcAckChangeCharname"
+        "PacketHcAckChangeCharName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -39735,20 +39735,20 @@ impl Packet for PacketZcMerProperty {
     }
 }
 
-impl PacketZcMerSkillinfoList {
+impl PacketZcMerSkillInfoList {
     pub const PACKET_ID: u16 = 0x029d;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMerSkillinfoList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMerSkillInfoList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let skill_list_count = r.element_count(SKILLINFO::BASE_LEN)?;
+        let skill_list_count = r.element_count(SkillInfo::BASE_LEN)?;
         let mut skill_list = Vec::with_capacity(skill_list_count);
         for _ in 0..skill_list_count {
-            skill_list.push(SKILLINFO::from(r.take(SKILLINFO::BASE_LEN)?)?);
+            skill_list.push(SkillInfo::from(r.take(SkillInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcMerSkillinfoList {
+        Ok(PacketZcMerSkillInfoList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -39756,8 +39756,8 @@ impl PacketZcMerSkillinfoList {
         })
     }
 
-    pub fn new() -> PacketZcMerSkillinfoList {
-        PacketZcMerSkillinfoList {
+    pub fn new() -> PacketZcMerSkillInfoList {
+        PacketZcMerSkillInfoList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -39773,7 +39773,7 @@ impl PacketZcMerSkillinfoList {
         self.packet_length = value;
     }
 
-    pub fn set_skill_list(&mut self, value: Vec<SKILLINFO>) {
+    pub fn set_skill_list(&mut self, value: Vec<SkillInfo>) {
         self.skill_list = value;
     }
 
@@ -39785,12 +39785,12 @@ impl PacketZcMerSkillinfoList {
 
 }
 
-impl Packet for PacketZcMerSkillinfoList {
+impl Packet for PacketZcMerSkillInfoList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMerSkillinfoList"
+        "PacketZcMerSkillInfoList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -39805,18 +39805,18 @@ impl Packet for PacketZcMerSkillinfoList {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.skill_list.len() * SKILLINFO::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.skill_list.len() * SkillInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketZcMerSkillinfoUpdate {
+impl PacketZcMerSkillInfoUpdate {
     pub const PACKET_ID: u16 = 0x029e;
     pub const BASE_LEN: usize = 11;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMerSkillinfoUpdate, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMerSkillInfoUpdate, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
@@ -39824,7 +39824,7 @@ impl PacketZcMerSkillinfoUpdate {
         let spcost = r.i16()?;
         let attack_range = r.i16()?;
         let upgradable = r.bool()?;
-        Ok(PacketZcMerSkillinfoUpdate {
+        Ok(PacketZcMerSkillInfoUpdate {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -39835,8 +39835,8 @@ impl PacketZcMerSkillinfoUpdate {
         })
     }
 
-    pub fn new() -> PacketZcMerSkillinfoUpdate {
-        PacketZcMerSkillinfoUpdate {
+    pub fn new() -> PacketZcMerSkillInfoUpdate {
+        PacketZcMerSkillInfoUpdate {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -39882,12 +39882,12 @@ impl PacketZcMerSkillinfoUpdate {
 
 }
 
-impl Packet for PacketZcMerSkillinfoUpdate {
+impl Packet for PacketZcMerSkillInfoUpdate {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMerSkillinfoUpdate"
+        "PacketZcMerSkillInfoUpdate"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -40044,23 +40044,23 @@ impl Packet for PacketZcMerParChange {
     }
 }
 
-impl PacketZcGameguardLingoKey {
+impl PacketZcGameGuardLingoKey {
     pub const PACKET_ID: u16 = 0x02a3;
     pub const BASE_LEN: usize = 2 + PggLingoKeyTemp::BASE_LEN;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcGameguardLingoKey, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcGameGuardLingoKey, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let lingo_key = PggLingoKeyTemp::from(r.take(PggLingoKeyTemp::BASE_LEN)?)?;
-        Ok(PacketZcGameguardLingoKey {
+        Ok(PacketZcGameGuardLingoKey {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             lingo_key,
         })
     }
 
-    pub fn new() -> PacketZcGameguardLingoKey {
-        PacketZcGameguardLingoKey {
+    pub fn new() -> PacketZcGameGuardLingoKey {
+        PacketZcGameGuardLingoKey {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             lingo_key: PggLingoKeyTemp::new(),
@@ -40082,12 +40082,12 @@ impl PacketZcGameguardLingoKey {
 
 }
 
-impl Packet for PacketZcGameguardLingoKey {
+impl Packet for PacketZcGameGuardLingoKey {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcGameguardLingoKey"
+        "PacketZcGameGuardLingoKey"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -41163,7 +41163,7 @@ impl PacketZcItemPickupParty {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         let location = r.u16()?;
         let atype = r.u8()?;
         Ok(PacketZcItemPickupParty {
@@ -41189,7 +41189,7 @@ impl PacketZcItemPickupParty {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
             location: 0,
             atype: 0,
         }
@@ -41219,7 +41219,7 @@ impl PacketZcItemPickupParty {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -41273,7 +41273,7 @@ impl Packet for PacketZcItemPickupParty {
 
 impl PacketZcShortcutKeyList {
     pub const PACKET_ID: u16 = 0x02b9;
-    pub const BASE_LEN: usize = 2 + 27 * ShortCutKey::BASE_LEN;
+    pub const BASE_LEN: usize = 2 + 27 * ShortcutKey::BASE_LEN;
 
     pub fn from(buf: &[u8]) -> Result<PacketZcShortcutKeyList, DecodeError> {
         let mut r = Reader::new(buf);
@@ -41281,7 +41281,7 @@ impl PacketZcShortcutKeyList {
         let short_cut_key_count = 27;
         let mut short_cut_key = Vec::with_capacity(short_cut_key_count);
         for _ in 0..short_cut_key_count {
-            short_cut_key.push(ShortCutKey::from(r.take(ShortCutKey::BASE_LEN)?)?);
+            short_cut_key.push(ShortcutKey::from(r.take(ShortcutKey::BASE_LEN)?)?);
         }
         Ok(PacketZcShortcutKeyList {
             raw: buf[..r.pos()].to_vec(),
@@ -41294,7 +41294,7 @@ impl PacketZcShortcutKeyList {
         PacketZcShortcutKeyList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
-            short_cut_key: (0..27).map(|_| ShortCutKey::new()).collect(),
+            short_cut_key: (0..27).map(|_| ShortcutKey::new()).collect(),
         }
     }
 
@@ -41302,7 +41302,7 @@ impl PacketZcShortcutKeyList {
         self.packet_id = value;
     }
 
-    pub fn set_short_cut_key(&mut self, value: Vec<ShortCutKey>) {
+    pub fn set_short_cut_key(&mut self, value: Vec<ShortcutKey>) {
         self.short_cut_key = value;
     }
 
@@ -41341,13 +41341,13 @@ impl Packet for PacketZcShortcutKeyList {
 
 impl PacketCzShortcutKeyChange {
     pub const PACKET_ID: u16 = 0x02ba;
-    pub const BASE_LEN: usize = 4 + ShortCutKey::BASE_LEN;
+    pub const BASE_LEN: usize = 4 + ShortcutKey::BASE_LEN;
 
     pub fn from(buf: &[u8]) -> Result<PacketCzShortcutKeyChange, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.u16()?;
-        let short_cut_key = ShortCutKey::from(r.take(ShortCutKey::BASE_LEN)?)?;
+        let short_cut_key = ShortcutKey::from(r.take(ShortcutKey::BASE_LEN)?)?;
         Ok(PacketCzShortcutKeyChange {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
@@ -41361,7 +41361,7 @@ impl PacketCzShortcutKeyChange {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
-            short_cut_key: ShortCutKey::new(),
+            short_cut_key: ShortcutKey::new(),
         }
     }
 
@@ -41373,7 +41373,7 @@ impl PacketCzShortcutKeyChange {
         self.index = value;
     }
 
-    pub fn set_short_cut_key(&mut self, value: ShortCutKey) {
+    pub fn set_short_cut_key(&mut self, value: ShortcutKey) {
         self.short_cut_key = value;
     }
 
@@ -41411,16 +41411,16 @@ impl Packet for PacketCzShortcutKeyChange {
     }
 }
 
-impl PacketZcEquipitemDamaged {
+impl PacketZcEquipItemDamaged {
     pub const PACKET_ID: u16 = 0x02bb;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcEquipitemDamaged, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcEquipItemDamaged, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let wear_location = r.u16()?;
         let account_id = r.u32()?;
-        Ok(PacketZcEquipitemDamaged {
+        Ok(PacketZcEquipItemDamaged {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             wear_location,
@@ -41428,8 +41428,8 @@ impl PacketZcEquipitemDamaged {
         })
     }
 
-    pub fn new() -> PacketZcEquipitemDamaged {
-        PacketZcEquipitemDamaged {
+    pub fn new() -> PacketZcEquipItemDamaged {
+        PacketZcEquipItemDamaged {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             wear_location: 0,
@@ -41457,12 +41457,12 @@ impl PacketZcEquipitemDamaged {
 
 }
 
-impl Packet for PacketZcEquipitemDamaged {
+impl Packet for PacketZcEquipItemDamaged {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcEquipitemDamaged"
+        "PacketZcEquipItemDamaged"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -41483,23 +41483,23 @@ impl Packet for PacketZcEquipitemDamaged {
     }
 }
 
-impl PacketZcNotifyPcbangPlayingTime {
+impl PacketZcNotifyPcBangPlayingTime {
     pub const PACKET_ID: u16 = 0x02bc;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPcbangPlayingTime, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyPcBangPlayingTime, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let time_minute = r.i32()?;
-        Ok(PacketZcNotifyPcbangPlayingTime {
+        Ok(PacketZcNotifyPcBangPlayingTime {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             time_minute,
         })
     }
 
-    pub fn new() -> PacketZcNotifyPcbangPlayingTime {
-        PacketZcNotifyPcbangPlayingTime {
+    pub fn new() -> PacketZcNotifyPcBangPlayingTime {
+        PacketZcNotifyPcBangPlayingTime {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             time_minute: 0,
@@ -41521,12 +41521,12 @@ impl PacketZcNotifyPcbangPlayingTime {
 
 }
 
-impl Packet for PacketZcNotifyPcbangPlayingTime {
+impl Packet for PacketZcNotifyPcBangPlayingTime {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyPcbangPlayingTime"
+        "PacketZcNotifyPcBangPlayingTime"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -41547,17 +41547,17 @@ impl Packet for PacketZcNotifyPcbangPlayingTime {
     }
 }
 
-impl PacketZcSrpacketr2Init {
+impl PacketZcSrPacketR2Init {
     pub const PACKET_ID: u16 = 0x02bf;
     pub const BASE_LEN: usize = 12;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSrpacketr2Init, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSrPacketR2Init, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let protect_factor = r.u16()?;
         let deform_seed_factor = r.u32()?;
         let deform_add_factor = r.u32()?;
-        Ok(PacketZcSrpacketr2Init {
+        Ok(PacketZcSrPacketR2Init {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             protect_factor,
@@ -41566,8 +41566,8 @@ impl PacketZcSrpacketr2Init {
         })
     }
 
-    pub fn new() -> PacketZcSrpacketr2Init {
-        PacketZcSrpacketr2Init {
+    pub fn new() -> PacketZcSrPacketR2Init {
+        PacketZcSrPacketR2Init {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             protect_factor: 0,
@@ -41601,12 +41601,12 @@ impl PacketZcSrpacketr2Init {
 
 }
 
-impl Packet for PacketZcSrpacketr2Init {
+impl Packet for PacketZcSrPacketR2Init {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSrpacketr2Init"
+        "PacketZcSrPacketR2Init"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -41627,23 +41627,23 @@ impl Packet for PacketZcSrpacketr2Init {
     }
 }
 
-impl PacketCzSrpacketr2Start {
+impl PacketCzSrPacketR2Start {
     pub const PACKET_ID: u16 = 0x02c0;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzSrpacketr2Start, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzSrPacketR2Start, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let protect_factor = r.u16()?;
-        Ok(PacketCzSrpacketr2Start {
+        Ok(PacketCzSrPacketR2Start {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             protect_factor,
         })
     }
 
-    pub fn new() -> PacketCzSrpacketr2Start {
-        PacketCzSrpacketr2Start {
+    pub fn new() -> PacketCzSrPacketR2Start {
+        PacketCzSrPacketR2Start {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             protect_factor: 0,
@@ -41665,12 +41665,12 @@ impl PacketCzSrpacketr2Start {
 
 }
 
-impl Packet for PacketCzSrpacketr2Start {
+impl Packet for PacketCzSrPacketR2Start {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzSrpacketr2Start"
+        "PacketCzSrPacketR2Start"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -41780,17 +41780,17 @@ impl Packet for PacketZcNpcChat {
     }
 }
 
-impl PacketZcFormatstringMsg {
+impl PacketZcFormatStringMsg {
     pub const PACKET_ID: u16 = 0x02c2;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcFormatstringMsg, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcFormatStringMsg, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let msg = r.u16()?;
         let value = r.string_rest()?;
-        Ok(PacketZcFormatstringMsg {
+        Ok(PacketZcFormatStringMsg {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -41799,8 +41799,8 @@ impl PacketZcFormatstringMsg {
         })
     }
 
-    pub fn new() -> PacketZcFormatstringMsg {
-        PacketZcFormatstringMsg {
+    pub fn new() -> PacketZcFormatStringMsg {
+        PacketZcFormatStringMsg {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -41834,12 +41834,12 @@ impl PacketZcFormatstringMsg {
 
 }
 
-impl Packet for PacketZcFormatstringMsg {
+impl Packet for PacketZcFormatStringMsg {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcFormatstringMsg"
+        "PacketZcFormatStringMsg"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42269,23 +42269,23 @@ impl Packet for PacketZcPartyConfig {
     }
 }
 
-impl PacketHcRefuseSelectchar {
+impl PacketHcRefuseSelectChar {
     pub const PACKET_ID: u16 = 0x02ca;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcRefuseSelectchar, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcRefuseSelectChar, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.u8()?;
-        Ok(PacketHcRefuseSelectchar {
+        Ok(PacketHcRefuseSelectChar {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
         })
     }
 
-    pub fn new() -> PacketHcRefuseSelectchar {
-        PacketHcRefuseSelectchar {
+    pub fn new() -> PacketHcRefuseSelectChar {
+        PacketHcRefuseSelectChar {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -42307,12 +42307,12 @@ impl PacketHcRefuseSelectchar {
 
 }
 
-impl Packet for PacketHcRefuseSelectchar {
+impl Packet for PacketHcRefuseSelectChar {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcRefuseSelectchar"
+        "PacketHcRefuseSelectChar"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42333,16 +42333,16 @@ impl Packet for PacketHcRefuseSelectchar {
     }
 }
 
-impl PacketZcMemorialdungeonSubscriptionInfo {
+impl PacketZcMemorialDungeonSubscriptionInfo {
     pub const PACKET_ID: u16 = 0x02cb;
     pub const BASE_LEN: usize = 65;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMemorialdungeonSubscriptionInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMemorialDungeonSubscriptionInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let memorial_dungeon_name = r.chars::<61>()?;
         let priority_order_num = r.i16()?;
-        Ok(PacketZcMemorialdungeonSubscriptionInfo {
+        Ok(PacketZcMemorialDungeonSubscriptionInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             memorial_dungeon_name,
@@ -42350,8 +42350,8 @@ impl PacketZcMemorialdungeonSubscriptionInfo {
         })
     }
 
-    pub fn new() -> PacketZcMemorialdungeonSubscriptionInfo {
-        PacketZcMemorialdungeonSubscriptionInfo {
+    pub fn new() -> PacketZcMemorialDungeonSubscriptionInfo {
+        PacketZcMemorialDungeonSubscriptionInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             memorial_dungeon_name: ['\0'; 61],
@@ -42379,12 +42379,12 @@ impl PacketZcMemorialdungeonSubscriptionInfo {
 
 }
 
-impl Packet for PacketZcMemorialdungeonSubscriptionInfo {
+impl Packet for PacketZcMemorialDungeonSubscriptionInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMemorialdungeonSubscriptionInfo"
+        "PacketZcMemorialDungeonSubscriptionInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42405,23 +42405,23 @@ impl Packet for PacketZcMemorialdungeonSubscriptionInfo {
     }
 }
 
-impl PacketZcMemorialdungeonSubscriptionNotify {
+impl PacketZcMemorialDungeonSubscriptionNotify {
     pub const PACKET_ID: u16 = 0x02cc;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMemorialdungeonSubscriptionNotify, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMemorialDungeonSubscriptionNotify, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let priority_order_num = r.i16()?;
-        Ok(PacketZcMemorialdungeonSubscriptionNotify {
+        Ok(PacketZcMemorialDungeonSubscriptionNotify {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             priority_order_num,
         })
     }
 
-    pub fn new() -> PacketZcMemorialdungeonSubscriptionNotify {
-        PacketZcMemorialdungeonSubscriptionNotify {
+    pub fn new() -> PacketZcMemorialDungeonSubscriptionNotify {
+        PacketZcMemorialDungeonSubscriptionNotify {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             priority_order_num: 0,
@@ -42443,12 +42443,12 @@ impl PacketZcMemorialdungeonSubscriptionNotify {
 
 }
 
-impl Packet for PacketZcMemorialdungeonSubscriptionNotify {
+impl Packet for PacketZcMemorialDungeonSubscriptionNotify {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMemorialdungeonSubscriptionNotify"
+        "PacketZcMemorialDungeonSubscriptionNotify"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42469,17 +42469,17 @@ impl Packet for PacketZcMemorialdungeonSubscriptionNotify {
     }
 }
 
-impl PacketZcMemorialdungeonInfo {
+impl PacketZcMemorialDungeonInfo {
     pub const PACKET_ID: u16 = 0x02cd;
     pub const BASE_LEN: usize = 71;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMemorialdungeonInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMemorialDungeonInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let memorial_dungeon_name = r.chars::<61>()?;
         let destroy_date = r.u32()?;
         let enter_time_out_date = r.u32()?;
-        Ok(PacketZcMemorialdungeonInfo {
+        Ok(PacketZcMemorialDungeonInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             memorial_dungeon_name,
@@ -42488,8 +42488,8 @@ impl PacketZcMemorialdungeonInfo {
         })
     }
 
-    pub fn new() -> PacketZcMemorialdungeonInfo {
-        PacketZcMemorialdungeonInfo {
+    pub fn new() -> PacketZcMemorialDungeonInfo {
+        PacketZcMemorialDungeonInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             memorial_dungeon_name: ['\0'; 61],
@@ -42523,12 +42523,12 @@ impl PacketZcMemorialdungeonInfo {
 
 }
 
-impl Packet for PacketZcMemorialdungeonInfo {
+impl Packet for PacketZcMemorialDungeonInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMemorialdungeonInfo"
+        "PacketZcMemorialDungeonInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42549,16 +42549,16 @@ impl Packet for PacketZcMemorialdungeonInfo {
     }
 }
 
-impl PacketZcMemorialdungeonNotify {
+impl PacketZcMemorialDungeonNotify {
     pub const PACKET_ID: u16 = 0x02ce;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMemorialdungeonNotify, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMemorialDungeonNotify, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let atype = r.i32()?;
         let enter_limit_date = r.u32()?;
-        Ok(PacketZcMemorialdungeonNotify {
+        Ok(PacketZcMemorialDungeonNotify {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             atype,
@@ -42566,8 +42566,8 @@ impl PacketZcMemorialdungeonNotify {
         })
     }
 
-    pub fn new() -> PacketZcMemorialdungeonNotify {
-        PacketZcMemorialdungeonNotify {
+    pub fn new() -> PacketZcMemorialDungeonNotify {
+        PacketZcMemorialDungeonNotify {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             atype: 0,
@@ -42595,12 +42595,12 @@ impl PacketZcMemorialdungeonNotify {
 
 }
 
-impl Packet for PacketZcMemorialdungeonNotify {
+impl Packet for PacketZcMemorialDungeonNotify {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMemorialdungeonNotify"
+        "PacketZcMemorialDungeonNotify"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42621,23 +42621,23 @@ impl Packet for PacketZcMemorialdungeonNotify {
     }
 }
 
-impl PacketCzMemorialdungeonCommand {
+impl PacketCzMemorialDungeonCommand {
     pub const PACKET_ID: u16 = 0x02cf;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzMemorialdungeonCommand, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzMemorialDungeonCommand, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let command = r.i32()?;
-        Ok(PacketCzMemorialdungeonCommand {
+        Ok(PacketCzMemorialDungeonCommand {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             command,
         })
     }
 
-    pub fn new() -> PacketCzMemorialdungeonCommand {
-        PacketCzMemorialdungeonCommand {
+    pub fn new() -> PacketCzMemorialDungeonCommand {
+        PacketCzMemorialDungeonCommand {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             command: 0,
@@ -42659,12 +42659,12 @@ impl PacketCzMemorialdungeonCommand {
 
 }
 
-impl Packet for PacketCzMemorialdungeonCommand {
+impl Packet for PacketCzMemorialDungeonCommand {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzMemorialdungeonCommand"
+        "PacketCzMemorialDungeonCommand"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42685,20 +42685,20 @@ impl Packet for PacketCzMemorialdungeonCommand {
     }
 }
 
-impl PacketZcEquipmentItemlist3 {
+impl PacketZcEquipmentItemList {
     pub const PACKET_ID: u16 = 0x02d0;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcEquipmentItemlist3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcEquipmentItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let item_info_count = r.element_count(EquipmentitemExtrainfo301::BASE_LEN)?;
+        let item_info_count = r.element_count(EquipmentItemExtraInfo::BASE_LEN)?;
         let mut item_info = Vec::with_capacity(item_info_count);
         for _ in 0..item_info_count {
-            item_info.push(EquipmentitemExtrainfo301::from(r.take(EquipmentitemExtrainfo301::BASE_LEN)?)?);
+            item_info.push(EquipmentItemExtraInfo::from(r.take(EquipmentItemExtraInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcEquipmentItemlist3 {
+        Ok(PacketZcEquipmentItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -42706,8 +42706,8 @@ impl PacketZcEquipmentItemlist3 {
         })
     }
 
-    pub fn new() -> PacketZcEquipmentItemlist3 {
-        PacketZcEquipmentItemlist3 {
+    pub fn new() -> PacketZcEquipmentItemList {
+        PacketZcEquipmentItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -42723,7 +42723,7 @@ impl PacketZcEquipmentItemlist3 {
         self.packet_length = value;
     }
 
-    pub fn set_item_info(&mut self, value: Vec<EquipmentitemExtrainfo301>) {
+    pub fn set_item_info(&mut self, value: Vec<EquipmentItemExtraInfo>) {
         self.item_info = value;
     }
 
@@ -42735,12 +42735,12 @@ impl PacketZcEquipmentItemlist3 {
 
 }
 
-impl Packet for PacketZcEquipmentItemlist3 {
+impl Packet for PacketZcEquipmentItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcEquipmentItemlist3"
+        "PacketZcEquipmentItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42755,27 +42755,27 @@ impl Packet for PacketZcEquipmentItemlist3 {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * EquipmentitemExtrainfo301::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * EquipmentItemExtraInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketZcStoreEquipmentItemlist3 {
+impl PacketZcStoreEquipmentItemList {
     pub const PACKET_ID: u16 = 0x02d1;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcStoreEquipmentItemlist3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcStoreEquipmentItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let item_info_count = r.element_count(EquipmentitemExtrainfo301::BASE_LEN)?;
+        let item_info_count = r.element_count(EquipmentItemExtraInfo::BASE_LEN)?;
         let mut item_info = Vec::with_capacity(item_info_count);
         for _ in 0..item_info_count {
-            item_info.push(EquipmentitemExtrainfo301::from(r.take(EquipmentitemExtrainfo301::BASE_LEN)?)?);
+            item_info.push(EquipmentItemExtraInfo::from(r.take(EquipmentItemExtraInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcStoreEquipmentItemlist3 {
+        Ok(PacketZcStoreEquipmentItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -42783,8 +42783,8 @@ impl PacketZcStoreEquipmentItemlist3 {
         })
     }
 
-    pub fn new() -> PacketZcStoreEquipmentItemlist3 {
-        PacketZcStoreEquipmentItemlist3 {
+    pub fn new() -> PacketZcStoreEquipmentItemList {
+        PacketZcStoreEquipmentItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -42800,7 +42800,7 @@ impl PacketZcStoreEquipmentItemlist3 {
         self.packet_length = value;
     }
 
-    pub fn set_item_info(&mut self, value: Vec<EquipmentitemExtrainfo301>) {
+    pub fn set_item_info(&mut self, value: Vec<EquipmentItemExtraInfo>) {
         self.item_info = value;
     }
 
@@ -42812,12 +42812,12 @@ impl PacketZcStoreEquipmentItemlist3 {
 
 }
 
-impl Packet for PacketZcStoreEquipmentItemlist3 {
+impl Packet for PacketZcStoreEquipmentItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcStoreEquipmentItemlist3"
+        "PacketZcStoreEquipmentItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42832,27 +42832,27 @@ impl Packet for PacketZcStoreEquipmentItemlist3 {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * EquipmentitemExtrainfo301::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * EquipmentItemExtraInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketZcCartEquipmentItemlist3 {
+impl PacketZcCartEquipmentItemList {
     pub const PACKET_ID: u16 = 0x02d2;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcCartEquipmentItemlist3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcCartEquipmentItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let item_info_count = r.element_count(EquipmentitemExtrainfo301::BASE_LEN)?;
+        let item_info_count = r.element_count(EquipmentItemExtraInfo::BASE_LEN)?;
         let mut item_info = Vec::with_capacity(item_info_count);
         for _ in 0..item_info_count {
-            item_info.push(EquipmentitemExtrainfo301::from(r.take(EquipmentitemExtrainfo301::BASE_LEN)?)?);
+            item_info.push(EquipmentItemExtraInfo::from(r.take(EquipmentItemExtraInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcCartEquipmentItemlist3 {
+        Ok(PacketZcCartEquipmentItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -42860,8 +42860,8 @@ impl PacketZcCartEquipmentItemlist3 {
         })
     }
 
-    pub fn new() -> PacketZcCartEquipmentItemlist3 {
-        PacketZcCartEquipmentItemlist3 {
+    pub fn new() -> PacketZcCartEquipmentItemList {
+        PacketZcCartEquipmentItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -42877,7 +42877,7 @@ impl PacketZcCartEquipmentItemlist3 {
         self.packet_length = value;
     }
 
-    pub fn set_item_info(&mut self, value: Vec<EquipmentitemExtrainfo301>) {
+    pub fn set_item_info(&mut self, value: Vec<EquipmentItemExtraInfo>) {
         self.item_info = value;
     }
 
@@ -42889,12 +42889,12 @@ impl PacketZcCartEquipmentItemlist3 {
 
 }
 
-impl Packet for PacketZcCartEquipmentItemlist3 {
+impl Packet for PacketZcCartEquipmentItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcCartEquipmentItemlist3"
+        "PacketZcCartEquipmentItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -42909,7 +42909,7 @@ impl Packet for PacketZcCartEquipmentItemlist3 {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * EquipmentitemExtrainfo301::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * EquipmentItemExtraInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -42980,11 +42980,11 @@ impl Packet for PacketZcNotifyBindOnEquip {
     }
 }
 
-impl PacketZcItemPickupAck3 {
+impl PacketZcItemPickupAck {
     pub const PACKET_ID: u16 = 0x02d4;
     pub const BASE_LEN: usize = 29;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcItemPickupAck3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcItemPickupAck, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let index = r.u16()?;
@@ -42993,13 +42993,13 @@ impl PacketZcItemPickupAck3 {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         let location = r.u16()?;
         let atype = r.u8()?;
         let result = r.u8()?;
         let hire_expire_date = r.i32()?;
         let bind_on_equip_type = r.u16()?;
-        Ok(PacketZcItemPickupAck3 {
+        Ok(PacketZcItemPickupAck {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             index,
@@ -43017,8 +43017,8 @@ impl PacketZcItemPickupAck3 {
         })
     }
 
-    pub fn new() -> PacketZcItemPickupAck3 {
-        PacketZcItemPickupAck3 {
+    pub fn new() -> PacketZcItemPickupAck {
+        PacketZcItemPickupAck {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             index: 0,
@@ -43027,7 +43027,7 @@ impl PacketZcItemPickupAck3 {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
             location: 0,
             atype: 0,
             result: 0,
@@ -43064,7 +43064,7 @@ impl PacketZcItemPickupAck3 {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -43106,12 +43106,12 @@ impl PacketZcItemPickupAck3 {
 
 }
 
-impl Packet for PacketZcItemPickupAck3 {
+impl Packet for PacketZcItemPickupAck {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcItemPickupAck3"
+        "PacketZcItemPickupAck"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -43188,23 +43188,23 @@ impl Packet for PacketZcIsvrDisconnect {
     }
 }
 
-impl PacketCzEquipwinMicroscope {
+impl PacketCzEquipWinMicroscope {
     pub const PACKET_ID: u16 = 0x02d6;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzEquipwinMicroscope, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzEquipWinMicroscope, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
-        Ok(PacketCzEquipwinMicroscope {
+        Ok(PacketCzEquipWinMicroscope {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
         })
     }
 
-    pub fn new() -> PacketCzEquipwinMicroscope {
-        PacketCzEquipwinMicroscope {
+    pub fn new() -> PacketCzEquipWinMicroscope {
+        PacketCzEquipWinMicroscope {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -43226,12 +43226,12 @@ impl PacketCzEquipwinMicroscope {
 
 }
 
-impl Packet for PacketCzEquipwinMicroscope {
+impl Packet for PacketCzEquipWinMicroscope {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzEquipwinMicroscope"
+        "PacketCzEquipWinMicroscope"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -43252,11 +43252,11 @@ impl Packet for PacketCzEquipwinMicroscope {
     }
 }
 
-impl PacketZcEquipwinMicroscope {
+impl PacketZcEquipWinMicroscope {
     pub const PACKET_ID: u16 = 0x02d7;
     pub const BASE_LEN: usize = 43;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcEquipwinMicroscope, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcEquipWinMicroscope, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -43269,12 +43269,12 @@ impl PacketZcEquipwinMicroscope {
         let headpalette = r.i16()?;
         let bodypalette = r.i16()?;
         let sex = r.u8()?;
-        let item_info_count = r.element_count(EquipmentitemExtrainfo301::BASE_LEN)?;
+        let item_info_count = r.element_count(EquipmentItemExtraInfo::BASE_LEN)?;
         let mut item_info = Vec::with_capacity(item_info_count);
         for _ in 0..item_info_count {
-            item_info.push(EquipmentitemExtrainfo301::from(r.take(EquipmentitemExtrainfo301::BASE_LEN)?)?);
+            item_info.push(EquipmentItemExtraInfo::from(r.take(EquipmentItemExtraInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcEquipwinMicroscope {
+        Ok(PacketZcEquipWinMicroscope {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -43291,8 +43291,8 @@ impl PacketZcEquipwinMicroscope {
         })
     }
 
-    pub fn new() -> PacketZcEquipwinMicroscope {
-        PacketZcEquipwinMicroscope {
+    pub fn new() -> PacketZcEquipWinMicroscope {
+        PacketZcEquipWinMicroscope {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -43353,7 +43353,7 @@ impl PacketZcEquipwinMicroscope {
         self.sex = value;
     }
 
-    pub fn set_item_info(&mut self, value: Vec<EquipmentitemExtrainfo301>) {
+    pub fn set_item_info(&mut self, value: Vec<EquipmentItemExtraInfo>) {
         self.item_info = value;
     }
 
@@ -43374,12 +43374,12 @@ impl PacketZcEquipwinMicroscope {
 
 }
 
-impl Packet for PacketZcEquipwinMicroscope {
+impl Packet for PacketZcEquipWinMicroscope {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcEquipwinMicroscope"
+        "PacketZcEquipWinMicroscope"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -43394,7 +43394,7 @@ impl Packet for PacketZcEquipwinMicroscope {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * EquipmentitemExtrainfo301::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * EquipmentItemExtraInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -43609,16 +43609,16 @@ impl Packet for PacketZcConfigNotify {
     }
 }
 
-impl PacketCzBattlefieldChat {
+impl PacketCzBattleFieldChat {
     pub const PACKET_ID: u16 = 0x02db;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzBattlefieldChat, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzBattleFieldChat, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let msg = r.string_rest()?;
-        Ok(PacketCzBattlefieldChat {
+        Ok(PacketCzBattleFieldChat {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -43626,8 +43626,8 @@ impl PacketCzBattlefieldChat {
         })
     }
 
-    pub fn new() -> PacketCzBattlefieldChat {
-        PacketCzBattlefieldChat {
+    pub fn new() -> PacketCzBattleFieldChat {
+        PacketCzBattleFieldChat {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -43655,12 +43655,12 @@ impl PacketCzBattlefieldChat {
 
 }
 
-impl Packet for PacketCzBattlefieldChat {
+impl Packet for PacketCzBattleFieldChat {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzBattlefieldChat"
+        "PacketCzBattleFieldChat"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -43682,18 +43682,18 @@ impl Packet for PacketCzBattlefieldChat {
     }
 }
 
-impl PacketZcBattlefieldChat {
+impl PacketZcBattleFieldChat {
     pub const PACKET_ID: u16 = 0x02dc;
     pub const BASE_LEN: usize = 32;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcBattlefieldChat, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcBattleFieldChat, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let account_id = r.u32()?;
         let name = r.chars::<24>()?;
         let msg = r.string_rest()?;
-        Ok(PacketZcBattlefieldChat {
+        Ok(PacketZcBattleFieldChat {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -43703,8 +43703,8 @@ impl PacketZcBattlefieldChat {
         })
     }
 
-    pub fn new() -> PacketZcBattlefieldChat {
-        PacketZcBattlefieldChat {
+    pub fn new() -> PacketZcBattleFieldChat {
+        PacketZcBattleFieldChat {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -43744,12 +43744,12 @@ impl PacketZcBattlefieldChat {
 
 }
 
-impl Packet for PacketZcBattlefieldChat {
+impl Packet for PacketZcBattleFieldChat {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcBattlefieldChat"
+        "PacketZcBattleFieldChat"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -43771,17 +43771,17 @@ impl Packet for PacketZcBattlefieldChat {
     }
 }
 
-impl PacketZcBattlefieldNotifyCampinfo {
+impl PacketZcBattleFieldNotifyCampInfo {
     pub const PACKET_ID: u16 = 0x02dd;
     pub const BASE_LEN: usize = 32;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcBattlefieldNotifyCampinfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcBattleFieldNotifyCampInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let account_id = r.u32()?;
         let name = r.chars::<24>()?;
         let camp = r.i16()?;
-        Ok(PacketZcBattlefieldNotifyCampinfo {
+        Ok(PacketZcBattleFieldNotifyCampInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             account_id,
@@ -43790,8 +43790,8 @@ impl PacketZcBattlefieldNotifyCampinfo {
         })
     }
 
-    pub fn new() -> PacketZcBattlefieldNotifyCampinfo {
-        PacketZcBattlefieldNotifyCampinfo {
+    pub fn new() -> PacketZcBattleFieldNotifyCampInfo {
+        PacketZcBattleFieldNotifyCampInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             account_id: 0,
@@ -43825,12 +43825,12 @@ impl PacketZcBattlefieldNotifyCampinfo {
 
 }
 
-impl Packet for PacketZcBattlefieldNotifyCampinfo {
+impl Packet for PacketZcBattleFieldNotifyCampInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcBattlefieldNotifyCampinfo"
+        "PacketZcBattleFieldNotifyCampInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -43851,16 +43851,16 @@ impl Packet for PacketZcBattlefieldNotifyCampinfo {
     }
 }
 
-impl PacketZcBattlefieldNotifyPoint {
+impl PacketZcBattleFieldNotifyPoint {
     pub const PACKET_ID: u16 = 0x02de;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcBattlefieldNotifyPoint, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcBattleFieldNotifyPoint, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let point_camp_a = r.i16()?;
         let point_camp_b = r.i16()?;
-        Ok(PacketZcBattlefieldNotifyPoint {
+        Ok(PacketZcBattleFieldNotifyPoint {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             point_camp_a,
@@ -43868,8 +43868,8 @@ impl PacketZcBattlefieldNotifyPoint {
         })
     }
 
-    pub fn new() -> PacketZcBattlefieldNotifyPoint {
-        PacketZcBattlefieldNotifyPoint {
+    pub fn new() -> PacketZcBattleFieldNotifyPoint {
+        PacketZcBattleFieldNotifyPoint {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             point_camp_a: 0,
@@ -43897,12 +43897,12 @@ impl PacketZcBattlefieldNotifyPoint {
 
 }
 
-impl Packet for PacketZcBattlefieldNotifyPoint {
+impl Packet for PacketZcBattleFieldNotifyPoint {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcBattlefieldNotifyPoint"
+        "PacketZcBattleFieldNotifyPoint"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -43923,11 +43923,11 @@ impl Packet for PacketZcBattlefieldNotifyPoint {
     }
 }
 
-impl PacketZcBattlefieldNotifyPosition {
+impl PacketZcBattleFieldNotifyPosition {
     pub const PACKET_ID: u16 = 0x02df;
     pub const BASE_LEN: usize = 36;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcBattlefieldNotifyPosition, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcBattleFieldNotifyPosition, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let account_id = r.u32()?;
@@ -43935,7 +43935,7 @@ impl PacketZcBattlefieldNotifyPosition {
         let job = r.u16()?;
         let x = r.i16()?;
         let y = r.i16()?;
-        Ok(PacketZcBattlefieldNotifyPosition {
+        Ok(PacketZcBattleFieldNotifyPosition {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             account_id,
@@ -43946,8 +43946,8 @@ impl PacketZcBattlefieldNotifyPosition {
         })
     }
 
-    pub fn new() -> PacketZcBattlefieldNotifyPosition {
-        PacketZcBattlefieldNotifyPosition {
+    pub fn new() -> PacketZcBattleFieldNotifyPosition {
+        PacketZcBattleFieldNotifyPosition {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             account_id: 0,
@@ -43993,12 +43993,12 @@ impl PacketZcBattlefieldNotifyPosition {
 
 }
 
-impl Packet for PacketZcBattlefieldNotifyPosition {
+impl Packet for PacketZcBattleFieldNotifyPosition {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcBattlefieldNotifyPosition"
+        "PacketZcBattleFieldNotifyPosition"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -44019,18 +44019,18 @@ impl Packet for PacketZcBattlefieldNotifyPosition {
     }
 }
 
-impl PacketZcBattlefieldNotifyHp {
+impl PacketZcBattleFieldNotifyHp {
     pub const PACKET_ID: u16 = 0x02e0;
     pub const BASE_LEN: usize = 34;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcBattlefieldNotifyHp, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcBattleFieldNotifyHp, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let account_id = r.u32()?;
         let name = r.chars::<24>()?;
         let hp = r.i16()?;
         let max_hp = r.i16()?;
-        Ok(PacketZcBattlefieldNotifyHp {
+        Ok(PacketZcBattleFieldNotifyHp {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             account_id,
@@ -44040,8 +44040,8 @@ impl PacketZcBattlefieldNotifyHp {
         })
     }
 
-    pub fn new() -> PacketZcBattlefieldNotifyHp {
-        PacketZcBattlefieldNotifyHp {
+    pub fn new() -> PacketZcBattleFieldNotifyHp {
+        PacketZcBattleFieldNotifyHp {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             account_id: 0,
@@ -44081,12 +44081,12 @@ impl PacketZcBattlefieldNotifyHp {
 
 }
 
-impl Packet for PacketZcBattlefieldNotifyHp {
+impl Packet for PacketZcBattleFieldNotifyHp {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcBattlefieldNotifyHp"
+        "PacketZcBattleFieldNotifyHp"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -44171,17 +44171,17 @@ impl Packet for PacketCzBotCheck {
     }
 }
 
-impl PacketZcMapproperty {
+impl PacketZcMapProperty {
     pub const PACKET_ID: u16 = 0x02e7;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMapproperty, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMapProperty, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let atype = r.i16()?;
         let map_info_table = r.rest_values::<i32>()?;
-        Ok(PacketZcMapproperty {
+        Ok(PacketZcMapProperty {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -44190,8 +44190,8 @@ impl PacketZcMapproperty {
         })
     }
 
-    pub fn new() -> PacketZcMapproperty {
-        PacketZcMapproperty {
+    pub fn new() -> PacketZcMapProperty {
+        PacketZcMapProperty {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -44225,12 +44225,12 @@ impl PacketZcMapproperty {
 
 }
 
-impl Packet for PacketZcMapproperty {
+impl Packet for PacketZcMapProperty {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMapproperty"
+        "PacketZcMapProperty"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -44252,20 +44252,20 @@ impl Packet for PacketZcMapproperty {
     }
 }
 
-impl PacketZcNormalItemlist3 {
+impl PacketZcNormalItemList {
     pub const PACKET_ID: u16 = 0x02e8;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNormalItemlist3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNormalItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let item_info_count = r.element_count(NormalitemExtrainfo3::BASE_LEN)?;
+        let item_info_count = r.element_count(NormalItemExtraInfo::BASE_LEN)?;
         let mut item_info = Vec::with_capacity(item_info_count);
         for _ in 0..item_info_count {
-            item_info.push(NormalitemExtrainfo3::from(r.take(NormalitemExtrainfo3::BASE_LEN)?)?);
+            item_info.push(NormalItemExtraInfo::from(r.take(NormalItemExtraInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcNormalItemlist3 {
+        Ok(PacketZcNormalItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -44273,8 +44273,8 @@ impl PacketZcNormalItemlist3 {
         })
     }
 
-    pub fn new() -> PacketZcNormalItemlist3 {
-        PacketZcNormalItemlist3 {
+    pub fn new() -> PacketZcNormalItemList {
+        PacketZcNormalItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -44290,7 +44290,7 @@ impl PacketZcNormalItemlist3 {
         self.packet_length = value;
     }
 
-    pub fn set_item_info(&mut self, value: Vec<NormalitemExtrainfo3>) {
+    pub fn set_item_info(&mut self, value: Vec<NormalItemExtraInfo>) {
         self.item_info = value;
     }
 
@@ -44302,12 +44302,12 @@ impl PacketZcNormalItemlist3 {
 
 }
 
-impl Packet for PacketZcNormalItemlist3 {
+impl Packet for PacketZcNormalItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNormalItemlist3"
+        "PacketZcNormalItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -44322,27 +44322,27 @@ impl Packet for PacketZcNormalItemlist3 {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * NormalitemExtrainfo3::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * NormalItemExtraInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketZcCartNormalItemlist3 {
+impl PacketZcCartNormalItemList {
     pub const PACKET_ID: u16 = 0x02e9;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcCartNormalItemlist3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcCartNormalItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let item_info_count = r.element_count(NormalitemExtrainfo3::BASE_LEN)?;
+        let item_info_count = r.element_count(NormalItemExtraInfo::BASE_LEN)?;
         let mut item_info = Vec::with_capacity(item_info_count);
         for _ in 0..item_info_count {
-            item_info.push(NormalitemExtrainfo3::from(r.take(NormalitemExtrainfo3::BASE_LEN)?)?);
+            item_info.push(NormalItemExtraInfo::from(r.take(NormalItemExtraInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcCartNormalItemlist3 {
+        Ok(PacketZcCartNormalItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -44350,8 +44350,8 @@ impl PacketZcCartNormalItemlist3 {
         })
     }
 
-    pub fn new() -> PacketZcCartNormalItemlist3 {
-        PacketZcCartNormalItemlist3 {
+    pub fn new() -> PacketZcCartNormalItemList {
+        PacketZcCartNormalItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -44367,7 +44367,7 @@ impl PacketZcCartNormalItemlist3 {
         self.packet_length = value;
     }
 
-    pub fn set_item_info(&mut self, value: Vec<NormalitemExtrainfo3>) {
+    pub fn set_item_info(&mut self, value: Vec<NormalItemExtraInfo>) {
         self.item_info = value;
     }
 
@@ -44379,12 +44379,12 @@ impl PacketZcCartNormalItemlist3 {
 
 }
 
-impl Packet for PacketZcCartNormalItemlist3 {
+impl Packet for PacketZcCartNormalItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcCartNormalItemlist3"
+        "PacketZcCartNormalItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -44399,27 +44399,27 @@ impl Packet for PacketZcCartNormalItemlist3 {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * NormalitemExtrainfo3::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * NormalItemExtraInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketZcStoreNormalItemlist3 {
+impl PacketZcStoreNormalItemList {
     pub const PACKET_ID: u16 = 0x02ea;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcStoreNormalItemlist3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcStoreNormalItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let item_info_count = r.element_count(NormalitemExtrainfo3::BASE_LEN)?;
+        let item_info_count = r.element_count(NormalItemExtraInfo::BASE_LEN)?;
         let mut item_info = Vec::with_capacity(item_info_count);
         for _ in 0..item_info_count {
-            item_info.push(NormalitemExtrainfo3::from(r.take(NormalitemExtrainfo3::BASE_LEN)?)?);
+            item_info.push(NormalItemExtraInfo::from(r.take(NormalItemExtraInfo::BASE_LEN)?)?);
         }
-        Ok(PacketZcStoreNormalItemlist3 {
+        Ok(PacketZcStoreNormalItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -44427,8 +44427,8 @@ impl PacketZcStoreNormalItemlist3 {
         })
     }
 
-    pub fn new() -> PacketZcStoreNormalItemlist3 {
-        PacketZcStoreNormalItemlist3 {
+    pub fn new() -> PacketZcStoreNormalItemList {
+        PacketZcStoreNormalItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -44444,7 +44444,7 @@ impl PacketZcStoreNormalItemlist3 {
         self.packet_length = value;
     }
 
-    pub fn set_item_info(&mut self, value: Vec<NormalitemExtrainfo3>) {
+    pub fn set_item_info(&mut self, value: Vec<NormalItemExtraInfo>) {
         self.item_info = value;
     }
 
@@ -44456,12 +44456,12 @@ impl PacketZcStoreNormalItemlist3 {
 
 }
 
-impl Packet for PacketZcStoreNormalItemlist3 {
+impl Packet for PacketZcStoreNormalItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcStoreNormalItemlist3"
+        "PacketZcStoreNormalItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -44476,18 +44476,18 @@ impl Packet for PacketZcStoreNormalItemlist3 {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * NormalitemExtrainfo3::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_info.len() * NormalItemExtraInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketZcAcceptEnter2 {
+impl PacketZcAcceptEnter {
     pub const PACKET_ID: u16 = 0x02eb;
     pub const BASE_LEN: usize = 13;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAcceptEnter2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAcceptEnter, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let start_time = r.u32()?;
@@ -44495,7 +44495,7 @@ impl PacketZcAcceptEnter2 {
         let x_size = r.u8()?;
         let y_size = r.u8()?;
         let font = r.i16()?;
-        Ok(PacketZcAcceptEnter2 {
+        Ok(PacketZcAcceptEnter {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             start_time,
@@ -44506,8 +44506,8 @@ impl PacketZcAcceptEnter2 {
         })
     }
 
-    pub fn new() -> PacketZcAcceptEnter2 {
-        PacketZcAcceptEnter2 {
+    pub fn new() -> PacketZcAcceptEnter {
+        PacketZcAcceptEnter {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             start_time: 0,
@@ -44553,12 +44553,12 @@ impl PacketZcAcceptEnter2 {
 
 }
 
-impl Packet for PacketZcAcceptEnter2 {
+impl Packet for PacketZcAcceptEnter {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAcceptEnter2"
+        "PacketZcAcceptEnter"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -44835,21 +44835,21 @@ impl Packet for PacketZcProgressCancel {
     }
 }
 
-impl PacketCzOpenSimpleCashshopItemlist {
+impl PacketCzOpenSimpleCashShopItemList {
     pub const PACKET_ID: u16 = 0x035c;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzOpenSimpleCashshopItemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzOpenSimpleCashShopItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzOpenSimpleCashshopItemlist {
+        Ok(PacketCzOpenSimpleCashShopItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzOpenSimpleCashshopItemlist {
-        PacketCzOpenSimpleCashshopItemlist {
+    pub fn new() -> PacketCzOpenSimpleCashShopItemList {
+        PacketCzOpenSimpleCashShopItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -44865,12 +44865,12 @@ impl PacketCzOpenSimpleCashshopItemlist {
 
 }
 
-impl Packet for PacketCzOpenSimpleCashshopItemlist {
+impl Packet for PacketCzOpenSimpleCashShopItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzOpenSimpleCashshopItemlist"
+        "PacketCzOpenSimpleCashShopItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -44891,11 +44891,11 @@ impl Packet for PacketCzOpenSimpleCashshopItemlist {
     }
 }
 
-impl PacketZcSimpleCashshopPointItemlist {
+impl PacketZcSimpleCashShopPointItemList {
     pub const PACKET_ID: u16 = 0x035d;
     pub const BASE_LEN: usize = 16;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSimpleCashshopPointItemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSimpleCashShopPointItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -44909,7 +44909,7 @@ impl PacketZcSimpleCashshopPointItemlist {
         for _ in 0..item_list_count {
             item_list.push(PurchaseItem::from(r.take(PurchaseItem::BASE_LEN)?)?);
         }
-        Ok(PacketZcSimpleCashshopPointItemlist {
+        Ok(PacketZcSimpleCashShopPointItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -44922,8 +44922,8 @@ impl PacketZcSimpleCashshopPointItemlist {
         })
     }
 
-    pub fn new() -> PacketZcSimpleCashshopPointItemlist {
-        PacketZcSimpleCashshopPointItemlist {
+    pub fn new() -> PacketZcSimpleCashShopPointItemList {
+        PacketZcSimpleCashShopPointItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -44981,12 +44981,12 @@ impl PacketZcSimpleCashshopPointItemlist {
 
 }
 
-impl Packet for PacketZcSimpleCashshopPointItemlist {
+impl Packet for PacketZcSimpleCashShopPointItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSimpleCashshopPointItemlist"
+        "PacketZcSimpleCashShopPointItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -45192,11 +45192,11 @@ impl Packet for PacketCahAckGameGuard {
     }
 }
 
-impl PacketCzEnter2 {
+impl PacketCzEnter {
     pub const PACKET_ID: u16 = 0x086a;
     pub const BASE_LEN: usize = 19;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzEnter2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzEnter, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
@@ -45204,7 +45204,7 @@ impl PacketCzEnter2 {
         let auth_code = r.i32()?;
         let client_time = r.u32()?;
         let sex = r.u8()?;
-        Ok(PacketCzEnter2 {
+        Ok(PacketCzEnter {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -45215,8 +45215,8 @@ impl PacketCzEnter2 {
         })
     }
 
-    pub fn new() -> PacketCzEnter2 {
-        PacketCzEnter2 {
+    pub fn new() -> PacketCzEnter {
+        PacketCzEnter {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -45262,12 +45262,12 @@ impl PacketCzEnter2 {
 
 }
 
-impl Packet for PacketCzEnter2 {
+impl Packet for PacketCzEnter {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzEnter2"
+        "PacketCzEnter"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -45288,16 +45288,16 @@ impl Packet for PacketCzEnter2 {
     }
 }
 
-impl PacketZcSkillPostdelay {
+impl PacketZcSkillPostDelay {
     pub const PACKET_ID: u16 = 0x043d;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSkillPostdelay, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSkillPostDelay, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
         let delay_tm = r.u32()?;
-        Ok(PacketZcSkillPostdelay {
+        Ok(PacketZcSkillPostDelay {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -45305,8 +45305,8 @@ impl PacketZcSkillPostdelay {
         })
     }
 
-    pub fn new() -> PacketZcSkillPostdelay {
-        PacketZcSkillPostdelay {
+    pub fn new() -> PacketZcSkillPostDelay {
+        PacketZcSkillPostDelay {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -45334,12 +45334,12 @@ impl PacketZcSkillPostdelay {
 
 }
 
-impl Packet for PacketZcSkillPostdelay {
+impl Packet for PacketZcSkillPostDelay {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSkillPostdelay"
+        "PacketZcSkillPostDelay"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -45360,20 +45360,20 @@ impl Packet for PacketZcSkillPostdelay {
     }
 }
 
-impl PacketZcSkillPostdelayList {
+impl PacketZcSkillPostDelayList {
     pub const PACKET_ID: u16 = 0x043e;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSkillPostdelayList, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSkillPostDelayList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let delay_list_count = r.element_count(SkillPostdelay::BASE_LEN)?;
+        let delay_list_count = r.element_count(SkillPostDelay::BASE_LEN)?;
         let mut delay_list = Vec::with_capacity(delay_list_count);
         for _ in 0..delay_list_count {
-            delay_list.push(SkillPostdelay::from(r.take(SkillPostdelay::BASE_LEN)?)?);
+            delay_list.push(SkillPostDelay::from(r.take(SkillPostDelay::BASE_LEN)?)?);
         }
-        Ok(PacketZcSkillPostdelayList {
+        Ok(PacketZcSkillPostDelayList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -45381,8 +45381,8 @@ impl PacketZcSkillPostdelayList {
         })
     }
 
-    pub fn new() -> PacketZcSkillPostdelayList {
-        PacketZcSkillPostdelayList {
+    pub fn new() -> PacketZcSkillPostDelayList {
+        PacketZcSkillPostDelayList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -45398,7 +45398,7 @@ impl PacketZcSkillPostdelayList {
         self.packet_length = value;
     }
 
-    pub fn set_delay_list(&mut self, value: Vec<SkillPostdelay>) {
+    pub fn set_delay_list(&mut self, value: Vec<SkillPostDelay>) {
         self.delay_list = value;
     }
 
@@ -45410,12 +45410,12 @@ impl PacketZcSkillPostdelayList {
 
 }
 
-impl Packet for PacketZcSkillPostdelayList {
+impl Packet for PacketZcSkillPostDelayList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSkillPostdelayList"
+        "PacketZcSkillPostDelayList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -45430,7 +45430,7 @@ impl Packet for PacketZcSkillPostdelayList {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.delay_list.len() * SkillPostdelay::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.delay_list.len() * SkillPostDelay::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -45533,17 +45533,17 @@ impl Packet for PacketZcMsgStateChange2 {
     }
 }
 
-impl PacketZcMillenniumshield {
+impl PacketZcMillenniumShield {
     pub const PACKET_ID: u16 = 0x0440;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMillenniumshield, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMillenniumShield, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let num = r.i16()?;
         let state = r.i16()?;
-        Ok(PacketZcMillenniumshield {
+        Ok(PacketZcMillenniumShield {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -45552,8 +45552,8 @@ impl PacketZcMillenniumshield {
         })
     }
 
-    pub fn new() -> PacketZcMillenniumshield {
-        PacketZcMillenniumshield {
+    pub fn new() -> PacketZcMillenniumShield {
+        PacketZcMillenniumShield {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -45587,12 +45587,12 @@ impl PacketZcMillenniumshield {
 
 }
 
-impl Packet for PacketZcMillenniumshield {
+impl Packet for PacketZcMillenniumShield {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMillenniumshield"
+        "PacketZcMillenniumShield"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -45613,23 +45613,23 @@ impl Packet for PacketZcMillenniumshield {
     }
 }
 
-impl PacketZcSkillinfoDelete {
+impl PacketZcSkillInfoDelete {
     pub const PACKET_ID: u16 = 0x0441;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSkillinfoDelete, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSkillInfoDelete, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
-        Ok(PacketZcSkillinfoDelete {
+        Ok(PacketZcSkillInfoDelete {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
         })
     }
 
-    pub fn new() -> PacketZcSkillinfoDelete {
-        PacketZcSkillinfoDelete {
+    pub fn new() -> PacketZcSkillInfoDelete {
+        PacketZcSkillInfoDelete {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -45651,12 +45651,12 @@ impl PacketZcSkillinfoDelete {
 
 }
 
-impl Packet for PacketZcSkillinfoDelete {
+impl Packet for PacketZcSkillInfoDelete {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSkillinfoDelete"
+        "PacketZcSkillInfoDelete"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -45830,11 +45830,11 @@ impl Packet for PacketCzSkillSelectResponse {
     }
 }
 
-impl PacketZcSimpleCashPointItemlist {
+impl PacketZcSimpleCashPointItemList {
     pub const PACKET_ID: u16 = 0x0444;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSimpleCashPointItemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSimpleCashPointItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -45844,7 +45844,7 @@ impl PacketZcSimpleCashPointItemlist {
         for _ in 0..item_list_count {
             item_list.push(PurchaseItem::from(r.take(PurchaseItem::BASE_LEN)?)?);
         }
-        Ok(PacketZcSimpleCashPointItemlist {
+        Ok(PacketZcSimpleCashPointItemList {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -45853,8 +45853,8 @@ impl PacketZcSimpleCashPointItemlist {
         })
     }
 
-    pub fn new() -> PacketZcSimpleCashPointItemlist {
-        PacketZcSimpleCashPointItemlist {
+    pub fn new() -> PacketZcSimpleCashPointItemList {
+        PacketZcSimpleCashPointItemList {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -45888,12 +45888,12 @@ impl PacketZcSimpleCashPointItemlist {
 
 }
 
-impl Packet for PacketZcSimpleCashPointItemlist {
+impl Packet for PacketZcSimpleCashPointItemList {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSimpleCashPointItemlist"
+        "PacketZcSimpleCashPointItemList"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -46288,21 +46288,21 @@ impl Packet for PacketCzClientVersion {
     }
 }
 
-impl PacketCzCloseSimplecashShop {
+impl PacketCzCloseSimpleCashShop {
     pub const PACKET_ID: u16 = 0x044b;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzCloseSimplecashShop, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzCloseSimpleCashShop, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzCloseSimplecashShop {
+        Ok(PacketCzCloseSimpleCashShop {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzCloseSimplecashShop {
-        PacketCzCloseSimplecashShop {
+    pub fn new() -> PacketCzCloseSimpleCashShop {
+        PacketCzCloseSimpleCashShop {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -46318,12 +46318,12 @@ impl PacketCzCloseSimplecashShop {
 
 }
 
-impl Packet for PacketCzCloseSimplecashShop {
+impl Packet for PacketCzCloseSimpleCashShop {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzCloseSimplecashShop"
+        "PacketCzCloseSimpleCashShop"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -46737,23 +46737,23 @@ impl Packet for PacketZcEsReady {
     }
 }
 
-impl PacketZcEsGoto {
+impl PacketZcEsGoTo {
     pub const PACKET_ID: u16 = 0x07d6;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcEsGoto, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcEsGoTo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let es_no = r.i16()?;
-        Ok(PacketZcEsGoto {
+        Ok(PacketZcEsGoTo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             es_no,
         })
     }
 
-    pub fn new() -> PacketZcEsGoto {
-        PacketZcEsGoto {
+    pub fn new() -> PacketZcEsGoTo {
+        PacketZcEsGoTo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             es_no: 0,
@@ -46775,12 +46775,12 @@ impl PacketZcEsGoto {
 
 }
 
-impl Packet for PacketZcEsGoto {
+impl Packet for PacketZcEsGoTo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcEsGoto"
+        "PacketZcEsGoTo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -46801,17 +46801,17 @@ impl Packet for PacketZcEsGoto {
     }
 }
 
-impl PacketCzGroupinfoChangeV2 {
+impl PacketCzGroupInfoChange {
     pub const PACKET_ID: u16 = 0x07d7;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzGroupinfoChangeV2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzGroupInfoChange, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let exp_option = r.u32()?;
         let item_pickup_rule = r.u8()?;
         let item_division_rule = r.u8()?;
-        Ok(PacketCzGroupinfoChangeV2 {
+        Ok(PacketCzGroupInfoChange {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             exp_option,
@@ -46820,8 +46820,8 @@ impl PacketCzGroupinfoChangeV2 {
         })
     }
 
-    pub fn new() -> PacketCzGroupinfoChangeV2 {
-        PacketCzGroupinfoChangeV2 {
+    pub fn new() -> PacketCzGroupInfoChange {
+        PacketCzGroupInfoChange {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             exp_option: 0,
@@ -46855,12 +46855,12 @@ impl PacketCzGroupinfoChangeV2 {
 
 }
 
-impl Packet for PacketCzGroupinfoChangeV2 {
+impl Packet for PacketCzGroupInfoChange {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzGroupinfoChangeV2"
+        "PacketCzGroupInfoChange"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -46881,17 +46881,17 @@ impl Packet for PacketCzGroupinfoChangeV2 {
     }
 }
 
-impl PacketZcReqGroupinfoChangeV2 {
+impl PacketZcReqGroupInfoChange {
     pub const PACKET_ID: u16 = 0x07d8;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcReqGroupinfoChangeV2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcReqGroupInfoChange, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let exp_option = r.u32()?;
         let item_pickup_rule = r.u8()?;
         let item_division_rule = r.u8()?;
-        Ok(PacketZcReqGroupinfoChangeV2 {
+        Ok(PacketZcReqGroupInfoChange {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             exp_option,
@@ -46900,8 +46900,8 @@ impl PacketZcReqGroupinfoChangeV2 {
         })
     }
 
-    pub fn new() -> PacketZcReqGroupinfoChangeV2 {
-        PacketZcReqGroupinfoChangeV2 {
+    pub fn new() -> PacketZcReqGroupInfoChange {
+        PacketZcReqGroupInfoChange {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             exp_option: 0,
@@ -46935,12 +46935,12 @@ impl PacketZcReqGroupinfoChangeV2 {
 
 }
 
-impl Packet for PacketZcReqGroupinfoChangeV2 {
+impl Packet for PacketZcReqGroupInfoChange {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcReqGroupinfoChangeV2"
+        "PacketZcReqGroupInfoChange"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -46963,7 +46963,7 @@ impl Packet for PacketZcReqGroupinfoChangeV2 {
 
 impl PacketZcShortcutKeyListV2 {
     pub const PACKET_ID: u16 = 0x07d9;
-    pub const BASE_LEN: usize = 2 + 38 * ShortCutKey::BASE_LEN;
+    pub const BASE_LEN: usize = 2 + 38 * ShortcutKey::BASE_LEN;
 
     pub fn from(buf: &[u8]) -> Result<PacketZcShortcutKeyListV2, DecodeError> {
         let mut r = Reader::new(buf);
@@ -46971,7 +46971,7 @@ impl PacketZcShortcutKeyListV2 {
         let short_cut_key_count = 38;
         let mut short_cut_key = Vec::with_capacity(short_cut_key_count);
         for _ in 0..short_cut_key_count {
-            short_cut_key.push(ShortCutKey::from(r.take(ShortCutKey::BASE_LEN)?)?);
+            short_cut_key.push(ShortcutKey::from(r.take(ShortcutKey::BASE_LEN)?)?);
         }
         Ok(PacketZcShortcutKeyListV2 {
             raw: buf[..r.pos()].to_vec(),
@@ -46984,7 +46984,7 @@ impl PacketZcShortcutKeyListV2 {
         PacketZcShortcutKeyListV2 {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
-            short_cut_key: (0..38).map(|_| ShortCutKey::new()).collect(),
+            short_cut_key: (0..38).map(|_| ShortcutKey::new()).collect(),
         }
     }
 
@@ -46992,7 +46992,7 @@ impl PacketZcShortcutKeyListV2 {
         self.packet_id = value;
     }
 
-    pub fn set_short_cut_key(&mut self, value: Vec<ShortCutKey>) {
+    pub fn set_short_cut_key(&mut self, value: Vec<ShortcutKey>) {
         self.short_cut_key = value;
     }
 
@@ -47509,16 +47509,16 @@ impl Packet for PacketZcSeekPartyMember {
     }
 }
 
-impl PacketZcEsNotiMyinfo {
+impl PacketZcEsNotiMyInfo {
     pub const PACKET_ID: u16 = 0x07e0;
     pub const BASE_LEN: usize = 58;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcEsNotiMyinfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcEsNotiMyInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let es_no = r.i16()?;
         let esname = r.chars::<54>()?;
-        Ok(PacketZcEsNotiMyinfo {
+        Ok(PacketZcEsNotiMyInfo {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             es_no,
@@ -47526,8 +47526,8 @@ impl PacketZcEsNotiMyinfo {
         })
     }
 
-    pub fn new() -> PacketZcEsNotiMyinfo {
-        PacketZcEsNotiMyinfo {
+    pub fn new() -> PacketZcEsNotiMyInfo {
+        PacketZcEsNotiMyInfo {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             es_no: 0,
@@ -47555,12 +47555,12 @@ impl PacketZcEsNotiMyinfo {
 
 }
 
-impl Packet for PacketZcEsNotiMyinfo {
+impl Packet for PacketZcEsNotiMyInfo {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcEsNotiMyinfo"
+        "PacketZcEsNotiMyInfo"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -47581,11 +47581,11 @@ impl Packet for PacketZcEsNotiMyinfo {
     }
 }
 
-impl PacketZcSkillinfoUpdate2 {
+impl PacketZcSkillInfoUpdate2 {
     pub const PACKET_ID: u16 = 0x07e1;
     pub const BASE_LEN: usize = 15;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSkillinfoUpdate2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSkillInfoUpdate2, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let skid = r.u16()?;
@@ -47594,7 +47594,7 @@ impl PacketZcSkillinfoUpdate2 {
         let spcost = r.i16()?;
         let attack_range = r.i16()?;
         let upgradable = r.bool()?;
-        Ok(PacketZcSkillinfoUpdate2 {
+        Ok(PacketZcSkillInfoUpdate2 {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             skid,
@@ -47606,8 +47606,8 @@ impl PacketZcSkillinfoUpdate2 {
         })
     }
 
-    pub fn new() -> PacketZcSkillinfoUpdate2 {
-        PacketZcSkillinfoUpdate2 {
+    pub fn new() -> PacketZcSkillInfoUpdate2 {
+        PacketZcSkillInfoUpdate2 {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             skid: 0,
@@ -47659,12 +47659,12 @@ impl PacketZcSkillinfoUpdate2 {
 
 }
 
-impl Packet for PacketZcSkillinfoUpdate2 {
+impl Packet for PacketZcSkillInfoUpdate2 {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSkillinfoUpdate2"
+        "PacketZcSkillInfoUpdate2"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -47757,23 +47757,23 @@ impl Packet for PacketZcMsgValue {
     }
 }
 
-impl PacketZcItemlistwinOpen {
+impl PacketZcItemListWinOpen {
     pub const PACKET_ID: u16 = 0x07e3;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcItemlistwinOpen, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcItemListWinOpen, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let atype = r.i32()?;
-        Ok(PacketZcItemlistwinOpen {
+        Ok(PacketZcItemListWinOpen {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             atype,
         })
     }
 
-    pub fn new() -> PacketZcItemlistwinOpen {
-        PacketZcItemlistwinOpen {
+    pub fn new() -> PacketZcItemListWinOpen {
+        PacketZcItemListWinOpen {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             atype: 0,
@@ -47795,12 +47795,12 @@ impl PacketZcItemlistwinOpen {
 
 }
 
-impl Packet for PacketZcItemlistwinOpen {
+impl Packet for PacketZcItemListWinOpen {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcItemlistwinOpen"
+        "PacketZcItemListWinOpen"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -47821,18 +47821,18 @@ impl Packet for PacketZcItemlistwinOpen {
     }
 }
 
-impl PacketCzItemlistwinRes {
+impl PacketCzItemListWinRes {
     pub const PACKET_ID: u16 = 0x07e4;
     pub const BASE_LEN: usize = 14;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzItemlistwinRes, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzItemListWinRes, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let atype = r.i32()?;
         let action = r.i32()?;
         let material_list = r.u16()?;
-        Ok(PacketCzItemlistwinRes {
+        Ok(PacketCzItemListWinRes {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -47842,8 +47842,8 @@ impl PacketCzItemlistwinRes {
         })
     }
 
-    pub fn new() -> PacketCzItemlistwinRes {
-        PacketCzItemlistwinRes {
+    pub fn new() -> PacketCzItemListWinRes {
+        PacketCzItemListWinRes {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -47883,12 +47883,12 @@ impl PacketCzItemlistwinRes {
 
 }
 
-impl Packet for PacketCzItemlistwinRes {
+impl Packet for PacketCzItemListWinRes {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzItemlistwinRes"
+        "PacketCzItemListWinRes"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -47910,17 +47910,17 @@ impl Packet for PacketCzItemlistwinRes {
     }
 }
 
-impl PacketChEnterCheckbot {
+impl PacketChEnterCheckBot {
     pub const PACKET_ID: u16 = 0x07e5;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChEnterCheckbot, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChEnterCheckBot, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let dw_aid = r.u32()?;
         let sz_string_info = r.string_rest()?;
-        Ok(PacketChEnterCheckbot {
+        Ok(PacketChEnterCheckBot {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -47929,8 +47929,8 @@ impl PacketChEnterCheckbot {
         })
     }
 
-    pub fn new() -> PacketChEnterCheckbot {
-        PacketChEnterCheckbot {
+    pub fn new() -> PacketChEnterCheckBot {
+        PacketChEnterCheckBot {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -47964,12 +47964,12 @@ impl PacketChEnterCheckbot {
 
 }
 
-impl Packet for PacketChEnterCheckbot {
+impl Packet for PacketChEnterCheckBot {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChEnterCheckbot"
+        "PacketChEnterCheckBot"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -48063,17 +48063,17 @@ impl Packet for PacketZcMsgSkill {
     }
 }
 
-impl PacketChCheckbot {
+impl PacketChCheckBot {
     pub const PACKET_ID: u16 = 0x07e7;
     pub const BASE_LEN: usize = 32;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChCheckbot, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChCheckBot, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let dw_aid = r.u32()?;
         let sz_string_info = r.chars::<24>()?;
-        Ok(PacketChCheckbot {
+        Ok(PacketChCheckBot {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -48082,8 +48082,8 @@ impl PacketChCheckbot {
         })
     }
 
-    pub fn new() -> PacketChCheckbot {
-        PacketChCheckbot {
+    pub fn new() -> PacketChCheckBot {
+        PacketChCheckBot {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -48117,12 +48117,12 @@ impl PacketChCheckbot {
 
 }
 
-impl Packet for PacketChCheckbot {
+impl Packet for PacketChCheckBot {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChCheckbot"
+        "PacketChCheckBot"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -48144,16 +48144,16 @@ impl Packet for PacketChCheckbot {
     }
 }
 
-impl PacketHcCheckbot {
+impl PacketHcCheckBot {
     pub const PACKET_ID: u16 = 0x07e8;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcCheckbot, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcCheckBot, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let img = r.string_rest()?;
-        Ok(PacketHcCheckbot {
+        Ok(PacketHcCheckBot {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -48161,8 +48161,8 @@ impl PacketHcCheckbot {
         })
     }
 
-    pub fn new() -> PacketHcCheckbot {
-        PacketHcCheckbot {
+    pub fn new() -> PacketHcCheckBot {
+        PacketHcCheckBot {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -48190,12 +48190,12 @@ impl PacketHcCheckbot {
 
 }
 
-impl Packet for PacketHcCheckbot {
+impl Packet for PacketHcCheckBot {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcCheckbot"
+        "PacketHcCheckBot"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -48217,16 +48217,16 @@ impl Packet for PacketHcCheckbot {
     }
 }
 
-impl PacketHcCheckbotResult {
+impl PacketHcCheckBotResult {
     pub const PACKET_ID: u16 = 0x07e9;
     pub const BASE_LEN: usize = 5;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcCheckbotResult, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcCheckBotResult, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let result = r.u8()?;
-        Ok(PacketHcCheckbotResult {
+        Ok(PacketHcCheckBotResult {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -48234,8 +48234,8 @@ impl PacketHcCheckbotResult {
         })
     }
 
-    pub fn new() -> PacketHcCheckbotResult {
-        PacketHcCheckbotResult {
+    pub fn new() -> PacketHcCheckBotResult {
+        PacketHcCheckBotResult {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -48263,12 +48263,12 @@ impl PacketHcCheckbotResult {
 
 }
 
-impl Packet for PacketHcCheckbotResult {
+impl Packet for PacketHcCheckBotResult {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcCheckbotResult"
+        "PacketHcCheckBotResult"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -49111,23 +49111,23 @@ impl Packet for PacketZcBattleJoinDisableState {
     }
 }
 
-impl PacketCzGmFullstrip {
+impl PacketCzGmFullStrip {
     pub const PACKET_ID: u16 = 0x07f5;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzGmFullstrip, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzGmFullStrip, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let target_aid = r.u32()?;
-        Ok(PacketCzGmFullstrip {
+        Ok(PacketCzGmFullStrip {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             target_aid,
         })
     }
 
-    pub fn new() -> PacketCzGmFullstrip {
-        PacketCzGmFullstrip {
+    pub fn new() -> PacketCzGmFullStrip {
+        PacketCzGmFullStrip {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             target_aid: 0,
@@ -49149,12 +49149,12 @@ impl PacketCzGmFullstrip {
 
 }
 
-impl Packet for PacketCzGmFullstrip {
+impl Packet for PacketCzGmFullStrip {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzGmFullstrip"
+        "PacketCzGmFullStrip"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -49263,11 +49263,11 @@ impl Packet for PacketZcNotifyExp {
     }
 }
 
-impl PacketZcNotifyMoveentry7 {
+impl PacketZcNotifyMoveEntry {
     pub const PACKET_ID: u16 = 0x0856;
     pub const BASE_LEN: usize = 71;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyMoveentry7, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyMoveEntry, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -49299,7 +49299,7 @@ impl PacketZcNotifyMoveentry7 {
         let y_size = r.u8()?;
         let clevel = r.i16()?;
         let font = r.i16()?;
-        Ok(PacketZcNotifyMoveentry7 {
+        Ok(PacketZcNotifyMoveEntry {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -49334,8 +49334,8 @@ impl PacketZcNotifyMoveentry7 {
         })
     }
 
-    pub fn new() -> PacketZcNotifyMoveentry7 {
-        PacketZcNotifyMoveentry7 {
+    pub fn new() -> PacketZcNotifyMoveEntry {
+        PacketZcNotifyMoveEntry {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -49525,12 +49525,12 @@ impl PacketZcNotifyMoveentry7 {
 
 }
 
-impl Packet for PacketZcNotifyMoveentry7 {
+impl Packet for PacketZcNotifyMoveEntry {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyMoveentry7"
+        "PacketZcNotifyMoveEntry"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -49552,11 +49552,11 @@ impl Packet for PacketZcNotifyMoveentry7 {
     }
 }
 
-impl PacketZcNotifyNewentry5 {
+impl PacketZcNotifyNewEntry {
     pub const PACKET_ID: u16 = 0x0858;
     pub const BASE_LEN: usize = 64;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyNewentry5, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyNewEntry, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -49587,7 +49587,7 @@ impl PacketZcNotifyNewentry5 {
         let y_size = r.u8()?;
         let clevel = r.i16()?;
         let font = r.i16()?;
-        Ok(PacketZcNotifyNewentry5 {
+        Ok(PacketZcNotifyNewEntry {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -49621,8 +49621,8 @@ impl PacketZcNotifyNewentry5 {
         })
     }
 
-    pub fn new() -> PacketZcNotifyNewentry5 {
-        PacketZcNotifyNewentry5 {
+    pub fn new() -> PacketZcNotifyNewEntry {
+        PacketZcNotifyNewEntry {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -49806,301 +49806,12 @@ impl PacketZcNotifyNewentry5 {
 
 }
 
-impl Packet for PacketZcNotifyNewentry5 {
+impl Packet for PacketZcNotifyNewEntry {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyNewentry5"
-    }
-    fn raw(&self) -> &Vec<u8> {
-        &self.raw
-    }
-    fn raw_mut(&mut self) -> &mut Vec<u8> {
-        &mut self.raw
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-    fn as_any_mut(&mut self) -> &mut dyn Any {
-        self
-    }
-    fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN);
-        self.write_to(&mut out);
-        self.packet_length = finish_length_prefixed(&mut out) as i16;
-        self.raw = out;
-    }
-}
-
-impl PacketZcNotifyStandentry5 {
-    pub const PACKET_ID: u16 = 0x0857;
-    pub const BASE_LEN: usize = 65;
-
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyStandentry5, DecodeError> {
-        let mut r = Reader::new(buf);
-        let packet_id = r.i16()?;
-        let packet_length = r.i16()?;
-        let objecttype = r.u8()?;
-        let gid = r.u32()?;
-        let speed = r.i16()?;
-        let body_state = r.i16()?;
-        let health_state = r.i16()?;
-        let effect_state = r.i32()?;
-        let job = r.i16()?;
-        let head = r.i16()?;
-        let weapon = r.i32()?;
-        let accessory = r.i16()?;
-        let accessory2 = r.i16()?;
-        let accessory3 = r.i16()?;
-        let headpalette = r.i16()?;
-        let bodypalette = r.i16()?;
-        let head_dir = r.i16()?;
-        let robe = r.u16()?;
-        let guid = r.u32()?;
-        let gemblem_ver = r.i16()?;
-        let honor = r.i16()?;
-        let virtue = r.i32()?;
-        let is_pkmode_on = r.bool()?;
-        let sex = r.u8()?;
-        let pos_dir = r.array::<u8, 3>()?;
-        let x_size = r.u8()?;
-        let y_size = r.u8()?;
-        let state = r.u8()?;
-        let clevel = r.i16()?;
-        let font = r.i16()?;
-        Ok(PacketZcNotifyStandentry5 {
-            raw: buf[..r.pos()].to_vec(),
-            packet_id,
-            packet_length,
-            objecttype,
-            gid,
-            speed,
-            body_state,
-            health_state,
-            effect_state,
-            job,
-            head,
-            weapon,
-            accessory,
-            accessory2,
-            accessory3,
-            headpalette,
-            bodypalette,
-            head_dir,
-            robe,
-            guid,
-            gemblem_ver,
-            honor,
-            virtue,
-            is_pkmode_on,
-            sex,
-            pos_dir,
-            x_size,
-            y_size,
-            state,
-            clevel,
-            font,
-        })
-    }
-
-    pub fn new() -> PacketZcNotifyStandentry5 {
-        PacketZcNotifyStandentry5 {
-            raw: Vec::new(),
-            packet_id: Self::PACKET_ID as i16,
-            packet_length: 0,
-            objecttype: 0,
-            gid: 0,
-            speed: 0,
-            body_state: 0,
-            health_state: 0,
-            effect_state: 0,
-            job: 0,
-            head: 0,
-            weapon: 0,
-            accessory: 0,
-            accessory2: 0,
-            accessory3: 0,
-            headpalette: 0,
-            bodypalette: 0,
-            head_dir: 0,
-            robe: 0,
-            guid: 0,
-            gemblem_ver: 0,
-            honor: 0,
-            virtue: 0,
-            is_pkmode_on: false,
-            sex: 0,
-            pos_dir: [0; 3],
-            x_size: 0,
-            y_size: 0,
-            state: 0,
-            clevel: 0,
-            font: 0,
-        }
-    }
-
-    pub fn set_packet_id(&mut self, value: i16) {
-        self.packet_id = value;
-    }
-
-    pub fn set_packet_length(&mut self, value: i16) {
-        self.packet_length = value;
-    }
-
-    pub fn set_objecttype(&mut self, value: u8) {
-        self.objecttype = value;
-    }
-
-    pub fn set_gid(&mut self, value: u32) {
-        self.gid = value;
-    }
-
-    pub fn set_speed(&mut self, value: i16) {
-        self.speed = value;
-    }
-
-    pub fn set_body_state(&mut self, value: i16) {
-        self.body_state = value;
-    }
-
-    pub fn set_health_state(&mut self, value: i16) {
-        self.health_state = value;
-    }
-
-    pub fn set_effect_state(&mut self, value: i32) {
-        self.effect_state = value;
-    }
-
-    pub fn set_job(&mut self, value: i16) {
-        self.job = value;
-    }
-
-    pub fn set_head(&mut self, value: i16) {
-        self.head = value;
-    }
-
-    pub fn set_weapon(&mut self, value: i32) {
-        self.weapon = value;
-    }
-
-    pub fn set_accessory(&mut self, value: i16) {
-        self.accessory = value;
-    }
-
-    pub fn set_accessory2(&mut self, value: i16) {
-        self.accessory2 = value;
-    }
-
-    pub fn set_accessory3(&mut self, value: i16) {
-        self.accessory3 = value;
-    }
-
-    pub fn set_headpalette(&mut self, value: i16) {
-        self.headpalette = value;
-    }
-
-    pub fn set_bodypalette(&mut self, value: i16) {
-        self.bodypalette = value;
-    }
-
-    pub fn set_head_dir(&mut self, value: i16) {
-        self.head_dir = value;
-    }
-
-    pub fn set_robe(&mut self, value: u16) {
-        self.robe = value;
-    }
-
-    pub fn set_guid(&mut self, value: u32) {
-        self.guid = value;
-    }
-
-    pub fn set_gemblem_ver(&mut self, value: i16) {
-        self.gemblem_ver = value;
-    }
-
-    pub fn set_honor(&mut self, value: i16) {
-        self.honor = value;
-    }
-
-    pub fn set_virtue(&mut self, value: i32) {
-        self.virtue = value;
-    }
-
-    pub fn set_is_pkmode_on(&mut self, value: bool) {
-        self.is_pkmode_on = value;
-    }
-
-    pub fn set_sex(&mut self, value: u8) {
-        self.sex = value;
-    }
-
-    pub fn set_pos_dir(&mut self, value: [u8; 3]) {
-        self.pos_dir = value;
-    }
-
-    pub fn set_x_size(&mut self, value: u8) {
-        self.x_size = value;
-    }
-
-    pub fn set_y_size(&mut self, value: u8) {
-        self.y_size = value;
-    }
-
-    pub fn set_state(&mut self, value: u8) {
-        self.state = value;
-    }
-
-    pub fn set_clevel(&mut self, value: i16) {
-        self.clevel = value;
-    }
-
-    pub fn set_font(&mut self, value: i16) {
-        self.font = value;
-    }
-
-    pub fn write_to(&self, out: &mut Vec<u8>) {
-        put(out, self.packet_id);
-        put(out, self.packet_length);
-        put(out, self.objecttype);
-        put(out, self.gid);
-        put(out, self.speed);
-        put(out, self.body_state);
-        put(out, self.health_state);
-        put(out, self.effect_state);
-        put(out, self.job);
-        put(out, self.head);
-        put(out, self.weapon);
-        put(out, self.accessory);
-        put(out, self.accessory2);
-        put(out, self.accessory3);
-        put(out, self.headpalette);
-        put(out, self.bodypalette);
-        put(out, self.head_dir);
-        put(out, self.robe);
-        put(out, self.guid);
-        put(out, self.gemblem_ver);
-        put(out, self.honor);
-        put(out, self.virtue);
-        put(out, self.is_pkmode_on as u8);
-        put(out, self.sex);
-        put_array(out, &self.pos_dir);
-        put(out, self.x_size);
-        put(out, self.y_size);
-        put(out, self.state);
-        put(out, self.clevel);
-        put(out, self.font);
-    }
-
-}
-
-impl Packet for PacketZcNotifyStandentry5 {
-    fn id(&self) -> u16 {
-        Self::PACKET_ID
-    }
-    fn name(&self) -> &str {
-        "PacketZcNotifyStandentry5"
+        "PacketZcNotifyNewEntry"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -50202,11 +49913,11 @@ impl Packet for PacketZcDeleteItemFromBody {
     }
 }
 
-impl PacketZcUseskillAck2 {
+impl PacketZcUseSkillAck {
     pub const PACKET_ID: u16 = 0x07fb;
     pub const BASE_LEN: usize = 25;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcUseskillAck2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcUseSkillAck, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
@@ -50217,7 +49928,7 @@ impl PacketZcUseskillAck2 {
         let property = r.u32()?;
         let delay_time = r.u32()?;
         let is_disposable = r.bool()?;
-        Ok(PacketZcUseskillAck2 {
+        Ok(PacketZcUseSkillAck {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -50231,8 +49942,8 @@ impl PacketZcUseskillAck2 {
         })
     }
 
-    pub fn new() -> PacketZcUseskillAck2 {
-        PacketZcUseskillAck2 {
+    pub fn new() -> PacketZcUseSkillAck {
+        PacketZcUseSkillAck {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -50296,12 +50007,12 @@ impl PacketZcUseskillAck2 {
 
 }
 
-impl Packet for PacketZcUseskillAck2 {
+impl Packet for PacketZcUseSkillAck {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcUseskillAck2"
+        "PacketZcUseSkillAck"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -50531,22 +50242,22 @@ impl Packet for PacketZcDefineCheck {
     }
 }
 
-impl PacketZcPcPurchaseItemlistFrommc2 {
+impl PacketZcPcPurchaseItemListFromMc {
     pub const PACKET_ID: u16 = 0x0800;
     pub const BASE_LEN: usize = 12;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcPcPurchaseItemlistFrommc2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcPcPurchaseItemListFromMc, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let aid = r.u32()?;
         let unique_id = r.u32()?;
-        let item_list_count = r.element_count(PurchaseItemFrommc::BASE_LEN)?;
+        let item_list_count = r.element_count(PurchaseItemFromMc::BASE_LEN)?;
         let mut item_list = Vec::with_capacity(item_list_count);
         for _ in 0..item_list_count {
-            item_list.push(PurchaseItemFrommc::from(r.take(PurchaseItemFrommc::BASE_LEN)?)?);
+            item_list.push(PurchaseItemFromMc::from(r.take(PurchaseItemFromMc::BASE_LEN)?)?);
         }
-        Ok(PacketZcPcPurchaseItemlistFrommc2 {
+        Ok(PacketZcPcPurchaseItemListFromMc {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -50556,8 +50267,8 @@ impl PacketZcPcPurchaseItemlistFrommc2 {
         })
     }
 
-    pub fn new() -> PacketZcPcPurchaseItemlistFrommc2 {
-        PacketZcPcPurchaseItemlistFrommc2 {
+    pub fn new() -> PacketZcPcPurchaseItemListFromMc {
+        PacketZcPcPurchaseItemListFromMc {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -50583,7 +50294,7 @@ impl PacketZcPcPurchaseItemlistFrommc2 {
         self.unique_id = value;
     }
 
-    pub fn set_item_list(&mut self, value: Vec<PurchaseItemFrommc>) {
+    pub fn set_item_list(&mut self, value: Vec<PurchaseItemFromMc>) {
         self.item_list = value;
     }
 
@@ -50597,12 +50308,12 @@ impl PacketZcPcPurchaseItemlistFrommc2 {
 
 }
 
-impl Packet for PacketZcPcPurchaseItemlistFrommc2 {
+impl Packet for PacketZcPcPurchaseItemListFromMc {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcPcPurchaseItemlistFrommc2"
+        "PacketZcPcPurchaseItemListFromMc"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -50617,29 +50328,29 @@ impl Packet for PacketZcPcPurchaseItemlistFrommc2 {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * PurchaseItemFrommc::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * PurchaseItemFromMc::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
     }
 }
 
-impl PacketCzPcPurchaseItemlistFrommc2 {
+impl PacketCzPcPurchaseItemListFromMc {
     pub const PACKET_ID: u16 = 0x0801;
     pub const BASE_LEN: usize = 12;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzPcPurchaseItemlistFrommc2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzPcPurchaseItemListFromMc, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let aid = r.u32()?;
         let unique_id = r.u32()?;
-        let item_list_count = r.element_count(CzPurchaseItemFrommc::BASE_LEN)?;
+        let item_list_count = r.element_count(CzPurchaseItemFromMc::BASE_LEN)?;
         let mut item_list = Vec::with_capacity(item_list_count);
         for _ in 0..item_list_count {
-            item_list.push(CzPurchaseItemFrommc::from(r.take(CzPurchaseItemFrommc::BASE_LEN)?)?);
+            item_list.push(CzPurchaseItemFromMc::from(r.take(CzPurchaseItemFromMc::BASE_LEN)?)?);
         }
-        Ok(PacketCzPcPurchaseItemlistFrommc2 {
+        Ok(PacketCzPcPurchaseItemListFromMc {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -50649,8 +50360,8 @@ impl PacketCzPcPurchaseItemlistFrommc2 {
         })
     }
 
-    pub fn new() -> PacketCzPcPurchaseItemlistFrommc2 {
-        PacketCzPcPurchaseItemlistFrommc2 {
+    pub fn new() -> PacketCzPcPurchaseItemListFromMc {
+        PacketCzPcPurchaseItemListFromMc {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -50676,7 +50387,7 @@ impl PacketCzPcPurchaseItemlistFrommc2 {
         self.unique_id = value;
     }
 
-    pub fn set_item_list(&mut self, value: Vec<CzPurchaseItemFrommc>) {
+    pub fn set_item_list(&mut self, value: Vec<CzPurchaseItemFromMc>) {
         self.item_list = value;
     }
 
@@ -50690,12 +50401,12 @@ impl PacketCzPcPurchaseItemlistFrommc2 {
 
 }
 
-impl Packet for PacketCzPcPurchaseItemlistFrommc2 {
+impl Packet for PacketCzPcPurchaseItemListFromMc {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzPcPurchaseItemlistFrommc2"
+        "PacketCzPcPurchaseItemListFromMc"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -50710,7 +50421,7 @@ impl Packet for PacketCzPcPurchaseItemlistFrommc2 {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * CzPurchaseItemFrommc::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * CzPurchaseItemFromMc::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -51450,21 +51161,21 @@ impl Packet for PacketZcPartyBookingNotifyDelete {
     }
 }
 
-impl PacketCzSimpleCashBtnshow {
+impl PacketCzSimpleCashBtnShow {
     pub const PACKET_ID: u16 = 0x080c;
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PacketCzSimpleCashBtnshow, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketCzSimpleCashBtnShow, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
-        Ok(PacketCzSimpleCashBtnshow {
+        Ok(PacketCzSimpleCashBtnShow {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
         })
     }
 
-    pub fn new() -> PacketCzSimpleCashBtnshow {
-        PacketCzSimpleCashBtnshow {
+    pub fn new() -> PacketCzSimpleCashBtnShow {
+        PacketCzSimpleCashBtnShow {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
         }
@@ -51480,12 +51191,12 @@ impl PacketCzSimpleCashBtnshow {
 
 }
 
-impl Packet for PacketCzSimpleCashBtnshow {
+impl Packet for PacketCzSimpleCashBtnShow {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketCzSimpleCashBtnshow"
+        "PacketCzSimpleCashBtnShow"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -51506,23 +51217,23 @@ impl Packet for PacketCzSimpleCashBtnshow {
     }
 }
 
-impl PacketZcSimpleCashBtnshow {
+impl PacketZcSimpleCashBtnShow {
     pub const PACKET_ID: u16 = 0x080d;
     pub const BASE_LEN: usize = 3;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSimpleCashBtnshow, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSimpleCashBtnShow, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let show = r.bool()?;
-        Ok(PacketZcSimpleCashBtnshow {
+        Ok(PacketZcSimpleCashBtnShow {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             show,
         })
     }
 
-    pub fn new() -> PacketZcSimpleCashBtnshow {
-        PacketZcSimpleCashBtnshow {
+    pub fn new() -> PacketZcSimpleCashBtnShow {
+        PacketZcSimpleCashBtnShow {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             show: false,
@@ -51544,12 +51255,12 @@ impl PacketZcSimpleCashBtnshow {
 
 }
 
-impl Packet for PacketZcSimpleCashBtnshow {
+impl Packet for PacketZcSimpleCashBtnShow {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSimpleCashBtnshow"
+        "PacketZcSimpleCashBtnShow"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -51570,17 +51281,17 @@ impl Packet for PacketZcSimpleCashBtnshow {
     }
 }
 
-impl PacketZcNotifyHpToGroupmR2 {
+impl PacketZcNotifyHpToGroupMR2 {
     pub const PACKET_ID: u16 = 0x080e;
     pub const BASE_LEN: usize = 14;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyHpToGroupmR2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyHpToGroupMR2, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let aid = r.u32()?;
         let hp = r.i32()?;
         let maxhp = r.i32()?;
-        Ok(PacketZcNotifyHpToGroupmR2 {
+        Ok(PacketZcNotifyHpToGroupMR2 {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             aid,
@@ -51589,8 +51300,8 @@ impl PacketZcNotifyHpToGroupmR2 {
         })
     }
 
-    pub fn new() -> PacketZcNotifyHpToGroupmR2 {
-        PacketZcNotifyHpToGroupmR2 {
+    pub fn new() -> PacketZcNotifyHpToGroupMR2 {
+        PacketZcNotifyHpToGroupMR2 {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             aid: 0,
@@ -51624,12 +51335,12 @@ impl PacketZcNotifyHpToGroupmR2 {
 
 }
 
-impl Packet for PacketZcNotifyHpToGroupmR2 {
+impl Packet for PacketZcNotifyHpToGroupMR2 {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyHpToGroupmR2"
+        "PacketZcNotifyHpToGroupMR2"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -51663,7 +51374,7 @@ impl PacketZcAddExchangeItem2 {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         Ok(PacketZcAddExchangeItem2 {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
@@ -51687,7 +51398,7 @@ impl PacketZcAddExchangeItem2 {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
         }
     }
 
@@ -51719,7 +51430,7 @@ impl PacketZcAddExchangeItem2 {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -51837,10 +51548,10 @@ impl PacketCzReqOpenBuyingStore {
         let limit_zeny = r.u32()?;
         let result = r.u8()?;
         let store_name = r.chars::<80>()?;
-        let item_list_count = r.element_count(ProductinfoInBuyingStore::BASE_LEN)?;
+        let item_list_count = r.element_count(ProductInfoInBuyingStore::BASE_LEN)?;
         let mut item_list = Vec::with_capacity(item_list_count);
         for _ in 0..item_list_count {
-            item_list.push(ProductinfoInBuyingStore::from(r.take(ProductinfoInBuyingStore::BASE_LEN)?)?);
+            item_list.push(ProductInfoInBuyingStore::from(r.take(ProductInfoInBuyingStore::BASE_LEN)?)?);
         }
         Ok(PacketCzReqOpenBuyingStore {
             raw: buf[..r.pos()].to_vec(),
@@ -51885,7 +51596,7 @@ impl PacketCzReqOpenBuyingStore {
         self.store_name = value;
     }
 
-    pub fn set_item_list(&mut self, value: Vec<ProductinfoInBuyingStore>) {
+    pub fn set_item_list(&mut self, value: Vec<ProductInfoInBuyingStore>) {
         self.item_list = value;
     }
 
@@ -51920,7 +51631,7 @@ impl Packet for PacketCzReqOpenBuyingStore {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * ProductinfoInBuyingStore::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * ProductInfoInBuyingStore::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -51999,22 +51710,22 @@ impl Packet for PacketZcFailedOpenBuyingStoreToBuyer {
     }
 }
 
-impl PacketZcMyitemlistBuyingStore {
+impl PacketZcMyItemListBuyingStore {
     pub const PACKET_ID: u16 = 0x0813;
     pub const BASE_LEN: usize = 12;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcMyitemlistBuyingStore, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcMyItemListBuyingStore, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let aid = r.u32()?;
         let limit_zeny = r.i32()?;
-        let item_list_count = r.element_count(BuyingStoreItemlist::BASE_LEN)?;
+        let item_list_count = r.element_count(BuyingStoreItemList::BASE_LEN)?;
         let mut item_list = Vec::with_capacity(item_list_count);
         for _ in 0..item_list_count {
-            item_list.push(BuyingStoreItemlist::from(r.take(BuyingStoreItemlist::BASE_LEN)?)?);
+            item_list.push(BuyingStoreItemList::from(r.take(BuyingStoreItemList::BASE_LEN)?)?);
         }
-        Ok(PacketZcMyitemlistBuyingStore {
+        Ok(PacketZcMyItemListBuyingStore {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -52024,8 +51735,8 @@ impl PacketZcMyitemlistBuyingStore {
         })
     }
 
-    pub fn new() -> PacketZcMyitemlistBuyingStore {
-        PacketZcMyitemlistBuyingStore {
+    pub fn new() -> PacketZcMyItemListBuyingStore {
+        PacketZcMyItemListBuyingStore {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -52051,7 +51762,7 @@ impl PacketZcMyitemlistBuyingStore {
         self.limit_zeny = value;
     }
 
-    pub fn set_item_list(&mut self, value: Vec<BuyingStoreItemlist>) {
+    pub fn set_item_list(&mut self, value: Vec<BuyingStoreItemList>) {
         self.item_list = value;
     }
 
@@ -52065,12 +51776,12 @@ impl PacketZcMyitemlistBuyingStore {
 
 }
 
-impl Packet for PacketZcMyitemlistBuyingStore {
+impl Packet for PacketZcMyItemListBuyingStore {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcMyitemlistBuyingStore"
+        "PacketZcMyItemListBuyingStore"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -52085,7 +51796,7 @@ impl Packet for PacketZcMyitemlistBuyingStore {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * BuyingStoreItemlist::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * BuyingStoreItemList::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -52348,23 +52059,23 @@ impl Packet for PacketCzReqClickToBuyingStore {
     }
 }
 
-impl PacketZcAckItemlistBuyingStore {
+impl PacketZcAckItemListBuyingStore {
     pub const PACKET_ID: u16 = 0x0818;
     pub const BASE_LEN: usize = 16;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemlistBuyingStore, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcAckItemListBuyingStore, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
         let maker_aid = r.u32()?;
         let store_id = r.u32()?;
         let limit_zeny = r.i32()?;
-        let item_list_count = r.element_count(BuyingStoreItemlist::BASE_LEN)?;
+        let item_list_count = r.element_count(BuyingStoreItemList::BASE_LEN)?;
         let mut item_list = Vec::with_capacity(item_list_count);
         for _ in 0..item_list_count {
-            item_list.push(BuyingStoreItemlist::from(r.take(BuyingStoreItemlist::BASE_LEN)?)?);
+            item_list.push(BuyingStoreItemList::from(r.take(BuyingStoreItemList::BASE_LEN)?)?);
         }
-        Ok(PacketZcAckItemlistBuyingStore {
+        Ok(PacketZcAckItemListBuyingStore {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -52375,8 +52086,8 @@ impl PacketZcAckItemlistBuyingStore {
         })
     }
 
-    pub fn new() -> PacketZcAckItemlistBuyingStore {
-        PacketZcAckItemlistBuyingStore {
+    pub fn new() -> PacketZcAckItemListBuyingStore {
+        PacketZcAckItemListBuyingStore {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -52407,7 +52118,7 @@ impl PacketZcAckItemlistBuyingStore {
         self.limit_zeny = value;
     }
 
-    pub fn set_item_list(&mut self, value: Vec<BuyingStoreItemlist>) {
+    pub fn set_item_list(&mut self, value: Vec<BuyingStoreItemList>) {
         self.item_list = value;
     }
 
@@ -52422,12 +52133,12 @@ impl PacketZcAckItemlistBuyingStore {
 
 }
 
-impl Packet for PacketZcAckItemlistBuyingStore {
+impl Packet for PacketZcAckItemListBuyingStore {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcAckItemlistBuyingStore"
+        "PacketZcAckItemListBuyingStore"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -52442,7 +52153,7 @@ impl Packet for PacketZcAckItemlistBuyingStore {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * BuyingStoreItemlist::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.item_list.len() * BuyingStoreItemList::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -53577,23 +53288,23 @@ impl Packet for PacketAcSsoLoginAck {
     }
 }
 
-impl PacketChDeleteChar3Reserved {
+impl PacketChDeleteCharReserved {
     pub const PACKET_ID: u16 = 0x0827;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChDeleteChar3Reserved, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChDeleteCharReserved, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
-        Ok(PacketChDeleteChar3Reserved {
+        Ok(PacketChDeleteCharReserved {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
         })
     }
 
-    pub fn new() -> PacketChDeleteChar3Reserved {
-        PacketChDeleteChar3Reserved {
+    pub fn new() -> PacketChDeleteCharReserved {
+        PacketChDeleteCharReserved {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -53615,12 +53326,12 @@ impl PacketChDeleteChar3Reserved {
 
 }
 
-impl Packet for PacketChDeleteChar3Reserved {
+impl Packet for PacketChDeleteCharReserved {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChDeleteChar3Reserved"
+        "PacketChDeleteCharReserved"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -53641,17 +53352,17 @@ impl Packet for PacketChDeleteChar3Reserved {
     }
 }
 
-impl PacketHcDeleteChar3Reserved {
+impl PacketHcDeleteCharReserved {
     pub const PACKET_ID: u16 = 0x0828;
     pub const BASE_LEN: usize = 14;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcDeleteChar3Reserved, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcDeleteCharReserved, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let result = r.i32()?;
         let delete_reserved_date = r.i32()?;
-        Ok(PacketHcDeleteChar3Reserved {
+        Ok(PacketHcDeleteCharReserved {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -53660,8 +53371,8 @@ impl PacketHcDeleteChar3Reserved {
         })
     }
 
-    pub fn new() -> PacketHcDeleteChar3Reserved {
-        PacketHcDeleteChar3Reserved {
+    pub fn new() -> PacketHcDeleteCharReserved {
+        PacketHcDeleteCharReserved {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -53695,12 +53406,12 @@ impl PacketHcDeleteChar3Reserved {
 
 }
 
-impl Packet for PacketHcDeleteChar3Reserved {
+impl Packet for PacketHcDeleteCharReserved {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcDeleteChar3Reserved"
+        "PacketHcDeleteCharReserved"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -53721,16 +53432,16 @@ impl Packet for PacketHcDeleteChar3Reserved {
     }
 }
 
-impl PacketChDeleteChar3 {
+impl PacketChDeleteChar {
     pub const PACKET_ID: u16 = 0x0829;
     pub const BASE_LEN: usize = 12;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChDeleteChar3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChDeleteChar, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let birth = r.chars::<6>()?;
-        Ok(PacketChDeleteChar3 {
+        Ok(PacketChDeleteChar {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -53738,8 +53449,8 @@ impl PacketChDeleteChar3 {
         })
     }
 
-    pub fn new() -> PacketChDeleteChar3 {
-        PacketChDeleteChar3 {
+    pub fn new() -> PacketChDeleteChar {
+        PacketChDeleteChar {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -53767,12 +53478,12 @@ impl PacketChDeleteChar3 {
 
 }
 
-impl Packet for PacketChDeleteChar3 {
+impl Packet for PacketChDeleteChar {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChDeleteChar3"
+        "PacketChDeleteChar"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -53793,16 +53504,16 @@ impl Packet for PacketChDeleteChar3 {
     }
 }
 
-impl PacketHcDeleteChar3 {
+impl PacketHcDeleteChar {
     pub const PACKET_ID: u16 = 0x082a;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcDeleteChar3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcDeleteChar, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let result = r.i32()?;
-        Ok(PacketHcDeleteChar3 {
+        Ok(PacketHcDeleteChar {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -53810,8 +53521,8 @@ impl PacketHcDeleteChar3 {
         })
     }
 
-    pub fn new() -> PacketHcDeleteChar3 {
-        PacketHcDeleteChar3 {
+    pub fn new() -> PacketHcDeleteChar {
+        PacketHcDeleteChar {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -53839,12 +53550,12 @@ impl PacketHcDeleteChar3 {
 
 }
 
-impl Packet for PacketHcDeleteChar3 {
+impl Packet for PacketHcDeleteChar {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcDeleteChar3"
+        "PacketHcDeleteChar"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -53865,23 +53576,23 @@ impl Packet for PacketHcDeleteChar3 {
     }
 }
 
-impl PacketChDeleteChar3Cancel {
+impl PacketChDeleteCharCancel {
     pub const PACKET_ID: u16 = 0x082b;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChDeleteChar3Cancel, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChDeleteCharCancel, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
-        Ok(PacketChDeleteChar3Cancel {
+        Ok(PacketChDeleteCharCancel {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
         })
     }
 
-    pub fn new() -> PacketChDeleteChar3Cancel {
-        PacketChDeleteChar3Cancel {
+    pub fn new() -> PacketChDeleteCharCancel {
+        PacketChDeleteCharCancel {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -53903,12 +53614,12 @@ impl PacketChDeleteChar3Cancel {
 
 }
 
-impl Packet for PacketChDeleteChar3Cancel {
+impl Packet for PacketChDeleteCharCancel {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChDeleteChar3Cancel"
+        "PacketChDeleteCharCancel"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -53929,16 +53640,16 @@ impl Packet for PacketChDeleteChar3Cancel {
     }
 }
 
-impl PacketHcDeleteChar3Cancel {
+impl PacketHcDeleteCharCancel {
     pub const PACKET_ID: u16 = 0x082c;
     pub const BASE_LEN: usize = 10;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcDeleteChar3Cancel, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcDeleteCharCancel, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let gid = r.u32()?;
         let result = r.i32()?;
-        Ok(PacketHcDeleteChar3Cancel {
+        Ok(PacketHcDeleteCharCancel {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             gid,
@@ -53946,8 +53657,8 @@ impl PacketHcDeleteChar3Cancel {
         })
     }
 
-    pub fn new() -> PacketHcDeleteChar3Cancel {
-        PacketHcDeleteChar3Cancel {
+    pub fn new() -> PacketHcDeleteCharCancel {
+        PacketHcDeleteCharCancel {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             gid: 0,
@@ -53975,12 +53686,12 @@ impl PacketHcDeleteChar3Cancel {
 
 }
 
-impl Packet for PacketHcDeleteChar3Cancel {
+impl Packet for PacketHcDeleteCharCancel {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcDeleteChar3Cancel"
+        "PacketHcDeleteCharCancel"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -54527,16 +54238,16 @@ impl Packet for PacketCzCloseSearchStoreInfo {
     }
 }
 
-impl PacketZcSsilistItemClickAck {
+impl PacketZcSsiListItemClickAck {
     pub const PACKET_ID: u16 = 0x083d;
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcSsilistItemClickAck, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcSsiListItemClickAck, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let x = r.i16()?;
         let y = r.i16()?;
-        Ok(PacketZcSsilistItemClickAck {
+        Ok(PacketZcSsiListItemClickAck {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             x,
@@ -54544,8 +54255,8 @@ impl PacketZcSsilistItemClickAck {
         })
     }
 
-    pub fn new() -> PacketZcSsilistItemClickAck {
-        PacketZcSsilistItemClickAck {
+    pub fn new() -> PacketZcSsiListItemClickAck {
+        PacketZcSsiListItemClickAck {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             x: 0,
@@ -54573,12 +54284,12 @@ impl PacketZcSsilistItemClickAck {
 
 }
 
-impl Packet for PacketZcSsilistItemClickAck {
+impl Packet for PacketZcSsiListItemClickAck {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcSsilistItemClickAck"
+        "PacketZcSsiListItemClickAck"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -54599,16 +54310,16 @@ impl Packet for PacketZcSsilistItemClickAck {
     }
 }
 
-impl PacketAcRefuseLoginR2 {
+impl PacketAcRefuseLogin {
     pub const PACKET_ID: u16 = 0x083e;
     pub const BASE_LEN: usize = 26;
 
-    pub fn from(buf: &[u8]) -> Result<PacketAcRefuseLoginR2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketAcRefuseLogin, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let error_code = r.u32()?;
         let block_date = r.chars::<20>()?;
-        Ok(PacketAcRefuseLoginR2 {
+        Ok(PacketAcRefuseLogin {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             error_code,
@@ -54616,8 +54327,8 @@ impl PacketAcRefuseLoginR2 {
         })
     }
 
-    pub fn new() -> PacketAcRefuseLoginR2 {
-        PacketAcRefuseLoginR2 {
+    pub fn new() -> PacketAcRefuseLogin {
+        PacketAcRefuseLogin {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             error_code: 0,
@@ -54645,12 +54356,12 @@ impl PacketAcRefuseLoginR2 {
 
 }
 
-impl Packet for PacketAcRefuseLoginR2 {
+impl Packet for PacketAcRefuseLogin {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketAcRefuseLoginR2"
+        "PacketAcRefuseLogin"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -54671,16 +54382,16 @@ impl Packet for PacketAcRefuseLoginR2 {
     }
 }
 
-impl PacketChSelectAccessibleMapname {
+impl PacketChSelectAccessibleMapName {
     pub const PACKET_ID: u16 = 0x0841;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketChSelectAccessibleMapname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketChSelectAccessibleMapName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let char_num = r.u8()?;
         let map_list_num = r.u8()?;
-        Ok(PacketChSelectAccessibleMapname {
+        Ok(PacketChSelectAccessibleMapName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             char_num,
@@ -54688,8 +54399,8 @@ impl PacketChSelectAccessibleMapname {
         })
     }
 
-    pub fn new() -> PacketChSelectAccessibleMapname {
-        PacketChSelectAccessibleMapname {
+    pub fn new() -> PacketChSelectAccessibleMapName {
+        PacketChSelectAccessibleMapName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             char_num: 0,
@@ -54717,12 +54428,12 @@ impl PacketChSelectAccessibleMapname {
 
 }
 
-impl Packet for PacketChSelectAccessibleMapname {
+impl Packet for PacketChSelectAccessibleMapName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketChSelectAccessibleMapname"
+        "PacketChSelectAccessibleMapName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -54743,20 +54454,20 @@ impl Packet for PacketChSelectAccessibleMapname {
     }
 }
 
-impl PacketHcNotifyAccessibleMapname {
+impl PacketHcNotifyAccessibleMapName {
     pub const PACKET_ID: u16 = 0x0840;
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<PacketHcNotifyAccessibleMapname, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketHcNotifyAccessibleMapName, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
-        let maps_count = r.element_count(AccessibleMapnameInfo::BASE_LEN)?;
+        let maps_count = r.element_count(AccessibleMapNameInfo::BASE_LEN)?;
         let mut maps = Vec::with_capacity(maps_count);
         for _ in 0..maps_count {
-            maps.push(AccessibleMapnameInfo::from(r.take(AccessibleMapnameInfo::BASE_LEN)?)?);
+            maps.push(AccessibleMapNameInfo::from(r.take(AccessibleMapNameInfo::BASE_LEN)?)?);
         }
-        Ok(PacketHcNotifyAccessibleMapname {
+        Ok(PacketHcNotifyAccessibleMapName {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -54764,8 +54475,8 @@ impl PacketHcNotifyAccessibleMapname {
         })
     }
 
-    pub fn new() -> PacketHcNotifyAccessibleMapname {
-        PacketHcNotifyAccessibleMapname {
+    pub fn new() -> PacketHcNotifyAccessibleMapName {
+        PacketHcNotifyAccessibleMapName {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -54781,7 +54492,7 @@ impl PacketHcNotifyAccessibleMapname {
         self.packet_length = value;
     }
 
-    pub fn set_maps(&mut self, value: Vec<AccessibleMapnameInfo>) {
+    pub fn set_maps(&mut self, value: Vec<AccessibleMapNameInfo>) {
         self.maps = value;
     }
 
@@ -54793,12 +54504,12 @@ impl PacketHcNotifyAccessibleMapname {
 
 }
 
-impl Packet for PacketHcNotifyAccessibleMapname {
+impl Packet for PacketHcNotifyAccessibleMapName {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketHcNotifyAccessibleMapname"
+        "PacketHcNotifyAccessibleMapName"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -54813,7 +54524,7 @@ impl Packet for PacketHcNotifyAccessibleMapname {
         self
     }
     fn fill_raw(&mut self) {
-        let mut out = Vec::with_capacity(Self::BASE_LEN + self.maps.len() * AccessibleMapnameInfo::BASE_LEN);
+        let mut out = Vec::with_capacity(Self::BASE_LEN + self.maps.len() * AccessibleMapNameInfo::BASE_LEN);
         self.write_to(&mut out);
         self.packet_length = finish_length_prefixed(&mut out) as i16;
         self.raw = out;
@@ -55092,17 +54803,17 @@ impl Packet for PacketCzPing {
     }
 }
 
-impl PacketPincodeLoginstate {
+impl PacketPincodeLoginState {
     pub const PACKET_ID: u16 = 0x08b9;
     pub const BASE_LEN: usize = 12;
 
-    pub fn from(buf: &[u8]) -> Result<PacketPincodeLoginstate, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketPincodeLoginState, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let pincode_seed = r.i32()?;
         let aid = r.u32()?;
         let response = r.i16()?;
-        Ok(PacketPincodeLoginstate {
+        Ok(PacketPincodeLoginState {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             pincode_seed,
@@ -55111,8 +54822,8 @@ impl PacketPincodeLoginstate {
         })
     }
 
-    pub fn new() -> PacketPincodeLoginstate {
-        PacketPincodeLoginstate {
+    pub fn new() -> PacketPincodeLoginState {
+        PacketPincodeLoginState {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             pincode_seed: 0,
@@ -55146,12 +54857,12 @@ impl PacketPincodeLoginstate {
 
 }
 
-impl Packet for PacketPincodeLoginstate {
+impl Packet for PacketPincodeLoginState {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketPincodeLoginstate"
+        "PacketPincodeLoginState"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -55372,16 +55083,16 @@ impl Packet for PacketZcMsgColor {
     }
 }
 
-impl PacketZcNotifyMapproperty2 {
+impl PacketZcNotifyMapProperty {
     pub const PACKET_ID: u16 = 0x099b;
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyMapproperty2, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyMapProperty, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let atype = r.i16()?;
         let flags = r.u32()?;
-        Ok(PacketZcNotifyMapproperty2 {
+        Ok(PacketZcNotifyMapProperty {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             atype,
@@ -55389,8 +55100,8 @@ impl PacketZcNotifyMapproperty2 {
         })
     }
 
-    pub fn new() -> PacketZcNotifyMapproperty2 {
-        PacketZcNotifyMapproperty2 {
+    pub fn new() -> PacketZcNotifyMapProperty {
+        PacketZcNotifyMapProperty {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             atype: 0,
@@ -55418,12 +55129,12 @@ impl PacketZcNotifyMapproperty2 {
 
 }
 
-impl Packet for PacketZcNotifyMapproperty2 {
+impl Packet for PacketZcNotifyMapProperty {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyMapproperty2"
+        "PacketZcNotifyMapProperty"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -55644,11 +55355,11 @@ impl Packet for PacketZcLoadConfirm {
     }
 }
 
-impl PacketZcNotifyStandentry7 {
+impl PacketZcNotifyStandEntry {
     pub const PACKET_ID: u16 = 0x0915;
     pub const BASE_LEN: usize = 74;
 
-    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyStandentry7, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PacketZcNotifyStandEntry, DecodeError> {
         let mut r = Reader::new(buf);
         let packet_id = r.i16()?;
         let packet_length = r.i16()?;
@@ -55683,7 +55394,7 @@ impl PacketZcNotifyStandentry7 {
         let max_hp = r.u32()?;
         let hp = r.u32()?;
         let is_boss = r.bool()?;
-        Ok(PacketZcNotifyStandentry7 {
+        Ok(PacketZcNotifyStandEntry {
             raw: buf[..r.pos()].to_vec(),
             packet_id,
             packet_length,
@@ -55721,8 +55432,8 @@ impl PacketZcNotifyStandentry7 {
         })
     }
 
-    pub fn new() -> PacketZcNotifyStandentry7 {
-        PacketZcNotifyStandentry7 {
+    pub fn new() -> PacketZcNotifyStandEntry {
+        PacketZcNotifyStandEntry {
             raw: Vec::new(),
             packet_id: Self::PACKET_ID as i16,
             packet_length: 0,
@@ -55930,12 +55641,12 @@ impl PacketZcNotifyStandentry7 {
 
 }
 
-impl Packet for PacketZcNotifyStandentry7 {
+impl Packet for PacketZcNotifyStandEntry {
     fn id(&self) -> u16 {
         Self::PACKET_ID
     }
     fn name(&self) -> &str {
-        "PacketZcNotifyStandentry7"
+        "PacketZcNotifyStandEntry"
     }
     fn raw(&self) -> &Vec<u8> {
         &self.raw
@@ -56753,22 +56464,22 @@ impl CharacterInfoNeoUnion {
     }
 }
 
-impl ZserverAddr {
+impl ZServerAddr {
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<ZserverAddr, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<ZServerAddr, DecodeError> {
         let mut r = Reader::new(buf);
         let ip = r.u32()?;
         let port = r.i16()?;
-        Ok(ZserverAddr {
+        Ok(ZServerAddr {
             raw: buf[..r.pos()].to_vec(),
             ip,
             port,
         })
     }
 
-    pub fn new() -> ZserverAddr {
-        ZserverAddr {
+    pub fn new() -> ZServerAddr {
+        ZServerAddr {
             raw: Vec::new(),
             ip: 0,
             port: 0,
@@ -57063,16 +56774,16 @@ impl RoomMember {
     }
 }
 
-impl EQUIPSLOTINFO {
+impl EquipSlotInfo {
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<EQUIPSLOTINFO, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<EquipSlotInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let card1 = r.u16()?;
         let card2 = r.u16()?;
         let card3 = r.u16()?;
         let card4 = r.u16()?;
-        Ok(EQUIPSLOTINFO {
+        Ok(EquipSlotInfo {
             raw: buf[..r.pos()].to_vec(),
             card1,
             card2,
@@ -57081,8 +56792,8 @@ impl EQUIPSLOTINFO {
         })
     }
 
-    pub fn new() -> EQUIPSLOTINFO {
-        EQUIPSLOTINFO {
+    pub fn new() -> EquipSlotInfo {
+        EquipSlotInfo {
             raw: Vec::new(),
             card1: 0,
             card2: 0,
@@ -57121,17 +56832,17 @@ impl EQUIPSLOTINFO {
     }
 }
 
-impl GroupmemberInfo {
+impl GroupMemberInfo {
     pub const BASE_LEN: usize = 46;
 
-    pub fn from(buf: &[u8]) -> Result<GroupmemberInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<GroupMemberInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let aid = r.u32()?;
         let character_name = r.chars::<24>()?;
         let map_name = r.chars::<16>()?;
         let role = r.u8()?;
         let state = r.u8()?;
-        Ok(GroupmemberInfo {
+        Ok(GroupMemberInfo {
             raw: buf[..r.pos()].to_vec(),
             aid,
             character_name,
@@ -57141,8 +56852,8 @@ impl GroupmemberInfo {
         })
     }
 
-    pub fn new() -> GroupmemberInfo {
-        GroupmemberInfo {
+    pub fn new() -> GroupMemberInfo {
+        GroupMemberInfo {
             raw: Vec::new(),
             aid: 0,
             character_name: ['\0'; 24],
@@ -57187,10 +56898,10 @@ impl GroupmemberInfo {
     }
 }
 
-impl SKILLINFO {
+impl SkillInfo {
     pub const BASE_LEN: usize = 37;
 
-    pub fn from(buf: &[u8]) -> Result<SKILLINFO, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<SkillInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let skid = r.i16()?;
         let atype = r.i32()?;
@@ -57199,7 +56910,7 @@ impl SKILLINFO {
         let attack_range = r.i16()?;
         let skill_name = r.chars::<24>()?;
         let upgradable = r.i8()?;
-        Ok(SKILLINFO {
+        Ok(SkillInfo {
             raw: buf[..r.pos()].to_vec(),
             skid,
             atype,
@@ -57211,8 +56922,8 @@ impl SKILLINFO {
         })
     }
 
-    pub fn new() -> SKILLINFO {
-        SKILLINFO {
+    pub fn new() -> SkillInfo {
+        SkillInfo {
             raw: Vec::new(),
             skid: 0,
             atype: 0,
@@ -57269,10 +56980,10 @@ impl SKILLINFO {
     }
 }
 
-impl PurchaseMyitem {
+impl PurchaseMyItem {
     pub const BASE_LEN: usize = 22;
 
-    pub fn from(buf: &[u8]) -> Result<PurchaseMyitem, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PurchaseMyItem, DecodeError> {
         let mut r = Reader::new(buf);
         let price = r.i32()?;
         let index = r.i16()?;
@@ -57282,8 +56993,8 @@ impl PurchaseMyitem {
         let is_identified = r.u8()?;
         let is_damaged = r.u8()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
-        Ok(PurchaseMyitem {
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
+        Ok(PurchaseMyItem {
             raw: buf[..r.pos()].to_vec(),
             price,
             index,
@@ -57297,8 +57008,8 @@ impl PurchaseMyitem {
         })
     }
 
-    pub fn new() -> PurchaseMyitem {
-        PurchaseMyitem {
+    pub fn new() -> PurchaseMyItem {
+        PurchaseMyItem {
             raw: Vec::new(),
             price: 0,
             index: 0,
@@ -57308,7 +57019,7 @@ impl PurchaseMyitem {
             is_identified: 0,
             is_damaged: 0,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
         }
     }
 
@@ -57344,7 +57055,7 @@ impl PurchaseMyitem {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -57417,10 +57128,10 @@ impl RelatedGuild {
     }
 }
 
-impl GuildMembermgrInfo {
+impl GuildMemberMgrInfo {
     pub const BASE_LEN: usize = 104;
 
-    pub fn from(buf: &[u8]) -> Result<GuildMembermgrInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<GuildMemberMgrInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let aid = r.u32()?;
         let gid = r.u32()?;
@@ -57434,7 +57145,7 @@ impl GuildMembermgrInfo {
         let gposition_id = r.i32()?;
         let memo = r.chars::<50>()?;
         let char_name = r.chars::<24>()?;
-        Ok(GuildMembermgrInfo {
+        Ok(GuildMemberMgrInfo {
             raw: buf[..r.pos()].to_vec(),
             aid,
             gid,
@@ -57451,8 +57162,8 @@ impl GuildMembermgrInfo {
         })
     }
 
-    pub fn new() -> GuildMembermgrInfo {
-        GuildMembermgrInfo {
+    pub fn new() -> GuildMemberMgrInfo {
+        GuildMemberMgrInfo {
             raw: Vec::new(),
             aid: 0,
             gid: 0,
@@ -58125,22 +57836,22 @@ impl MonsterInfoElement {
     }
 }
 
-impl MakableitemInfo {
+impl MakableItemInfo {
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<MakableitemInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<MakableItemInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let itid = r.u16()?;
         let material_id = r.array::<u16, 3>()?;
-        Ok(MakableitemInfo {
+        Ok(MakableItemInfo {
             raw: buf[..r.pos()].to_vec(),
             itid,
             material_id,
         })
     }
 
-    pub fn new() -> MakableitemInfo {
-        MakableitemInfo {
+    pub fn new() -> MakableItemInfo {
+        MakableItemInfo {
             raw: Vec::new(),
             itid: 0,
             material_id: [0; 3],
@@ -58167,20 +57878,20 @@ impl MakableitemInfo {
     }
 }
 
-impl PeteggitemInfo {
+impl PetEggItemInfo {
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<PeteggitemInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PetEggItemInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let index = r.i16()?;
-        Ok(PeteggitemInfo {
+        Ok(PetEggItemInfo {
             raw: buf[..r.pos()].to_vec(),
             index,
         })
     }
 
-    pub fn new() -> PeteggitemInfo {
-        PeteggitemInfo {
+    pub fn new() -> PetEggItemInfo {
+        PetEggItemInfo {
             raw: Vec::new(),
             index: 0,
         }
@@ -58201,20 +57912,20 @@ impl PeteggitemInfo {
     }
 }
 
-impl ArrowitemInfo {
+impl ArrowItemInfo {
     pub const BASE_LEN: usize = 2;
 
-    pub fn from(buf: &[u8]) -> Result<ArrowitemInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<ArrowItemInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let index = r.i16()?;
-        Ok(ArrowitemInfo {
+        Ok(ArrowItemInfo {
             raw: buf[..r.pos()].to_vec(),
             index,
         })
     }
 
-    pub fn new() -> ArrowitemInfo {
-        ArrowitemInfo {
+    pub fn new() -> ArrowItemInfo {
+        ArrowItemInfo {
             raw: Vec::new(),
             index: 0,
         }
@@ -58285,16 +57996,16 @@ impl StoreItem {
     }
 }
 
-impl RepairitemInfo {
+impl RepairItemInfo {
     pub const BASE_LEN: usize = 13;
 
-    pub fn from(buf: &[u8]) -> Result<RepairitemInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<RepairItemInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let index = r.i16()?;
         let itid = r.u16()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
-        Ok(RepairitemInfo {
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
+        Ok(RepairItemInfo {
             raw: buf[..r.pos()].to_vec(),
             index,
             itid,
@@ -58303,13 +58014,13 @@ impl RepairitemInfo {
         })
     }
 
-    pub fn new() -> RepairitemInfo {
-        RepairitemInfo {
+    pub fn new() -> RepairItemInfo {
+        RepairItemInfo {
             raw: Vec::new(),
             index: 0,
             itid: 0,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
         }
     }
 
@@ -58325,7 +58036,7 @@ impl RepairitemInfo {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -58343,15 +58054,15 @@ impl RepairitemInfo {
     }
 }
 
-impl FRIEND {
+impl Friend {
     pub const BASE_LEN: usize = 32;
 
-    pub fn from(buf: &[u8]) -> Result<FRIEND, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<Friend, DecodeError> {
         let mut r = Reader::new(buf);
         let aid = r.u32()?;
         let gid = r.u32()?;
         let name = r.chars::<24>()?;
-        Ok(FRIEND {
+        Ok(Friend {
             raw: buf[..r.pos()].to_vec(),
             aid,
             gid,
@@ -58359,8 +58070,8 @@ impl FRIEND {
         })
     }
 
-    pub fn new() -> FRIEND {
-        FRIEND {
+    pub fn new() -> Friend {
+        Friend {
             raw: Vec::new(),
             aid: 0,
             gid: 0,
@@ -58435,15 +58146,15 @@ impl TagCharacterBlockInfo {
     }
 }
 
-impl PVPINFO {
+impl PvpInfo {
     pub const BASE_LEN: usize = 12;
 
-    pub fn from(buf: &[u8]) -> Result<PVPINFO, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PvpInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let win_point = r.i32()?;
         let lose_point = r.i32()?;
         let point = r.i32()?;
-        Ok(PVPINFO {
+        Ok(PvpInfo {
             raw: buf[..r.pos()].to_vec(),
             win_point,
             lose_point,
@@ -58451,8 +58162,8 @@ impl PVPINFO {
         })
     }
 
-    pub fn new() -> PVPINFO {
-        PVPINFO {
+    pub fn new() -> PvpInfo {
+        PvpInfo {
             raw: Vec::new(),
             win_point: 0,
             lose_point: 0,
@@ -58485,22 +58196,22 @@ impl PVPINFO {
     }
 }
 
-impl Filetime {
+impl FileTime {
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<Filetime, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<FileTime, DecodeError> {
         let mut r = Reader::new(buf);
         let dw_low_date_time = r.u32()?;
         let dw_high_date_time = r.u32()?;
-        Ok(Filetime {
+        Ok(FileTime {
             raw: buf[..r.pos()].to_vec(),
             dw_low_date_time,
             dw_high_date_time,
         })
     }
 
-    pub fn new() -> Filetime {
-        Filetime {
+    pub fn new() -> FileTime {
+        FileTime {
             raw: Vec::new(),
             dw_low_date_time: 0,
             dw_high_date_time: 0,
@@ -58606,7 +58317,7 @@ impl AuctionItemSearchInfo {
         let is_identified = r.bool()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         let now_price = r.i32()?;
         let max_price = r.i32()?;
         let buyer_name = r.chars::<24>()?;
@@ -58640,7 +58351,7 @@ impl AuctionItemSearchInfo {
             is_identified: false,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
             now_price: 0,
             max_price: 0,
             buyer_name: ['\0'; 24],
@@ -58680,7 +58391,7 @@ impl AuctionItemSearchInfo {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -59001,15 +58712,15 @@ impl PacketZcQuestMissionInfo {
     }
 }
 
-impl ShortCutKey {
+impl ShortcutKey {
     pub const BASE_LEN: usize = 7;
 
-    pub fn from(buf: &[u8]) -> Result<ShortCutKey, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<ShortcutKey, DecodeError> {
         let mut r = Reader::new(buf);
         let is_skill = r.i8()?;
         let id = r.u32()?;
         let count = r.i16()?;
-        Ok(ShortCutKey {
+        Ok(ShortcutKey {
             raw: buf[..r.pos()].to_vec(),
             is_skill,
             id,
@@ -59017,8 +58728,8 @@ impl ShortCutKey {
         })
     }
 
-    pub fn new() -> ShortCutKey {
-        ShortCutKey {
+    pub fn new() -> ShortcutKey {
+        ShortcutKey {
             raw: Vec::new(),
             is_skill: 0,
             id: 0,
@@ -59051,10 +58762,10 @@ impl ShortCutKey {
     }
 }
 
-impl EquipmentitemExtrainfo301 {
+impl EquipmentItemExtraInfo {
     pub const BASE_LEN: usize = 28;
 
-    pub fn from(buf: &[u8]) -> Result<EquipmentitemExtrainfo301, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<EquipmentItemExtraInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let index = r.i16()?;
         let itid = r.u16()?;
@@ -59064,11 +58775,11 @@ impl EquipmentitemExtrainfo301 {
         let wear_state = r.u16()?;
         let is_damaged = r.bool()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         let hire_expire_date = r.i32()?;
         let bind_on_equip_type = r.u16()?;
         let w_item_sprite_number = r.u16()?;
-        Ok(EquipmentitemExtrainfo301 {
+        Ok(EquipmentItemExtraInfo {
             raw: buf[..r.pos()].to_vec(),
             index,
             itid,
@@ -59085,8 +58796,8 @@ impl EquipmentitemExtrainfo301 {
         })
     }
 
-    pub fn new() -> EquipmentitemExtrainfo301 {
-        EquipmentitemExtrainfo301 {
+    pub fn new() -> EquipmentItemExtraInfo {
+        EquipmentItemExtraInfo {
             raw: Vec::new(),
             index: 0,
             itid: 0,
@@ -59096,7 +58807,7 @@ impl EquipmentitemExtrainfo301 {
             wear_state: 0,
             is_damaged: false,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
             hire_expire_date: 0,
             bind_on_equip_type: 0,
             w_item_sprite_number: 0,
@@ -59135,7 +58846,7 @@ impl EquipmentitemExtrainfo301 {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -59173,10 +58884,10 @@ impl EquipmentitemExtrainfo301 {
     }
 }
 
-impl NormalitemExtrainfo3 {
+impl NormalItemExtraInfo {
     pub const BASE_LEN: usize = 22;
 
-    pub fn from(buf: &[u8]) -> Result<NormalitemExtrainfo3, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<NormalItemExtraInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let index = r.i16()?;
         let itid = r.u16()?;
@@ -59184,9 +58895,9 @@ impl NormalitemExtrainfo3 {
         let is_identified = r.bool()?;
         let count = r.i16()?;
         let wear_state = r.u16()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
         let hire_expire_date = r.i32()?;
-        Ok(NormalitemExtrainfo3 {
+        Ok(NormalItemExtraInfo {
             raw: buf[..r.pos()].to_vec(),
             index,
             itid,
@@ -59199,8 +58910,8 @@ impl NormalitemExtrainfo3 {
         })
     }
 
-    pub fn new() -> NormalitemExtrainfo3 {
-        NormalitemExtrainfo3 {
+    pub fn new() -> NormalItemExtraInfo {
+        NormalItemExtraInfo {
             raw: Vec::new(),
             index: 0,
             itid: 0,
@@ -59208,7 +58919,7 @@ impl NormalitemExtrainfo3 {
             is_identified: false,
             count: 0,
             wear_state: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
             hire_expire_date: 0,
         }
     }
@@ -59237,7 +58948,7 @@ impl NormalitemExtrainfo3 {
         self.wear_state = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -59263,22 +58974,22 @@ impl NormalitemExtrainfo3 {
     }
 }
 
-impl SkillPostdelay {
+impl SkillPostDelay {
     pub const BASE_LEN: usize = 6;
 
-    pub fn from(buf: &[u8]) -> Result<SkillPostdelay, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<SkillPostDelay, DecodeError> {
         let mut r = Reader::new(buf);
         let skid = r.u16()?;
         let delay_tm = r.u32()?;
-        Ok(SkillPostdelay {
+        Ok(SkillPostDelay {
             raw: buf[..r.pos()].to_vec(),
             skid,
             delay_tm,
         })
     }
 
-    pub fn new() -> SkillPostdelay {
-        SkillPostdelay {
+    pub fn new() -> SkillPostDelay {
+        SkillPostDelay {
             raw: Vec::new(),
             skid: 0,
             delay_tm: 0,
@@ -59397,10 +59108,10 @@ impl BattleFieldInfo {
     }
 }
 
-impl PurchaseItemFrommc {
+impl PurchaseItemFromMc {
     pub const BASE_LEN: usize = 22;
 
-    pub fn from(buf: &[u8]) -> Result<PurchaseItemFrommc, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<PurchaseItemFromMc, DecodeError> {
         let mut r = Reader::new(buf);
         let price = r.i32()?;
         let count = r.i16()?;
@@ -59410,8 +59121,8 @@ impl PurchaseItemFrommc {
         let is_identified = r.u8()?;
         let is_damaged = r.u8()?;
         let refining_level = r.u8()?;
-        let slot = EQUIPSLOTINFO::from(r.take(EQUIPSLOTINFO::BASE_LEN)?)?;
-        Ok(PurchaseItemFrommc {
+        let slot = EquipSlotInfo::from(r.take(EquipSlotInfo::BASE_LEN)?)?;
+        Ok(PurchaseItemFromMc {
             raw: buf[..r.pos()].to_vec(),
             price,
             count,
@@ -59425,8 +59136,8 @@ impl PurchaseItemFrommc {
         })
     }
 
-    pub fn new() -> PurchaseItemFrommc {
-        PurchaseItemFrommc {
+    pub fn new() -> PurchaseItemFromMc {
+        PurchaseItemFromMc {
             raw: Vec::new(),
             price: 0,
             count: 0,
@@ -59436,7 +59147,7 @@ impl PurchaseItemFrommc {
             is_identified: 0,
             is_damaged: 0,
             refining_level: 0,
-            slot: EQUIPSLOTINFO::new(),
+            slot: EquipSlotInfo::new(),
         }
     }
 
@@ -59472,7 +59183,7 @@ impl PurchaseItemFrommc {
         self.refining_level = value;
     }
 
-    pub fn set_slot(&mut self, value: EQUIPSLOTINFO) {
+    pub fn set_slot(&mut self, value: EquipSlotInfo) {
         self.slot = value;
     }
 
@@ -59495,22 +59206,22 @@ impl PurchaseItemFrommc {
     }
 }
 
-impl CzPurchaseItemFrommc {
+impl CzPurchaseItemFromMc {
     pub const BASE_LEN: usize = 4;
 
-    pub fn from(buf: &[u8]) -> Result<CzPurchaseItemFrommc, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<CzPurchaseItemFromMc, DecodeError> {
         let mut r = Reader::new(buf);
         let count = r.i16()?;
         let index = r.i16()?;
-        Ok(CzPurchaseItemFrommc {
+        Ok(CzPurchaseItemFromMc {
             raw: buf[..r.pos()].to_vec(),
             count,
             index,
         })
     }
 
-    pub fn new() -> CzPurchaseItemFrommc {
-        CzPurchaseItemFrommc {
+    pub fn new() -> CzPurchaseItemFromMc {
+        CzPurchaseItemFromMc {
             raw: Vec::new(),
             count: 0,
             index: 0,
@@ -59645,15 +59356,15 @@ impl PartyBookingAdInfo {
     }
 }
 
-impl ProductinfoInBuyingStore {
+impl ProductInfoInBuyingStore {
     pub const BASE_LEN: usize = 8;
 
-    pub fn from(buf: &[u8]) -> Result<ProductinfoInBuyingStore, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<ProductInfoInBuyingStore, DecodeError> {
         let mut r = Reader::new(buf);
         let itid = r.u16()?;
         let count = r.i16()?;
         let price = r.i32()?;
-        Ok(ProductinfoInBuyingStore {
+        Ok(ProductInfoInBuyingStore {
             raw: buf[..r.pos()].to_vec(),
             itid,
             count,
@@ -59661,8 +59372,8 @@ impl ProductinfoInBuyingStore {
         })
     }
 
-    pub fn new() -> ProductinfoInBuyingStore {
-        ProductinfoInBuyingStore {
+    pub fn new() -> ProductInfoInBuyingStore {
+        ProductInfoInBuyingStore {
             raw: Vec::new(),
             itid: 0,
             count: 0,
@@ -59695,16 +59406,16 @@ impl ProductinfoInBuyingStore {
     }
 }
 
-impl BuyingStoreItemlist {
+impl BuyingStoreItemList {
     pub const BASE_LEN: usize = 9;
 
-    pub fn from(buf: &[u8]) -> Result<BuyingStoreItemlist, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<BuyingStoreItemList, DecodeError> {
         let mut r = Reader::new(buf);
         let price = r.i32()?;
         let count = r.i16()?;
         let atype = r.u8()?;
         let itid = r.u16()?;
-        Ok(BuyingStoreItemlist {
+        Ok(BuyingStoreItemList {
             raw: buf[..r.pos()].to_vec(),
             price,
             count,
@@ -59713,8 +59424,8 @@ impl BuyingStoreItemlist {
         })
     }
 
-    pub fn new() -> BuyingStoreItemlist {
-        BuyingStoreItemlist {
+    pub fn new() -> BuyingStoreItemList {
+        BuyingStoreItemList {
             raw: Vec::new(),
             price: 0,
             count: 0,
@@ -59925,22 +59636,22 @@ impl ResultItemInfo {
     }
 }
 
-impl AccessibleMapnameInfo {
+impl AccessibleMapNameInfo {
     pub const BASE_LEN: usize = 20;
 
-    pub fn from(buf: &[u8]) -> Result<AccessibleMapnameInfo, DecodeError> {
+    pub fn from(buf: &[u8]) -> Result<AccessibleMapNameInfo, DecodeError> {
         let mut r = Reader::new(buf);
         let status = r.u32()?;
         let map_name = r.chars::<16>()?;
-        Ok(AccessibleMapnameInfo {
+        Ok(AccessibleMapNameInfo {
             raw: buf[..r.pos()].to_vec(),
             status,
             map_name,
         })
     }
 
-    pub fn new() -> AccessibleMapnameInfo {
-        AccessibleMapnameInfo {
+    pub fn new() -> AccessibleMapNameInfo {
+        AccessibleMapNameInfo {
             raw: Vec::new(),
             status: 0,
             map_name: ['\0'; 16],

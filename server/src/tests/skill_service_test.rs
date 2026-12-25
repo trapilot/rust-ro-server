@@ -93,7 +93,7 @@ mod tests {
     use models::status::{KnownSkill, Status};
     use models::status_bonus::{StatusBonus, StatusBonuses};
     use movement::position::Position;
-    use packets::packets::{PacketZcAckTouseskill, PacketZcActionFailure, PacketZcUseSkill, PacketZcUseskillAck2};
+    use packets::packets::{PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcUseSkill, PacketZcUseSkillAck};
 
     use crate::server::model::map_item::{MapItemSnapshot, ToMapItem, ToMapItemSnapshot};
     use crate::tests::common;
@@ -147,11 +147,11 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcUseSkillAck::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcUseskillAck2);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseSkillAck::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcUseSkillAck);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
         assert_eq!(packet.target_id, mob_item_id);
@@ -180,11 +180,11 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcAckTouseskill);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckToUseSkill::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcAckToUseSkill);
         assert_eq!(packet.cause, UseSkillFailure::SpInsufficient.value() as u8);
     }
 
@@ -222,11 +222,11 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcUseSkillAck::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcUseskillAck2);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseSkillAck::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcUseSkillAck);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
         assert_eq!(packet.target_id, character.char_id);
@@ -255,11 +255,11 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcAckTouseskill);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckToUseSkill::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcAckToUseSkill);
         assert_eq!(packet.cause, UseSkillFailure::HpInsufficient.value() as u8);
     }
 
@@ -307,11 +307,11 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcUseSkillAck::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcUseskillAck2);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseSkillAck::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcUseSkillAck);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
         assert_eq!(packet.target_id, mob_item_id);
@@ -395,11 +395,11 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcUseSkillAck::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcUseskillAck2);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseSkillAck::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcUseSkillAck);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
         assert_eq!(packet.target_id, mob_item_id);
@@ -428,11 +428,11 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcAckTouseskill);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckToUseSkill::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcAckToUseSkill);
         assert_eq!(packet.cause, UseSkillFailure::Money.value() as u8);
     }
 
@@ -479,11 +479,11 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcUseSkillAck::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcUseskillAck2);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseSkillAck::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcUseSkillAck);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
         assert_eq!(packet.target_id, mob_item_id);
@@ -512,11 +512,11 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcAckTouseskill);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckToUseSkill::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcAckToUseSkill);
         assert_eq!(packet.cause, UseSkillFailure::RedGemstone.value() as u8);
     }
 
@@ -567,11 +567,11 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_count(PacketZcUseskillAck2::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcUseSkillAck::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcUseskillAck2::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcUseskillAck2);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcUseSkillAck::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcUseSkillAck);
         assert_eq!(packet.skid as u32, known_skill.value.id());
         assert_eq!(packet.aid, character.char_id);
         assert_eq!(packet.target_id, mob_item_id);
@@ -600,11 +600,11 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcAckTouseskill::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcAckToUseSkill::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcAckTouseskill::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcAckTouseskill);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcAckToUseSkill::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcAckToUseSkill);
         assert_eq!(packet.cause, UseSkillFailure::ThisWeapon.value() as u8);
     }
 
@@ -988,7 +988,7 @@ mod act_start_time_tests {
     use models::enums::skill_enums::SkillEnum;
     use models::status::KnownSkill;
     use movement::position::Position;
-    use packets::packets::PacketZcNotifySkill2;
+    use packets::packets::PacketZcNotifySkill;
 
     use crate::server::model::map_item::{MapItemSnapshot, ToMapItem};
     use crate::status_snapshot;
@@ -1029,8 +1029,8 @@ mod act_start_time_tests {
             .test_context
             .increment_latch()
             .wait_expected_count_with_timeout(1, Duration::from_millis(200));
-        let packets = context.test_context.get_sent_packet(vec![PacketZcNotifySkill2::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcNotifySkill2);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcNotifySkill::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcNotifySkill);
         assert!(
             packet.start_time >= tick_before_call,
             "start_time {} < {}",

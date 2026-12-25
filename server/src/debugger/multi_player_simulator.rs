@@ -7,7 +7,7 @@ use std::thread;
 use std::thread::sleep;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use packets::packets::{Packet, PacketChSelectChar, PacketCzEnter2, PacketCzPlayerChat};
+use packets::packets::{Packet, PacketChSelectChar, PacketCzEnter, PacketCzPlayerChat};
 use rand::{RngCore, thread_rng};
 
 use crate::server::Server;
@@ -138,7 +138,7 @@ impl MultiPlayerSimulator {
                                 packet.fill_raw();
                                 let _ = socket.write_all(packet.raw().as_slice());
                                 sleep(Duration::from_millis(500));
-                                let mut packet = PacketCzEnter2::new();
+                                let mut packet = PacketCzEnter::new();
                                 packet.aid = session.account_id;
                                 packet.auth_code = session.auth_code;
                                 packet.fill_raw();

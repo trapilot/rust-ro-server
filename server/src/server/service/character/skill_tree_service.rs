@@ -5,7 +5,7 @@ use models::enums::EnumWithNumberValue;
 use models::enums::class::JobName;
 use models::enums::skill_enums::SkillEnum;
 use models::status::KnownSkill;
-use packets::packets::{Packet, PacketZcSkillinfoList, SKILLINFO};
+use packets::packets::{Packet, PacketZcSkillInfoList, SkillInfo};
 
 use crate::server::model::events::client_notification::{CharNotification, Notification};
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -61,13 +61,13 @@ impl SkillTreeService {
 
     pub fn send_skill_tree(&self, character: &Character) {
         let skills = self.skill_tree(character);
-        let skills_info: Vec<SKILLINFO> = skills
+        let skills_info: Vec<SkillInfo> = skills
             .iter()
             .filter_map(|skill| {
                 let skill_enum = skill.value;
                 let know_level = skill.level;
                 if let Some(skill) = skills::skill_enums::to_object(skill_enum, know_level) {
-                    let mut skill_info = SKILLINFO::new();
+                    let mut skill_info = SkillInfo::new();
                     skill_info.set_skid(skill.id() as i16);
                     skill_info.set_atype(skill.client_type() as i32);
                     skill_info.set_level(skill.level() as i16);
@@ -88,9 +88,9 @@ impl SkillTreeService {
                 }
                 None
             })
-            .collect::<Vec<SKILLINFO>>();
-        let mut packet_zc_skillinfo_list = PacketZcSkillinfoList::new();
-        packet_zc_skillinfo_list.set_packet_length((PacketZcSkillinfoList::BASE_LEN + (skills_info.len() * SKILLINFO::BASE_LEN)) as i16);
+            .collect::<Vec<SkillInfo>>();
+        let mut packet_zc_skillinfo_list = PacketZcSkillInfoList::new();
+        packet_zc_skillinfo_list.set_packet_length((PacketZcSkillInfoList::BASE_LEN + (skills_info.len() * SkillInfo::BASE_LEN)) as i16);
         packet_zc_skillinfo_list.set_skill_list(skills_info);
         packet_zc_skillinfo_list.fill_raw();
         self.client_notification_sender

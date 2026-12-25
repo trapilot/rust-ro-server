@@ -8,7 +8,7 @@ use models::enums::skill_enums::SkillEnum;
 use models::item::NormalInventoryItem;
 use models::status::StatusSnapshot;
 use packets::packets::{
-    PacketZcAckTouseskill, PacketZcActionFailure, PacketZcMsgStateChange2, PacketZcNotifySkill2, PacketZcUseSkill, PacketZcUseskillAck2,
+    PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcMsgStateChange2, PacketZcNotifySkill, PacketZcUseSkill, PacketZcUseSkillAck,
 };
 use skills::OffensiveSkill;
 
@@ -132,7 +132,7 @@ impl SkillService {
         skill.update_cast_time((skill.base_cast_time() as f32 * self.status_service.cast_time_reduction(source_status)).ceil() as u32);
         skill.update_after_cast_act_delay(skill.base_after_cast_act_delay());
         skill.update_after_cast_walk_delay(skill.base_after_cast_walk_delay());
-        let mut packet_zc_useskill_ack2 = PacketZcUseskillAck2::new();
+        let mut packet_zc_useskill_ack2 = PacketZcUseSkillAck::new();
         packet_zc_useskill_ack2.set_target_id(target_snapshot.map_item().id());
         packet_zc_useskill_ack2.set_skid(skill_id as u16);
         packet_zc_useskill_ack2.set_property(12); // element
@@ -189,7 +189,7 @@ impl SkillService {
             SkillType::Offensive => {
                 let skill = skill.as_offensive_skill().unwrap();
                 damage = self.calculate_damage(source_status, target_status.as_ref().unwrap(), skill);
-                let mut packet_zc_notify_skill2 = PacketZcNotifySkill2::new();
+                let mut packet_zc_notify_skill2 = PacketZcNotifySkill::new();
                 packet_zc_notify_skill2.set_skid(skill.id() as u16);
                 let target = target.as_ref().unwrap();
                 target_id = target.map_item().id();
@@ -286,7 +286,7 @@ impl SkillService {
     }
 
     fn send_skill_fail_packet(&self, character: &mut Character, cause: UseSkillFailure) {
-        let mut packet_zc_ack_touseskill = PacketZcAckTouseskill::new();
+        let mut packet_zc_ack_touseskill = PacketZcAckToUseSkill::new();
         packet_zc_ack_touseskill.set_cause(cause.value() as u8);
         packet_zc_ack_touseskill.set_num(UseSkillFailureClientSideType::SkillFailed.value() as u32);
         packet_zc_ack_touseskill.set_result(false);

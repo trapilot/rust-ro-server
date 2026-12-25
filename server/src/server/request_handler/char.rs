@@ -5,11 +5,11 @@ use configuration::configuration::{GameConfig, NewCharRules};
 use models::status::KnownSkill;
 use movement::position::Position;
 use packets::packets::{
-    CharacterInfoNeoUnion, Packet, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved, PacketChEnter,
-    PacketChMakeChar2, PacketChSelectChar, PacketCzEnter2, PacketCzRestart, PacketHcAcceptEnterNeoUnion, PacketHcAcceptMakecharNeoUnion,
-    PacketHcBlockCharacter, PacketHcDeleteChar3, PacketHcDeleteChar3Cancel, PacketHcDeleteChar3Reserved, PacketHcNotifyZonesvr,
-    PacketHcRefuseEnter, PacketHcRefuseMakechar, PacketPincodeLoginstate, PacketZcAcceptEnter2, PacketZcAckReqDisconnect, PacketZcAid,
-    PacketZcInventoryExpansionInfo, PacketZcLoadConfirm, PacketZcOverweightPercent, PacketZcRestartAck, ZserverAddr,
+    CharacterInfoNeoUnion, Packet, PacketChDeleteChar, PacketChDeleteCharCancel, PacketChDeleteCharReserved, PacketChEnter,
+    PacketChMakeChar, PacketChSelectChar, PacketCzEnter, PacketCzRestart, PacketHcAcceptEnterNeoUnion, PacketHcAcceptMakeCharNeoUnion,
+    PacketHcBlockCharacter, PacketHcDeleteChar, PacketHcDeleteCharCancel, PacketHcDeleteCharReserved, PacketHcNotifyZoneSvr,
+    PacketHcRefuseEnter, PacketHcRefuseMakeChar, PacketPincodeLoginState, PacketZcAcceptEnter, PacketZcAckReqDisconnect, PacketZcAid,
+    PacketZcInventoryExpansionInfo, PacketZcLoadConfirm, PacketZcOverweightPercent, PacketZcRestartAck, ZServerAddr,
 };
 
 use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
@@ -44,7 +44,7 @@ pub fn handle_char_enter(server: &Server, context: Request) {
 
     let mut packet_hc_accept_enter_neo_union = server.runtime().block_on(load_chars_info(session.account_id, server));
     packet_hc_accept_enter_neo_union.fill_raw();
-    let mut pincode_loginstate = PacketPincodeLoginstate::new();
+    let mut pincode_loginstate = PacketPincodeLoginState::new();
     pincode_loginstate.set_aid(session.account_id);
     pincode_loginstate.set_pincode_seed(session.auth_code);
     pincode_loginstate.fill_raw();
@@ -113,7 +113,7 @@ pub fn handle_make_char(server: &Server, context: Request) {
             return;
         }
     };
-    let mut packet_hc_accept_makechar_neo_union = PacketHcAcceptMakecharNeoUnion::new();
+    let mut packet_hc_accept_makechar_neo_union = PacketHcAcceptMakeCharNeoUnion::new();
     packet_hc_accept_makechar_neo_union.set_charinfo(created_char);
     packet_hc_accept_makechar_neo_union.fill_raw();
     socket_send!(context, packet_hc_accept_makechar_neo_union);
@@ -124,14 +124,14 @@ fn send_refuse_makechar(context: &Request) {
 }
 
 fn send_refuse_makechar_with_code(context: &Request, error_code: u8) {
-    let mut packet_hc_refuse_makechar = PacketHcRefuseMakechar::new();
+    let mut packet_hc_refuse_makechar = PacketHcRefuseMakeChar::new();
     packet_hc_refuse_makechar.set_error_code(error_code);
     packet_hc_refuse_makechar.fill_raw();
     socket_send!(context, packet_hc_refuse_makechar);
 }
 
 pub fn handle_delete_reserved_char(server: &Server, context: Request) {
-    let gid = cast!(context.packet(), PacketChDeleteChar3Reserved).gid;
+    let gid = cast!(context.packet(), PacketChDeleteCharReserved).gid;
     let delay_secs = server.configuration.game.char_delete_delay_in_secs;
     let reserved_date = server
         .runtime()
@@ -148,7 +148,7 @@ pub fn handle_delete_reserved_char(server: &Server, context: Request) {
         Some(date) => (1, date),
         None => (3, 0),
     };
-    let mut packet = PacketHcDeleteChar3Reserved::new();
+    let mut packet = PacketHcDeleteCharReserved::new();
     packet.set_gid(gid);
     packet.set_result(result);
     packet.set_delete_reserved_date(delete_reserved_date);
@@ -157,7 +157,7 @@ pub fn handle_delete_reserved_char(server: &Server, context: Request) {
 }
 
 pub fn handle_delete_char(server: &Server, context: Request) {
-    let packet_delete_char = cast!(context.packet(), PacketChDeleteChar3);
+    let packet_delete_char = cast!(context.packet(), PacketChDeleteChar);
     let account_id = context.session().account_id;
     let gid = packet_delete_char.gid;
     let sent_birth = birth_from_packet(&packet_delete_char.birth);
@@ -181,7 +181,7 @@ pub fn handle_delete_char(server: &Server, context: Request) {
             }
         }
     });
-    let mut packet = PacketHcDeleteChar3::new();
+    let mut packet = PacketHcDeleteChar::new();
     packet.set_gid(gid);
     packet.set_result(result);
     packet.fill_raw();
@@ -189,14 +189,14 @@ pub fn handle_delete_char(server: &Server, context: Request) {
 }
 
 pub fn handle_delete_char_cancel(server: &Server, context: Request) {
-    let packet_cancel = cast!(context.packet(), PacketChDeleteChar3Cancel);
+    let packet_cancel = cast!(context.packet(), PacketChDeleteCharCancel);
     let gid = packet_cancel.gid;
     let cancelled = server
         .runtime()
         .block_on(async { server.repository.character_delete_cancel(context.session().account_id, gid).await })
         .inspect_err(|e| error!("Failed to cancel deletion of char {gid}: {e}"))
         .unwrap_or(false);
-    let mut packet = PacketHcDeleteChar3Cancel::new();
+    let mut packet = PacketHcDeleteCharCancel::new();
     packet.set_gid(gid);
     packet.set_result(if cancelled { 1 } else { 2 });
     packet.fill_raw();
@@ -293,10 +293,10 @@ pub fn handle_select_char(server: &Server, context: Request) {
         let session = Arc::new(context.session().recreate_with_character(char_id));
         server.state().add_session(session);
     }
-    let mut packet_ch_send_map_info = PacketHcNotifyZonesvr::new();
+    let mut packet_ch_send_map_info = PacketHcNotifyZoneSvr::new();
     packet_ch_send_map_info.set_gid(char_id);
     packet_ch_send_map_info.set_map_name(map_name);
-    let mut zserver_addr = ZserverAddr::new();
+    let mut zserver_addr = ZServerAddr::new();
     zserver_addr.set_ip(16777343); // 7F 00 00 01 -> to little endian -> 01 00 00 7F
     zserver_addr.set_port(server.configuration.server.port as i16);
     packet_ch_send_map_info.set_addr(zserver_addr);
@@ -306,7 +306,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
 
 pub fn handle_enter_game(server: &Server, context: Request) {
     info!("handle_enter_game");
-    let Some(packet_enter_game) = context.packet().as_any().downcast_ref::<PacketCzEnter2>() else {
+    let Some(packet_enter_game) = context.packet().as_any().downcast_ref::<PacketCzEnter>() else {
         error!("Not recognized PacketCzEnterX");
         return;
     };
@@ -335,14 +335,14 @@ pub fn handle_enter_game(server: &Server, context: Request) {
     socket_send!(context, packet_map_connection);
 
     /*
-    Client expect multiple packets in response to packet PacketCzEnter2
+    Client expect multiple packets in response to packet PacketCzEnter
     */
     let mut packet_inventory_expansion_info = PacketZcInventoryExpansionInfo::new();
     packet_inventory_expansion_info.fill_raw();
     let mut packet_overweight_percent = PacketZcOverweightPercent::new();
     packet_overweight_percent.fill_raw();
     let character = server.state().get_character_unsafe(char_id);
-    let mut packet_accept_enter = PacketZcAcceptEnter2::new();
+    let mut packet_accept_enter = PacketZcAcceptEnter::new();
     packet_accept_enter.set_start_time(get_tick_client());
     packet_accept_enter.set_x_size(5); // Commented as not used, set at 5 in Hercules
     packet_accept_enter.set_y_size(5); // Commented as not used, set at 5 in Hercules
@@ -521,7 +521,7 @@ struct MakeCharFields {
 }
 
 fn make_char_fields(packet: &dyn Packet) -> Option<MakeCharFields> {
-    let packet = packet.as_any().downcast_ref::<PacketChMakeChar2>()?;
+    let packet = packet.as_any().downcast_ref::<PacketChMakeChar>()?;
     Some(MakeCharFields {
         char_num: packet.char_num,
         name: packet.name,
@@ -588,7 +588,7 @@ mod login_position_tests {
 
 #[cfg(test)]
 mod delete_char_tests {
-    use packets::packets::PacketChDeleteChar3Reserved;
+    use packets::packets::PacketChDeleteCharReserved;
     use packets::parse_client_packet;
 
     use super::{birth_from_packet, delete_confirm_result};
@@ -654,8 +654,8 @@ mod delete_char_tests {
         let packet = parse_client_packet(&[0x27, 0x08, 0xF4, 0x49, 0x02, 0x00]).unwrap();
         let reserved = packet
             .as_any()
-            .downcast_ref::<PacketChDeleteChar3Reserved>()
-            .expect("0x0827 must parse as PacketChDeleteChar3Reserved");
+            .downcast_ref::<PacketChDeleteCharReserved>()
+            .expect("0x0827 must parse as PacketChDeleteCharReserved");
         assert_eq!(reserved.gid, 150004);
     }
 }
@@ -665,7 +665,7 @@ mod make_char_tests {
     use std::sync::Arc;
 
     use configuration::configuration::{GameConfig, MapPosition, NewCharConfig};
-    use packets::packets::{CharacterInfoNeoUnion, PacketChMakeChar2, PacketCzPlayerChat};
+    use packets::packets::{CharacterInfoNeoUnion, PacketChMakeChar, PacketCzPlayerChat};
 
     use configuration::configuration::NewCharRules;
 
@@ -718,7 +718,7 @@ mod make_char_tests {
 
     #[test]
     fn make_char2_uses_new_char_config() {
-        let mut packet = PacketChMakeChar2::new();
+        let mut packet = PacketChMakeChar::new();
         packet.set_name(name_chars("Bob"));
 
         let model = char_insert_model_from_packet(&packet, 2000000, &game_config()).expect("model");
@@ -737,8 +737,8 @@ mod make_char_tests {
         assert!(char_insert_model_from_packet(&packet, 2000000, &game_config()).is_none());
     }
 
-    fn valid_make_char() -> PacketChMakeChar2 {
-        let mut packet = PacketChMakeChar2::new();
+    fn valid_make_char() -> PacketChMakeChar {
+        let mut packet = PacketChMakeChar::new();
         packet.set_name(name_chars("Bob"));
         packet.set_char_num(0);
         packet.set_head(1);

@@ -54,7 +54,7 @@ pub struct PacketChSelectChar {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChMakeChar2 {
+pub struct PacketChMakeChar {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub name: [char; 24],
@@ -101,39 +101,39 @@ pub struct PacketHcRefuseEnter {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcAcceptMakecharNeoUnion {
+pub struct PacketHcAcceptMakeCharNeoUnion {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub charinfo: CharacterInfoNeoUnion,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcRefuseMakechar {
+pub struct PacketHcRefuseMakeChar {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: u8,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcAcceptDeletechar {
+pub struct PacketHcAcceptDeleteChar {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcRefuseDeletechar {
+pub struct PacketHcRefuseDeleteChar {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: u8,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcNotifyZonesvr {
+pub struct PacketHcNotifyZoneSvr {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
     pub map_name: [char; 16],
-    pub addr: ZserverAddr,
+    pub addr: ZServerAddr,
 }
 
 #[derive(Clone, Debug)]
@@ -144,7 +144,7 @@ pub struct PacketZcRefuseEnter {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyInitchar {
+pub struct PacketZcNotifyInitChar {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -154,7 +154,7 @@ pub struct PacketZcNotifyInitchar {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyUpdatechar {
+pub struct PacketZcNotifyUpdateChar {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -163,7 +163,7 @@ pub struct PacketZcNotifyUpdatechar {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyUpdateplayer {
+pub struct PacketZcNotifyUpdatePlayer {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub style: i16,
@@ -171,7 +171,7 @@ pub struct PacketZcNotifyUpdateplayer {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyActentry {
+pub struct PacketZcNotifyActEntry {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -204,7 +204,7 @@ pub struct PacketZcNotifyActentry {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyStandentryNpc {
+pub struct PacketZcNotifyStandEntryNpc {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub objecttype: u8,
@@ -231,7 +231,7 @@ pub struct PacketZcNotifyStandentryNpc {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzNotifyActorinit {
+pub struct PacketCzNotifyActorInit {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
@@ -300,7 +300,7 @@ pub struct PacketZcNotifyMove {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyPlayermove {
+pub struct PacketZcNotifyPlayerMove {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub move_start_time: u32,
@@ -308,7 +308,7 @@ pub struct PacketZcNotifyPlayermove {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcStopmove {
+pub struct PacketZcStopMove {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -317,7 +317,7 @@ pub struct PacketZcStopmove {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcFastmove {
+pub struct PacketZcFastMove {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -372,7 +372,7 @@ pub struct PacketZcNotifyChat {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyPlayerchat {
+pub struct PacketZcNotifyPlayerChat {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -387,7 +387,7 @@ pub struct PacketServerEntryAck {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzContactnpc {
+pub struct PacketCzContactNpc {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub naid: u32,
@@ -395,7 +395,7 @@ pub struct PacketCzContactnpc {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNpcackMapmove {
+pub struct PacketZcNpcAckMapMove {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub map_name: [char; 16],
@@ -404,30 +404,30 @@ pub struct PacketZcNpcackMapmove {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNpcackServermove {
+pub struct PacketZcNpcAckServerMove {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub map_name: [char; 16],
     pub x_pos: i16,
     pub y_pos: i16,
-    pub addr: ZserverAddr,
+    pub addr: ZServerAddr,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNpcackEnable {
+pub struct PacketZcNpcAckEnable {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqname {
+pub struct PacketCzReqName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckReqname {
+pub struct PacketZcAckReqName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -560,7 +560,7 @@ pub struct PacketCzReqWearEquip {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcReqWearEquipAck2 {
+pub struct PacketZcReqWearEquipAck {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: u16,
@@ -570,14 +570,14 @@ pub struct PacketZcReqWearEquipAck2 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqTakeoffEquip {
+pub struct PacketCzReqTakeOffEquip {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: u16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcReqTakeoffEquipAck2 {
+pub struct PacketZcReqTakeOffEquipAck {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: u16,
@@ -602,7 +602,7 @@ pub struct PacketZcParChange {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcLongparChange {
+pub struct PacketZcLongParChange {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub var_id: u16,
@@ -763,14 +763,14 @@ pub struct PacketZcUserCount {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSelectDealtype {
+pub struct PacketZcSelectDealType {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub naid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzAckSelectDealtype {
+pub struct PacketCzAckSelectDealType {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub naid: u32,
@@ -778,7 +778,7 @@ pub struct PacketCzAckSelectDealtype {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcPcPurchaseItemlist {
+pub struct PacketZcPcPurchaseItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -786,7 +786,7 @@ pub struct PacketZcPcPurchaseItemlist {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcPcSellItemlist {
+pub struct PacketZcPcSellItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -794,7 +794,7 @@ pub struct PacketZcPcSellItemlist {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzPcPurchaseItemlist {
+pub struct PacketCzPcPurchaseItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -802,7 +802,7 @@ pub struct PacketCzPcPurchaseItemlist {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzPcSellItemlist {
+pub struct PacketCzPcSellItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -889,7 +889,7 @@ pub struct PacketZcWhisperList {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzCreateChatroom {
+pub struct PacketCzCreateChatRoom {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -900,14 +900,14 @@ pub struct PacketCzCreateChatroom {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckCreateChatroom {
+pub struct PacketZcAckCreateChatRoom {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub result: u8,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcRoomNewentry {
+pub struct PacketZcRoomNewEntry {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -951,7 +951,7 @@ pub struct PacketZcEnterRoom {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMemberNewentry {
+pub struct PacketZcMemberNewEntry {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub curcount: i16,
@@ -968,7 +968,7 @@ pub struct PacketZcMemberExit {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzChangeChatroom {
+pub struct PacketCzChangeChatRoom {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -979,7 +979,7 @@ pub struct PacketCzChangeChatroom {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcChangeChatroom {
+pub struct PacketZcChangeChatRoom {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -1065,7 +1065,7 @@ pub struct PacketZcAddExchangeItem {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
 }
 
 #[derive(Clone, Debug)]
@@ -1115,13 +1115,13 @@ pub struct PacketZcExecExchangeItem {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcExchangeitemUndo {
+pub struct PacketZcExchangeItemUndo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyStoreitemCountinfo {
+pub struct PacketZcNotifyStoreItemCountInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub cur_count: i16,
@@ -1146,7 +1146,7 @@ pub struct PacketZcAddItemToStore {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
 }
 
 #[derive(Clone, Debug)]
@@ -1198,7 +1198,7 @@ pub struct PacketZcGroupList {
     pub packet_id: i16,
     pub packet_length: i16,
     pub group_name: [char; 24],
-    pub group_info: Vec<GroupmemberInfo>,
+    pub group_info: Vec<GroupMemberInfo>,
 }
 
 #[derive(Clone, Debug)]
@@ -1239,14 +1239,14 @@ pub struct PacketCzReqLeaveGroup {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcGroupinfoChange {
+pub struct PacketZcGroupInfoChange {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub exp_option: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzChangeGroupexpoption {
+pub struct PacketCzChangeGroupExpOption {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub exp_option: u32,
@@ -1284,7 +1284,7 @@ pub struct PacketZcDeleteMemberFromGroup {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyHpToGroupm {
+pub struct PacketZcNotifyHpToGroupM {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -1293,7 +1293,7 @@ pub struct PacketZcNotifyHpToGroupm {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyPositionToGroupm {
+pub struct PacketZcNotifyPositionToGroupM {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -1340,13 +1340,13 @@ pub struct PacketZcMvp {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcThrowMvpitem {
+pub struct PacketZcThrowMvpItem {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSkillinfoUpdate {
+pub struct PacketZcSkillInfoUpdate {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -1357,15 +1357,15 @@ pub struct PacketZcSkillinfoUpdate {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSkillinfoList {
+pub struct PacketZcSkillInfoList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub skill_list: Vec<SKILLINFO>,
+    pub skill_list: Vec<SkillInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckTouseskill {
+pub struct PacketZcAckToUseSkill {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -1378,11 +1378,11 @@ pub struct PacketZcAckTouseskill {
 pub struct PacketZcAddSkill {
     pub raw: Vec<u8>,
     pub packet_id: i16,
-    pub data: SKILLINFO,
+    pub data: SkillInfo,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzUpgradeSkilllevel {
+pub struct PacketCzUpgradeSkillLevel {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -1416,7 +1416,7 @@ pub struct PacketZcNotifySkillPosition {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzUseSkillToground {
+pub struct PacketCzUseSkillToGround {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub selected_level: i16,
@@ -1426,7 +1426,7 @@ pub struct PacketCzUseSkillToground {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyGroundskill {
+pub struct PacketZcNotifyGroundSkill {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -1438,7 +1438,7 @@ pub struct PacketZcNotifyGroundskill {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzCancelLockon {
+pub struct PacketCzCancelLockOn {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
@@ -1466,7 +1466,7 @@ pub struct PacketZcUseSkill {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzSelectWarppoint {
+pub struct PacketCzSelectWarpPoint {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -1474,7 +1474,7 @@ pub struct PacketCzSelectWarppoint {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcWarplist {
+pub struct PacketZcWarpList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -1482,13 +1482,13 @@ pub struct PacketZcWarplist {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzRememberWarppoint {
+pub struct PacketCzRememberWarpPoint {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckRememberWarppoint {
+pub struct PacketZcAckRememberWarpPoint {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: u8,
@@ -1514,7 +1514,7 @@ pub struct PacketZcSkillDisappear {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyCartitemCountinfo {
+pub struct PacketZcNotifyCartItemCountInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub cur_count: i16,
@@ -1533,7 +1533,7 @@ pub struct PacketZcAddItemToCart {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
 }
 
 #[derive(Clone, Debug)]
@@ -1577,46 +1577,46 @@ pub struct PacketCzMoveItemFromCartToStore {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqCartoff {
+pub struct PacketCzReqCartOff {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcCartoff {
+pub struct PacketZcCartOff {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckAdditemToCart {
+pub struct PacketZcAckAddItemToCart {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub result: u8,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcOpenstore {
+pub struct PacketZcOpenStore {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub itemcount: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckOpenstore2 {
+pub struct PacketZcAckOpenStore {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub result: u8,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqClosestore {
+pub struct PacketCzReqCloseStore {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqBuyFrommc {
+pub struct PacketCzReqBuyFromMc {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -1638,7 +1638,7 @@ pub struct PacketZcDisappearEntry {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcPcPurchaseResultFrommc {
+pub struct PacketZcPcPurchaseResultFromMc {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: i16,
@@ -1647,16 +1647,16 @@ pub struct PacketZcPcPurchaseResultFrommc {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcPcPurchaseMyitemlist {
+pub struct PacketZcPcPurchaseMyItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
     pub aid: u32,
-    pub item_list: Vec<PurchaseMyitem>,
+    pub item_list: Vec<PurchaseMyItem>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcDeleteitemFromMcstore {
+pub struct PacketZcDeleteItemFromMcStore {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: i16,
@@ -1664,7 +1664,7 @@ pub struct PacketZcDeleteitemFromMcstore {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzPkmodeChange {
+pub struct PacketCzPkModeChange {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub is_turn_on: bool,
@@ -1719,7 +1719,7 @@ pub struct PacketCzItemCreate {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzMovetoMap {
+pub struct PacketCzMoveToMap {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub map_name: [char; 16],
@@ -1737,14 +1737,14 @@ pub struct PacketZcStatusValues {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcOpenEditdlg {
+pub struct PacketZcOpenEditDlg {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub naid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzInputEditdlg {
+pub struct PacketCzInputEditDlg {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub naid: u32,
@@ -1771,10 +1771,10 @@ pub struct PacketCzCloseDialog {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAutorunSkill {
+pub struct PacketZcAutoRunSkill {
     pub raw: Vec<u8>,
     pub packet_id: i16,
-    pub data: SKILLINFO,
+    pub data: SkillInfo,
 }
 
 #[derive(Clone, Debug)]
@@ -1810,7 +1810,7 @@ pub struct PacketZcNotifyMannerPointGiven {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMyguildBasicInfo {
+pub struct PacketZcMyGuildBasicInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -1883,15 +1883,15 @@ pub struct PacketCzRegisterGuildEmblemImg {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMembermgrInfo {
+pub struct PacketZcMemberMgrInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub member_info: Vec<GuildMembermgrInfo>,
+    pub member_info: Vec<GuildMemberMgrInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqChangeMemberpos {
+pub struct PacketCzReqChangeMemberPos {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -1986,7 +1986,7 @@ pub struct PacketZcPositionInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzRegChangeGuildPositioninfo {
+pub struct PacketCzRegChangeGuildPositionInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -1994,12 +1994,12 @@ pub struct PacketCzRegChangeGuildPositioninfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcGuildSkillinfo {
+pub struct PacketZcGuildSkillInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
     pub skill_point: i16,
-    pub skill_list: Vec<SKILLINFO>,
+    pub skill_list: Vec<SkillInfo>,
 }
 
 #[derive(Clone, Debug)]
@@ -2086,7 +2086,7 @@ pub struct PacketZcUpdateGdid {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcUpdateCharstat {
+pub struct PacketZcUpdateCharStat {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -2144,7 +2144,7 @@ pub struct PacketZcAckReqAllyGuild {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckChangeGuildPositioninfo {
+pub struct PacketZcAckChangeGuildPositionInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -2166,7 +2166,7 @@ pub struct PacketZcAckGuildMemberInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcItemidentifyList {
+pub struct PacketZcItemIdentifyList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -2174,14 +2174,14 @@ pub struct PacketZcItemidentifyList {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqItemidentify {
+pub struct PacketCzReqItemIdentify {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckItemidentify {
+pub struct PacketZcAckItemIdentify {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: i16,
@@ -2189,14 +2189,14 @@ pub struct PacketZcAckItemidentify {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqItemcompositionList {
+pub struct PacketCzReqItemCompositionList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub card_index: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcItemcompositionList {
+pub struct PacketZcItemCompositionList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -2204,7 +2204,7 @@ pub struct PacketZcItemcompositionList {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqItemcomposition {
+pub struct PacketCzReqItemComposition {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub card_index: i16,
@@ -2212,7 +2212,7 @@ pub struct PacketCzReqItemcomposition {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckItemcomposition {
+pub struct PacketZcAckItemComposition {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub equip_index: i16,
@@ -2281,14 +2281,14 @@ pub struct PacketZcAddRelatedGuild {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCollectordead {
+pub struct PacketCollectorDead {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub server_id: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckItemrefining {
+pub struct PacketZcAckItemRefining {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub result: i16,
@@ -2297,7 +2297,7 @@ pub struct PacketZcAckItemrefining {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyMapinfo {
+pub struct PacketZcNotifyMapInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub atype: i16,
@@ -2333,22 +2333,22 @@ pub struct PacketZcMonsterInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMakableitemlist {
+pub struct PacketZcMakableItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub info: Vec<MakableitemInfo>,
+    pub info: Vec<MakableItemInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqmakingitem {
+pub struct PacketCzReqMakingItem {
     pub raw: Vec<u8>,
     pub packet_id: i16,
-    pub info: MakableitemInfo,
+    pub info: MakableItemInfo,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckReqmakingitem {
+pub struct PacketZcAckReqMakingItem {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub result: i16,
@@ -2356,7 +2356,7 @@ pub struct PacketZcAckReqmakingitem {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzUseSkillTogroundWithtalkbox {
+pub struct PacketCzUseSkillToGroundWithTalkBox {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub selected_level: i16,
@@ -2367,7 +2367,7 @@ pub struct PacketCzUseSkillTogroundWithtalkbox {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcTalkboxChatcontents {
+pub struct PacketZcTalkBoxChatContents {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -2375,7 +2375,7 @@ pub struct PacketZcTalkboxChatcontents {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcUpdateMapinfo {
+pub struct PacketZcUpdateMapInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub x_pos: i16,
@@ -2385,14 +2385,14 @@ pub struct PacketZcUpdateMapinfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqnameBygid {
+pub struct PacketCzReqNameByGid {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckReqnameBygid {
+pub struct PacketZcAckReqNameByGid {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -2400,7 +2400,7 @@ pub struct PacketZcAckReqnameBygid {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckReqnameall {
+pub struct PacketZcAckReqNameAll {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -2427,7 +2427,7 @@ pub struct PacketCzReset {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzChangeMaptype {
+pub struct PacketCzChangeMapType {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub x_pos: i16,
@@ -2453,7 +2453,7 @@ pub struct PacketZcNotifyEffect {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzChangeEffectstate {
+pub struct PacketCzChangeEffectState {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub effect_state: i32,
@@ -2466,14 +2466,14 @@ pub struct PacketZcStartCapture {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzTrycaptureMonster {
+pub struct PacketCzTryCaptureMonster {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub target_aid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcTrycaptureMonster {
+pub struct PacketZcTryCaptureMonster {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub result: u8,
@@ -2508,7 +2508,7 @@ pub struct PacketZcFeedPet {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcChangestatePet {
+pub struct PacketZcChangeStatePet {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub atype: i8,
@@ -2524,22 +2524,22 @@ pub struct PacketCzRenamePet {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcPeteggList {
+pub struct PacketZcPetEggList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub egg_list: Vec<PeteggitemInfo>,
+    pub egg_list: Vec<PetEggItemInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzSelectPetegg {
+pub struct PacketCzSelectPetEgg {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzPeteggInfo {
+pub struct PacketCzPetEggInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: i16,
@@ -2577,29 +2577,29 @@ pub struct PacketZcSkillUpdate {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMakingarrowList {
+pub struct PacketZcMakingArrowList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub arrow_list: Vec<ArrowitemInfo>,
+    pub arrow_list: Vec<ArrowItemInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqMakingarrow {
+pub struct PacketCzReqMakingArrow {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub id: u16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqChangecart {
+pub struct PacketCzReqChangeCart {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub num: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNpcspriteChange {
+pub struct PacketZcNpcSpriteChange {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -2608,7 +2608,7 @@ pub struct PacketZcNpcspriteChange {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcShowdigit {
+pub struct PacketZcShowDigit {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub atype: u8,
@@ -2616,7 +2616,7 @@ pub struct PacketZcShowdigit {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqOpenstore2 {
+pub struct PacketCzReqOpenStore {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -2626,7 +2626,7 @@ pub struct PacketCzReqOpenstore2 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcShowImage2 {
+pub struct PacketZcShowImage {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub image_name: [char; 64],
@@ -2723,26 +2723,26 @@ pub struct PacketCzRecallGid {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcAskPngameroom {
+pub struct PacketAcAskPnGameRoom {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCaReplyPngameroom {
+pub struct PacketCaReplyPnGameRoom {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub permission: u8,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqRemaintime {
+pub struct PacketCzReqRemainTime {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcReplyRemaintime {
+pub struct PacketZcReplyRemainTime {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub result: i32,
@@ -2751,7 +2751,7 @@ pub struct PacketZcReplyRemaintime {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcInfoRemaintime {
+pub struct PacketZcInfoRemainTime {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub atype: i32,
@@ -2782,7 +2782,7 @@ pub struct PacketZcAddItemToStore2 {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
 }
 
 #[derive(Clone, Debug)]
@@ -2796,7 +2796,7 @@ pub struct PacketZcAddItemToCart2 {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
 }
 
 #[derive(Clone, Debug)]
@@ -2814,7 +2814,7 @@ pub struct PacketScAckEncryption {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcUseItemAck2 {
+pub struct PacketZcUseItemAck {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: u16,
@@ -2839,7 +2839,7 @@ pub struct PacketZcSkillEntry2 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqmakinghomun {
+pub struct PacketCzReqMakingHomun {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub result: bool,
@@ -2866,21 +2866,21 @@ pub struct PacketZcMonsterTalk {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAutospelllist {
+pub struct PacketZcAutoSpellList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: [i32; 7],
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzSelectautospell {
+pub struct PacketCzSelectAutoSpell {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: i32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcDevotionlist {
+pub struct PacketZcDevotionList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub my_aid: u32,
@@ -2897,7 +2897,7 @@ pub struct PacketZcSpirits {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcBladestop {
+pub struct PacketZcBladeStop {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub src_aid: u32,
@@ -2906,7 +2906,7 @@ pub struct PacketZcBladestop {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcCombodelay {
+pub struct PacketZcComboDelay {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -2924,14 +2924,14 @@ pub struct PacketZcSound {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcOpenEditdlgstr {
+pub struct PacketZcOpenEditDlgStr {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub naid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzInputEditdlgstr {
+pub struct PacketCzInputEditDlgStr {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -2940,14 +2940,14 @@ pub struct PacketCzInputEditdlgstr {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyMaptypeproperty2 {
+pub struct PacketZcNotifyMapTypeProperty {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub atype: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSpriteChange2 {
+pub struct PacketZcSpriteChange {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -2971,7 +2971,7 @@ pub struct PacketAcAckHash {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifySkill2 {
+pub struct PacketZcNotifySkill {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -2987,14 +2987,14 @@ pub struct PacketZcNotifySkill2 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqAccountname {
+pub struct PacketCzReqAccountName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckAccountname {
+pub struct PacketZcAckAccountName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -3041,7 +3041,7 @@ pub struct PacketCzReqJoinCouple {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcCouplename {
+pub struct PacketZcCoupleName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub couple_name: [char; 24],
@@ -3054,7 +3054,7 @@ pub struct PacketCzDoridori {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzMakeGroup2 {
+pub struct PacketCzMakeGroup {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub group_name: [char; 24],
@@ -3086,7 +3086,7 @@ pub struct PacketZcCongratulation {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyPositionToGuildm {
+pub struct PacketZcNotifyPositionToGuildM {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -3118,7 +3118,7 @@ pub struct PacketAcNotifyError {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcUpdateCharstat2 {
+pub struct PacketZcUpdateCharStat2 {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -3187,22 +3187,22 @@ pub struct PacketCzReqJoinBaby {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcRepairitemlist {
+pub struct PacketZcRepairItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub item_list: Vec<RepairitemInfo>,
+    pub item_list: Vec<RepairItemInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqItemrepair {
+pub struct PacketCzReqItemRepair {
     pub raw: Vec<u8>,
     pub packet_id: i16,
-    pub target_item_info: RepairitemInfo,
+    pub target_item_info: RepairItemInfo,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckItemrepair {
+pub struct PacketZcAckItemRepair {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: i16,
@@ -3210,7 +3210,7 @@ pub struct PacketZcAckItemrepair {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcHighjump {
+pub struct PacketZcHighJump {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -3230,7 +3230,7 @@ pub struct PacketZcFriendsList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub friend_list: Vec<FRIEND>,
+    pub friend_list: Vec<Friend>,
 }
 
 #[derive(Clone, Debug)]
@@ -3249,7 +3249,7 @@ pub struct PacketCzDeleteFriends {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCaExeHashcheck {
+pub struct PacketCaExeHashCheck {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub hash_value: [char; 16],
@@ -3308,7 +3308,7 @@ pub struct PacketZcDeleteFriends {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzExeHashcheck {
+pub struct PacketCzExeHashCheck {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub client_type: u8,
@@ -3324,7 +3324,7 @@ pub struct PacketHcBlockCharacter {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcStarskill {
+pub struct PacketZcStarSkill {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub map_name: [char; 24],
@@ -3334,7 +3334,7 @@ pub struct PacketZcStarskill {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqPvppoint {
+pub struct PacketCzReqPvpPoint {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -3342,23 +3342,23 @@ pub struct PacketCzReqPvppoint {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckPvppoint {
+pub struct PacketZcAckPvpPoint {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
     pub gid: u32,
-    pub pvp: PVPINFO,
+    pub pvp: PvpInfo,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZhMovePvpworld {
+pub struct PacketZhMovePvpWorld {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqGiveMannerByname {
+pub struct PacketCzReqGiveMannerByName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub char_name: [char; 24],
@@ -3404,14 +3404,14 @@ pub struct PacketZcAckStatusGm {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSkillmsg {
+pub struct PacketZcSkillMsg {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub msg_no: i32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcBabymsg {
+pub struct PacketZcBabyMsg {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub msg_no: i32,
@@ -3462,32 +3462,32 @@ pub struct PacketZcAlchemistPoint {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzLesseffect {
+pub struct PacketCzLessEffect {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub is_less: i32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcLesseffect {
+pub struct PacketZcLessEffect {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub is_less: i32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyPkinfo {
+pub struct PacketZcNotifyPkInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub win_point: i32,
     pub lose_point: i32,
     pub kill_name: [char; 24],
     pub killed_name: [char; 24],
-    pub expire_time: Filetime,
+    pub expire_time: FileTime,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyCrazykiller {
+pub struct PacketZcNotifyCrazyKiller {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -3495,22 +3495,22 @@ pub struct PacketZcNotifyCrazykiller {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyWeaponitemlist {
+pub struct PacketZcNotifyWeaponItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub item_list: Vec<RepairitemInfo>,
+    pub item_list: Vec<RepairItemInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqWeaponrefine {
+pub struct PacketCzReqWeaponRefine {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: i32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckWeaponrefine {
+pub struct PacketZcAckWeaponRefine {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub msg: i32,
@@ -3609,7 +3609,7 @@ pub struct PacketZcFeedMer {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcChangestateMer {
+pub struct PacketZcChangeStateMer {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub atype: i8,
@@ -3626,7 +3626,7 @@ pub struct PacketCzRenameMer {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzRequestMovenpc {
+pub struct PacketCzRequestMoveNpc {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -3634,7 +3634,7 @@ pub struct PacketCzRequestMovenpc {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzRequestActnpc {
+pub struct PacketCzRequestActNpc {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -3643,22 +3643,22 @@ pub struct PacketCzRequestActnpc {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzRequestMovetoowner {
+pub struct PacketCzRequestMoveToOwner {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcHoskillinfoList {
+pub struct PacketZcHoSkillInfoList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub skill_list: Vec<SKILLINFO>,
+    pub skill_list: Vec<SkillInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcHoskillinfoUpdate {
+pub struct PacketZcHoSkillInfoUpdate {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -3745,7 +3745,7 @@ pub struct PacketZcMailReqOpen {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
     pub msg_len: u8,
     pub msg: String,
 }
@@ -3880,14 +3880,14 @@ pub struct PacketZcAuctionItemReqSearch {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcStarplace {
+pub struct PacketZcStarPlace {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub which: i8,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzAgreeStarplace {
+pub struct PacketCzAgreeStarPlace {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub which: i8,
@@ -3931,7 +3931,7 @@ pub struct PacketAcAckGameGuard {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMakingitemList {
+pub struct PacketZcMakingItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -3939,7 +3939,7 @@ pub struct PacketZcMakingitemList {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzReqMakingitem {
+pub struct PacketCzReqMakingItem2 {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub mk_type: i16,
@@ -3982,36 +3982,28 @@ pub struct PacketZcMailWindows {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcReqLoginOldekey {
+pub struct PacketAcReqLoginOldEkey {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub m_seed_value: [char; 9],
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcReqLoginNewekey {
+pub struct PacketAcReqLoginNewEkey {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub m_seed_value: [char; 9],
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcReqLoginCardpass {
+pub struct PacketAcReqLoginCardPass {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub m_seed_value: [char; 9],
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCaAckLoginOldekey {
-    pub raw: Vec<u8>,
-    pub packet_id: i16,
-    pub m_seed_value: [char; 9],
-    pub m_ekey: [char; 9],
-}
-
-#[derive(Clone, Debug)]
-pub struct PacketCaAckLoginNewekey {
+pub struct PacketCaAckLoginOldEkey {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub m_seed_value: [char; 9],
@@ -4019,42 +4011,50 @@ pub struct PacketCaAckLoginNewekey {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCaAckLoginCardpass {
+pub struct PacketCaAckLoginNewEkey {
+    pub raw: Vec<u8>,
+    pub packet_id: i16,
+    pub m_seed_value: [char; 9],
+    pub m_ekey: [char; 9],
+}
+
+#[derive(Clone, Debug)]
+pub struct PacketCaAckLoginCardPass {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub mcard_pass: [char; 28],
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcAckEkeyFailNotexist {
+pub struct PacketAcAckEkeyFailNotExist {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcAckEkeyFailNotusesekey {
+pub struct PacketAcAckEkeyFailNotUseSekey {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcAckEkeyFailNotusedekey {
+pub struct PacketAcAckEkeyFailNotUsedEkey {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcAckEkeyFailAuthrefuse {
+pub struct PacketAcAckEkeyFailAuthRefuse {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcAckEkeyFailInputekey {
+pub struct PacketAcAckEkeyFailInputEkey {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: i16,
@@ -4068,14 +4068,14 @@ pub struct PacketAcAckEkeyFailNotice {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcAckEkeyFailNeedcardpass {
+pub struct PacketAcAckEkeyFailNeedCardPass {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcAckAuthekeyFailNotmatchcardpass {
+pub struct PacketAcAckAuthEkeyFailNotMatchCardPass {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: i16,
@@ -4127,7 +4127,7 @@ pub struct PacketZcAckMailReturn {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCaAcceptLogin2 {
+pub struct PacketCaAcceptLogin {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -4141,7 +4141,7 @@ pub struct PacketCaAcceptLogin2 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCaLoginPcbang {
+pub struct PacketCaLoginPcBang {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub version: u32,
@@ -4153,19 +4153,19 @@ pub struct PacketCaLoginPcbang {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyPcbang {
+pub struct PacketZcNotifyPcBang {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzHuntinglist {
+pub struct PacketCzHuntingList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcHuntinglist {
+pub struct PacketZcHuntingList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -4173,7 +4173,7 @@ pub struct PacketZcHuntinglist {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcPcbangEffect {
+pub struct PacketZcPcBangEffect {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub exp_factor: i32,
@@ -4272,7 +4272,7 @@ pub struct PacketCzDeathQuestion {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcPcCashPointItemlist {
+pub struct PacketZcPcCashPointItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -4297,7 +4297,7 @@ pub struct PacketZcPcCashPointUpdate {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNpcShowefstUpdate {
+pub struct PacketZcNpcShowEfstUpdate {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -4307,7 +4307,7 @@ pub struct PacketZcNpcShowefstUpdate {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChSelectCharGoingtobeused {
+pub struct PacketChSelectCharGoingToBeUsed {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub dw_aid: u32,
@@ -4316,7 +4316,7 @@ pub struct PacketChSelectCharGoingtobeused {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChReqIsValidCharname {
+pub struct PacketChReqIsValidCharName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub dw_aid: u32,
@@ -4325,21 +4325,21 @@ pub struct PacketChReqIsValidCharname {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcAckIsValidCharname {
+pub struct PacketHcAckIsValidCharName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub s_result: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChReqChangeCharname {
+pub struct PacketChReqChangeCharName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub dw_gid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcAckChangeCharname {
+pub struct PacketHcAckChangeCharName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub s_result: i16,
@@ -4447,15 +4447,15 @@ pub struct PacketZcMerProperty {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMerSkillinfoList {
+pub struct PacketZcMerSkillInfoList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub skill_list: Vec<SKILLINFO>,
+    pub skill_list: Vec<SkillInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMerSkillinfoUpdate {
+pub struct PacketZcMerSkillInfoUpdate {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -4481,7 +4481,7 @@ pub struct PacketZcMerParChange {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcGameguardLingoKey {
+pub struct PacketZcGameGuardLingoKey {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub lingo_key: PggLingoKeyTemp,
@@ -4611,7 +4611,7 @@ pub struct PacketZcItemPickupParty {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
     pub location: u16,
     pub atype: u8,
 }
@@ -4620,7 +4620,7 @@ pub struct PacketZcItemPickupParty {
 pub struct PacketZcShortcutKeyList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
-    pub short_cut_key: Vec<ShortCutKey>,
+    pub short_cut_key: Vec<ShortcutKey>,
 }
 
 #[derive(Clone, Debug)]
@@ -4628,11 +4628,11 @@ pub struct PacketCzShortcutKeyChange {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: u16,
-    pub short_cut_key: ShortCutKey,
+    pub short_cut_key: ShortcutKey,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcEquipitemDamaged {
+pub struct PacketZcEquipItemDamaged {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub wear_location: u16,
@@ -4640,14 +4640,14 @@ pub struct PacketZcEquipitemDamaged {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyPcbangPlayingTime {
+pub struct PacketZcNotifyPcBangPlayingTime {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub time_minute: i32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSrpacketr2Init {
+pub struct PacketZcSrPacketR2Init {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub protect_factor: u16,
@@ -4656,7 +4656,7 @@ pub struct PacketZcSrpacketr2Init {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzSrpacketr2Start {
+pub struct PacketCzSrPacketR2Start {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub protect_factor: u16,
@@ -4673,7 +4673,7 @@ pub struct PacketZcNpcChat {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcFormatstringMsg {
+pub struct PacketZcFormatStringMsg {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -4727,14 +4727,14 @@ pub struct PacketZcPartyConfig {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcRefuseSelectchar {
+pub struct PacketHcRefuseSelectChar {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: u8,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMemorialdungeonSubscriptionInfo {
+pub struct PacketZcMemorialDungeonSubscriptionInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub memorial_dungeon_name: [char; 61],
@@ -4742,14 +4742,14 @@ pub struct PacketZcMemorialdungeonSubscriptionInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMemorialdungeonSubscriptionNotify {
+pub struct PacketZcMemorialDungeonSubscriptionNotify {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub priority_order_num: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMemorialdungeonInfo {
+pub struct PacketZcMemorialDungeonInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub memorial_dungeon_name: [char; 61],
@@ -4758,7 +4758,7 @@ pub struct PacketZcMemorialdungeonInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMemorialdungeonNotify {
+pub struct PacketZcMemorialDungeonNotify {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub atype: i32,
@@ -4766,34 +4766,34 @@ pub struct PacketZcMemorialdungeonNotify {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzMemorialdungeonCommand {
+pub struct PacketCzMemorialDungeonCommand {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub command: i32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcEquipmentItemlist3 {
+pub struct PacketZcEquipmentItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub item_info: Vec<EquipmentitemExtrainfo301>,
+    pub item_info: Vec<EquipmentItemExtraInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcStoreEquipmentItemlist3 {
+pub struct PacketZcStoreEquipmentItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub item_info: Vec<EquipmentitemExtrainfo301>,
+    pub item_info: Vec<EquipmentItemExtraInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcCartEquipmentItemlist3 {
+pub struct PacketZcCartEquipmentItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub item_info: Vec<EquipmentitemExtrainfo301>,
+    pub item_info: Vec<EquipmentItemExtraInfo>,
 }
 
 #[derive(Clone, Debug)]
@@ -4804,7 +4804,7 @@ pub struct PacketZcNotifyBindOnEquip {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcItemPickupAck3 {
+pub struct PacketZcItemPickupAck {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub index: u16,
@@ -4813,7 +4813,7 @@ pub struct PacketZcItemPickupAck3 {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
     pub location: u16,
     pub atype: u8,
     pub result: u8,
@@ -4828,14 +4828,14 @@ pub struct PacketZcIsvrDisconnect {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzEquipwinMicroscope {
+pub struct PacketCzEquipWinMicroscope {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcEquipwinMicroscope {
+pub struct PacketZcEquipWinMicroscope {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -4848,7 +4848,7 @@ pub struct PacketZcEquipwinMicroscope {
     pub headpalette: i16,
     pub bodypalette: i16,
     pub sex: u8,
-    pub item_info: Vec<EquipmentitemExtrainfo301>,
+    pub item_info: Vec<EquipmentItemExtraInfo>,
 }
 
 #[derive(Clone, Debug)]
@@ -4875,7 +4875,7 @@ pub struct PacketZcConfigNotify {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzBattlefieldChat {
+pub struct PacketCzBattleFieldChat {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -4883,7 +4883,7 @@ pub struct PacketCzBattlefieldChat {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcBattlefieldChat {
+pub struct PacketZcBattleFieldChat {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -4893,7 +4893,7 @@ pub struct PacketZcBattlefieldChat {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcBattlefieldNotifyCampinfo {
+pub struct PacketZcBattleFieldNotifyCampInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub account_id: u32,
@@ -4902,7 +4902,7 @@ pub struct PacketZcBattlefieldNotifyCampinfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcBattlefieldNotifyPoint {
+pub struct PacketZcBattleFieldNotifyPoint {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub point_camp_a: i16,
@@ -4910,7 +4910,7 @@ pub struct PacketZcBattlefieldNotifyPoint {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcBattlefieldNotifyPosition {
+pub struct PacketZcBattleFieldNotifyPosition {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub account_id: u32,
@@ -4921,7 +4921,7 @@ pub struct PacketZcBattlefieldNotifyPosition {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcBattlefieldNotifyHp {
+pub struct PacketZcBattleFieldNotifyHp {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub account_id: u32,
@@ -4938,7 +4938,7 @@ pub struct PacketCzBotCheck {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMapproperty {
+pub struct PacketZcMapProperty {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -4947,31 +4947,31 @@ pub struct PacketZcMapproperty {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNormalItemlist3 {
+pub struct PacketZcNormalItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub item_info: Vec<NormalitemExtrainfo3>,
+    pub item_info: Vec<NormalItemExtraInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcCartNormalItemlist3 {
+pub struct PacketZcCartNormalItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub item_info: Vec<NormalitemExtrainfo3>,
+    pub item_info: Vec<NormalItemExtraInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcStoreNormalItemlist3 {
+pub struct PacketZcStoreNormalItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub item_info: Vec<NormalitemExtrainfo3>,
+    pub item_info: Vec<NormalItemExtraInfo>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAcceptEnter2 {
+pub struct PacketZcAcceptEnter {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub start_time: u32,
@@ -5010,13 +5010,13 @@ pub struct PacketZcProgressCancel {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzOpenSimpleCashshopItemlist {
+pub struct PacketCzOpenSimpleCashShopItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSimpleCashshopPointItemlist {
+pub struct PacketZcSimpleCashShopPointItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -5049,7 +5049,7 @@ pub struct PacketCahAckGameGuard {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzEnter2 {
+pub struct PacketCzEnter {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -5060,7 +5060,7 @@ pub struct PacketCzEnter2 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSkillPostdelay {
+pub struct PacketZcSkillPostDelay {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -5068,11 +5068,11 @@ pub struct PacketZcSkillPostdelay {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSkillPostdelayList {
+pub struct PacketZcSkillPostDelayList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub delay_list: Vec<SkillPostdelay>,
+    pub delay_list: Vec<SkillPostDelay>,
 }
 
 #[derive(Clone, Debug)]
@@ -5087,7 +5087,7 @@ pub struct PacketZcMsgStateChange2 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMillenniumshield {
+pub struct PacketZcMillenniumShield {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -5096,7 +5096,7 @@ pub struct PacketZcMillenniumshield {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSkillinfoDelete {
+pub struct PacketZcSkillInfoDelete {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -5120,7 +5120,7 @@ pub struct PacketCzSkillSelectResponse {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSimpleCashPointItemlist {
+pub struct PacketZcSimpleCashPointItemList {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -5170,7 +5170,7 @@ pub struct PacketCzClientVersion {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzCloseSimplecashShop {
+pub struct PacketCzCloseSimpleCashShop {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
@@ -5219,14 +5219,14 @@ pub struct PacketZcEsReady {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcEsGoto {
+pub struct PacketZcEsGoTo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub es_no: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzGroupinfoChangeV2 {
+pub struct PacketCzGroupInfoChange {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub exp_option: u32,
@@ -5235,7 +5235,7 @@ pub struct PacketCzGroupinfoChangeV2 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcReqGroupinfoChangeV2 {
+pub struct PacketZcReqGroupInfoChange {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub exp_option: u32,
@@ -5247,7 +5247,7 @@ pub struct PacketZcReqGroupinfoChangeV2 {
 pub struct PacketZcShortcutKeyListV2 {
     pub raw: Vec<u8>,
     pub packet_id: i16,
-    pub short_cut_key: Vec<ShortCutKey>,
+    pub short_cut_key: Vec<ShortcutKey>,
 }
 
 #[derive(Clone, Debug)]
@@ -5305,7 +5305,7 @@ pub struct PacketZcSeekPartyMember {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcEsNotiMyinfo {
+pub struct PacketZcEsNotiMyInfo {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub es_no: i16,
@@ -5313,7 +5313,7 @@ pub struct PacketZcEsNotiMyinfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSkillinfoUpdate2 {
+pub struct PacketZcSkillInfoUpdate2 {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub skid: u16,
@@ -5333,14 +5333,14 @@ pub struct PacketZcMsgValue {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcItemlistwinOpen {
+pub struct PacketZcItemListWinOpen {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub atype: i32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzItemlistwinRes {
+pub struct PacketCzItemListWinRes {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -5350,7 +5350,7 @@ pub struct PacketCzItemlistwinRes {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChEnterCheckbot {
+pub struct PacketChEnterCheckBot {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -5367,7 +5367,7 @@ pub struct PacketZcMsgSkill {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChCheckbot {
+pub struct PacketChCheckBot {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -5376,7 +5376,7 @@ pub struct PacketChCheckbot {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcCheckbot {
+pub struct PacketHcCheckBot {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -5384,7 +5384,7 @@ pub struct PacketHcCheckbot {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcCheckbotResult {
+pub struct PacketHcCheckBotResult {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -5483,7 +5483,7 @@ pub struct PacketZcBattleJoinDisableState {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzGmFullstrip {
+pub struct PacketCzGmFullStrip {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub target_aid: u32,
@@ -5500,7 +5500,7 @@ pub struct PacketZcNotifyExp {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyMoveentry7 {
+pub struct PacketZcNotifyMoveEntry {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -5535,7 +5535,7 @@ pub struct PacketZcNotifyMoveentry7 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyNewentry5 {
+pub struct PacketZcNotifyNewEntry {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -5564,41 +5564,6 @@ pub struct PacketZcNotifyNewentry5 {
     pub pos_dir: [u8; 3],
     pub x_size: u8,
     pub y_size: u8,
-    pub clevel: i16,
-    pub font: i16,
-}
-
-#[derive(Clone, Debug)]
-pub struct PacketZcNotifyStandentry5 {
-    pub raw: Vec<u8>,
-    pub packet_id: i16,
-    pub packet_length: i16,
-    pub objecttype: u8,
-    pub gid: u32,
-    pub speed: i16,
-    pub body_state: i16,
-    pub health_state: i16,
-    pub effect_state: i32,
-    pub job: i16,
-    pub head: i16,
-    pub weapon: i32,
-    pub accessory: i16,
-    pub accessory2: i16,
-    pub accessory3: i16,
-    pub headpalette: i16,
-    pub bodypalette: i16,
-    pub head_dir: i16,
-    pub robe: u16,
-    pub guid: u32,
-    pub gemblem_ver: i16,
-    pub honor: i16,
-    pub virtue: i32,
-    pub is_pkmode_on: bool,
-    pub sex: u8,
-    pub pos_dir: [u8; 3],
-    pub x_size: u8,
-    pub y_size: u8,
-    pub state: u8,
     pub clevel: i16,
     pub font: i16,
 }
@@ -5613,7 +5578,7 @@ pub struct PacketZcDeleteItemFromBody {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcUseskillAck2 {
+pub struct PacketZcUseSkillAck {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -5650,23 +5615,23 @@ pub struct PacketZcDefineCheck {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcPcPurchaseItemlistFrommc2 {
+pub struct PacketZcPcPurchaseItemListFromMc {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
     pub aid: u32,
     pub unique_id: u32,
-    pub item_list: Vec<PurchaseItemFrommc>,
+    pub item_list: Vec<PurchaseItemFromMc>,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzPcPurchaseItemlistFrommc2 {
+pub struct PacketCzPcPurchaseItemListFromMc {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
     pub aid: u32,
     pub unique_id: u32,
-    pub item_list: Vec<CzPurchaseItemFrommc>,
+    pub item_list: Vec<CzPurchaseItemFromMc>,
 }
 
 #[derive(Clone, Debug)]
@@ -5751,20 +5716,20 @@ pub struct PacketZcPartyBookingNotifyDelete {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketCzSimpleCashBtnshow {
+pub struct PacketCzSimpleCashBtnShow {
     pub raw: Vec<u8>,
     pub packet_id: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSimpleCashBtnshow {
+pub struct PacketZcSimpleCashBtnShow {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub show: bool,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyHpToGroupmR2 {
+pub struct PacketZcNotifyHpToGroupMR2 {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub aid: u32,
@@ -5782,7 +5747,7 @@ pub struct PacketZcAddExchangeItem2 {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
 }
 
 #[derive(Clone, Debug)]
@@ -5800,7 +5765,7 @@ pub struct PacketCzReqOpenBuyingStore {
     pub limit_zeny: u32,
     pub result: u8,
     pub store_name: [char; 80],
-    pub item_list: Vec<ProductinfoInBuyingStore>,
+    pub item_list: Vec<ProductInfoInBuyingStore>,
 }
 
 #[derive(Clone, Debug)]
@@ -5812,13 +5777,13 @@ pub struct PacketZcFailedOpenBuyingStoreToBuyer {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcMyitemlistBuyingStore {
+pub struct PacketZcMyItemListBuyingStore {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
     pub aid: u32,
     pub limit_zeny: i32,
-    pub item_list: Vec<BuyingStoreItemlist>,
+    pub item_list: Vec<BuyingStoreItemList>,
 }
 
 #[derive(Clone, Debug)]
@@ -5850,14 +5815,14 @@ pub struct PacketCzReqClickToBuyingStore {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcAckItemlistBuyingStore {
+pub struct PacketZcAckItemListBuyingStore {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
     pub maker_aid: u32,
     pub store_id: u32,
     pub limit_zeny: i32,
-    pub item_list: Vec<BuyingStoreItemlist>,
+    pub item_list: Vec<BuyingStoreItemList>,
 }
 
 #[derive(Clone, Debug)]
@@ -5987,14 +5952,14 @@ pub struct PacketAcSsoLoginAck {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChDeleteChar3Reserved {
+pub struct PacketChDeleteCharReserved {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcDeleteChar3Reserved {
+pub struct PacketHcDeleteCharReserved {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -6003,7 +5968,7 @@ pub struct PacketHcDeleteChar3Reserved {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChDeleteChar3 {
+pub struct PacketChDeleteChar {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -6011,7 +5976,7 @@ pub struct PacketChDeleteChar3 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcDeleteChar3 {
+pub struct PacketHcDeleteChar {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -6019,14 +5984,14 @@ pub struct PacketHcDeleteChar3 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChDeleteChar3Cancel {
+pub struct PacketChDeleteCharCancel {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcDeleteChar3Cancel {
+pub struct PacketHcDeleteCharCancel {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub gid: u32,
@@ -6092,7 +6057,7 @@ pub struct PacketCzCloseSearchStoreInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcSsilistItemClickAck {
+pub struct PacketZcSsiListItemClickAck {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub x: i16,
@@ -6100,7 +6065,7 @@ pub struct PacketZcSsilistItemClickAck {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketAcRefuseLoginR2 {
+pub struct PacketAcRefuseLogin {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub error_code: u32,
@@ -6108,7 +6073,7 @@ pub struct PacketAcRefuseLoginR2 {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketChSelectAccessibleMapname {
+pub struct PacketChSelectAccessibleMapName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub char_num: u8,
@@ -6116,11 +6081,11 @@ pub struct PacketChSelectAccessibleMapname {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketHcNotifyAccessibleMapname {
+pub struct PacketHcNotifyAccessibleMapName {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
-    pub maps: Vec<AccessibleMapnameInfo>,
+    pub maps: Vec<AccessibleMapNameInfo>,
 }
 
 #[derive(Clone, Debug)]
@@ -6155,7 +6120,7 @@ pub struct PacketCzPing {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketPincodeLoginstate {
+pub struct PacketPincodeLoginState {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub pincode_seed: i32,
@@ -6186,7 +6151,7 @@ pub struct PacketZcMsgColor {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyMapproperty2 {
+pub struct PacketZcNotifyMapProperty {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub atype: i16,
@@ -6216,7 +6181,7 @@ pub struct PacketZcLoadConfirm {
 }
 
 #[derive(Clone, Debug)]
-pub struct PacketZcNotifyStandentry7 {
+pub struct PacketZcNotifyStandEntry {
     pub raw: Vec<u8>,
     pub packet_id: i16,
     pub packet_length: i16,
@@ -6353,7 +6318,7 @@ pub struct CharacterInfoNeoUnion {
 }
 
 #[derive(Clone, Debug)]
-pub struct ZserverAddr {
+pub struct ZServerAddr {
     pub raw: Vec<u8>,
     pub ip: u32,
     pub port: i16,
@@ -6404,7 +6369,7 @@ pub struct RoomMember {
 }
 
 #[derive(Clone, Debug)]
-pub struct EQUIPSLOTINFO {
+pub struct EquipSlotInfo {
     pub raw: Vec<u8>,
     pub card1: u16,
     pub card2: u16,
@@ -6413,7 +6378,7 @@ pub struct EQUIPSLOTINFO {
 }
 
 #[derive(Clone, Debug)]
-pub struct GroupmemberInfo {
+pub struct GroupMemberInfo {
     pub raw: Vec<u8>,
     pub aid: u32,
     pub character_name: [char; 24],
@@ -6423,7 +6388,7 @@ pub struct GroupmemberInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct SKILLINFO {
+pub struct SkillInfo {
     pub raw: Vec<u8>,
     pub skid: i16,
     pub atype: i32,
@@ -6435,7 +6400,7 @@ pub struct SKILLINFO {
 }
 
 #[derive(Clone, Debug)]
-pub struct PurchaseMyitem {
+pub struct PurchaseMyItem {
     pub raw: Vec<u8>,
     pub price: i32,
     pub index: i16,
@@ -6445,7 +6410,7 @@ pub struct PurchaseMyitem {
     pub is_identified: u8,
     pub is_damaged: u8,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
 }
 
 #[derive(Clone, Debug)]
@@ -6457,7 +6422,7 @@ pub struct RelatedGuild {
 }
 
 #[derive(Clone, Debug)]
-pub struct GuildMembermgrInfo {
+pub struct GuildMemberMgrInfo {
     pub raw: Vec<u8>,
     pub aid: u32,
     pub gid: u32,
@@ -6563,20 +6528,20 @@ pub struct MonsterInfoElement {
 }
 
 #[derive(Clone, Debug)]
-pub struct MakableitemInfo {
+pub struct MakableItemInfo {
     pub raw: Vec<u8>,
     pub itid: u16,
     pub material_id: [u16; 3],
 }
 
 #[derive(Clone, Debug)]
-pub struct PeteggitemInfo {
+pub struct PetEggItemInfo {
     pub raw: Vec<u8>,
     pub index: i16,
 }
 
 #[derive(Clone, Debug)]
-pub struct ArrowitemInfo {
+pub struct ArrowItemInfo {
     pub raw: Vec<u8>,
     pub index: i16,
 }
@@ -6590,16 +6555,16 @@ pub struct StoreItem {
 }
 
 #[derive(Clone, Debug)]
-pub struct RepairitemInfo {
+pub struct RepairItemInfo {
     pub raw: Vec<u8>,
     pub index: i16,
     pub itid: u16,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
 }
 
 #[derive(Clone, Debug)]
-pub struct FRIEND {
+pub struct Friend {
     pub raw: Vec<u8>,
     pub aid: u32,
     pub gid: u32,
@@ -6614,7 +6579,7 @@ pub struct TagCharacterBlockInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PVPINFO {
+pub struct PvpInfo {
     pub raw: Vec<u8>,
     pub win_point: i32,
     pub lose_point: i32,
@@ -6622,7 +6587,7 @@ pub struct PVPINFO {
 }
 
 #[derive(Clone, Debug)]
-pub struct Filetime {
+pub struct FileTime {
     pub raw: Vec<u8>,
     pub dw_low_date_time: u32,
     pub dw_high_date_time: u32,
@@ -6649,7 +6614,7 @@ pub struct AuctionItemSearchInfo {
     pub is_identified: bool,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
     pub now_price: i32,
     pub max_price: i32,
     pub buyer_name: [char; 24],
@@ -6700,7 +6665,7 @@ pub struct PacketZcQuestMissionInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct ShortCutKey {
+pub struct ShortcutKey {
     pub raw: Vec<u8>,
     pub is_skill: i8,
     pub id: u32,
@@ -6708,7 +6673,7 @@ pub struct ShortCutKey {
 }
 
 #[derive(Clone, Debug)]
-pub struct EquipmentitemExtrainfo301 {
+pub struct EquipmentItemExtraInfo {
     pub raw: Vec<u8>,
     pub index: i16,
     pub itid: u16,
@@ -6718,14 +6683,14 @@ pub struct EquipmentitemExtrainfo301 {
     pub wear_state: u16,
     pub is_damaged: bool,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
     pub hire_expire_date: i32,
     pub bind_on_equip_type: u16,
     pub w_item_sprite_number: u16,
 }
 
 #[derive(Clone, Debug)]
-pub struct NormalitemExtrainfo3 {
+pub struct NormalItemExtraInfo {
     pub raw: Vec<u8>,
     pub index: i16,
     pub itid: u16,
@@ -6733,12 +6698,12 @@ pub struct NormalitemExtrainfo3 {
     pub is_identified: bool,
     pub count: i16,
     pub wear_state: u16,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
     pub hire_expire_date: i32,
 }
 
 #[derive(Clone, Debug)]
-pub struct SkillPostdelay {
+pub struct SkillPostDelay {
     pub raw: Vec<u8>,
     pub skid: u16,
     pub delay_tm: u32,
@@ -6760,7 +6725,7 @@ pub struct BattleFieldInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct PurchaseItemFrommc {
+pub struct PurchaseItemFromMc {
     pub raw: Vec<u8>,
     pub price: i32,
     pub count: i16,
@@ -6770,11 +6735,11 @@ pub struct PurchaseItemFrommc {
     pub is_identified: u8,
     pub is_damaged: u8,
     pub refining_level: u8,
-    pub slot: EQUIPSLOTINFO,
+    pub slot: EquipSlotInfo,
 }
 
 #[derive(Clone, Debug)]
-pub struct CzPurchaseItemFrommc {
+pub struct CzPurchaseItemFromMc {
     pub raw: Vec<u8>,
     pub count: i16,
     pub index: i16,
@@ -6798,7 +6763,7 @@ pub struct PartyBookingAdInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct ProductinfoInBuyingStore {
+pub struct ProductInfoInBuyingStore {
     pub raw: Vec<u8>,
     pub itid: u16,
     pub count: i16,
@@ -6806,7 +6771,7 @@ pub struct ProductinfoInBuyingStore {
 }
 
 #[derive(Clone, Debug)]
-pub struct BuyingStoreItemlist {
+pub struct BuyingStoreItemList {
     pub raw: Vec<u8>,
     pub price: i32,
     pub count: i16,
@@ -6840,7 +6805,7 @@ pub struct ResultItemInfo {
 }
 
 #[derive(Clone, Debug)]
-pub struct AccessibleMapnameInfo {
+pub struct AccessibleMapNameInfo {
     pub raw: Vec<u8>,
     pub status: u32,
     pub map_name: [char; 16],

@@ -30,6 +30,9 @@ pub fn write_packets_struct(packets: Vec<PacketStructDefinition<'static>>, neste
         })
         .collect();
     check_unique_ids(&resolved);
+    let names: Vec<&str> = resolved.iter().map(|p| p.def.name.as_str()).chain(nested.iter().map(|n| n.name.as_str())).collect();
+    check_unique_names(&names);
+    check_revision_suffix(&names);
     for packet in &resolved {
         check_sizes(&packet.def, &nested_by_name);
     }
@@ -510,5 +513,88 @@ fn len_expr(p: &Resolved) -> String {
         "PacketLen::Variable".to_string()
     } else {
         format!("PacketLen::Fixed({}::BASE_LEN)", p.def.name)
+    }
+}
+
+fn check_unique_names(names: &[&str]) {
+    let mut by_lowercase: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for name in names {
+        by_lowercase.entry(name.to_ascii_lowercase()).or_default().push(name);
+    }
+    let clashes: Vec<String> = by_lowercase.values().filter(|group| group.len() > 1).map(|group| group.join(" / ")).collect();
+    if !clashes.is_empty() {
+        panic!("names equal ignoring case: {}", clashes.join(", "));
+    }
+}
+
+fn revision_base(name: &str) -> Option<&str> {
+    let without_digits = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    if without_digits.len() == name.len() {
+        return None;
+    }
+    Some(without_digits.strip_suffix(['V', 'R']).unwrap_or(without_digits))
+}
+
+fn check_revision_suffix(names: &[&str]) {
+    let lone: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|name| {
+            let Some(base) = revision_base(name) else { return false };
+            !names.iter().any(|other| other != name && (*other == base || revision_base(other) == Some(base)))
+        })
+        .collect();
+    if !lone.is_empty() {
+        panic!("revision suffix without a sibling revision: {}", lone.join(", "));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::panic::catch_unwind;
+
+    use super::{check_revision_suffix, check_unique_names};
+
+    fn panic_message(check: fn(&[&str]), names: &[&str]) -> String {
+        let err = catch_unwind(|| check(names)).expect_err("check did not panic");
+        err.downcast_ref::<String>().cloned().or_else(|| err.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
+    }
+
+    #[test]
+    fn check_unique_names_rejects_case_only_duplicates() {
+        let message = panic_message(check_unique_names, &["PacketCzReqmakingitem", "PacketCzReqMakingitem", "PacketCzPing"]);
+        assert!(message.contains("PacketCzReqmakingitem") && message.contains("PacketCzReqMakingitem"), "{message}");
+        assert!(!message.contains("PacketCzPing"), "{message}");
+    }
+
+    #[test]
+    fn check_revision_suffix_rejects_lone_revision() {
+        let message = panic_message(check_revision_suffix, &["PacketZcItemPickupAck3", "PacketZcNotifyEffect"]);
+        assert!(message.contains("PacketZcItemPickupAck3"), "{message}");
+        assert!(!message.contains("PacketZcNotifyEffect,") && !message.ends_with("PacketZcNotifyEffect"), "{message}");
+    }
+
+    #[test]
+    fn check_revision_suffix_accepts_live_families() {
+        check_revision_suffix(&[
+            "PacketZcNotifyEffect",
+            "PacketZcNotifyEffect2",
+            "PacketZcNotifyEffect3",
+            "PacketZcShortcutKeyList",
+            "PacketZcShortcutKeyListV2",
+            "PacketZcNotifyHpToGroupM",
+            "PacketZcNotifyHpToGroupMR2",
+        ]);
+    }
+
+    #[test]
+    fn check_revision_suffix_reports_every_violation_at_once() {
+        let message = panic_message(check_revision_suffix, &["PacketChMakeChar2", "PacketCaAcceptLogin2", "PacketCzPing"]);
+        assert!(message.contains("PacketChMakeChar2") && message.contains("PacketCaAcceptLogin2"), "{message}");
+    }
+
+    #[test]
+    fn check_unique_names_accepts_distinct_names() {
+        check_unique_names(&["PacketCzReqMakingItem", "PacketCzReqMakingItem2", "PacketCzPing"]);
     }
 }

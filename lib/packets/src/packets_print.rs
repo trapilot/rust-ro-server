@@ -42,7 +42,7 @@ impl Display for PacketChSelectChar {
     }
 }
 
-impl Display for PacketChMakeChar2 {
+impl Display for PacketChMakeChar {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -50,7 +50,7 @@ impl Display for PacketChMakeChar2 {
         fields.push(format!("char_num(unsigned char as u8)[26, 27]: {}", &self.char_num));
         fields.push(format!("head_pal(short as i16)[27, 29]: {}", &self.head_pal));
         fields.push(format!("head(short as i16)[29, 31]: {}", &self.head));
-        write!(f, "PacketChMakeChar2\n {}", fields.join(",\n "))
+        write!(f, "PacketChMakeChar\n {}", fields.join(",\n "))
     }
 }
 
@@ -97,49 +97,49 @@ impl Display for PacketHcRefuseEnter {
     }
 }
 
-impl Display for PacketHcAcceptMakecharNeoUnion {
+impl Display for PacketHcAcceptMakeCharNeoUnion {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("charinfo(struct as Struct)[2, ?]: {}", &self.charinfo));
-        write!(f, "PacketHcAcceptMakecharNeoUnion\n {}", fields.join(",\n "))
+        write!(f, "PacketHcAcceptMakeCharNeoUnion\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcRefuseMakechar {
+impl Display for PacketHcRefuseMakeChar {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(unsigned char as u8)[2, 3]: {}", &self.error_code));
-        write!(f, "PacketHcRefuseMakechar\n {}", fields.join(",\n "))
+        write!(f, "PacketHcRefuseMakeChar\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcAcceptDeletechar {
+impl Display for PacketHcAcceptDeleteChar {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketHcAcceptDeletechar\n {}", fields.join(",\n "))
+        write!(f, "PacketHcAcceptDeleteChar\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcRefuseDeletechar {
+impl Display for PacketHcRefuseDeleteChar {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(unsigned char as u8)[2, 3]: {}", &self.error_code));
-        write!(f, "PacketHcRefuseDeletechar\n {}", fields.join(",\n "))
+        write!(f, "PacketHcRefuseDeleteChar\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcNotifyZonesvr {
+impl Display for PacketHcNotifyZoneSvr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("map_name(char[] as char[])[6, 22]: {}", &self.map_name.pretty_output()));
         fields.push(format!("addr(struct as Struct)[22, ?]: {}", &self.addr));
-        write!(f, "PacketHcNotifyZonesvr\n {}", fields.join(",\n "))
+        write!(f, "PacketHcNotifyZoneSvr\n {}", fields.join(",\n "))
     }
 }
 
@@ -152,7 +152,7 @@ impl Display for PacketZcRefuseEnter {
     }
 }
 
-impl Display for PacketZcNotifyInitchar {
+impl Display for PacketZcNotifyInitChar {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -160,32 +160,32 @@ impl Display for PacketZcNotifyInitchar {
         fields.push(format!("gid(unsigned long as u32)[4, 8]: {}", &self.gid));
         fields.push(format!("style(short as i16)[8, 10]: {}", &self.style));
         fields.push(format!("item(unsigned char as u8)[10, 11]: {}", &self.item));
-        write!(f, "PacketZcNotifyInitchar\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyInitChar\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyUpdatechar {
+impl Display for PacketZcNotifyUpdateChar {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("style(short as i16)[6, 8]: {}", &self.style));
         fields.push(format!("item(unsigned char as u8)[8, 9]: {}", &self.item));
-        write!(f, "PacketZcNotifyUpdatechar\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyUpdateChar\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyUpdateplayer {
+impl Display for PacketZcNotifyUpdatePlayer {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("style(short as i16)[2, 4]: {}", &self.style));
         fields.push(format!("item(unsigned char as u8)[4, 5]: {}", &self.item));
-        write!(f, "PacketZcNotifyUpdateplayer\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyUpdatePlayer\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyActentry {
+impl Display for PacketZcNotifyActEntry {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -216,11 +216,11 @@ impl Display for PacketZcNotifyActentry {
         fields.push(format!("action(unsigned char as u8)[51, 52]: {}", &self.action));
         fields.push(format!("act_start_time(unsigned long as u32)[52, 56]: {}", &self.act_start_time));
         fields.push(format!("clevel(short as i16)[56, 58]: {}", &self.clevel));
-        write!(f, "PacketZcNotifyActentry\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyActEntry\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyStandentryNpc {
+impl Display for PacketZcNotifyStandEntryNpc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -245,15 +245,15 @@ impl Display for PacketZcNotifyStandentryNpc {
         fields.push(format!("pos_dir(unsigned char[] as u8[])[37, 40]: {}", &self.pos_dir.pretty_output()));
         fields.push(format!("x_size(unsigned char as u8)[40, 41]: {}", &self.x_size));
         fields.push(format!("y_size(unsigned char as u8)[41, 42]: {}", &self.y_size));
-        write!(f, "PacketZcNotifyStandentryNpc\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyStandEntryNpc\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzNotifyActorinit {
+impl Display for PacketCzNotifyActorInit {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzNotifyActorinit\n {}", fields.join(",\n "))
+        write!(f, "PacketCzNotifyActorInit\n {}", fields.join(",\n "))
     }
 }
 
@@ -338,35 +338,35 @@ impl Display for PacketZcNotifyMove {
     }
 }
 
-impl Display for PacketZcNotifyPlayermove {
+impl Display for PacketZcNotifyPlayerMove {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("move_start_time(unsigned long as u32)[2, 6]: {}", &self.move_start_time));
         fields.push(format!("move_data(unsigned char[] as u8[])[6, 12]: {}", &self.move_data.pretty_output()));
-        write!(f, "PacketZcNotifyPlayermove\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyPlayerMove\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcStopmove {
+impl Display for PacketZcStopMove {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("x_pos(short as i16)[6, 8]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[8, 10]: {}", &self.y_pos));
-        write!(f, "PacketZcStopmove\n {}", fields.join(",\n "))
+        write!(f, "PacketZcStopMove\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcFastmove {
+impl Display for PacketZcFastMove {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("x_pos(short as i16)[6, 8]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[8, 10]: {}", &self.y_pos));
-        write!(f, "PacketZcFastmove\n {}", fields.join(",\n "))
+        write!(f, "PacketZcFastMove\n {}", fields.join(",\n "))
     }
 }
 
@@ -424,13 +424,13 @@ impl Display for PacketZcNotifyChat {
     }
 }
 
-impl Display for PacketZcNotifyPlayerchat {
+impl Display for PacketZcNotifyPlayerChat {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("msg(char[] as String)[4, ?]: {}", &self.msg));
-        write!(f, "PacketZcNotifyPlayerchat\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyPlayerChat\n {}", fields.join(",\n "))
     }
 }
 
@@ -443,28 +443,28 @@ impl Display for PacketServerEntryAck {
     }
 }
 
-impl Display for PacketCzContactnpc {
+impl Display for PacketCzContactNpc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("naid(unsigned long as u32)[2, 6]: {}", &self.naid));
         fields.push(format!("atype(unsigned char as u8)[6, 7]: {}", &self.atype));
-        write!(f, "PacketCzContactnpc\n {}", fields.join(",\n "))
+        write!(f, "PacketCzContactNpc\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNpcackMapmove {
+impl Display for PacketZcNpcAckMapMove {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("map_name(char[] as char[])[2, 18]: {}", &self.map_name.pretty_output()));
         fields.push(format!("x_pos(short as i16)[18, 20]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[20, 22]: {}", &self.y_pos));
-        write!(f, "PacketZcNpcackMapmove\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNpcAckMapMove\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNpcackServermove {
+impl Display for PacketZcNpcAckServerMove {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -472,34 +472,34 @@ impl Display for PacketZcNpcackServermove {
         fields.push(format!("x_pos(short as i16)[18, 20]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[20, 22]: {}", &self.y_pos));
         fields.push(format!("addr(struct as Struct)[22, ?]: {}", &self.addr));
-        write!(f, "PacketZcNpcackServermove\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNpcAckServerMove\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNpcackEnable {
+impl Display for PacketZcNpcAckEnable {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketZcNpcackEnable\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNpcAckEnable\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqname {
+impl Display for PacketCzReqName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
-        write!(f, "PacketCzReqname\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqName\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckReqname {
+impl Display for PacketZcAckReqName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("cname(char[] as char[])[6, 30]: {}", &self.cname.pretty_output()));
-        write!(f, "PacketZcAckReqname\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckReqName\n {}", fields.join(",\n "))
     }
 }
 
@@ -656,7 +656,7 @@ impl Display for PacketCzReqWearEquip {
     }
 }
 
-impl Display for PacketZcReqWearEquipAck2 {
+impl Display for PacketZcReqWearEquipAck {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -664,27 +664,27 @@ impl Display for PacketZcReqWearEquipAck2 {
         fields.push(format!("wear_location(unsigned short as u16)[4, 6]: {}", &self.wear_location));
         fields.push(format!("view_id(unsigned short as u16)[6, 8]: {}", &self.view_id));
         fields.push(format!("result(unsigned char as u8)[8, 9]: {}", &self.result));
-        write!(f, "PacketZcReqWearEquipAck2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcReqWearEquipAck\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqTakeoffEquip {
+impl Display for PacketCzReqTakeOffEquip {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(unsigned short as u16)[2, 4]: {}", &self.index));
-        write!(f, "PacketCzReqTakeoffEquip\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqTakeOffEquip\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcReqTakeoffEquipAck2 {
+impl Display for PacketZcReqTakeOffEquipAck {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(unsigned short as u16)[2, 4]: {}", &self.index));
         fields.push(format!("wear_location(unsigned short as u16)[4, 6]: {}", &self.wear_location));
         fields.push(format!("result(unsigned char as u8)[6, 7]: {}", &self.result));
-        write!(f, "PacketZcReqTakeoffEquipAck2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcReqTakeOffEquipAck\n {}", fields.join(",\n "))
     }
 }
 
@@ -708,13 +708,13 @@ impl Display for PacketZcParChange {
     }
 }
 
-impl Display for PacketZcLongparChange {
+impl Display for PacketZcLongParChange {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("var_id(unsigned short as u16)[2, 4]: {}", &self.var_id));
         fields.push(format!("amount(int as i32)[4, 8]: {}", &self.amount));
-        write!(f, "PacketZcLongparChange\n {}", fields.join(",\n "))
+        write!(f, "PacketZcLongParChange\n {}", fields.join(",\n "))
     }
 }
 
@@ -905,62 +905,62 @@ impl Display for PacketZcUserCount {
     }
 }
 
-impl Display for PacketZcSelectDealtype {
+impl Display for PacketZcSelectDealType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("naid(unsigned long as u32)[2, 6]: {}", &self.naid));
-        write!(f, "PacketZcSelectDealtype\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSelectDealType\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzAckSelectDealtype {
+impl Display for PacketCzAckSelectDealType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("naid(unsigned long as u32)[2, 6]: {}", &self.naid));
         fields.push(format!("atype(unsigned char as u8)[6, 7]: {}", &self.atype));
-        write!(f, "PacketCzAckSelectDealtype\n {}", fields.join(",\n "))
+        write!(f, "PacketCzAckSelectDealType\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcPcPurchaseItemlist {
+impl Display for PacketZcPcPurchaseItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_list([] as Vec)[4, 15]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcPcPurchaseItemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcPcPurchaseItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcPcSellItemlist {
+impl Display for PacketZcPcSellItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_list([] as Vec)[4, 14]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcPcSellItemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcPcSellItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzPcPurchaseItemlist {
+impl Display for PacketCzPcPurchaseItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_list([] as Vec)[4, 8]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketCzPcPurchaseItemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketCzPcPurchaseItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzPcSellItemlist {
+impl Display for PacketCzPcSellItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_list([] as Vec)[4, 8]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketCzPcSellItemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketCzPcSellItemList\n {}", fields.join(",\n "))
     }
 }
 
@@ -1065,7 +1065,7 @@ impl Display for PacketZcWhisperList {
     }
 }
 
-impl Display for PacketCzCreateChatroom {
+impl Display for PacketCzCreateChatRoom {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -1074,20 +1074,20 @@ impl Display for PacketCzCreateChatroom {
         fields.push(format!("atype(unsigned char as u8)[6, 7]: {}", &self.atype));
         fields.push(format!("passwd(char[] as char[])[7, 15]: {}", &self.passwd.pretty_output()));
         fields.push(format!("title(char[] as String)[15, ?]: {}", &self.title));
-        write!(f, "PacketCzCreateChatroom\n {}", fields.join(",\n "))
+        write!(f, "PacketCzCreateChatRoom\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckCreateChatroom {
+impl Display for PacketZcAckCreateChatRoom {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("result(unsigned char as u8)[2, 3]: {}", &self.result));
-        write!(f, "PacketZcAckCreateChatroom\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckCreateChatRoom\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcRoomNewentry {
+impl Display for PacketZcRoomNewEntry {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -1098,7 +1098,7 @@ impl Display for PacketZcRoomNewentry {
         fields.push(format!("curcount(short as i16)[14, 16]: {}", &self.curcount));
         fields.push(format!("atype(unsigned char as u8)[16, 17]: {}", &self.atype));
         fields.push(format!("title(char[] as String)[17, ?]: {}", &self.title));
-        write!(f, "PacketZcRoomNewentry\n {}", fields.join(",\n "))
+        write!(f, "PacketZcRoomNewEntry\n {}", fields.join(",\n "))
     }
 }
 
@@ -1141,13 +1141,13 @@ impl Display for PacketZcEnterRoom {
     }
 }
 
-impl Display for PacketZcMemberNewentry {
+impl Display for PacketZcMemberNewEntry {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("curcount(short as i16)[2, 4]: {}", &self.curcount));
         fields.push(format!("name(char[] as char[])[4, 28]: {}", &self.name.pretty_output()));
-        write!(f, "PacketZcMemberNewentry\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMemberNewEntry\n {}", fields.join(",\n "))
     }
 }
 
@@ -1162,7 +1162,7 @@ impl Display for PacketZcMemberExit {
     }
 }
 
-impl Display for PacketCzChangeChatroom {
+impl Display for PacketCzChangeChatRoom {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -1171,11 +1171,11 @@ impl Display for PacketCzChangeChatroom {
         fields.push(format!("atype(unsigned char as u8)[6, 7]: {}", &self.atype));
         fields.push(format!("passwd(char[] as char[])[7, 15]: {}", &self.passwd.pretty_output()));
         fields.push(format!("title(char[] as String)[15, ?]: {}", &self.title));
-        write!(f, "PacketCzChangeChatroom\n {}", fields.join(",\n "))
+        write!(f, "PacketCzChangeChatRoom\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcChangeChatroom {
+impl Display for PacketZcChangeChatRoom {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -1186,7 +1186,7 @@ impl Display for PacketZcChangeChatroom {
         fields.push(format!("curcount(short as i16)[14, 16]: {}", &self.curcount));
         fields.push(format!("atype(unsigned char as u8)[16, 17]: {}", &self.atype));
         fields.push(format!("title(char[] as String)[17, ?]: {}", &self.title));
-        write!(f, "PacketZcChangeChatroom\n {}", fields.join(",\n "))
+        write!(f, "PacketZcChangeChatRoom\n {}", fields.join(",\n "))
     }
 }
 
@@ -1347,21 +1347,21 @@ impl Display for PacketZcExecExchangeItem {
     }
 }
 
-impl Display for PacketZcExchangeitemUndo {
+impl Display for PacketZcExchangeItemUndo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketZcExchangeitemUndo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcExchangeItemUndo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyStoreitemCountinfo {
+impl Display for PacketZcNotifyStoreItemCountInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("cur_count(short as i16)[2, 4]: {}", &self.cur_count));
         fields.push(format!("max_count(short as i16)[4, 6]: {}", &self.max_count));
-        write!(f, "PacketZcNotifyStoreitemCountinfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyStoreItemCountInfo\n {}", fields.join(",\n "))
     }
 }
 
@@ -1503,21 +1503,21 @@ impl Display for PacketCzReqLeaveGroup {
     }
 }
 
-impl Display for PacketZcGroupinfoChange {
+impl Display for PacketZcGroupInfoChange {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("exp_option(unsigned long as u32)[2, 6]: {}", &self.exp_option));
-        write!(f, "PacketZcGroupinfoChange\n {}", fields.join(",\n "))
+        write!(f, "PacketZcGroupInfoChange\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzChangeGroupexpoption {
+impl Display for PacketCzChangeGroupExpOption {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("exp_option(unsigned long as u32)[2, 6]: {}", &self.exp_option));
-        write!(f, "PacketCzChangeGroupexpoption\n {}", fields.join(",\n "))
+        write!(f, "PacketCzChangeGroupExpOption\n {}", fields.join(",\n "))
     }
 }
 
@@ -1558,25 +1558,25 @@ impl Display for PacketZcDeleteMemberFromGroup {
     }
 }
 
-impl Display for PacketZcNotifyHpToGroupm {
+impl Display for PacketZcNotifyHpToGroupM {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("hp(short as i16)[6, 8]: {}", &self.hp));
         fields.push(format!("maxhp(short as i16)[8, 10]: {}", &self.maxhp));
-        write!(f, "PacketZcNotifyHpToGroupm\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyHpToGroupM\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyPositionToGroupm {
+impl Display for PacketZcNotifyPositionToGroupM {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("x_pos(short as i16)[6, 8]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[8, 10]: {}", &self.y_pos));
-        write!(f, "PacketZcNotifyPositionToGroupm\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyPositionToGroupM\n {}", fields.join(",\n "))
     }
 }
 
@@ -1628,15 +1628,15 @@ impl Display for PacketZcMvp {
     }
 }
 
-impl Display for PacketZcThrowMvpitem {
+impl Display for PacketZcThrowMvpItem {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketZcThrowMvpitem\n {}", fields.join(",\n "))
+        write!(f, "PacketZcThrowMvpItem\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSkillinfoUpdate {
+impl Display for PacketZcSkillInfoUpdate {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -1645,21 +1645,21 @@ impl Display for PacketZcSkillinfoUpdate {
         fields.push(format!("spcost(short as i16)[6, 8]: {}", &self.spcost));
         fields.push(format!("attack_range(short as i16)[8, 10]: {}", &self.attack_range));
         fields.push(format!("upgradable(bool as bool)[10, 11]: {}", &self.upgradable));
-        write!(f, "PacketZcSkillinfoUpdate\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSkillInfoUpdate\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSkillinfoList {
+impl Display for PacketZcSkillInfoList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("skill_list([] as Vec)[4, 41]: {}", &self.skill_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcSkillinfoList\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSkillInfoList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckTouseskill {
+impl Display for PacketZcAckToUseSkill {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -1667,7 +1667,7 @@ impl Display for PacketZcAckTouseskill {
         fields.push(format!("num(unsigned long as u32)[4, 8]: {}", &self.num));
         fields.push(format!("result(bool as bool)[8, 9]: {}", &self.result));
         fields.push(format!("cause(unsigned char as u8)[9, 10]: {}", &self.cause));
-        write!(f, "PacketZcAckTouseskill\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckToUseSkill\n {}", fields.join(",\n "))
     }
 }
 
@@ -1680,12 +1680,12 @@ impl Display for PacketZcAddSkill {
     }
 }
 
-impl Display for PacketCzUpgradeSkilllevel {
+impl Display for PacketCzUpgradeSkillLevel {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("skid(unsigned short as u16)[2, 4]: {}", &self.skid));
-        write!(f, "PacketCzUpgradeSkilllevel\n {}", fields.join(",\n "))
+        write!(f, "PacketCzUpgradeSkillLevel\n {}", fields.join(",\n "))
     }
 }
 
@@ -1720,7 +1720,7 @@ impl Display for PacketZcNotifySkillPosition {
     }
 }
 
-impl Display for PacketCzUseSkillToground {
+impl Display for PacketCzUseSkillToGround {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -1728,11 +1728,11 @@ impl Display for PacketCzUseSkillToground {
         fields.push(format!("skid(unsigned short as u16)[4, 6]: {}", &self.skid));
         fields.push(format!("x_pos(short as i16)[6, 8]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[8, 10]: {}", &self.y_pos));
-        write!(f, "PacketCzUseSkillToground\n {}", fields.join(",\n "))
+        write!(f, "PacketCzUseSkillToGround\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyGroundskill {
+impl Display for PacketZcNotifyGroundSkill {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -1742,15 +1742,15 @@ impl Display for PacketZcNotifyGroundskill {
         fields.push(format!("x_pos(short as i16)[10, 12]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[12, 14]: {}", &self.y_pos));
         fields.push(format!("start_time(unsigned long as u32)[14, 18]: {}", &self.start_time));
-        write!(f, "PacketZcNotifyGroundskill\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyGroundSkill\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzCancelLockon {
+impl Display for PacketCzCancelLockOn {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzCancelLockon\n {}", fields.join(",\n "))
+        write!(f, "PacketCzCancelLockOn\n {}", fields.join(",\n "))
     }
 }
 
@@ -1780,40 +1780,40 @@ impl Display for PacketZcUseSkill {
     }
 }
 
-impl Display for PacketCzSelectWarppoint {
+impl Display for PacketCzSelectWarpPoint {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("skid(unsigned short as u16)[2, 4]: {}", &self.skid));
         fields.push(format!("map_name(char[] as char[])[4, 20]: {}", &self.map_name.pretty_output()));
-        write!(f, "PacketCzSelectWarppoint\n {}", fields.join(",\n "))
+        write!(f, "PacketCzSelectWarpPoint\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcWarplist {
+impl Display for PacketZcWarpList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("skid(unsigned short as u16)[2, 4]: {}", &self.skid));
         fields.push(format!("map_name(char[] as char[])[4, 68]: {}", &self.map_name.pretty_output()));
-        write!(f, "PacketZcWarplist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcWarpList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzRememberWarppoint {
+impl Display for PacketCzRememberWarpPoint {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzRememberWarppoint\n {}", fields.join(",\n "))
+        write!(f, "PacketCzRememberWarpPoint\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckRememberWarppoint {
+impl Display for PacketZcAckRememberWarpPoint {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(unsigned char as u8)[2, 3]: {}", &self.error_code));
-        write!(f, "PacketZcAckRememberWarppoint\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckRememberWarpPoint\n {}", fields.join(",\n "))
     }
 }
 
@@ -1840,7 +1840,7 @@ impl Display for PacketZcSkillDisappear {
     }
 }
 
-impl Display for PacketZcNotifyCartitemCountinfo {
+impl Display for PacketZcNotifyCartItemCountInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -1848,7 +1848,7 @@ impl Display for PacketZcNotifyCartitemCountinfo {
         fields.push(format!("max_count(short as i16)[4, 6]: {}", &self.max_count));
         fields.push(format!("cur_weight(int as i32)[6, 10]: {}", &self.cur_weight));
         fields.push(format!("max_weight(int as i32)[10, 14]: {}", &self.max_weight));
-        write!(f, "PacketZcNotifyCartitemCountinfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyCartItemCountInfo\n {}", fields.join(",\n "))
     }
 }
 
@@ -1917,63 +1917,63 @@ impl Display for PacketCzMoveItemFromCartToStore {
     }
 }
 
-impl Display for PacketCzReqCartoff {
+impl Display for PacketCzReqCartOff {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzReqCartoff\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqCartOff\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcCartoff {
+impl Display for PacketZcCartOff {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketZcCartoff\n {}", fields.join(",\n "))
+        write!(f, "PacketZcCartOff\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckAdditemToCart {
+impl Display for PacketZcAckAddItemToCart {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("result(unsigned char as u8)[2, 3]: {}", &self.result));
-        write!(f, "PacketZcAckAdditemToCart\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckAddItemToCart\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcOpenstore {
+impl Display for PacketZcOpenStore {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("itemcount(short as i16)[2, 4]: {}", &self.itemcount));
-        write!(f, "PacketZcOpenstore\n {}", fields.join(",\n "))
+        write!(f, "PacketZcOpenStore\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckOpenstore2 {
+impl Display for PacketZcAckOpenStore {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("result(unsigned char as u8)[2, 3]: {}", &self.result));
-        write!(f, "PacketZcAckOpenstore2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckOpenStore\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqClosestore {
+impl Display for PacketCzReqCloseStore {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzReqClosestore\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqCloseStore\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqBuyFrommc {
+impl Display for PacketCzReqBuyFromMc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
-        write!(f, "PacketCzReqBuyFrommc\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqBuyFromMc\n {}", fields.join(",\n "))
     }
 }
 
@@ -1996,44 +1996,44 @@ impl Display for PacketZcDisappearEntry {
     }
 }
 
-impl Display for PacketZcPcPurchaseResultFrommc {
+impl Display for PacketZcPcPurchaseResultFromMc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(short as i16)[2, 4]: {}", &self.index));
         fields.push(format!("curcount(short as i16)[4, 6]: {}", &self.curcount));
         fields.push(format!("result(unsigned char as u8)[6, 7]: {}", &self.result));
-        write!(f, "PacketZcPcPurchaseResultFrommc\n {}", fields.join(",\n "))
+        write!(f, "PacketZcPcPurchaseResultFromMc\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcPcPurchaseMyitemlist {
+impl Display for PacketZcPcPurchaseMyItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("aid(unsigned long as u32)[4, 8]: {}", &self.aid));
         fields.push(format!("item_list([] as Vec)[8, 30]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcPcPurchaseMyitemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcPcPurchaseMyItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcDeleteitemFromMcstore {
+impl Display for PacketZcDeleteItemFromMcStore {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(short as i16)[2, 4]: {}", &self.index));
         fields.push(format!("count(short as i16)[4, 6]: {}", &self.count));
-        write!(f, "PacketZcDeleteitemFromMcstore\n {}", fields.join(",\n "))
+        write!(f, "PacketZcDeleteItemFromMcStore\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzPkmodeChange {
+impl Display for PacketCzPkModeChange {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("is_turn_on(bool as bool)[2, 3]: {}", &self.is_turn_on));
-        write!(f, "PacketCzPkmodeChange\n {}", fields.join(",\n "))
+        write!(f, "PacketCzPkModeChange\n {}", fields.join(",\n "))
     }
 }
 
@@ -2097,14 +2097,14 @@ impl Display for PacketCzItemCreate {
     }
 }
 
-impl Display for PacketCzMovetoMap {
+impl Display for PacketCzMoveToMap {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("map_name(char[] as char[])[2, 18]: {}", &self.map_name.pretty_output()));
         fields.push(format!("x_pos(short as i16)[18, 20]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[20, 22]: {}", &self.y_pos));
-        write!(f, "PacketCzMovetoMap\n {}", fields.join(",\n "))
+        write!(f, "PacketCzMoveToMap\n {}", fields.join(",\n "))
     }
 }
 
@@ -2119,22 +2119,22 @@ impl Display for PacketZcStatusValues {
     }
 }
 
-impl Display for PacketZcOpenEditdlg {
+impl Display for PacketZcOpenEditDlg {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("naid(unsigned long as u32)[2, 6]: {}", &self.naid));
-        write!(f, "PacketZcOpenEditdlg\n {}", fields.join(",\n "))
+        write!(f, "PacketZcOpenEditDlg\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzInputEditdlg {
+impl Display for PacketCzInputEditDlg {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("naid(unsigned long as u32)[2, 6]: {}", &self.naid));
         fields.push(format!("value(int as i32)[6, 10]: {}", &self.value));
-        write!(f, "PacketCzInputEditdlg\n {}", fields.join(",\n "))
+        write!(f, "PacketCzInputEditDlg\n {}", fields.join(",\n "))
     }
 }
 
@@ -2161,12 +2161,12 @@ impl Display for PacketCzCloseDialog {
     }
 }
 
-impl Display for PacketZcAutorunSkill {
+impl Display for PacketZcAutoRunSkill {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("data(struct as Struct)[2, ?]: {}", &self.data));
-        write!(f, "PacketZcAutorunSkill\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAutoRunSkill\n {}", fields.join(",\n "))
     }
 }
 
@@ -2210,13 +2210,13 @@ impl Display for PacketZcNotifyMannerPointGiven {
     }
 }
 
-impl Display for PacketZcMyguildBasicInfo {
+impl Display for PacketZcMyGuildBasicInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("related_guild_list([] as Vec)[4, 36]: {}", &self.related_guild_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcMyguildBasicInfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMyGuildBasicInfo\n {}", fields.join(",\n "))
     }
 }
 
@@ -2299,23 +2299,23 @@ impl Display for PacketCzRegisterGuildEmblemImg {
     }
 }
 
-impl Display for PacketZcMembermgrInfo {
+impl Display for PacketZcMemberMgrInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("member_info([] as Vec)[4, 108]: {}", &self.member_info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcMembermgrInfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMemberMgrInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqChangeMemberpos {
+impl Display for PacketCzReqChangeMemberPos {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("member_info([] as Vec)[4, 16]: {}", &self.member_info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketCzReqChangeMemberpos\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqChangeMemberPos\n {}", fields.join(",\n "))
     }
 }
 
@@ -2428,24 +2428,24 @@ impl Display for PacketZcPositionInfo {
     }
 }
 
-impl Display for PacketCzRegChangeGuildPositioninfo {
+impl Display for PacketCzRegChangeGuildPositionInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("member_list([] as Vec)[4, 44]: {}", &self.member_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketCzRegChangeGuildPositioninfo\n {}", fields.join(",\n "))
+        write!(f, "PacketCzRegChangeGuildPositionInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcGuildSkillinfo {
+impl Display for PacketZcGuildSkillInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("skill_point(short as i16)[4, 6]: {}", &self.skill_point));
         fields.push(format!("skill_list([] as Vec)[6, 43]: {}", &self.skill_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcGuildSkillinfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcGuildSkillInfo\n {}", fields.join(",\n "))
     }
 }
 
@@ -2552,14 +2552,14 @@ impl Display for PacketZcUpdateGdid {
     }
 }
 
-impl Display for PacketZcUpdateCharstat {
+impl Display for PacketZcUpdateCharStat {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("gid(unsigned long as u32)[6, 10]: {}", &self.gid));
         fields.push(format!("status(int as i32)[10, 14]: {}", &self.status));
-        write!(f, "PacketZcUpdateCharstat\n {}", fields.join(",\n "))
+        write!(f, "PacketZcUpdateCharStat\n {}", fields.join(",\n "))
     }
 }
 
@@ -2624,13 +2624,13 @@ impl Display for PacketZcAckReqAllyGuild {
     }
 }
 
-impl Display for PacketZcAckChangeGuildPositioninfo {
+impl Display for PacketZcAckChangeGuildPositionInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("member_list([] as Vec)[4, 34]: {}", &self.member_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcAckChangeGuildPositioninfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckChangeGuildPositionInfo\n {}", fields.join(",\n "))
     }
 }
 
@@ -2652,72 +2652,72 @@ impl Display for PacketZcAckGuildMemberInfo {
     }
 }
 
-impl Display for PacketZcItemidentifyList {
+impl Display for PacketZcItemIdentifyList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("itidlist(unsigned short[] as u16[])[4, ?]: {}", &self.itidlist.pretty_output()));
-        write!(f, "PacketZcItemidentifyList\n {}", fields.join(",\n "))
+        write!(f, "PacketZcItemIdentifyList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqItemidentify {
+impl Display for PacketCzReqItemIdentify {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(short as i16)[2, 4]: {}", &self.index));
-        write!(f, "PacketCzReqItemidentify\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqItemIdentify\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckItemidentify {
+impl Display for PacketZcAckItemIdentify {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(short as i16)[2, 4]: {}", &self.index));
         fields.push(format!("result(unsigned char as u8)[4, 5]: {}", &self.result));
-        write!(f, "PacketZcAckItemidentify\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckItemIdentify\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqItemcompositionList {
+impl Display for PacketCzReqItemCompositionList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("card_index(short as i16)[2, 4]: {}", &self.card_index));
-        write!(f, "PacketCzReqItemcompositionList\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqItemCompositionList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcItemcompositionList {
+impl Display for PacketZcItemCompositionList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("itidlist(unsigned short[] as u16[])[4, ?]: {}", &self.itidlist.pretty_output()));
-        write!(f, "PacketZcItemcompositionList\n {}", fields.join(",\n "))
+        write!(f, "PacketZcItemCompositionList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqItemcomposition {
+impl Display for PacketCzReqItemComposition {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("card_index(short as i16)[2, 4]: {}", &self.card_index));
         fields.push(format!("equip_index(short as i16)[4, 6]: {}", &self.equip_index));
-        write!(f, "PacketCzReqItemcomposition\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqItemComposition\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckItemcomposition {
+impl Display for PacketZcAckItemComposition {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("equip_index(short as i16)[2, 4]: {}", &self.equip_index));
         fields.push(format!("card_index(short as i16)[4, 6]: {}", &self.card_index));
         fields.push(format!("result(unsigned char as u8)[6, 7]: {}", &self.result));
-        write!(f, "PacketZcAckItemcomposition\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckItemComposition\n {}", fields.join(",\n "))
     }
 }
 
@@ -2797,32 +2797,32 @@ impl Display for PacketZcAddRelatedGuild {
     }
 }
 
-impl Display for PacketCollectordead {
+impl Display for PacketCollectorDead {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("server_id(unsigned long as u32)[2, 6]: {}", &self.server_id));
-        write!(f, "PacketCollectordead\n {}", fields.join(",\n "))
+        write!(f, "PacketCollectorDead\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckItemrefining {
+impl Display for PacketZcAckItemRefining {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("result(short as i16)[2, 4]: {}", &self.result));
         fields.push(format!("item_index(short as i16)[4, 6]: {}", &self.item_index));
         fields.push(format!("refining_level(short as i16)[6, 8]: {}", &self.refining_level));
-        write!(f, "PacketZcAckItemrefining\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckItemRefining\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyMapinfo {
+impl Display for PacketZcNotifyMapInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("atype(short as i16)[2, 4]: {}", &self.atype));
-        write!(f, "PacketZcNotifyMapinfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyMapInfo\n {}", fields.join(",\n "))
     }
 }
 
@@ -2861,36 +2861,36 @@ impl Display for PacketZcMonsterInfo {
     }
 }
 
-impl Display for PacketZcMakableitemlist {
+impl Display for PacketZcMakableItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("info([] as Vec)[4, 12]: {}", &self.info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcMakableitemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMakableItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqmakingitem {
+impl Display for PacketCzReqMakingItem {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("info(struct as Struct)[2, ?]: {}", &self.info));
-        write!(f, "PacketCzReqmakingitem\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqMakingItem\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckReqmakingitem {
+impl Display for PacketZcAckReqMakingItem {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("result(short as i16)[2, 4]: {}", &self.result));
         fields.push(format!("itid(unsigned short as u16)[4, 6]: {}", &self.itid));
-        write!(f, "PacketZcAckReqmakingitem\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckReqMakingItem\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzUseSkillTogroundWithtalkbox {
+impl Display for PacketCzUseSkillToGroundWithTalkBox {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -2899,21 +2899,21 @@ impl Display for PacketCzUseSkillTogroundWithtalkbox {
         fields.push(format!("x_pos(short as i16)[6, 8]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[8, 10]: {}", &self.y_pos));
         fields.push(format!("contents(char[] as char[])[10, 90]: {}", &self.contents.pretty_output()));
-        write!(f, "PacketCzUseSkillTogroundWithtalkbox\n {}", fields.join(",\n "))
+        write!(f, "PacketCzUseSkillToGroundWithTalkBox\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcTalkboxChatcontents {
+impl Display for PacketZcTalkBoxChatContents {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("contents(char[] as char[])[6, 86]: {}", &self.contents.pretty_output()));
-        write!(f, "PacketZcTalkboxChatcontents\n {}", fields.join(",\n "))
+        write!(f, "PacketZcTalkBoxChatContents\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcUpdateMapinfo {
+impl Display for PacketZcUpdateMapInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -2921,30 +2921,30 @@ impl Display for PacketZcUpdateMapinfo {
         fields.push(format!("y_pos(short as i16)[4, 6]: {}", &self.y_pos));
         fields.push(format!("atype(short as i16)[6, 8]: {}", &self.atype));
         fields.push(format!("map_name(char[] as char[])[8, 24]: {}", &self.map_name.pretty_output()));
-        write!(f, "PacketZcUpdateMapinfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcUpdateMapInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqnameBygid {
+impl Display for PacketCzReqNameByGid {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
-        write!(f, "PacketCzReqnameBygid\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqNameByGid\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckReqnameBygid {
+impl Display for PacketZcAckReqNameByGid {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("cname(char[] as char[])[6, 30]: {}", &self.cname.pretty_output()));
-        write!(f, "PacketZcAckReqnameBygid\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckReqNameByGid\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckReqnameall {
+impl Display for PacketZcAckReqNameAll {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -2953,7 +2953,7 @@ impl Display for PacketZcAckReqnameall {
         fields.push(format!("pname(char[] as char[])[30, 54]: {}", &self.pname.pretty_output()));
         fields.push(format!("gname(char[] as char[])[54, 78]: {}", &self.gname.pretty_output()));
         fields.push(format!("rname(char[] as char[])[78, 102]: {}", &self.rname.pretty_output()));
-        write!(f, "PacketZcAckReqnameall\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckReqNameAll\n {}", fields.join(",\n "))
     }
 }
 
@@ -2977,14 +2977,14 @@ impl Display for PacketCzReset {
     }
 }
 
-impl Display for PacketCzChangeMaptype {
+impl Display for PacketCzChangeMapType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("x_pos(short as i16)[2, 4]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[4, 6]: {}", &self.y_pos));
         fields.push(format!("atype(short as i16)[6, 8]: {}", &self.atype));
-        write!(f, "PacketCzChangeMaptype\n {}", fields.join(",\n "))
+        write!(f, "PacketCzChangeMapType\n {}", fields.join(",\n "))
     }
 }
 
@@ -3009,12 +3009,12 @@ impl Display for PacketZcNotifyEffect {
     }
 }
 
-impl Display for PacketCzChangeEffectstate {
+impl Display for PacketCzChangeEffectState {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("effect_state(int as i32)[2, 6]: {}", &self.effect_state));
-        write!(f, "PacketCzChangeEffectstate\n {}", fields.join(",\n "))
+        write!(f, "PacketCzChangeEffectState\n {}", fields.join(",\n "))
     }
 }
 
@@ -3026,21 +3026,21 @@ impl Display for PacketZcStartCapture {
     }
 }
 
-impl Display for PacketCzTrycaptureMonster {
+impl Display for PacketCzTryCaptureMonster {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("target_aid(unsigned long as u32)[2, 6]: {}", &self.target_aid));
-        write!(f, "PacketCzTrycaptureMonster\n {}", fields.join(",\n "))
+        write!(f, "PacketCzTryCaptureMonster\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcTrycaptureMonster {
+impl Display for PacketZcTryCaptureMonster {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("result(unsigned char as u8)[2, 3]: {}", &self.result));
-        write!(f, "PacketZcTrycaptureMonster\n {}", fields.join(",\n "))
+        write!(f, "PacketZcTryCaptureMonster\n {}", fields.join(",\n "))
     }
 }
 
@@ -3078,14 +3078,14 @@ impl Display for PacketZcFeedPet {
     }
 }
 
-impl Display for PacketZcChangestatePet {
+impl Display for PacketZcChangeStatePet {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("atype(char as i8)[2, 3]: {}", &self.atype));
         fields.push(format!("gid(int as i32)[3, 7]: {}", &self.gid));
         fields.push(format!("data(int as i32)[7, 11]: {}", &self.data));
-        write!(f, "PacketZcChangestatePet\n {}", fields.join(",\n "))
+        write!(f, "PacketZcChangeStatePet\n {}", fields.join(",\n "))
     }
 }
 
@@ -3098,31 +3098,31 @@ impl Display for PacketCzRenamePet {
     }
 }
 
-impl Display for PacketZcPeteggList {
+impl Display for PacketZcPetEggList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("egg_list([] as Vec)[4, 6]: {}", &self.egg_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcPeteggList\n {}", fields.join(",\n "))
+        write!(f, "PacketZcPetEggList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzSelectPetegg {
+impl Display for PacketCzSelectPetEgg {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(short as i16)[2, 4]: {}", &self.index));
-        write!(f, "PacketCzSelectPetegg\n {}", fields.join(",\n "))
+        write!(f, "PacketCzSelectPetEgg\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzPeteggInfo {
+impl Display for PacketCzPetEggInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(short as i16)[2, 4]: {}", &self.index));
-        write!(f, "PacketCzPeteggInfo\n {}", fields.join(",\n "))
+        write!(f, "PacketCzPetEggInfo\n {}", fields.join(",\n "))
     }
 }
 
@@ -3165,56 +3165,56 @@ impl Display for PacketZcSkillUpdate {
     }
 }
 
-impl Display for PacketZcMakingarrowList {
+impl Display for PacketZcMakingArrowList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("arrow_list([] as Vec)[4, 6]: {}", &self.arrow_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcMakingarrowList\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMakingArrowList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqMakingarrow {
+impl Display for PacketCzReqMakingArrow {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("id(unsigned short as u16)[2, 4]: {}", &self.id));
-        write!(f, "PacketCzReqMakingarrow\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqMakingArrow\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqChangecart {
+impl Display for PacketCzReqChangeCart {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("num(short as i16)[2, 4]: {}", &self.num));
-        write!(f, "PacketCzReqChangecart\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqChangeCart\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNpcspriteChange {
+impl Display for PacketZcNpcSpriteChange {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("atype(unsigned char as u8)[6, 7]: {}", &self.atype));
         fields.push(format!("value(unsigned long as u32)[7, 11]: {}", &self.value));
-        write!(f, "PacketZcNpcspriteChange\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNpcSpriteChange\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcShowdigit {
+impl Display for PacketZcShowDigit {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("atype(unsigned char as u8)[2, 3]: {}", &self.atype));
         fields.push(format!("value(int as i32)[3, 7]: {}", &self.value));
-        write!(f, "PacketZcShowdigit\n {}", fields.join(",\n "))
+        write!(f, "PacketZcShowDigit\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqOpenstore2 {
+impl Display for PacketCzReqOpenStore {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -3222,17 +3222,17 @@ impl Display for PacketCzReqOpenstore2 {
         fields.push(format!("store_name(char[] as char[])[4, 84]: {}", &self.store_name.pretty_output()));
         fields.push(format!("result(bool as bool)[84, 85]: {}", &self.result));
         fields.push(format!("store_list([] as Vec)[85, 93]: {}", &self.store_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketCzReqOpenstore2\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqOpenStore\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcShowImage2 {
+impl Display for PacketZcShowImage {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("image_name(char[] as char[])[2, 66]: {}", &self.image_name.pretty_output()));
         fields.push(format!("atype(unsigned char as u8)[66, 67]: {}", &self.atype));
-        write!(f, "PacketZcShowImage2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcShowImage\n {}", fields.join(",\n "))
     }
 }
 
@@ -3345,49 +3345,49 @@ impl Display for PacketCzRecallGid {
     }
 }
 
-impl Display for PacketAcAskPngameroom {
+impl Display for PacketAcAskPnGameRoom {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketAcAskPngameroom\n {}", fields.join(",\n "))
+        write!(f, "PacketAcAskPnGameRoom\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCaReplyPngameroom {
+impl Display for PacketCaReplyPnGameRoom {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("permission(unsigned char as u8)[2, 3]: {}", &self.permission));
-        write!(f, "PacketCaReplyPngameroom\n {}", fields.join(",\n "))
+        write!(f, "PacketCaReplyPnGameRoom\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqRemaintime {
+impl Display for PacketCzReqRemainTime {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzReqRemaintime\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqRemainTime\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcReplyRemaintime {
+impl Display for PacketZcReplyRemainTime {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("result(int as i32)[2, 6]: {}", &self.result));
         fields.push(format!("expiration_date(int as i32)[6, 10]: {}", &self.expiration_date));
         fields.push(format!("remain_time(int as i32)[10, 14]: {}", &self.remain_time));
-        write!(f, "PacketZcReplyRemaintime\n {}", fields.join(",\n "))
+        write!(f, "PacketZcReplyRemainTime\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcInfoRemaintime {
+impl Display for PacketZcInfoRemainTime {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("atype(int as i32)[2, 6]: {}", &self.atype));
         fields.push(format!("remain_time(int as i32)[6, 10]: {}", &self.remain_time));
-        write!(f, "PacketZcInfoRemaintime\n {}", fields.join(",\n "))
+        write!(f, "PacketZcInfoRemainTime\n {}", fields.join(",\n "))
     }
 }
 
@@ -3456,7 +3456,7 @@ impl Display for PacketScAckEncryption {
     }
 }
 
-impl Display for PacketZcUseItemAck2 {
+impl Display for PacketZcUseItemAck {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -3465,7 +3465,7 @@ impl Display for PacketZcUseItemAck2 {
         fields.push(format!("aid(unsigned long as u32)[6, 10]: {}", &self.aid));
         fields.push(format!("count(short as i16)[10, 12]: {}", &self.count));
         fields.push(format!("result(bool as bool)[12, 13]: {}", &self.result));
-        write!(f, "PacketZcUseItemAck2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcUseItemAck\n {}", fields.join(",\n "))
     }
 }
 
@@ -3485,12 +3485,12 @@ impl Display for PacketZcSkillEntry2 {
     }
 }
 
-impl Display for PacketCzReqmakinghomun {
+impl Display for PacketCzReqMakingHomun {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("result(bool as bool)[2, 3]: {}", &self.result));
-        write!(f, "PacketCzReqmakinghomun\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqMakingHomun\n {}", fields.join(",\n "))
     }
 }
 
@@ -3518,32 +3518,32 @@ impl Display for PacketZcMonsterTalk {
     }
 }
 
-impl Display for PacketZcAutospelllist {
+impl Display for PacketZcAutoSpellList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("skid(int[] as i32[])[2, 9]: {}", &self.skid.pretty_output()));
-        write!(f, "PacketZcAutospelllist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAutoSpellList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzSelectautospell {
+impl Display for PacketCzSelectAutoSpell {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("skid(int as i32)[2, 6]: {}", &self.skid));
-        write!(f, "PacketCzSelectautospell\n {}", fields.join(",\n "))
+        write!(f, "PacketCzSelectAutoSpell\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcDevotionlist {
+impl Display for PacketZcDevotionList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("my_aid(unsigned long as u32)[2, 6]: {}", &self.my_aid));
         fields.push(format!("aid(unsigned long[] as u32[])[6, 11]: {}", &self.aid.pretty_output()));
         fields.push(format!("range(short as i16)[26, 28]: {}", &self.range));
-        write!(f, "PacketZcDevotionlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcDevotionList\n {}", fields.join(",\n "))
     }
 }
 
@@ -3557,24 +3557,24 @@ impl Display for PacketZcSpirits {
     }
 }
 
-impl Display for PacketZcBladestop {
+impl Display for PacketZcBladeStop {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("src_aid(unsigned long as u32)[2, 6]: {}", &self.src_aid));
         fields.push(format!("dest_aid(unsigned long as u32)[6, 10]: {}", &self.dest_aid));
         fields.push(format!("flag(int as i32)[10, 14]: {}", &self.flag));
-        write!(f, "PacketZcBladestop\n {}", fields.join(",\n "))
+        write!(f, "PacketZcBladeStop\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcCombodelay {
+impl Display for PacketZcComboDelay {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("delay_time(unsigned long as u32)[6, 10]: {}", &self.delay_time));
-        write!(f, "PacketZcCombodelay\n {}", fields.join(",\n "))
+        write!(f, "PacketZcComboDelay\n {}", fields.join(",\n "))
     }
 }
 
@@ -3590,36 +3590,36 @@ impl Display for PacketZcSound {
     }
 }
 
-impl Display for PacketZcOpenEditdlgstr {
+impl Display for PacketZcOpenEditDlgStr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("naid(unsigned long as u32)[2, 6]: {}", &self.naid));
-        write!(f, "PacketZcOpenEditdlgstr\n {}", fields.join(",\n "))
+        write!(f, "PacketZcOpenEditDlgStr\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzInputEditdlgstr {
+impl Display for PacketCzInputEditDlgStr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("naid(unsigned long as u32)[4, 8]: {}", &self.naid));
         fields.push(format!("msg(char[] as String)[8, ?]: {}", &self.msg));
-        write!(f, "PacketCzInputEditdlgstr\n {}", fields.join(",\n "))
+        write!(f, "PacketCzInputEditDlgStr\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyMaptypeproperty2 {
+impl Display for PacketZcNotifyMapTypeProperty {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("atype(short as i16)[2, 4]: {}", &self.atype));
-        write!(f, "PacketZcNotifyMaptypeproperty2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyMapTypeProperty\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSpriteChange2 {
+impl Display for PacketZcSpriteChange {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -3627,7 +3627,7 @@ impl Display for PacketZcSpriteChange2 {
         fields.push(format!("atype(unsigned char as u8)[6, 7]: {}", &self.atype));
         fields.push(format!("value(unsigned short as u16)[7, 9]: {}", &self.value));
         fields.push(format!("value2(unsigned short as u16)[9, 11]: {}", &self.value2));
-        write!(f, "PacketZcSpriteChange2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSpriteChange\n {}", fields.join(",\n "))
     }
 }
 
@@ -3649,7 +3649,7 @@ impl Display for PacketAcAckHash {
     }
 }
 
-impl Display for PacketZcNotifySkill2 {
+impl Display for PacketZcNotifySkill {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -3663,26 +3663,26 @@ impl Display for PacketZcNotifySkill2 {
         fields.push(format!("level(short as i16)[28, 30]: {}", &self.level));
         fields.push(format!("count(short as i16)[30, 32]: {}", &self.count));
         fields.push(format!("action(unsigned char as u8)[32, 33]: {}", &self.action));
-        write!(f, "PacketZcNotifySkill2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifySkill\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqAccountname {
+impl Display for PacketCzReqAccountName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
-        write!(f, "PacketCzReqAccountname\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqAccountName\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckAccountname {
+impl Display for PacketZcAckAccountName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("name(char[] as char[])[6, 30]: {}", &self.name.pretty_output()));
-        write!(f, "PacketZcAckAccountname\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckAccountName\n {}", fields.join(",\n "))
     }
 }
 
@@ -3735,12 +3735,12 @@ impl Display for PacketCzReqJoinCouple {
     }
 }
 
-impl Display for PacketZcCouplename {
+impl Display for PacketZcCoupleName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("couple_name(char[] as char[])[2, 26]: {}", &self.couple_name.pretty_output()));
-        write!(f, "PacketZcCouplename\n {}", fields.join(",\n "))
+        write!(f, "PacketZcCoupleName\n {}", fields.join(",\n "))
     }
 }
 
@@ -3752,14 +3752,14 @@ impl Display for PacketCzDoridori {
     }
 }
 
-impl Display for PacketCzMakeGroup2 {
+impl Display for PacketCzMakeGroup {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("group_name(char[] as char[])[2, 26]: {}", &self.group_name.pretty_output()));
         fields.push(format!("item_pickup_rule(unsigned char as u8)[26, 27]: {}", &self.item_pickup_rule));
         fields.push(format!("item_division_rule(unsigned char as u8)[27, 28]: {}", &self.item_division_rule));
-        write!(f, "PacketCzMakeGroup2\n {}", fields.join(",\n "))
+        write!(f, "PacketCzMakeGroup\n {}", fields.join(",\n "))
     }
 }
 
@@ -3790,14 +3790,14 @@ impl Display for PacketZcCongratulation {
     }
 }
 
-impl Display for PacketZcNotifyPositionToGuildm {
+impl Display for PacketZcNotifyPositionToGuildM {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("x_pos(short as i16)[6, 8]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[8, 10]: {}", &self.y_pos));
-        write!(f, "PacketZcNotifyPositionToGuildm\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyPositionToGuildM\n {}", fields.join(",\n "))
     }
 }
 
@@ -3830,7 +3830,7 @@ impl Display for PacketAcNotifyError {
     }
 }
 
-impl Display for PacketZcUpdateCharstat2 {
+impl Display for PacketZcUpdateCharStat2 {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -3840,7 +3840,7 @@ impl Display for PacketZcUpdateCharstat2 {
         fields.push(format!("sex(short as i16)[14, 16]: {}", &self.sex));
         fields.push(format!("head(short as i16)[16, 18]: {}", &self.head));
         fields.push(format!("head_palette(short as i16)[18, 20]: {}", &self.head_palette));
-        write!(f, "PacketZcUpdateCharstat2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcUpdateCharStat2\n {}", fields.join(",\n "))
     }
 }
 
@@ -3915,43 +3915,43 @@ impl Display for PacketCzReqJoinBaby {
     }
 }
 
-impl Display for PacketZcRepairitemlist {
+impl Display for PacketZcRepairItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_list([] as Vec)[4, 17]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcRepairitemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcRepairItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqItemrepair {
+impl Display for PacketCzReqItemRepair {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("target_item_info(struct as Struct)[2, ?]: {}", &self.target_item_info));
-        write!(f, "PacketCzReqItemrepair\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqItemRepair\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckItemrepair {
+impl Display for PacketZcAckItemRepair {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(short as i16)[2, 4]: {}", &self.index));
         fields.push(format!("result(unsigned char as u8)[4, 5]: {}", &self.result));
-        write!(f, "PacketZcAckItemrepair\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckItemRepair\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcHighjump {
+impl Display for PacketZcHighJump {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("x_pos(short as i16)[6, 8]: {}", &self.x_pos));
         fields.push(format!("y_pos(short as i16)[8, 10]: {}", &self.y_pos));
-        write!(f, "PacketZcHighjump\n {}", fields.join(",\n "))
+        write!(f, "PacketZcHighJump\n {}", fields.join(",\n "))
     }
 }
 
@@ -3993,12 +3993,12 @@ impl Display for PacketCzDeleteFriends {
     }
 }
 
-impl Display for PacketCaExeHashcheck {
+impl Display for PacketCaExeHashCheck {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("hash_value(char[] as char[])[2, 18]: {}", &self.hash_value.pretty_output()));
-        write!(f, "PacketCaExeHashcheck\n {}", fields.join(",\n "))
+        write!(f, "PacketCaExeHashCheck\n {}", fields.join(",\n "))
     }
 }
 
@@ -4066,13 +4066,13 @@ impl Display for PacketZcDeleteFriends {
     }
 }
 
-impl Display for PacketCzExeHashcheck {
+impl Display for PacketCzExeHashCheck {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("client_type(unsigned char as u8)[2, 3]: {}", &self.client_type));
         fields.push(format!("hash_value(char[] as char[])[3, 19]: {}", &self.hash_value.pretty_output()));
-        write!(f, "PacketCzExeHashcheck\n {}", fields.join(",\n "))
+        write!(f, "PacketCzExeHashCheck\n {}", fields.join(",\n "))
     }
 }
 
@@ -4086,7 +4086,7 @@ impl Display for PacketHcBlockCharacter {
     }
 }
 
-impl Display for PacketZcStarskill {
+impl Display for PacketZcStarSkill {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -4094,46 +4094,46 @@ impl Display for PacketZcStarskill {
         fields.push(format!("monster_id(int as i32)[26, 30]: {}", &self.monster_id));
         fields.push(format!("star(unsigned char as u8)[30, 31]: {}", &self.star));
         fields.push(format!("result(unsigned char as u8)[31, 32]: {}", &self.result));
-        write!(f, "PacketZcStarskill\n {}", fields.join(",\n "))
+        write!(f, "PacketZcStarSkill\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqPvppoint {
+impl Display for PacketCzReqPvpPoint {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("gid(unsigned long as u32)[6, 10]: {}", &self.gid));
-        write!(f, "PacketCzReqPvppoint\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqPvpPoint\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckPvppoint {
+impl Display for PacketZcAckPvpPoint {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("gid(unsigned long as u32)[6, 10]: {}", &self.gid));
         fields.push(format!("pvp(struct as Struct)[10, ?]: {}", &self.pvp));
-        write!(f, "PacketZcAckPvppoint\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckPvpPoint\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZhMovePvpworld {
+impl Display for PacketZhMovePvpWorld {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
-        write!(f, "PacketZhMovePvpworld\n {}", fields.join(",\n "))
+        write!(f, "PacketZhMovePvpWorld\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqGiveMannerByname {
+impl Display for PacketCzReqGiveMannerByName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("char_name(char[] as char[])[2, 26]: {}", &self.char_name.pretty_output()));
-        write!(f, "PacketCzReqGiveMannerByname\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqGiveMannerByName\n {}", fields.join(",\n "))
     }
 }
 
@@ -4180,21 +4180,21 @@ impl Display for PacketZcAckStatusGm {
     }
 }
 
-impl Display for PacketZcSkillmsg {
+impl Display for PacketZcSkillMsg {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("msg_no(int as i32)[2, 6]: {}", &self.msg_no));
-        write!(f, "PacketZcSkillmsg\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSkillMsg\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcBabymsg {
+impl Display for PacketZcBabyMsg {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("msg_no(int as i32)[2, 6]: {}", &self.msg_no));
-        write!(f, "PacketZcBabymsg\n {}", fields.join(",\n "))
+        write!(f, "PacketZcBabyMsg\n {}", fields.join(",\n "))
     }
 }
 
@@ -4254,25 +4254,25 @@ impl Display for PacketZcAlchemistPoint {
     }
 }
 
-impl Display for PacketCzLesseffect {
+impl Display for PacketCzLessEffect {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("is_less(int as i32)[2, 6]: {}", &self.is_less));
-        write!(f, "PacketCzLesseffect\n {}", fields.join(",\n "))
+        write!(f, "PacketCzLessEffect\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcLesseffect {
+impl Display for PacketZcLessEffect {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("is_less(int as i32)[2, 6]: {}", &self.is_less));
-        write!(f, "PacketZcLesseffect\n {}", fields.join(",\n "))
+        write!(f, "PacketZcLessEffect\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyPkinfo {
+impl Display for PacketZcNotifyPkInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -4281,46 +4281,46 @@ impl Display for PacketZcNotifyPkinfo {
         fields.push(format!("kill_name(char[] as char[])[10, 34]: {}", &self.kill_name.pretty_output()));
         fields.push(format!("killed_name(char[] as char[])[34, 58]: {}", &self.killed_name.pretty_output()));
         fields.push(format!("expire_time(struct as Struct)[58, ?]: {}", &self.expire_time));
-        write!(f, "PacketZcNotifyPkinfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyPkInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyCrazykiller {
+impl Display for PacketZcNotifyCrazyKiller {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("is_crazy_killer(int as i32)[6, 10]: {}", &self.is_crazy_killer));
-        write!(f, "PacketZcNotifyCrazykiller\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyCrazyKiller\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyWeaponitemlist {
+impl Display for PacketZcNotifyWeaponItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_list([] as Vec)[4, 17]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcNotifyWeaponitemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyWeaponItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqWeaponrefine {
+impl Display for PacketCzReqWeaponRefine {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("index(int as i32)[2, 6]: {}", &self.index));
-        write!(f, "PacketCzReqWeaponrefine\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqWeaponRefine\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAckWeaponrefine {
+impl Display for PacketZcAckWeaponRefine {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("msg(int as i32)[2, 6]: {}", &self.msg));
         fields.push(format!("itid(unsigned short as u16)[6, 8]: {}", &self.itid));
-        write!(f, "PacketZcAckWeaponrefine\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckWeaponRefine\n {}", fields.join(",\n "))
     }
 }
 
@@ -4433,7 +4433,7 @@ impl Display for PacketZcFeedMer {
     }
 }
 
-impl Display for PacketZcChangestateMer {
+impl Display for PacketZcChangeStateMer {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -4441,7 +4441,7 @@ impl Display for PacketZcChangestateMer {
         fields.push(format!("state(char as i8)[3, 4]: {}", &self.state));
         fields.push(format!("gid(int as i32)[4, 8]: {}", &self.gid));
         fields.push(format!("data(int as i32)[8, 12]: {}", &self.data));
-        write!(f, "PacketZcChangestateMer\n {}", fields.join(",\n "))
+        write!(f, "PacketZcChangeStateMer\n {}", fields.join(",\n "))
     }
 }
 
@@ -4454,47 +4454,47 @@ impl Display for PacketCzRenameMer {
     }
 }
 
-impl Display for PacketCzRequestMovenpc {
+impl Display for PacketCzRequestMoveNpc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("dest(unsigned char[] as u8[])[6, 9]: {}", &self.dest.pretty_output()));
-        write!(f, "PacketCzRequestMovenpc\n {}", fields.join(",\n "))
+        write!(f, "PacketCzRequestMoveNpc\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzRequestActnpc {
+impl Display for PacketCzRequestActNpc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("target_gid(unsigned long as u32)[6, 10]: {}", &self.target_gid));
         fields.push(format!("action(unsigned char as u8)[10, 11]: {}", &self.action));
-        write!(f, "PacketCzRequestActnpc\n {}", fields.join(",\n "))
+        write!(f, "PacketCzRequestActNpc\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzRequestMovetoowner {
+impl Display for PacketCzRequestMoveToOwner {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
-        write!(f, "PacketCzRequestMovetoowner\n {}", fields.join(",\n "))
+        write!(f, "PacketCzRequestMoveToOwner\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcHoskillinfoList {
+impl Display for PacketZcHoSkillInfoList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("skill_list([] as Vec)[4, 41]: {}", &self.skill_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcHoskillinfoList\n {}", fields.join(",\n "))
+        write!(f, "PacketZcHoSkillInfoList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcHoskillinfoUpdate {
+impl Display for PacketZcHoSkillInfoUpdate {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -4503,7 +4503,7 @@ impl Display for PacketZcHoskillinfoUpdate {
         fields.push(format!("spcost(short as i16)[6, 8]: {}", &self.spcost));
         fields.push(format!("attack_range(short as i16)[8, 10]: {}", &self.attack_range));
         fields.push(format!("upgradable(bool as bool)[10, 11]: {}", &self.upgradable));
-        write!(f, "PacketZcHoskillinfoUpdate\n {}", fields.join(",\n "))
+        write!(f, "PacketZcHoSkillInfoUpdate\n {}", fields.join(",\n "))
     }
 }
 
@@ -4768,21 +4768,21 @@ impl Display for PacketZcAuctionItemReqSearch {
     }
 }
 
-impl Display for PacketZcStarplace {
+impl Display for PacketZcStarPlace {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("which(char as i8)[2, 3]: {}", &self.which));
-        write!(f, "PacketZcStarplace\n {}", fields.join(",\n "))
+        write!(f, "PacketZcStarPlace\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzAgreeStarplace {
+impl Display for PacketCzAgreeStarPlace {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("which(char as i8)[2, 3]: {}", &self.which));
-        write!(f, "PacketCzAgreeStarplace\n {}", fields.join(",\n "))
+        write!(f, "PacketCzAgreeStarPlace\n {}", fields.join(",\n "))
     }
 }
 
@@ -4833,23 +4833,23 @@ impl Display for PacketAcAckGameGuard {
     }
 }
 
-impl Display for PacketZcMakingitemList {
+impl Display for PacketZcMakingItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("id_list(unsigned short[] as u16[])[4, ?]: {}", &self.id_list.pretty_output()));
-        write!(f, "PacketZcMakingitemList\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMakingItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzReqMakingitem {
+impl Display for PacketCzReqMakingItem2 {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("mk_type(short as i16)[2, 4]: {}", &self.mk_type));
         fields.push(format!("id(unsigned short as u16)[4, 6]: {}", &self.id));
-        write!(f, "PacketCzReqMakingitem\n {}", fields.join(",\n "))
+        write!(f, "PacketCzReqMakingItem2\n {}", fields.join(",\n "))
     }
 }
 
@@ -4898,104 +4898,104 @@ impl Display for PacketZcMailWindows {
     }
 }
 
-impl Display for PacketAcReqLoginOldekey {
+impl Display for PacketAcReqLoginOldEkey {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("m_seed_value(char[] as char[])[2, 11]: {}", &self.m_seed_value.pretty_output()));
-        write!(f, "PacketAcReqLoginOldekey\n {}", fields.join(",\n "))
+        write!(f, "PacketAcReqLoginOldEkey\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketAcReqLoginNewekey {
+impl Display for PacketAcReqLoginNewEkey {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("m_seed_value(char[] as char[])[2, 11]: {}", &self.m_seed_value.pretty_output()));
-        write!(f, "PacketAcReqLoginNewekey\n {}", fields.join(",\n "))
+        write!(f, "PacketAcReqLoginNewEkey\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketAcReqLoginCardpass {
+impl Display for PacketAcReqLoginCardPass {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("m_seed_value(char[] as char[])[2, 11]: {}", &self.m_seed_value.pretty_output()));
-        write!(f, "PacketAcReqLoginCardpass\n {}", fields.join(",\n "))
+        write!(f, "PacketAcReqLoginCardPass\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCaAckLoginOldekey {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        let mut fields = Vec::new();
-        fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        fields.push(format!("m_seed_value(char[] as char[])[2, 11]: {}", &self.m_seed_value.pretty_output()));
-        fields.push(format!("m_ekey(char[] as char[])[11, 20]: {}", &self.m_ekey.pretty_output()));
-        write!(f, "PacketCaAckLoginOldekey\n {}", fields.join(",\n "))
-    }
-}
-
-impl Display for PacketCaAckLoginNewekey {
+impl Display for PacketCaAckLoginOldEkey {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("m_seed_value(char[] as char[])[2, 11]: {}", &self.m_seed_value.pretty_output()));
         fields.push(format!("m_ekey(char[] as char[])[11, 20]: {}", &self.m_ekey.pretty_output()));
-        write!(f, "PacketCaAckLoginNewekey\n {}", fields.join(",\n "))
+        write!(f, "PacketCaAckLoginOldEkey\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCaAckLoginCardpass {
+impl Display for PacketCaAckLoginNewEkey {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let mut fields = Vec::new();
+        fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
+        fields.push(format!("m_seed_value(char[] as char[])[2, 11]: {}", &self.m_seed_value.pretty_output()));
+        fields.push(format!("m_ekey(char[] as char[])[11, 20]: {}", &self.m_ekey.pretty_output()));
+        write!(f, "PacketCaAckLoginNewEkey\n {}", fields.join(",\n "))
+    }
+}
+
+impl Display for PacketCaAckLoginCardPass {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("mcard_pass(char[] as char[])[2, 30]: {}", &self.mcard_pass.pretty_output()));
-        write!(f, "PacketCaAckLoginCardpass\n {}", fields.join(",\n "))
+        write!(f, "PacketCaAckLoginCardPass\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketAcAckEkeyFailNotexist {
+impl Display for PacketAcAckEkeyFailNotExist {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(short as i16)[2, 4]: {}", &self.error_code));
-        write!(f, "PacketAcAckEkeyFailNotexist\n {}", fields.join(",\n "))
+        write!(f, "PacketAcAckEkeyFailNotExist\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketAcAckEkeyFailNotusesekey {
+impl Display for PacketAcAckEkeyFailNotUseSekey {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(short as i16)[2, 4]: {}", &self.error_code));
-        write!(f, "PacketAcAckEkeyFailNotusesekey\n {}", fields.join(",\n "))
+        write!(f, "PacketAcAckEkeyFailNotUseSekey\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketAcAckEkeyFailNotusedekey {
+impl Display for PacketAcAckEkeyFailNotUsedEkey {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(short as i16)[2, 4]: {}", &self.error_code));
-        write!(f, "PacketAcAckEkeyFailNotusedekey\n {}", fields.join(",\n "))
+        write!(f, "PacketAcAckEkeyFailNotUsedEkey\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketAcAckEkeyFailAuthrefuse {
+impl Display for PacketAcAckEkeyFailAuthRefuse {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(short as i16)[2, 4]: {}", &self.error_code));
-        write!(f, "PacketAcAckEkeyFailAuthrefuse\n {}", fields.join(",\n "))
+        write!(f, "PacketAcAckEkeyFailAuthRefuse\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketAcAckEkeyFailInputekey {
+impl Display for PacketAcAckEkeyFailInputEkey {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(short as i16)[2, 4]: {}", &self.error_code));
-        write!(f, "PacketAcAckEkeyFailInputekey\n {}", fields.join(",\n "))
+        write!(f, "PacketAcAckEkeyFailInputEkey\n {}", fields.join(",\n "))
     }
 }
 
@@ -5008,21 +5008,21 @@ impl Display for PacketAcAckEkeyFailNotice {
     }
 }
 
-impl Display for PacketAcAckEkeyFailNeedcardpass {
+impl Display for PacketAcAckEkeyFailNeedCardPass {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(short as i16)[2, 4]: {}", &self.error_code));
-        write!(f, "PacketAcAckEkeyFailNeedcardpass\n {}", fields.join(",\n "))
+        write!(f, "PacketAcAckEkeyFailNeedCardPass\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketAcAckAuthekeyFailNotmatchcardpass {
+impl Display for PacketAcAckAuthEkeyFailNotMatchCardPass {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(short as i16)[2, 4]: {}", &self.error_code));
-        write!(f, "PacketAcAckAuthekeyFailNotmatchcardpass\n {}", fields.join(",\n "))
+        write!(f, "PacketAcAckAuthEkeyFailNotMatchCardPass\n {}", fields.join(",\n "))
     }
 }
 
@@ -5083,7 +5083,7 @@ impl Display for PacketZcAckMailReturn {
     }
 }
 
-impl Display for PacketCaAcceptLogin2 {
+impl Display for PacketCaAcceptLogin {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -5095,11 +5095,11 @@ impl Display for PacketCaAcceptLogin2 {
         fields.push(format!("last_login_time(char[] as char[])[20, 46]: {}", &self.last_login_time.pretty_output()));
         fields.push(format!("sex(unsigned char as u8)[46, 47]: {}", &self.sex));
         fields.push(format!("i_account_sid(int as i32)[47, 51]: {}", &self.i_account_sid));
-        write!(f, "PacketCaAcceptLogin2\n {}", fields.join(",\n "))
+        write!(f, "PacketCaAcceptLogin\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCaLoginPcbang {
+impl Display for PacketCaLoginPcBang {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -5109,44 +5109,44 @@ impl Display for PacketCaLoginPcbang {
         fields.push(format!("clienttype(unsigned char as u8)[54, 55]: {}", &self.clienttype));
         fields.push(format!("ip(char[] as char[])[55, 71]: {}", &self.ip.pretty_output()));
         fields.push(format!("mac_adress(char[] as char[])[71, 84]: {}", &self.mac_adress.pretty_output()));
-        write!(f, "PacketCaLoginPcbang\n {}", fields.join(",\n "))
+        write!(f, "PacketCaLoginPcBang\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyPcbang {
+impl Display for PacketZcNotifyPcBang {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketZcNotifyPcbang\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyPcBang\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzHuntinglist {
+impl Display for PacketCzHuntingList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzHuntinglist\n {}", fields.join(",\n "))
+        write!(f, "PacketCzHuntingList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcHuntinglist {
+impl Display for PacketZcHuntingList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("hunting_list([] as Vec)[4, 16]: {}", &self.hunting_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcHuntinglist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcHuntingList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcPcbangEffect {
+impl Display for PacketZcPcBangEffect {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("exp_factor(int as i32)[2, 6]: {}", &self.exp_factor));
         fields.push(format!("exp_factor2(int as i32)[6, 10]: {}", &self.exp_factor2));
         fields.push(format!("drop_factor(int as i32)[10, 14]: {}", &self.drop_factor));
-        write!(f, "PacketZcPcbangEffect\n {}", fields.join(",\n "))
+        write!(f, "PacketZcPcBangEffect\n {}", fields.join(",\n "))
     }
 }
 
@@ -5258,14 +5258,14 @@ impl Display for PacketCzDeathQuestion {
     }
 }
 
-impl Display for PacketZcPcCashPointItemlist {
+impl Display for PacketZcPcCashPointItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("cash_point(unsigned long as u32)[4, 8]: {}", &self.cash_point));
         fields.push(format!("item_list([] as Vec)[8, 19]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcPcCashPointItemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcPcCashPointItemList\n {}", fields.join(",\n "))
     }
 }
 
@@ -5289,7 +5289,7 @@ impl Display for PacketZcPcCashPointUpdate {
     }
 }
 
-impl Display for PacketZcNpcShowefstUpdate {
+impl Display for PacketZcNpcShowEfstUpdate {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -5297,56 +5297,56 @@ impl Display for PacketZcNpcShowefstUpdate {
         fields.push(format!("effect_state(int as i32)[6, 10]: {}", &self.effect_state));
         fields.push(format!("clevel(int as i32)[10, 14]: {}", &self.clevel));
         fields.push(format!("show_efst(int as i32)[14, 18]: {}", &self.show_efst));
-        write!(f, "PacketZcNpcShowefstUpdate\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNpcShowEfstUpdate\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketChSelectCharGoingtobeused {
+impl Display for PacketChSelectCharGoingToBeUsed {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("dw_aid(unsigned long as u32)[2, 6]: {}", &self.dw_aid));
         fields.push(format!("n_count_selected_char(int as i32)[6, 10]: {}", &self.n_count_selected_char));
         fields.push(format!("ardw_selected_gid(unsigned long[] as u32[])[10, 19]: {}", &self.ardw_selected_gid.pretty_output()));
-        write!(f, "PacketChSelectCharGoingtobeused\n {}", fields.join(",\n "))
+        write!(f, "PacketChSelectCharGoingToBeUsed\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketChReqIsValidCharname {
+impl Display for PacketChReqIsValidCharName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("dw_aid(unsigned long as u32)[2, 6]: {}", &self.dw_aid));
         fields.push(format!("dw_gid(unsigned long as u32)[6, 10]: {}", &self.dw_gid));
         fields.push(format!("sz_char_name(char[] as char[])[10, 34]: {}", &self.sz_char_name.pretty_output()));
-        write!(f, "PacketChReqIsValidCharname\n {}", fields.join(",\n "))
+        write!(f, "PacketChReqIsValidCharName\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcAckIsValidCharname {
+impl Display for PacketHcAckIsValidCharName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("s_result(short as i16)[2, 4]: {}", &self.s_result));
-        write!(f, "PacketHcAckIsValidCharname\n {}", fields.join(",\n "))
+        write!(f, "PacketHcAckIsValidCharName\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketChReqChangeCharname {
+impl Display for PacketChReqChangeCharName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("dw_gid(unsigned long as u32)[2, 6]: {}", &self.dw_gid));
-        write!(f, "PacketChReqChangeCharname\n {}", fields.join(",\n "))
+        write!(f, "PacketChReqChangeCharName\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcAckChangeCharname {
+impl Display for PacketHcAckChangeCharName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("s_result(short as i16)[2, 4]: {}", &self.s_result));
-        write!(f, "PacketHcAckChangeCharname\n {}", fields.join(",\n "))
+        write!(f, "PacketHcAckChangeCharName\n {}", fields.join(",\n "))
     }
 }
 
@@ -5467,17 +5467,17 @@ impl Display for PacketZcMerProperty {
     }
 }
 
-impl Display for PacketZcMerSkillinfoList {
+impl Display for PacketZcMerSkillInfoList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("skill_list([] as Vec)[4, 41]: {}", &self.skill_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcMerSkillinfoList\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMerSkillInfoList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcMerSkillinfoUpdate {
+impl Display for PacketZcMerSkillInfoUpdate {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -5486,7 +5486,7 @@ impl Display for PacketZcMerSkillinfoUpdate {
         fields.push(format!("spcost(short as i16)[6, 8]: {}", &self.spcost));
         fields.push(format!("attack_range(short as i16)[8, 10]: {}", &self.attack_range));
         fields.push(format!("upgradable(bool as bool)[10, 11]: {}", &self.upgradable));
-        write!(f, "PacketZcMerSkillinfoUpdate\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMerSkillInfoUpdate\n {}", fields.join(",\n "))
     }
 }
 
@@ -5509,12 +5509,12 @@ impl Display for PacketZcMerParChange {
     }
 }
 
-impl Display for PacketZcGameguardLingoKey {
+impl Display for PacketZcGameGuardLingoKey {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("lingo_key(struct as Struct)[2, ?]: {}", &self.lingo_key));
-        write!(f, "PacketZcGameguardLingoKey\n {}", fields.join(",\n "))
+        write!(f, "PacketZcGameGuardLingoKey\n {}", fields.join(",\n "))
     }
 }
 
@@ -5694,42 +5694,42 @@ impl Display for PacketCzShortcutKeyChange {
     }
 }
 
-impl Display for PacketZcEquipitemDamaged {
+impl Display for PacketZcEquipItemDamaged {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("wear_location(unsigned short as u16)[2, 4]: {}", &self.wear_location));
         fields.push(format!("account_id(unsigned long as u32)[4, 8]: {}", &self.account_id));
-        write!(f, "PacketZcEquipitemDamaged\n {}", fields.join(",\n "))
+        write!(f, "PacketZcEquipItemDamaged\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyPcbangPlayingTime {
+impl Display for PacketZcNotifyPcBangPlayingTime {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("time_minute(int as i32)[2, 6]: {}", &self.time_minute));
-        write!(f, "PacketZcNotifyPcbangPlayingTime\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyPcBangPlayingTime\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSrpacketr2Init {
+impl Display for PacketZcSrPacketR2Init {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("protect_factor(unsigned short as u16)[2, 4]: {}", &self.protect_factor));
         fields.push(format!("deform_seed_factor(unsigned int as u32)[4, 8]: {}", &self.deform_seed_factor));
         fields.push(format!("deform_add_factor(unsigned int as u32)[8, 12]: {}", &self.deform_add_factor));
-        write!(f, "PacketZcSrpacketr2Init\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSrPacketR2Init\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzSrpacketr2Start {
+impl Display for PacketCzSrPacketR2Start {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("protect_factor(unsigned short as u16)[2, 4]: {}", &self.protect_factor));
-        write!(f, "PacketCzSrpacketr2Start\n {}", fields.join(",\n "))
+        write!(f, "PacketCzSrPacketR2Start\n {}", fields.join(",\n "))
     }
 }
 
@@ -5745,14 +5745,14 @@ impl Display for PacketZcNpcChat {
     }
 }
 
-impl Display for PacketZcFormatstringMsg {
+impl Display for PacketZcFormatStringMsg {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("msg(unsigned short as u16)[4, 6]: {}", &self.msg));
         fields.push(format!("value(char[] as String)[6, ?]: {}", &self.value));
-        write!(f, "PacketZcFormatstringMsg\n {}", fields.join(",\n "))
+        write!(f, "PacketZcFormatStringMsg\n {}", fields.join(",\n "))
     }
 }
 
@@ -5813,91 +5813,91 @@ impl Display for PacketZcPartyConfig {
     }
 }
 
-impl Display for PacketHcRefuseSelectchar {
+impl Display for PacketHcRefuseSelectChar {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(unsigned char as u8)[2, 3]: {}", &self.error_code));
-        write!(f, "PacketHcRefuseSelectchar\n {}", fields.join(",\n "))
+        write!(f, "PacketHcRefuseSelectChar\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcMemorialdungeonSubscriptionInfo {
+impl Display for PacketZcMemorialDungeonSubscriptionInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("memorial_dungeon_name(char[] as char[])[2, 63]: {}", &self.memorial_dungeon_name.pretty_output()));
         fields.push(format!("priority_order_num(short as i16)[63, 65]: {}", &self.priority_order_num));
-        write!(f, "PacketZcMemorialdungeonSubscriptionInfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMemorialDungeonSubscriptionInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcMemorialdungeonSubscriptionNotify {
+impl Display for PacketZcMemorialDungeonSubscriptionNotify {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("priority_order_num(short as i16)[2, 4]: {}", &self.priority_order_num));
-        write!(f, "PacketZcMemorialdungeonSubscriptionNotify\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMemorialDungeonSubscriptionNotify\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcMemorialdungeonInfo {
+impl Display for PacketZcMemorialDungeonInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("memorial_dungeon_name(char[] as char[])[2, 63]: {}", &self.memorial_dungeon_name.pretty_output()));
         fields.push(format!("destroy_date(unsigned long as u32)[63, 67]: {}", &self.destroy_date));
         fields.push(format!("enter_time_out_date(unsigned long as u32)[67, 71]: {}", &self.enter_time_out_date));
-        write!(f, "PacketZcMemorialdungeonInfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMemorialDungeonInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcMemorialdungeonNotify {
+impl Display for PacketZcMemorialDungeonNotify {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("atype(long as i32)[2, 6]: {}", &self.atype));
         fields.push(format!("enter_limit_date(unsigned long as u32)[6, 10]: {}", &self.enter_limit_date));
-        write!(f, "PacketZcMemorialdungeonNotify\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMemorialDungeonNotify\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzMemorialdungeonCommand {
+impl Display for PacketCzMemorialDungeonCommand {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("command(long as i32)[2, 6]: {}", &self.command));
-        write!(f, "PacketCzMemorialdungeonCommand\n {}", fields.join(",\n "))
+        write!(f, "PacketCzMemorialDungeonCommand\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcEquipmentItemlist3 {
+impl Display for PacketZcEquipmentItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_info([] as Vec)[4, 32]: {}", &self.item_info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcEquipmentItemlist3\n {}", fields.join(",\n "))
+        write!(f, "PacketZcEquipmentItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcStoreEquipmentItemlist3 {
+impl Display for PacketZcStoreEquipmentItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_info([] as Vec)[4, 32]: {}", &self.item_info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcStoreEquipmentItemlist3\n {}", fields.join(",\n "))
+        write!(f, "PacketZcStoreEquipmentItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcCartEquipmentItemlist3 {
+impl Display for PacketZcCartEquipmentItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_info([] as Vec)[4, 32]: {}", &self.item_info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcCartEquipmentItemlist3\n {}", fields.join(",\n "))
+        write!(f, "PacketZcCartEquipmentItemList\n {}", fields.join(",\n "))
     }
 }
 
@@ -5910,7 +5910,7 @@ impl Display for PacketZcNotifyBindOnEquip {
     }
 }
 
-impl Display for PacketZcItemPickupAck3 {
+impl Display for PacketZcItemPickupAck {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -5926,7 +5926,7 @@ impl Display for PacketZcItemPickupAck3 {
         fields.push(format!("result(unsigned char as u8)[22, 23]: {}", &self.result));
         fields.push(format!("hire_expire_date(long as i32)[23, 27]: {}", &self.hire_expire_date));
         fields.push(format!("bind_on_equip_type(unsigned short as u16)[27, 29]: {}", &self.bind_on_equip_type));
-        write!(f, "PacketZcItemPickupAck3\n {}", fields.join(",\n "))
+        write!(f, "PacketZcItemPickupAck\n {}", fields.join(",\n "))
     }
 }
 
@@ -5938,16 +5938,16 @@ impl Display for PacketZcIsvrDisconnect {
     }
 }
 
-impl Display for PacketCzEquipwinMicroscope {
+impl Display for PacketCzEquipWinMicroscope {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
-        write!(f, "PacketCzEquipwinMicroscope\n {}", fields.join(",\n "))
+        write!(f, "PacketCzEquipWinMicroscope\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcEquipwinMicroscope {
+impl Display for PacketZcEquipWinMicroscope {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -5962,7 +5962,7 @@ impl Display for PacketZcEquipwinMicroscope {
         fields.push(format!("bodypalette(short as i16)[40, 42]: {}", &self.bodypalette));
         fields.push(format!("sex(unsigned char as u8)[42, 43]: {}", &self.sex));
         fields.push(format!("item_info([] as Vec)[43, 71]: {}", &self.item_info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcEquipwinMicroscope\n {}", fields.join(",\n "))
+        write!(f, "PacketZcEquipWinMicroscope\n {}", fields.join(",\n "))
     }
 }
 
@@ -5995,17 +5995,17 @@ impl Display for PacketZcConfigNotify {
     }
 }
 
-impl Display for PacketCzBattlefieldChat {
+impl Display for PacketCzBattleFieldChat {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("msg(char[] as String)[4, ?]: {}", &self.msg));
-        write!(f, "PacketCzBattlefieldChat\n {}", fields.join(",\n "))
+        write!(f, "PacketCzBattleFieldChat\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcBattlefieldChat {
+impl Display for PacketZcBattleFieldChat {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6013,32 +6013,32 @@ impl Display for PacketZcBattlefieldChat {
         fields.push(format!("account_id(unsigned long as u32)[4, 8]: {}", &self.account_id));
         fields.push(format!("name(char[] as char[])[8, 32]: {}", &self.name.pretty_output()));
         fields.push(format!("msg(char[] as String)[32, ?]: {}", &self.msg));
-        write!(f, "PacketZcBattlefieldChat\n {}", fields.join(",\n "))
+        write!(f, "PacketZcBattleFieldChat\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcBattlefieldNotifyCampinfo {
+impl Display for PacketZcBattleFieldNotifyCampInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("account_id(unsigned long as u32)[2, 6]: {}", &self.account_id));
         fields.push(format!("name(char[] as char[])[6, 30]: {}", &self.name.pretty_output()));
         fields.push(format!("camp(short as i16)[30, 32]: {}", &self.camp));
-        write!(f, "PacketZcBattlefieldNotifyCampinfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcBattleFieldNotifyCampInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcBattlefieldNotifyPoint {
+impl Display for PacketZcBattleFieldNotifyPoint {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("point_camp_a(short as i16)[2, 4]: {}", &self.point_camp_a));
         fields.push(format!("point_camp_b(short as i16)[4, 6]: {}", &self.point_camp_b));
-        write!(f, "PacketZcBattlefieldNotifyPoint\n {}", fields.join(",\n "))
+        write!(f, "PacketZcBattleFieldNotifyPoint\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcBattlefieldNotifyPosition {
+impl Display for PacketZcBattleFieldNotifyPosition {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6047,11 +6047,11 @@ impl Display for PacketZcBattlefieldNotifyPosition {
         fields.push(format!("job(unsigned short as u16)[30, 32]: {}", &self.job));
         fields.push(format!("x(short as i16)[32, 34]: {}", &self.x));
         fields.push(format!("y(short as i16)[34, 36]: {}", &self.y));
-        write!(f, "PacketZcBattlefieldNotifyPosition\n {}", fields.join(",\n "))
+        write!(f, "PacketZcBattleFieldNotifyPosition\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcBattlefieldNotifyHp {
+impl Display for PacketZcBattleFieldNotifyHp {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6059,7 +6059,7 @@ impl Display for PacketZcBattlefieldNotifyHp {
         fields.push(format!("name(char[] as char[])[6, 30]: {}", &self.name.pretty_output()));
         fields.push(format!("hp(short as i16)[30, 32]: {}", &self.hp));
         fields.push(format!("max_hp(short as i16)[32, 34]: {}", &self.max_hp));
-        write!(f, "PacketZcBattlefieldNotifyHp\n {}", fields.join(",\n "))
+        write!(f, "PacketZcBattleFieldNotifyHp\n {}", fields.join(",\n "))
     }
 }
 
@@ -6072,48 +6072,48 @@ impl Display for PacketCzBotCheck {
     }
 }
 
-impl Display for PacketZcMapproperty {
+impl Display for PacketZcMapProperty {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("atype(short as i16)[4, 6]: {}", &self.atype));
         fields.push(format!("map_info_table(int[] as i32[])[6, ?]: {}", &self.map_info_table.pretty_output()));
-        write!(f, "PacketZcMapproperty\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMapProperty\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNormalItemlist3 {
+impl Display for PacketZcNormalItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_info([] as Vec)[4, 26]: {}", &self.item_info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcNormalItemlist3\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNormalItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcCartNormalItemlist3 {
+impl Display for PacketZcCartNormalItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_info([] as Vec)[4, 26]: {}", &self.item_info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcCartNormalItemlist3\n {}", fields.join(",\n "))
+        write!(f, "PacketZcCartNormalItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcStoreNormalItemlist3 {
+impl Display for PacketZcStoreNormalItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("item_info([] as Vec)[4, 26]: {}", &self.item_info.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcStoreNormalItemlist3\n {}", fields.join(",\n "))
+        write!(f, "PacketZcStoreNormalItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcAcceptEnter2 {
+impl Display for PacketZcAcceptEnter {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6122,7 +6122,7 @@ impl Display for PacketZcAcceptEnter2 {
         fields.push(format!("x_size(unsigned char as u8)[9, 10]: {}", &self.x_size));
         fields.push(format!("y_size(unsigned char as u8)[10, 11]: {}", &self.y_size));
         fields.push(format!("font(short as i16)[11, 13]: {}", &self.font));
-        write!(f, "PacketZcAcceptEnter2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAcceptEnter\n {}", fields.join(",\n "))
     }
 }
 
@@ -6162,15 +6162,15 @@ impl Display for PacketZcProgressCancel {
     }
 }
 
-impl Display for PacketCzOpenSimpleCashshopItemlist {
+impl Display for PacketCzOpenSimpleCashShopItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzOpenSimpleCashshopItemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketCzOpenSimpleCashShopItemList\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSimpleCashshopPointItemlist {
+impl Display for PacketZcSimpleCashShopPointItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6181,7 +6181,7 @@ impl Display for PacketZcSimpleCashshopPointItemlist {
         fields.push(format!("best_itemcount(short as i16)[12, 14]: {}", &self.best_itemcount));
         fields.push(format!("best_itemsize(short as i16)[14, 16]: {}", &self.best_itemsize));
         fields.push(format!("item_list([] as Vec)[16, 27]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcSimpleCashshopPointItemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSimpleCashShopPointItemList\n {}", fields.join(",\n "))
     }
 }
 
@@ -6211,7 +6211,7 @@ impl Display for PacketCahAckGameGuard {
     }
 }
 
-impl Display for PacketCzEnter2 {
+impl Display for PacketCzEnter {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6220,27 +6220,27 @@ impl Display for PacketCzEnter2 {
         fields.push(format!("auth_code(int as i32)[10, 14]: {}", &self.auth_code));
         fields.push(format!("client_time(unsigned long as u32)[14, 18]: {}", &self.client_time));
         fields.push(format!("sex(unsigned char as u8)[18, 19]: {}", &self.sex));
-        write!(f, "PacketCzEnter2\n {}", fields.join(",\n "))
+        write!(f, "PacketCzEnter\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSkillPostdelay {
+impl Display for PacketZcSkillPostDelay {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("skid(unsigned short as u16)[2, 4]: {}", &self.skid));
         fields.push(format!("delay_tm(unsigned long as u32)[4, 8]: {}", &self.delay_tm));
-        write!(f, "PacketZcSkillPostdelay\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSkillPostDelay\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSkillPostdelayList {
+impl Display for PacketZcSkillPostDelayList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("delay_list([] as Vec)[4, 10]: {}", &self.delay_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcSkillPostdelayList\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSkillPostDelayList\n {}", fields.join(",\n "))
     }
 }
 
@@ -6257,23 +6257,23 @@ impl Display for PacketZcMsgStateChange2 {
     }
 }
 
-impl Display for PacketZcMillenniumshield {
+impl Display for PacketZcMillenniumShield {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("num(short as i16)[6, 8]: {}", &self.num));
         fields.push(format!("state(short as i16)[8, 10]: {}", &self.state));
-        write!(f, "PacketZcMillenniumshield\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMillenniumShield\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSkillinfoDelete {
+impl Display for PacketZcSkillInfoDelete {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("skid(unsigned short as u16)[2, 4]: {}", &self.skid));
-        write!(f, "PacketZcSkillinfoDelete\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSkillInfoDelete\n {}", fields.join(",\n "))
     }
 }
 
@@ -6298,14 +6298,14 @@ impl Display for PacketCzSkillSelectResponse {
     }
 }
 
-impl Display for PacketZcSimpleCashPointItemlist {
+impl Display for PacketZcSimpleCashPointItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("cash_point(unsigned long as u32)[4, 8]: {}", &self.cash_point));
         fields.push(format!("item_list([] as Vec)[8, 19]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcSimpleCashPointItemlist\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSimpleCashPointItemList\n {}", fields.join(",\n "))
     }
 }
 
@@ -6360,11 +6360,11 @@ impl Display for PacketCzClientVersion {
     }
 }
 
-impl Display for PacketCzCloseSimplecashShop {
+impl Display for PacketCzCloseSimpleCashShop {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzCloseSimplecashShop\n {}", fields.join(",\n "))
+        write!(f, "PacketCzCloseSimpleCashShop\n {}", fields.join(",\n "))
     }
 }
 
@@ -6423,34 +6423,34 @@ impl Display for PacketZcEsReady {
     }
 }
 
-impl Display for PacketZcEsGoto {
+impl Display for PacketZcEsGoTo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("es_no(short as i16)[2, 4]: {}", &self.es_no));
-        write!(f, "PacketZcEsGoto\n {}", fields.join(",\n "))
+        write!(f, "PacketZcEsGoTo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzGroupinfoChangeV2 {
+impl Display for PacketCzGroupInfoChange {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("exp_option(unsigned long as u32)[2, 6]: {}", &self.exp_option));
         fields.push(format!("item_pickup_rule(unsigned char as u8)[6, 7]: {}", &self.item_pickup_rule));
         fields.push(format!("item_division_rule(unsigned char as u8)[7, 8]: {}", &self.item_division_rule));
-        write!(f, "PacketCzGroupinfoChangeV2\n {}", fields.join(",\n "))
+        write!(f, "PacketCzGroupInfoChange\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcReqGroupinfoChangeV2 {
+impl Display for PacketZcReqGroupInfoChange {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("exp_option(unsigned long as u32)[2, 6]: {}", &self.exp_option));
         fields.push(format!("item_pickup_rule(unsigned char as u8)[6, 7]: {}", &self.item_pickup_rule));
         fields.push(format!("item_division_rule(unsigned char as u8)[7, 8]: {}", &self.item_division_rule));
-        write!(f, "PacketZcReqGroupinfoChangeV2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcReqGroupInfoChange\n {}", fields.join(",\n "))
     }
 }
 
@@ -6529,17 +6529,17 @@ impl Display for PacketZcSeekPartyMember {
     }
 }
 
-impl Display for PacketZcEsNotiMyinfo {
+impl Display for PacketZcEsNotiMyInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("es_no(short as i16)[2, 4]: {}", &self.es_no));
         fields.push(format!("esname(char[] as char[])[4, 58]: {}", &self.esname.pretty_output()));
-        write!(f, "PacketZcEsNotiMyinfo\n {}", fields.join(",\n "))
+        write!(f, "PacketZcEsNotiMyInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSkillinfoUpdate2 {
+impl Display for PacketZcSkillInfoUpdate2 {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6549,7 +6549,7 @@ impl Display for PacketZcSkillinfoUpdate2 {
         fields.push(format!("spcost(short as i16)[10, 12]: {}", &self.spcost));
         fields.push(format!("attack_range(short as i16)[12, 14]: {}", &self.attack_range));
         fields.push(format!("upgradable(bool as bool)[14, 15]: {}", &self.upgradable));
-        write!(f, "PacketZcSkillinfoUpdate2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSkillInfoUpdate2\n {}", fields.join(",\n "))
     }
 }
 
@@ -6563,16 +6563,16 @@ impl Display for PacketZcMsgValue {
     }
 }
 
-impl Display for PacketZcItemlistwinOpen {
+impl Display for PacketZcItemListWinOpen {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("atype(long as i32)[2, 6]: {}", &self.atype));
-        write!(f, "PacketZcItemlistwinOpen\n {}", fields.join(",\n "))
+        write!(f, "PacketZcItemListWinOpen\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzItemlistwinRes {
+impl Display for PacketCzItemListWinRes {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6580,18 +6580,18 @@ impl Display for PacketCzItemlistwinRes {
         fields.push(format!("atype(long as i32)[4, 8]: {}", &self.atype));
         fields.push(format!("action(long as i32)[8, 12]: {}", &self.action));
         fields.push(format!("material_list(unsigned short as u16)[12, 14]: {}", &self.material_list));
-        write!(f, "PacketCzItemlistwinRes\n {}", fields.join(",\n "))
+        write!(f, "PacketCzItemListWinRes\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketChEnterCheckbot {
+impl Display for PacketChEnterCheckBot {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("dw_aid(unsigned long as u32)[4, 8]: {}", &self.dw_aid));
         fields.push(format!("sz_string_info(char[] as String)[8, ?]: {}", &self.sz_string_info));
-        write!(f, "PacketChEnterCheckbot\n {}", fields.join(",\n "))
+        write!(f, "PacketChEnterCheckBot\n {}", fields.join(",\n "))
     }
 }
 
@@ -6605,34 +6605,34 @@ impl Display for PacketZcMsgSkill {
     }
 }
 
-impl Display for PacketChCheckbot {
+impl Display for PacketChCheckBot {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("dw_aid(unsigned long as u32)[4, 8]: {}", &self.dw_aid));
         fields.push(format!("sz_string_info(char[] as char[])[8, 32]: {}", &self.sz_string_info.pretty_output()));
-        write!(f, "PacketChCheckbot\n {}", fields.join(",\n "))
+        write!(f, "PacketChCheckBot\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcCheckbot {
+impl Display for PacketHcCheckBot {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("img(char[] as String)[4, ?]: {}", &self.img));
-        write!(f, "PacketHcCheckbot\n {}", fields.join(",\n "))
+        write!(f, "PacketHcCheckBot\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcCheckbotResult {
+impl Display for PacketHcCheckBotResult {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("result(unsigned char as u8)[4, 5]: {}", &self.result));
-        write!(f, "PacketHcCheckbotResult\n {}", fields.join(",\n "))
+        write!(f, "PacketHcCheckBotResult\n {}", fields.join(",\n "))
     }
 }
 
@@ -6749,12 +6749,12 @@ impl Display for PacketZcBattleJoinDisableState {
     }
 }
 
-impl Display for PacketCzGmFullstrip {
+impl Display for PacketCzGmFullStrip {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("target_aid(unsigned long as u32)[2, 6]: {}", &self.target_aid));
-        write!(f, "PacketCzGmFullstrip\n {}", fields.join(",\n "))
+        write!(f, "PacketCzGmFullStrip\n {}", fields.join(",\n "))
     }
 }
 
@@ -6770,7 +6770,7 @@ impl Display for PacketZcNotifyExp {
     }
 }
 
-impl Display for PacketZcNotifyMoveentry7 {
+impl Display for PacketZcNotifyMoveEntry {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6803,11 +6803,11 @@ impl Display for PacketZcNotifyMoveentry7 {
         fields.push(format!("y_size(unsigned char as u8)[66, 67]: {}", &self.y_size));
         fields.push(format!("clevel(short as i16)[67, 69]: {}", &self.clevel));
         fields.push(format!("font(short as i16)[69, 71]: {}", &self.font));
-        write!(f, "PacketZcNotifyMoveentry7\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyMoveEntry\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyNewentry5 {
+impl Display for PacketZcNotifyNewEntry {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6839,44 +6839,7 @@ impl Display for PacketZcNotifyNewentry5 {
         fields.push(format!("y_size(unsigned char as u8)[59, 60]: {}", &self.y_size));
         fields.push(format!("clevel(short as i16)[60, 62]: {}", &self.clevel));
         fields.push(format!("font(short as i16)[62, 64]: {}", &self.font));
-        write!(f, "PacketZcNotifyNewentry5\n {}", fields.join(",\n "))
-    }
-}
-
-impl Display for PacketZcNotifyStandentry5 {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        let mut fields = Vec::new();
-        fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
-        fields.push(format!("objecttype(unsigned char as u8)[4, 5]: {}", &self.objecttype));
-        fields.push(format!("gid(unsigned long as u32)[5, 9]: {}", &self.gid));
-        fields.push(format!("speed(short as i16)[9, 11]: {}", &self.speed));
-        fields.push(format!("body_state(short as i16)[11, 13]: {}", &self.body_state));
-        fields.push(format!("health_state(short as i16)[13, 15]: {}", &self.health_state));
-        fields.push(format!("effect_state(int as i32)[15, 19]: {}", &self.effect_state));
-        fields.push(format!("job(short as i16)[19, 21]: {}", &self.job));
-        fields.push(format!("head(short as i16)[21, 23]: {}", &self.head));
-        fields.push(format!("weapon(int as i32)[23, 27]: {}", &self.weapon));
-        fields.push(format!("accessory(short as i16)[27, 29]: {}", &self.accessory));
-        fields.push(format!("accessory2(short as i16)[29, 31]: {}", &self.accessory2));
-        fields.push(format!("accessory3(short as i16)[31, 33]: {}", &self.accessory3));
-        fields.push(format!("headpalette(short as i16)[33, 35]: {}", &self.headpalette));
-        fields.push(format!("bodypalette(short as i16)[35, 37]: {}", &self.bodypalette));
-        fields.push(format!("head_dir(short as i16)[37, 39]: {}", &self.head_dir));
-        fields.push(format!("robe(unsigned short as u16)[39, 41]: {}", &self.robe));
-        fields.push(format!("guid(unsigned long as u32)[41, 45]: {}", &self.guid));
-        fields.push(format!("gemblem_ver(short as i16)[45, 47]: {}", &self.gemblem_ver));
-        fields.push(format!("honor(short as i16)[47, 49]: {}", &self.honor));
-        fields.push(format!("virtue(int as i32)[49, 53]: {}", &self.virtue));
-        fields.push(format!("is_pkmode_on(bool as bool)[53, 54]: {}", &self.is_pkmode_on));
-        fields.push(format!("sex(unsigned char as u8)[54, 55]: {}", &self.sex));
-        fields.push(format!("pos_dir(unsigned char[] as u8[])[55, 58]: {}", &self.pos_dir.pretty_output()));
-        fields.push(format!("x_size(unsigned char as u8)[58, 59]: {}", &self.x_size));
-        fields.push(format!("y_size(unsigned char as u8)[59, 60]: {}", &self.y_size));
-        fields.push(format!("state(unsigned char as u8)[60, 61]: {}", &self.state));
-        fields.push(format!("clevel(short as i16)[61, 63]: {}", &self.clevel));
-        fields.push(format!("font(short as i16)[63, 65]: {}", &self.font));
-        write!(f, "PacketZcNotifyStandentry5\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyNewEntry\n {}", fields.join(",\n "))
     }
 }
 
@@ -6891,7 +6854,7 @@ impl Display for PacketZcDeleteItemFromBody {
     }
 }
 
-impl Display for PacketZcUseskillAck2 {
+impl Display for PacketZcUseSkillAck {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6903,7 +6866,7 @@ impl Display for PacketZcUseskillAck2 {
         fields.push(format!("property(unsigned long as u32)[16, 20]: {}", &self.property));
         fields.push(format!("delay_time(unsigned long as u32)[20, 24]: {}", &self.delay_time));
         fields.push(format!("is_disposable(bool as bool)[24, 25]: {}", &self.is_disposable));
-        write!(f, "PacketZcUseskillAck2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcUseSkillAck\n {}", fields.join(",\n "))
     }
 }
 
@@ -6936,7 +6899,7 @@ impl Display for PacketZcDefineCheck {
     }
 }
 
-impl Display for PacketZcPcPurchaseItemlistFrommc2 {
+impl Display for PacketZcPcPurchaseItemListFromMc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6944,11 +6907,11 @@ impl Display for PacketZcPcPurchaseItemlistFrommc2 {
         fields.push(format!("aid(unsigned long as u32)[4, 8]: {}", &self.aid));
         fields.push(format!("unique_id(unsigned long as u32)[8, 12]: {}", &self.unique_id));
         fields.push(format!("item_list([] as Vec)[12, 34]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcPcPurchaseItemlistFrommc2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcPcPurchaseItemListFromMc\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketCzPcPurchaseItemlistFrommc2 {
+impl Display for PacketCzPcPurchaseItemListFromMc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -6956,7 +6919,7 @@ impl Display for PacketCzPcPurchaseItemlistFrommc2 {
         fields.push(format!("aid(unsigned long as u32)[4, 8]: {}", &self.aid));
         fields.push(format!("unique_id(unsigned long as u32)[8, 12]: {}", &self.unique_id));
         fields.push(format!("item_list([] as Vec)[12, 16]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketCzPcPurchaseItemlistFrommc2\n {}", fields.join(",\n "))
+        write!(f, "PacketCzPcPurchaseItemListFromMc\n {}", fields.join(",\n "))
     }
 }
 
@@ -7061,31 +7024,31 @@ impl Display for PacketZcPartyBookingNotifyDelete {
     }
 }
 
-impl Display for PacketCzSimpleCashBtnshow {
+impl Display for PacketCzSimpleCashBtnShow {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
-        write!(f, "PacketCzSimpleCashBtnshow\n {}", fields.join(",\n "))
+        write!(f, "PacketCzSimpleCashBtnShow\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcSimpleCashBtnshow {
+impl Display for PacketZcSimpleCashBtnShow {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("show(bool as bool)[2, 3]: {}", &self.show));
-        write!(f, "PacketZcSimpleCashBtnshow\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSimpleCashBtnShow\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketZcNotifyHpToGroupmR2 {
+impl Display for PacketZcNotifyHpToGroupMR2 {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("aid(unsigned long as u32)[2, 6]: {}", &self.aid));
         fields.push(format!("hp(int as i32)[6, 10]: {}", &self.hp));
         fields.push(format!("maxhp(int as i32)[10, 14]: {}", &self.maxhp));
-        write!(f, "PacketZcNotifyHpToGroupmR2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyHpToGroupMR2\n {}", fields.join(",\n "))
     }
 }
 
@@ -7136,7 +7099,7 @@ impl Display for PacketZcFailedOpenBuyingStoreToBuyer {
     }
 }
 
-impl Display for PacketZcMyitemlistBuyingStore {
+impl Display for PacketZcMyItemListBuyingStore {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -7144,7 +7107,7 @@ impl Display for PacketZcMyitemlistBuyingStore {
         fields.push(format!("aid(unsigned long as u32)[4, 8]: {}", &self.aid));
         fields.push(format!("limit_zeny(int as i32)[8, 12]: {}", &self.limit_zeny));
         fields.push(format!("item_list([] as Vec)[12, 21]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcMyitemlistBuyingStore\n {}", fields.join(",\n "))
+        write!(f, "PacketZcMyItemListBuyingStore\n {}", fields.join(",\n "))
     }
 }
 
@@ -7184,7 +7147,7 @@ impl Display for PacketCzReqClickToBuyingStore {
     }
 }
 
-impl Display for PacketZcAckItemlistBuyingStore {
+impl Display for PacketZcAckItemListBuyingStore {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -7193,7 +7156,7 @@ impl Display for PacketZcAckItemlistBuyingStore {
         fields.push(format!("store_id(unsigned long as u32)[8, 12]: {}", &self.store_id));
         fields.push(format!("limit_zeny(int as i32)[12, 16]: {}", &self.limit_zeny));
         fields.push(format!("item_list([] as Vec)[16, 25]: {}", &self.item_list.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketZcAckItemlistBuyingStore\n {}", fields.join(",\n "))
+        write!(f, "PacketZcAckItemListBuyingStore\n {}", fields.join(",\n "))
     }
 }
 
@@ -7351,62 +7314,62 @@ impl Display for PacketAcSsoLoginAck {
     }
 }
 
-impl Display for PacketChDeleteChar3Reserved {
+impl Display for PacketChDeleteCharReserved {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
-        write!(f, "PacketChDeleteChar3Reserved\n {}", fields.join(",\n "))
+        write!(f, "PacketChDeleteCharReserved\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcDeleteChar3Reserved {
+impl Display for PacketHcDeleteCharReserved {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("result(int as i32)[6, 10]: {}", &self.result));
         fields.push(format!("delete_reserved_date(long as i32)[10, 14]: {}", &self.delete_reserved_date));
-        write!(f, "PacketHcDeleteChar3Reserved\n {}", fields.join(",\n "))
+        write!(f, "PacketHcDeleteCharReserved\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketChDeleteChar3 {
+impl Display for PacketChDeleteChar {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("birth(char[] as char[])[6, 12]: {}", &self.birth.pretty_output()));
-        write!(f, "PacketChDeleteChar3\n {}", fields.join(",\n "))
+        write!(f, "PacketChDeleteChar\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcDeleteChar3 {
+impl Display for PacketHcDeleteChar {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("result(int as i32)[6, 10]: {}", &self.result));
-        write!(f, "PacketHcDeleteChar3\n {}", fields.join(",\n "))
+        write!(f, "PacketHcDeleteChar\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketChDeleteChar3Cancel {
+impl Display for PacketChDeleteCharCancel {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
-        write!(f, "PacketChDeleteChar3Cancel\n {}", fields.join(",\n "))
+        write!(f, "PacketChDeleteCharCancel\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcDeleteChar3Cancel {
+impl Display for PacketHcDeleteCharCancel {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("gid(unsigned long as u32)[2, 6]: {}", &self.gid));
         fields.push(format!("result(int as i32)[6, 10]: {}", &self.result));
-        write!(f, "PacketHcDeleteChar3Cancel\n {}", fields.join(",\n "))
+        write!(f, "PacketHcDeleteCharCancel\n {}", fields.join(",\n "))
     }
 }
 
@@ -7482,43 +7445,43 @@ impl Display for PacketCzCloseSearchStoreInfo {
     }
 }
 
-impl Display for PacketZcSsilistItemClickAck {
+impl Display for PacketZcSsiListItemClickAck {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("x(short as i16)[2, 4]: {}", &self.x));
         fields.push(format!("y(short as i16)[4, 6]: {}", &self.y));
-        write!(f, "PacketZcSsilistItemClickAck\n {}", fields.join(",\n "))
+        write!(f, "PacketZcSsiListItemClickAck\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketAcRefuseLoginR2 {
+impl Display for PacketAcRefuseLogin {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("error_code(unsigned int as u32)[2, 6]: {}", &self.error_code));
         fields.push(format!("block_date(char[] as char[])[6, 26]: {}", &self.block_date.pretty_output()));
-        write!(f, "PacketAcRefuseLoginR2\n {}", fields.join(",\n "))
+        write!(f, "PacketAcRefuseLogin\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketChSelectAccessibleMapname {
+impl Display for PacketChSelectAccessibleMapName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("char_num(unsigned char as u8)[2, 3]: {}", &self.char_num));
         fields.push(format!("map_list_num(unsigned char as u8)[3, 4]: {}", &self.map_list_num));
-        write!(f, "PacketChSelectAccessibleMapname\n {}", fields.join(",\n "))
+        write!(f, "PacketChSelectAccessibleMapName\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PacketHcNotifyAccessibleMapname {
+impl Display for PacketHcNotifyAccessibleMapName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("packet_length(short as i16)[2, 4]: {}", &self.packet_length));
         fields.push(format!("maps([] as Vec)[4, 24]: {}", &self.maps.iter().map(|item| format!("\n  >{}", item)).collect::<String>()));
-        write!(f, "PacketHcNotifyAccessibleMapname\n {}", fields.join(",\n "))
+        write!(f, "PacketHcNotifyAccessibleMapName\n {}", fields.join(",\n "))
     }
 }
 
@@ -7559,14 +7522,14 @@ impl Display for PacketCzPing {
     }
 }
 
-impl Display for PacketPincodeLoginstate {
+impl Display for PacketPincodeLoginState {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("pincode_seed(int as i32)[2, 6]: {}", &self.pincode_seed));
         fields.push(format!("aid(unsigned long as u32)[6, 10]: {}", &self.aid));
         fields.push(format!("response(short as i16)[10, 12]: {}", &self.response));
-        write!(f, "PacketPincodeLoginstate\n {}", fields.join(",\n "))
+        write!(f, "PacketPincodeLoginState\n {}", fields.join(",\n "))
     }
 }
 
@@ -7598,13 +7561,13 @@ impl Display for PacketZcMsgColor {
     }
 }
 
-impl Display for PacketZcNotifyMapproperty2 {
+impl Display for PacketZcNotifyMapProperty {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
         fields.push(format!("atype(short as i16)[2, 4]: {}", &self.atype));
         fields.push(format!("flags(unsigned int as u32)[4, 8]: {}", &self.flags));
-        write!(f, "PacketZcNotifyMapproperty2\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyMapProperty\n {}", fields.join(",\n "))
     }
 }
 
@@ -7636,7 +7599,7 @@ impl Display for PacketZcLoadConfirm {
     }
 }
 
-impl Display for PacketZcNotifyStandentry7 {
+impl Display for PacketZcNotifyStandEntry {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("packet_id(short as i16)[0, 2]: 0X{:02X?}{:02X?}", &self.packet_id.to_le_bytes()[0], &self.packet_id.to_le_bytes()[1]));
@@ -7672,7 +7635,7 @@ impl Display for PacketZcNotifyStandentry7 {
         fields.push(format!("max_hp(unsigned long as u32)[65, 69]: {}", &self.max_hp));
         fields.push(format!("hp(unsigned long as u32)[69, 73]: {}", &self.hp));
         fields.push(format!("is_boss(bool as bool)[73, 74]: {}", &self.is_boss));
-        write!(f, "PacketZcNotifyStandentry7\n {}", fields.join(",\n "))
+        write!(f, "PacketZcNotifyStandEntry\n {}", fields.join(",\n "))
     }
 }
 
@@ -7787,12 +7750,12 @@ impl Display for CharacterInfoNeoUnion {
     }
 }
 
-impl Display for ZserverAddr {
+impl Display for ZServerAddr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("ip(unsigned long as u32)[0, 4]: {}", &self.ip));
         fields.push(format!("port(short as i16)[4, 6]: {}", &self.port));
-        write!(f, "ZserverAddr\n {}", fields.join(",\n "))
+        write!(f, "ZServerAddr\n {}", fields.join(",\n "))
     }
 }
 
@@ -7852,18 +7815,18 @@ impl Display for RoomMember {
     }
 }
 
-impl Display for EQUIPSLOTINFO {
+impl Display for EquipSlotInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("card1(unsigned short as u16)[0, 2]: {}", &self.card1));
         fields.push(format!("card2(unsigned short as u16)[2, 4]: {}", &self.card2));
         fields.push(format!("card3(unsigned short as u16)[4, 6]: {}", &self.card3));
         fields.push(format!("card4(unsigned short as u16)[6, 8]: {}", &self.card4));
-        write!(f, "EQUIPSLOTINFO\n {}", fields.join(",\n "))
+        write!(f, "EquipSlotInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for GroupmemberInfo {
+impl Display for GroupMemberInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("aid(unsigned long as u32)[0, 4]: {}", &self.aid));
@@ -7871,11 +7834,11 @@ impl Display for GroupmemberInfo {
         fields.push(format!("map_name(char[] as char[])[28, 44]: {}", &self.map_name.pretty_output()));
         fields.push(format!("role(unsigned char as u8)[44, 45]: {}", &self.role));
         fields.push(format!("state(unsigned char as u8)[45, 46]: {}", &self.state));
-        write!(f, "GroupmemberInfo\n {}", fields.join(",\n "))
+        write!(f, "GroupMemberInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for SKILLINFO {
+impl Display for SkillInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("skid(short as i16)[0, 2]: {}", &self.skid));
@@ -7885,11 +7848,11 @@ impl Display for SKILLINFO {
         fields.push(format!("attack_range(short as i16)[10, 12]: {}", &self.attack_range));
         fields.push(format!("skill_name(char[] as char[])[12, 36]: {}", &self.skill_name.pretty_output()));
         fields.push(format!("upgradable(char as i8)[36, 37]: {}", &self.upgradable));
-        write!(f, "SKILLINFO\n {}", fields.join(",\n "))
+        write!(f, "SkillInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PurchaseMyitem {
+impl Display for PurchaseMyItem {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("price(int as i32)[0, 4]: {}", &self.price));
@@ -7901,7 +7864,7 @@ impl Display for PurchaseMyitem {
         fields.push(format!("is_damaged(unsigned char as u8)[12, 13]: {}", &self.is_damaged));
         fields.push(format!("refining_level(unsigned char as u8)[13, 14]: {}", &self.refining_level));
         fields.push(format!("slot(struct as Struct)[14, 22]: {}", &self.slot));
-        write!(f, "PurchaseMyitem\n {}", fields.join(",\n "))
+        write!(f, "PurchaseMyItem\n {}", fields.join(",\n "))
     }
 }
 
@@ -7915,7 +7878,7 @@ impl Display for RelatedGuild {
     }
 }
 
-impl Display for GuildMembermgrInfo {
+impl Display for GuildMemberMgrInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("aid(unsigned long as u32)[0, 4]: {}", &self.aid));
@@ -7930,7 +7893,7 @@ impl Display for GuildMembermgrInfo {
         fields.push(format!("gposition_id(int as i32)[26, 30]: {}", &self.gposition_id));
         fields.push(format!("memo(char[] as char[])[30, 80]: {}", &self.memo.pretty_output()));
         fields.push(format!("char_name(char[] as char[])[80, 104]: {}", &self.char_name.pretty_output()));
-        write!(f, "GuildMembermgrInfo\n {}", fields.join(",\n "))
+        write!(f, "GuildMemberMgrInfo\n {}", fields.join(",\n "))
     }
 }
 
@@ -8041,28 +8004,28 @@ impl Display for MonsterInfoElement {
     }
 }
 
-impl Display for MakableitemInfo {
+impl Display for MakableItemInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("itid(unsigned short as u16)[0, 2]: {}", &self.itid));
         fields.push(format!("material_id(unsigned short[] as u16[])[2, 5]: {}", &self.material_id.pretty_output()));
-        write!(f, "MakableitemInfo\n {}", fields.join(",\n "))
+        write!(f, "MakableItemInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for PeteggitemInfo {
+impl Display for PetEggItemInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("index(short as i16)[0, 2]: {}", &self.index));
-        write!(f, "PeteggitemInfo\n {}", fields.join(",\n "))
+        write!(f, "PetEggItemInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for ArrowitemInfo {
+impl Display for ArrowItemInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("index(short as i16)[0, 2]: {}", &self.index));
-        write!(f, "ArrowitemInfo\n {}", fields.join(",\n "))
+        write!(f, "ArrowItemInfo\n {}", fields.join(",\n "))
     }
 }
 
@@ -8076,24 +8039,24 @@ impl Display for StoreItem {
     }
 }
 
-impl Display for RepairitemInfo {
+impl Display for RepairItemInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("index(short as i16)[0, 2]: {}", &self.index));
         fields.push(format!("itid(unsigned short as u16)[2, 4]: {}", &self.itid));
         fields.push(format!("refining_level(unsigned char as u8)[4, 5]: {}", &self.refining_level));
         fields.push(format!("slot(struct as Struct)[5, 13]: {}", &self.slot));
-        write!(f, "RepairitemInfo\n {}", fields.join(",\n "))
+        write!(f, "RepairItemInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for FRIEND {
+impl Display for Friend {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("aid(unsigned long as u32)[0, 4]: {}", &self.aid));
         fields.push(format!("gid(unsigned long as u32)[4, 8]: {}", &self.gid));
         fields.push(format!("name(char[] as char[])[8, 32]: {}", &self.name.pretty_output()));
-        write!(f, "FRIEND\n {}", fields.join(",\n "))
+        write!(f, "Friend\n {}", fields.join(",\n "))
     }
 }
 
@@ -8106,22 +8069,22 @@ impl Display for TagCharacterBlockInfo {
     }
 }
 
-impl Display for PVPINFO {
+impl Display for PvpInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("win_point(int as i32)[0, 4]: {}", &self.win_point));
         fields.push(format!("lose_point(int as i32)[4, 8]: {}", &self.lose_point));
         fields.push(format!("point(int as i32)[8, 12]: {}", &self.point));
-        write!(f, "PVPINFO\n {}", fields.join(",\n "))
+        write!(f, "PvpInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for Filetime {
+impl Display for FileTime {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("dw_low_date_time(unsigned long as u32)[0, 4]: {}", &self.dw_low_date_time));
         fields.push(format!("dw_high_date_time(unsigned long as u32)[4, 8]: {}", &self.dw_high_date_time));
-        write!(f, "Filetime\n {}", fields.join(",\n "))
+        write!(f, "FileTime\n {}", fields.join(",\n "))
     }
 }
 
@@ -8210,17 +8173,17 @@ impl Display for PacketZcQuestMissionInfo {
     }
 }
 
-impl Display for ShortCutKey {
+impl Display for ShortcutKey {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("is_skill(char as i8)[0, 1]: {}", &self.is_skill));
         fields.push(format!("id(unsigned long as u32)[1, 5]: {}", &self.id));
         fields.push(format!("count(short as i16)[5, 7]: {}", &self.count));
-        write!(f, "ShortCutKey\n {}", fields.join(",\n "))
+        write!(f, "ShortcutKey\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for EquipmentitemExtrainfo301 {
+impl Display for EquipmentItemExtraInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("index(short as i16)[0, 2]: {}", &self.index));
@@ -8235,11 +8198,11 @@ impl Display for EquipmentitemExtrainfo301 {
         fields.push(format!("hire_expire_date(long as i32)[20, 24]: {}", &self.hire_expire_date));
         fields.push(format!("bind_on_equip_type(unsigned short as u16)[24, 26]: {}", &self.bind_on_equip_type));
         fields.push(format!("w_item_sprite_number(unsigned short as u16)[26, 28]: {}", &self.w_item_sprite_number));
-        write!(f, "EquipmentitemExtrainfo301\n {}", fields.join(",\n "))
+        write!(f, "EquipmentItemExtraInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for NormalitemExtrainfo3 {
+impl Display for NormalItemExtraInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("index(short as i16)[0, 2]: {}", &self.index));
@@ -8250,16 +8213,16 @@ impl Display for NormalitemExtrainfo3 {
         fields.push(format!("wear_state(unsigned short as u16)[8, 10]: {}", &self.wear_state));
         fields.push(format!("slot(struct as Struct)[10, 18]: {}", &self.slot));
         fields.push(format!("hire_expire_date(long as i32)[18, 22]: {}", &self.hire_expire_date));
-        write!(f, "NormalitemExtrainfo3\n {}", fields.join(",\n "))
+        write!(f, "NormalItemExtraInfo\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for SkillPostdelay {
+impl Display for SkillPostDelay {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("skid(unsigned short as u16)[0, 2]: {}", &self.skid));
         fields.push(format!("delay_tm(unsigned long as u32)[2, 6]: {}", &self.delay_tm));
-        write!(f, "SkillPostdelay\n {}", fields.join(",\n "))
+        write!(f, "SkillPostDelay\n {}", fields.join(",\n "))
     }
 }
 
@@ -8282,7 +8245,7 @@ impl Display for BattleFieldInfo {
     }
 }
 
-impl Display for PurchaseItemFrommc {
+impl Display for PurchaseItemFromMc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("price(int as i32)[0, 4]: {}", &self.price));
@@ -8294,16 +8257,16 @@ impl Display for PurchaseItemFrommc {
         fields.push(format!("is_damaged(unsigned char as u8)[12, 13]: {}", &self.is_damaged));
         fields.push(format!("refining_level(unsigned char as u8)[13, 14]: {}", &self.refining_level));
         fields.push(format!("slot(struct as Struct)[14, 22]: {}", &self.slot));
-        write!(f, "PurchaseItemFrommc\n {}", fields.join(",\n "))
+        write!(f, "PurchaseItemFromMc\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for CzPurchaseItemFrommc {
+impl Display for CzPurchaseItemFromMc {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("count(short as i16)[0, 2]: {}", &self.count));
         fields.push(format!("index(short as i16)[2, 4]: {}", &self.index));
-        write!(f, "CzPurchaseItemFrommc\n {}", fields.join(",\n "))
+        write!(f, "CzPurchaseItemFromMc\n {}", fields.join(",\n "))
     }
 }
 
@@ -8328,24 +8291,24 @@ impl Display for PartyBookingAdInfo {
     }
 }
 
-impl Display for ProductinfoInBuyingStore {
+impl Display for ProductInfoInBuyingStore {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("itid(unsigned short as u16)[0, 2]: {}", &self.itid));
         fields.push(format!("count(short as i16)[2, 4]: {}", &self.count));
         fields.push(format!("price(int as i32)[4, 8]: {}", &self.price));
-        write!(f, "ProductinfoInBuyingStore\n {}", fields.join(",\n "))
+        write!(f, "ProductInfoInBuyingStore\n {}", fields.join(",\n "))
     }
 }
 
-impl Display for BuyingStoreItemlist {
+impl Display for BuyingStoreItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("price(int as i32)[0, 4]: {}", &self.price));
         fields.push(format!("count(short as i16)[4, 6]: {}", &self.count));
         fields.push(format!("atype(unsigned char as u8)[6, 7]: {}", &self.atype));
         fields.push(format!("itid(unsigned short as u16)[7, 9]: {}", &self.itid));
-        write!(f, "BuyingStoreItemlist\n {}", fields.join(",\n "))
+        write!(f, "BuyingStoreItemList\n {}", fields.join(",\n "))
     }
 }
 
@@ -8378,12 +8341,12 @@ impl Display for ResultItemInfo {
     }
 }
 
-impl Display for AccessibleMapnameInfo {
+impl Display for AccessibleMapNameInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut fields = Vec::new();
         fields.push(format!("status(unsigned int as u32)[0, 4]: {}", &self.status));
         fields.push(format!("map_name(char[] as char[])[4, 20]: {}", &self.map_name.pretty_output()));
-        write!(f, "AccessibleMapnameInfo\n {}", fields.join(",\n "))
+        write!(f, "AccessibleMapNameInfo\n {}", fields.join(",\n "))
     }
 }
 

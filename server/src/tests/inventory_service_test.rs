@@ -71,8 +71,8 @@ mod tests {
     use models::enums::look::LookType;
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use packets::packets::{
-        PacketZcAckItemcomposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemThrowAck, PacketZcItemcompositionList,
-        PacketZcReqTakeoffEquipAck2, PacketZcReqWearEquipAck2, PacketZcSpriteChange2,
+        PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
+        PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
     };
     use sqlx::Error;
 
@@ -349,7 +349,7 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)]
+                vec![SentPacket::with_id(PacketZcSpriteChange::PACKET_ID)]
             )
         );
     }
@@ -369,10 +369,7 @@ mod tests {
         assert!(character.inventory.is_empty());
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcReqWearEquipAck::PACKET_ID)])
         );
         assert_sent_persistence_event!(context, PersistenceEvent::UpdateEquippedItems(vec![]));
     }
@@ -402,14 +399,11 @@ mod tests {
         assert_ne!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcReqWearEquipAck::PACKET_ID)])
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange::PACKET_ID)])
         );
         assert_sent_persistence_event!(
             context,
@@ -439,10 +433,7 @@ mod tests {
         assert_eq!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcReqWearEquipAck::PACKET_ID)])
         );
         assert_sent_persistence_event!(
             context,
@@ -546,14 +537,11 @@ mod tests {
         assert_ne!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange::PACKET_ID)])
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcReqWearEquipAck::PACKET_ID)])
         );
         assert_sent_packet_in_current_packetver!(
             context,
@@ -587,10 +575,7 @@ mod tests {
         assert_eq!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(
-                character.char_id,
-                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
-            )
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcReqWearEquipAck::PACKET_ID)])
         );
         assert_sent_persistence_event!(
             context,
@@ -690,7 +675,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_id(PacketZcReqTakeoffEquipAck2::PACKET_ID)]
+                vec![SentPacket::with_id(PacketZcReqTakeOffEquipAck::PACKET_ID)]
             )
         );
         context.test_context.clear_sent_packet();
@@ -727,7 +712,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcReqTakeoffEquipAck2::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcReqTakeOffEquipAck::PACKET_ID, 1)]
             )
         );
         context.test_context.clear_sent_packet();
@@ -774,7 +759,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_id(PacketZcReqTakeoffEquipAck2::PACKET_ID)]
+                vec![SentPacket::with_id(PacketZcReqTakeOffEquipAck::PACKET_ID)]
             )
         );
         context.test_context.clear_sent_packet();
@@ -811,7 +796,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcReqTakeoffEquipAck2::PACKET_ID, 2)]
+                vec![SentPacket::with_count(PacketZcReqTakeOffEquipAck::PACKET_ID, 2)]
             )
         );
         context.test_context.clear_sent_packet();
@@ -956,7 +941,7 @@ mod tests {
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange::PACKET_ID)])
         );
     }
 
@@ -1309,11 +1294,11 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcItemcompositionList::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcItemCompositionList::PACKET_ID, 1)]
             )
         );
-        let packets = context.test_context.get_sent_packet(vec![PacketZcItemcompositionList::PACKET_ID]);
-        let packet = cast!(packets[0], PacketZcItemcompositionList);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcItemCompositionList::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcItemCompositionList);
 
         assert!(packet.itidlist.contains(&1));
         assert!(packet.itidlist.contains(&3));
@@ -1397,7 +1382,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcAckItemcomposition::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcAckItemComposition::PACKET_ID, 1)]
             )
         );
     }
@@ -1459,7 +1444,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcAckItemcomposition::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcAckItemComposition::PACKET_ID, 1)]
             )
         );
     }
@@ -1508,7 +1493,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcAckItemcomposition::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcAckItemComposition::PACKET_ID, 1)]
             )
         );
     }
@@ -1525,13 +1510,13 @@ mod tests {
         character: &crate::server::state::character::Character,
         item: &models::item::EquippedItem,
         is_takeoff: bool,
-    ) -> PacketZcSpriteChange2 {
+    ) -> PacketZcSpriteChange {
         let raw = context
             .inventory_service
             .sprite_change_packet_for_item(character, item, is_takeoff)
             .expect("sprite change packet");
         let packet = packets::parse_server_packet(&raw).unwrap();
-        cast!(packet, PacketZcSpriteChange2).clone()
+        cast!(packet, PacketZcSpriteChange).clone()
     }
 
     fn view_of(name: &str) -> u16 {
