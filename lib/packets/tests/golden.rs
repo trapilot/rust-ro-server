@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use packets::packets::{Packet, PacketCzPlayerChat, PacketZcNotifyChat};
@@ -32,85 +32,6 @@ const BOOL_OFFSETS: [(&str, usize); 5] = [
     ("PacketZcNotifyStandentry5", 53),
     ("PacketZcNotifyStandentry7", 53),
     ("PacketZcNotifyStandentry7", 73),
-];
-
-const REMOVED_DUPLICATES: [&str; 76] = [
-    "PacketAcAcceptLogin2",
-    "PacketAcRefuseLogin",
-    "PacketAcRefuseLoginR3",
-    "PacketCaLogin2",
-    "PacketCaLogin3",
-    "PacketCaLogin4",
-    "PacketChDeleteChar",
-    "PacketChDeleteChar2",
-    "PacketChDeleteChar4Reserved",
-    "PacketChEnter2",
-    "PacketChMakeChar",
-    "PacketChMakeChar3",
-    "PacketCzEnter",
-    "PacketCzGangsiRank",
-    "PacketCzMakeGroup",
-    "PacketCzPcPurchaseItemlistFrommc",
-    "PacketCzReqDisconnect2",
-    "PacketCzReqOpenstore",
-    "PacketCzReqnameall2",
-    "PacketCzRequestChat",
-    "PacketCzRequestMove2",
-    "PacketCzRequestTime2",
-    "PacketCzSsilistItemClick",
-    "PacketCzUseItem2",
-    "PacketCzUseSkill2",
-    "PacketHcDeleteChar4Reserved",
-    "PacketMapConnection",
-    "PacketPing",
-    "PacketZcAcceptEnter",
-    "PacketZcAckReqnameall2",
-    "PacketZcAid2",
-    "PacketZcBroadcast4",
-    "PacketZcCartEquipmentItemlist",
-    "PacketZcCartEquipmentItemlist2",
-    "PacketZcCartNormalItemlist",
-    "PacketZcCartNormalItemlist2",
-    "PacketZcEquipmentItemlist",
-    "PacketZcEquipmentItemlist2",
-    "PacketZcItemPickupAck",
-    "PacketZcItemPickupAck2",
-    "PacketZcNormalItemlist",
-    "PacketZcNormalItemlist2",
-    "PacketZcNotifyAct2",
-    "PacketZcNotifyAct3",
-    "PacketZcNotifyMapproperty",
-    "PacketZcNotifyMoveentry",
-    "PacketZcNotifyMoveentry2",
-    "PacketZcNotifyMoveentry3",
-    "PacketZcNotifyMoveentry4",
-    "PacketZcNotifyMoveentry8",
-    "PacketZcNotifyMoveentry9",
-    "PacketZcNotifyNewentry",
-    "PacketZcNotifyNewentry2",
-    "PacketZcNotifyNewentry3",
-    "PacketZcNotifyNewentry4",
-    "PacketZcNotifyNewentry7",
-    "PacketZcNotifySkill",
-    "PacketZcNotifyStandentry",
-    "PacketZcNotifyStandentry2",
-    "PacketZcNotifyStandentry3",
-    "PacketZcNotifyStandentry4",
-    "PacketZcNotifyStandentry6",
-    "PacketZcPcPurchaseItemlistFrommc",
-    "PacketZcReqDisconnectAck2",
-    "PacketZcReqTakeoffEquipAck",
-    "PacketZcReqWearEquipAck",
-    "PacketZcShowImage",
-    "PacketZcSpriteChange",
-    "PacketZcStoreEquipmentItemlist",
-    "PacketZcStoreEquipmentItemlist2",
-    "PacketZcStoreNormalItemlist",
-    "PacketZcStoreNormalItemlist2",
-    "PacketZcUseItemAck",
-    "PacketZcUseskillAck",
-    "UnusedPacketCzMerUpgradeSkilllevel",
-    "UnusedPacketCzMerUseSkill",
 ];
 
 struct Row {
@@ -178,11 +99,6 @@ fn clone_row(r: &Row) -> Row {
     }
 }
 
-fn kept(rows: Vec<Row>) -> Vec<Row> {
-    let removed: HashSet<&str> = REMOVED_DUPLICATES.iter().copied().collect();
-    rows.into_iter().filter(|r| !removed.contains(r.name.as_str())).collect()
-}
-
 fn fnv1a64(data: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in data {
@@ -219,7 +135,7 @@ fn lookup(name: &str, dir: Direction) -> &'static PacketInfo {
 fn every_packet_matches_golden_20120307() {
     table();
     let mut failures = Vec::new();
-    for row in kept(golden_rows()) {
+    for row in golden_rows() {
         let buf = row.input();
         let outcome = catch_unwind(AssertUnwindSafe(|| {
             decode(row.dir, &buf).map(|mut p| {
@@ -397,10 +313,3 @@ fn packetver_const_matches_config_template() {
     assert_eq!(digits.parse::<u32>().unwrap(), PACKETVER);
 }
 
-#[test]
-fn removed_duplicate_packets_are_not_generated() {
-    let table = table();
-    assert!(table.iter().any(|p| p.name == "PacketCzRequestMove"));
-    let present: Vec<&str> = REMOVED_DUPLICATES.iter().copied().filter(|n| table.iter().any(|p| p.name == *n)).collect();
-    assert!(present.is_empty(), "{present:?}");
-}
