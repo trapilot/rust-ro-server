@@ -8,7 +8,7 @@ use configuration::configuration::DatabaseConfig;
 use models::status::KnownSkill;
 use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use testcontainers::{RunnableImage, clients::Cli, images::postgres::Postgres};
-use tokio::runtime::Runtime;
+use tokio::runtime::{Handle, Runtime, RuntimeFlavor};
 
 use crate::repository::model::char_model::CharSelectModel;
 use crate::repository::model::mob_model::{MobModel, MobModels};
@@ -193,7 +193,25 @@ fn connect_when_ready(database_config: &DatabaseConfig, runtime: &Arc<Runtime>) 
         scope
             .spawn(|| {
                 runtime.block_on(async {
-                    let repository = PgRepository::new_pg_lazy(database_config, runtime.clone());
+                    let pool = PgRepository::pool_options()
+                        .after_connect(|_, _| {
+                            Box::pin(async {
+                                assert_server_runtime();
+                                Ok(())
+                            })
+                        })
+                        .before_acquire(|_, _| {
+                            Box::pin(async {
+                                assert_server_runtime();
+                                Ok(true)
+                            })
+                        })
+                        .connect_lazy(&PgRepository::connection_url(database_config))
+                        .unwrap();
+                    let repository = PgRepository {
+                        pool,
+                        runtime: runtime.clone(),
+                    };
                     let started = Instant::now();
                     loop {
                         let seeded = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM ragnarok.skill")
@@ -215,6 +233,14 @@ fn connect_when_ready(database_config: &DatabaseConfig, runtime: &Arc<Runtime>) 
             .join()
             .unwrap()
     })
+}
+
+fn assert_server_runtime() {
+    assert_eq!(
+        Handle::current().runtime_flavor(),
+        RuntimeFlavor::MultiThread,
+        "shared pool used on a #[tokio::test] runtime: wrap the call in on_server_runtime"
+    );
 }
 
 async fn open_all_pool_connections(repository: &PgRepository) {
@@ -283,4 +309,17 @@ pub async fn character_join_game() -> u32 {
         })
         .expect("game thread did not run character join");
     char_id
+}
+
+#[cfg(test)]
+#[cfg(feature = "integration_tests")]
+mod tests {
+    use super::before_all_with_pg_repository;
+
+    #[tokio::test]
+    #[should_panic(expected = "on_server_runtime")]
+    async fn harness_pool_panics_outside_server_runtime() {
+        let repository = before_all_with_pg_repository().await;
+        let _ = repository.pool.acquire().await;
+    }
 }
