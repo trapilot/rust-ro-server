@@ -3550,7 +3550,7 @@ mod flinch_and_attack_order_tests {
     }
 
     #[test]
-    fn attack_request_same_tick_as_move_is_applied() {
+    fn attack_request_same_tick_as_move_is_dropped() {
         // Given
         let context = before_each(mocked_repository());
         let mut character = create_character();
@@ -3560,7 +3560,7 @@ mod flinch_and_attack_order_tests {
             .character_service
             .handle_attack_request(&mut character, attack_request(1000));
         // Then
-        assert!(character.is_attacking());
+        assert!(!character.is_attacking());
     }
 
     #[test]

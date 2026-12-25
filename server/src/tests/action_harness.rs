@@ -15,9 +15,9 @@ use crate::server::model::events::game_event::{CharacterAttack, CharacterMovemen
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::model::warp::Warp;
-use crate::server::state::character::Character;
+use crate::server::state::character::{Character, CharacterAction};
 use crate::tests::common::character_helper::create_character;
-use crate::tests::common::map_instance_helper::create_named_map_instance_with_warps;
+use crate::tests::common::map_instance_helper::{create_named_map_instance_with_cells, create_named_map_instance_with_warps};
 use crate::tests::common::mob_helper::create_mob_at_position;
 use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
 
@@ -45,6 +45,21 @@ pub(crate) fn world_with_warps(blocked: &[(u16, u16)], mob: Option<(u16, u16)>, 
     let mut map_warps = vec![];
     for warp in warps {
         cells[warp.x as usize + warp.y as usize * SIZE] |= CellType::Warp.as_flag();
+        let destination = create_named_map_instance_with_cells(
+            &warp.dest_map_name,
+            SIZE as u16,
+            SIZE as u16,
+            vec![CellType::Walkable.as_flag(); SIZE * SIZE + 1],
+            ctx.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        );
+        destination.publish_view();
+        ctx.server
+            .state_mut()
+            .map_instances_mut()
+            .entry(warp.dest_map_name.clone())
+            .or_default()
+            .push(Arc::new(destination));
         map_warps.push(warp);
     }
     let instance = create_named_map_instance_with_warps(
@@ -126,6 +141,10 @@ pub(crate) fn give_attack(world: &World, char_id: u32, requested_at: u128) {
             requested_at,
             chase_goal: None,
         });
+        c.action = CharacterAction::Attacking {
+            target_id: MOB_ID,
+            repeat: true,
+        };
     });
 }
 
