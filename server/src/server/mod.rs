@@ -37,7 +37,7 @@ use crate::server::service::server_service::ServerService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
-use crate::server::state::server::ServerState;
+use crate::server::state::server::{CharacterDirectory, ServerState, map_name_without_ext};
 use crate::util::cell::{MyRefMut, MyUnsafeCell};
 use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec, print_packet};
 use crate::util::tick::{delayed_tick, get_tick};
@@ -65,6 +65,7 @@ pub struct Server {
     pub repository: Arc<dyn Repository>,
     state: MyUnsafeCell<ServerState>,
     sessions: Arc<RwLock<Sessions>>,
+    directory: RwLock<Arc<CharacterDirectory>>,
     tasks_queue: Arc<TasksQueue<GameEvent>>,
     movement_tasks_queue: Arc<TasksQueue<GameEvent>>,
     server_service: ServerService,
@@ -110,6 +111,20 @@ impl Server {
         write_lock!(self.sessions).remove(session_id);
     }
 
+    pub fn directory(&self) -> Arc<CharacterDirectory> {
+        self.directory.read().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+    }
+
+    pub fn publish_directory(&self) {
+        debug_assert!(self.is_game_thread_or_unbound(), "directory published outside the game thread");
+        let directory = self.state().build_directory();
+        self.store_directory(directory);
+    }
+
+    fn store_directory(&self, directory: CharacterDirectory) {
+        *self.directory.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = Arc::new(directory);
+    }
+
     pub fn bind_game_thread(&self) {
         let _ = self.game_thread.set(thread::current().id());
     }
@@ -133,6 +148,9 @@ impl Server {
         let outcome = catch_unwind(AssertUnwindSafe(|| {
             let mut state = self.state_mut();
             job(self, state.as_mut());
+            if state.take_characters_dirty() {
+                self.store_directory(state.build_directory());
+            }
         }));
         if outcome.is_err() {
             self.record_game_thread_panic("state job", get_tick());
@@ -303,6 +321,7 @@ impl Server {
             repository,
             tasks_queue,
             sessions: state.sessions().clone(),
+            directory: RwLock::new(Arc::default()),
             state: MyUnsafeCell::new(state),
             movement_tasks_queue,
             server_service,
@@ -330,6 +349,7 @@ impl Server {
             configuration,
             repository,
             sessions: state.sessions().clone(),
+            directory: RwLock::new(Arc::default()),
             state: MyUnsafeCell::new(state),
             tasks_queue,
             movement_tasks_queue: Arc::new(Default::default()),
@@ -462,7 +482,7 @@ impl Server {
                 });
             }
         }
-        self.state_mut().characters_mut().remove(&char_id);
+        self.state_mut().remove_character(char_id);
     }
 
     #[allow(unused_lifetimes)]
@@ -632,9 +652,11 @@ impl Server {
             if !server_ref.is_alive() {
                 thread::sleep(Duration::from_millis(500));
             }
+            let directory = server_ref.directory();
+            let player_fov = server_ref.configuration.game.player_fov;
             packets_by_session.retain(|buffer| {
                 if buffer.should_flush() {
-                    if let Some(connection) = server_ref.state().get_map_connection_for_char_id(buffer.session_id()) {
+                    if let Some(connection) = directory.entry(buffer.session_id()).and_then(|entry| entry.connection.as_ref()) {
                         connection.send(buffer.data().to_vec());
                     }
                     return false;
@@ -653,19 +675,14 @@ impl Server {
                     Notification::Area(area_notification) => match area_notification.range_type {
                         AreaNotificationRangeType::Map => {}
                         AreaNotificationRangeType::Fov { x, y, exclude_id } => {
-                            server_ref
-                                .state()
-                                .characters()
+                            directory
+                                .characters_in(&area_notification.map_name, area_notification.map_instance_id)
                                 .iter()
-                                .filter(|(_, character)| {
-                                    character.current_map_name() == &area_notification.map_name
-                                        && character.current_map_instance() == area_notification.map_instance_id
-                                        && manhattan_distance(character.x(), character.y(), x, y)
-                                            <= server_ref.configuration.game.player_fov
-                                        && (exclude_id.is_none() || exclude_id.unwrap() != character.char_id)
+                                .filter(|(char_id, char_x, char_y)| {
+                                    manhattan_distance(*char_x, *char_y, x, y) <= player_fov && exclude_id != Some(*char_id)
                                 })
-                                .for_each(|(_, character)| {
-                                    if GlobalConfigService::instance().config().server.trace_packet {
+                                .for_each(|(char_id, _, _)| {
+                                    if server_ref.configuration.server.trace_packet {
                                         debug_packets_from_vec(
                                             None,
                                             PacketDirection::Backward,
@@ -675,7 +692,7 @@ impl Server {
                                     }
                                     Self::buffer_packets(
                                         &mut packets_by_session,
-                                        character.char_id,
+                                        *char_id,
                                         area_notification.serialized_packet().as_slice(),
                                     );
                                 });
