@@ -36,6 +36,7 @@ use crate::util::packet::{chain_packets, chain_packets_raws_by_value};
 pub enum RemovalError {
     UnknownItem(usize),
     InvalidAmount(usize),
+    Equipped(usize),
 }
 
 pub struct InventoryService {
@@ -178,6 +179,9 @@ impl InventoryService {
             };
             if remove_item.amount < 1 || remove_item.amount > item.amount {
                 return Err(RemovalError::InvalidAmount(remove_item.index));
+            }
+            if item.equip != 0 {
+                return Err(RemovalError::Equipped(remove_item.index));
             }
         }
         Ok(())
