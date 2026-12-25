@@ -70,15 +70,18 @@ mod tests {
     use models::enums::item::EquipmentLocation;
     use models::enums::look::LookType;
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
+    use packets::framing::{FrameLen, frame_len};
     use packets::packets::{
         PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
         PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
     };
+    use packets::{Direction, parse_server_packet};
     use sqlx::Error;
 
     use crate::repository::InventoryRepository;
     use crate::repository::model::item_model::InventoryItemModel;
     use crate::repository::persistence_error::PersistenceError;
+    use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{
         CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny,
     };
@@ -1676,19 +1679,42 @@ mod tests {
         }
     }
 
+    fn sent_packets_with_id(
+        context: &crate::tests::inventory_service_test::InventoryServiceTestContext,
+        packet_id: u16,
+    ) -> Vec<Box<dyn packets::packets::Packet>> {
+        let mut found = vec![];
+        for notification in context.test_context.received_notification().lock().unwrap().iter() {
+            let Notification::Char(char_notification) = notification else {
+                continue;
+            };
+            let bytes = char_notification.serialized_packet();
+            let mut offset = 0;
+            while offset < bytes.len() {
+                let FrameLen::Known(len) = frame_len(&bytes[offset..], Direction::ServerToClient) else {
+                    break;
+                };
+                let Ok(packet) = parse_server_packet(&bytes[offset..offset + len]) else {
+                    break;
+                };
+                if packet.id() == packet_id {
+                    found.push(packet);
+                }
+                offset += len;
+            }
+        }
+        found
+    }
+
     fn sell_result_codes(context: &crate::tests::inventory_service_test::InventoryServiceTestContext) -> Vec<u8> {
-        context
-            .test_context
-            .get_sent_packet(vec![PacketZcPcSellResult::PACKET_ID])
+        sent_packets_with_id(context, PacketZcPcSellResult::PACKET_ID)
             .iter()
             .map(|packet| cast!(packet, PacketZcPcSellResult).result)
             .collect()
     }
 
     fn slot_card_result_codes(context: &crate::tests::inventory_service_test::InventoryServiceTestContext) -> Vec<u8> {
-        context
-            .test_context
-            .get_sent_packet(vec![PacketZcAckItemComposition::PACKET_ID])
+        sent_packets_with_id(context, PacketZcAckItemComposition::PACKET_ID)
             .iter()
             .map(|packet| cast!(packet, PacketZcAckItemComposition).result)
             .collect()
