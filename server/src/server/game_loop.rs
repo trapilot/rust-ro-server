@@ -1,7 +1,7 @@
 use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::mpsc::SyncSender;
+use std::sync::mpsc::{Receiver, SyncSender};
 use std::thread::sleep;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -12,7 +12,6 @@ use packets::packets::{Packet, PacketZcAttackFailureForDistance, PacketZcNotifyM
 
 use crate::PersistenceEvent;
 use crate::PersistenceEvent::SaveCharacterPosition;
-use crate::server::Server;
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, ChasePurpose, GameEvent, MovementKind};
 use crate::server::model::events::map_event::MapEvent;
@@ -22,12 +21,61 @@ use crate::server::model::movement::{Movable, Movement};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
+use crate::server::{Server, StateJob};
 
 const MOVEMENT_TICK_RATE: u128 = 20;
 const PATH_SEARCH_WARN_THRESHOLD: Duration = Duration::from_millis(5);
 pub const GAME_TICK_RATE: u128 = 40;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    Movement,
+    Game,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct StepSchedule {
+    pub next_movement: u128,
+    pub next_game: u128,
+}
+
+impl StepSchedule {
+    pub(crate) fn starting_at(now: u128) -> Self {
+        Self {
+            next_movement: now,
+            next_game: now,
+        }
+    }
+
+    pub(crate) fn next_deadline(&self) -> u128 {
+        self.next_movement.min(self.next_game)
+    }
+
+    pub(crate) fn run_due(&mut self, _now: u128, _run: impl FnMut(Step)) {
+        todo!()
+    }
+}
+
 impl Server {
+    pub(crate) fn run_due_steps(
+        &self,
+        _now: u128,
+        _schedule: &mut StepSchedule,
+        _client_notification_sender: &SyncSender<Notification>,
+        _persistence_event_sender: &SyncSender<PersistenceEvent>,
+    ) {
+        todo!()
+    }
+
+    pub(crate) fn game_thread_loop(
+        _server_ref: Arc<Server>,
+        _client_notification_sender: SyncSender<Notification>,
+        _persistence_event_sender: SyncSender<PersistenceEvent>,
+        _jobs: Receiver<StateJob>,
+    ) {
+        todo!()
+    }
+
     pub(crate) fn game_loop(server_ref: Arc<Server>) {
         loop {
             if !server_ref.is_alive() {

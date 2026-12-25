@@ -4,9 +4,9 @@ use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::thread;
-use std::thread::Scope;
+use std::thread::{Scope, ThreadId};
 use std::time::{Duration, Instant};
 
 use configuration::configuration::{Config, NetLimits};
@@ -41,7 +41,7 @@ use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec
 use crate::util::tick::{delayed_tick, get_tick};
 
 pub mod boot;
-mod game_loop;
+pub(crate) mod game_loop;
 pub mod map_instance_loop;
 pub mod model;
 pub mod persistence;
@@ -49,6 +49,11 @@ pub mod request_handler;
 pub mod script;
 pub mod service;
 pub mod state;
+
+pub type StateJob = Box<dyn FnOnce(&Server, &mut ServerState) + Send>;
+
+const STATE_JOB_QUEUE_LEN: usize = 1024;
+const STATE_JOB_REPLY_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub struct Server {
     pub configuration: &'static Config,
@@ -60,6 +65,10 @@ pub struct Server {
     shutdown: AtomicBool,
     runtime: Arc<Runtime>,
     recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
+    game_thread: OnceLock<ThreadId>,
+    state_jobs: SyncSender<StateJob>,
+    state_jobs_receiver: Mutex<Option<Receiver<StateJob>>>,
+    game_thread_panics: AtomicU64,
 }
 
 unsafe impl Sync for Server {}
@@ -72,7 +81,35 @@ impl Server {
     }
 
     pub fn state_mut(&self) -> MyRefMut<ServerState> {
+        debug_assert!(self.is_game_thread_or_unbound(), "server state mutated outside the game thread");
         self.state.borrow_mut()
+    }
+
+    pub fn bind_game_thread(&self) {
+        let _ = self.game_thread.set(thread::current().id());
+    }
+
+    pub fn is_game_thread_or_unbound(&self) -> bool {
+        self.game_thread.get().is_none_or(|id| *id == thread::current().id())
+    }
+
+    pub fn game_thread_panics(&self) -> u64 {
+        self.game_thread_panics.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn take_state_jobs_receiver(&self) -> Option<Receiver<StateJob>> {
+        self.state_jobs_receiver
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take()
+    }
+
+    pub(crate) fn run_state_job(&self, _job: StateJob) {
+        todo!()
+    }
+
+    pub fn on_game_thread<R: Send + 'static>(&self, _f: impl FnOnce(&Server, &mut ServerState) -> R + Send + 'static) -> Option<R> {
+        todo!()
     }
 
     pub(crate) fn pop_task(&self) -> Option<Vec<GameEvent>> {
@@ -160,6 +197,7 @@ impl Server {
                 GlobalConfigService::instance(),
             ),
         );
+        let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
         Server {
             configuration,
             repository,
@@ -170,6 +208,10 @@ impl Server {
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             runtime,
+            game_thread: OnceLock::new(),
+            state_jobs,
+            state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
+            game_thread_panics: AtomicU64::new(0),
         }
     }
 
@@ -181,6 +223,7 @@ impl Server {
         server_service: ServerService,
         runtime: Arc<Runtime>,
     ) -> Server {
+        let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
         Server {
             configuration,
             repository,
@@ -191,6 +234,10 @@ impl Server {
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             runtime,
+            game_thread: OnceLock::new(),
+            state_jobs,
+            state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
+            game_thread_panics: AtomicU64::new(0),
         }
     }
 
@@ -210,6 +257,10 @@ impl Server {
             .unwrap()
             .values()
             .for_each(|session| session.disconnect());
+    }
+
+    pub fn request_shutdown(&self) {
+        self.shutdown.store(true, Ordering::Relaxed);
     }
 
     pub fn is_alive(&self) -> bool {
