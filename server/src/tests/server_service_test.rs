@@ -1174,3 +1174,164 @@ mod request_handler_tests {
         assert!(recorded >= before, "recorded {recorded} < {before}");
     }
 }
+
+#[cfg(test)]
+mod departed_character_tests {
+    use std::thread::sleep;
+    use std::time::Duration;
+
+    use movement::position::Position;
+    use movement::{Movable, Movement};
+    use packets::packets::{Packet, PacketZcNotifyMove, PacketZcNotifyPlayerMove};
+
+    use crate::server::Server;
+    use crate::server::model::events::game_event::{CharacterAttack, CharacterMovement, CharacterUseSkill, GameEvent};
+    use crate::tests::common::assert_helper::{NotificationExpectation, SentPacket, has_sent_notification};
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::server_helper::create_empty_server_state;
+    use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
+    use crate::assert_sent_packet_in_current_packetver;
+
+    const MISSING_CHAR_ID: u32 = 42;
+    const START_TICK: u128 = 1_000;
+
+    fn move_request(char_id: u32, from: (u16, u16), steps: &[(u16, u16)]) -> GameEvent {
+        let path: Vec<Movement> = steps.iter().rev().map(|(x, y)| Movement::new(*x, *y, 0)).collect();
+        let destination = steps.last().unwrap();
+        GameEvent::CharacterMove(CharacterMovement {
+            char_id,
+            start_at: START_TICK,
+            destination: Position {
+                x: destination.0,
+                y: destination.1,
+                dir: 0,
+            },
+            current_position: Position {
+                x: from.0,
+                y: from.1,
+                dir: 0,
+            },
+            path,
+            cancel_attack: false,
+        })
+    }
+
+    fn run_movement_iteration(context: &ServerServiceTestContext, tick: u128) {
+        Server::movement_loop_iteration(
+            &context.server,
+            tick,
+            &context.test_context.client_notification_sender(),
+            &context.test_context.persistence_event_sender(),
+        );
+        sleep(Duration::from_millis(50));
+    }
+
+    #[test]
+    fn movement_loop_iteration_skips_character_that_left() {
+        let context = before_each();
+        context
+            .server
+            .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, (156, 179), &[(157, 179), (158, 179), (159, 179)]));
+
+        run_movement_iteration(&context, START_TICK);
+
+        assert!(context.test_context.received_notification().lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn requeued_move_after_leave_game_does_not_panic() {
+        let context = before_each();
+        let mut character = create_character();
+        character.char_id = MISSING_CHAR_ID;
+        context.server.state_mut().insert_character(character);
+        context
+            .server
+            .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, (156, 179), &[(157, 179), (158, 179)]));
+        run_movement_iteration(&context, START_TICK);
+        context
+            .server
+            .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, (156, 179), &[(156, 180), (156, 181)]));
+        run_movement_iteration(&context, START_TICK + 20);
+        context.server.state_mut().characters_mut().remove(&MISSING_CHAR_ID);
+
+        run_movement_iteration(&context, START_TICK + 40);
+
+        assert!(context.server.state().characters().get(&MISSING_CHAR_ID).is_none());
+    }
+
+    #[test]
+    fn game_loop_iteration_skips_events_for_missing_character() {
+        let context = before_each();
+        let events = vec![
+            GameEvent::CharacterSit(MISSING_CHAR_ID),
+            GameEvent::CharacterStand(MISSING_CHAR_ID),
+            GameEvent::CharacterUpdateSpeed(MISSING_CHAR_ID, 150),
+            GameEvent::CharacterUseSkill(CharacterUseSkill {
+                char_id: MISSING_CHAR_ID,
+                target_id: MISSING_CHAR_ID,
+                skill_id: 28,
+                skill_level: 1,
+            }),
+            GameEvent::CharacterAttack(CharacterAttack {
+                char_id: MISSING_CHAR_ID,
+                target_id: 90_001,
+                repeat: true,
+                requested_at: START_TICK,
+            }),
+        ];
+        for event in events {
+            context.server.add_to_next_tick(event);
+            Server::game_loop_iteration(&context.server, START_TICK);
+        }
+
+        assert!(context.server.state().characters().get(&MISSING_CHAR_ID).is_none());
+    }
+
+    #[test]
+    fn movement_loop_iteration_keeps_step_behavior() {
+        let context = before_each();
+        let character = create_character();
+        let char_id = character.char_id;
+        context.server.state_mut().insert_character(character);
+        context
+            .server
+            .add_to_next_movement_tick(move_request(char_id, (156, 179), &[(157, 179), (158, 179), (159, 179)]));
+
+        run_movement_iteration(&context, START_TICK);
+        assert_sent_packet_in_current_packetver!(
+            context,
+            NotificationExpectation::of_char(char_id, vec![SentPacket::with_count(PacketZcNotifyPlayerMove::PACKET_ID, 1)])
+        );
+        assert_sent_packet_in_current_packetver!(
+            context,
+            NotificationExpectation::of_fov(156, 179, vec![SentPacket::with_count(PacketZcNotifyMove::PACKET_ID, 1)])
+        );
+        assert_eq!(context.server.state().characters().get(&char_id).unwrap().x(), 156);
+
+        run_movement_iteration(&context, START_TICK + 150);
+
+        let state = context.server.state();
+        let character = state.characters().get(&char_id).unwrap();
+        assert_eq!((character.x(), character.y()), (157, 179));
+        assert!(character.is_moving());
+    }
+
+    #[test]
+    fn character_attack_clears_attack_when_target_position_missing() {
+        let context = before_each();
+        let target_char_id = 150_001;
+        let mut target = create_character();
+        target.char_id = target_char_id;
+        let mut server_state = create_empty_server_state();
+        server_state.insert_character(target);
+        let mut attacker = create_character();
+        attacker.set_attack(target_char_id, true, 0);
+
+        context
+            .server
+            .server_service()
+            .character_attack(&server_state, START_TICK, &mut attacker);
+
+        assert!(!attacker.is_attacking());
+    }
+}
