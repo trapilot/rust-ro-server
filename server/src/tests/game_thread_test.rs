@@ -374,6 +374,19 @@ fn timed_out_job_never_runs_later() {
 }
 
 #[test]
+fn running_job_is_awaited_past_timeout() {
+    let server = server_with_stored_char();
+    let _driver = JobDriver::start(&server.server);
+
+    let result = server.server.on_game_thread(|_, _| {
+        thread::sleep(Duration::from_millis(2500));
+        9u8
+    });
+
+    assert_eq!(result, Some(9));
+}
+
+#[test]
 fn on_game_thread_runs_inline_on_owner_or_unbound() {
     let server = server_with_stored_char();
 
