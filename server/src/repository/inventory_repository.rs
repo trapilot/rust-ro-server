@@ -28,29 +28,41 @@ impl InventoryRepository for PgRepository {
             .collect::<Vec<&InventoryItemUpdate>>();
         let mut tx = self.pool.begin().await?;
         let updated_item_ids_amounts: Vec<(i32, i16)> = inventory_update_items.iter().map(|item| (item.item_id, item.amount)).collect();
-        tx.execute(
-            sqlx::query(
-                "INSERT INTO inventory (char_id, nameid, amount, identified) (SELECT * FROM UNNEST($1::int4[], $2::int4[], $3::int2[], \
-                 $4::bool[])) ON CONFLICT (char_id, nameid, unique_id)DO UPDATE set amount = inventory.amount + EXCLUDED.amount",
+        let stackable_rows = tx
+            .fetch_all(
+                sqlx::query(
+                    "INSERT INTO inventory (char_id, nameid, amount, identified) (SELECT * FROM UNNEST($1::int4[], $2::int4[], $3::int2[], \
+                 $4::bool[])) ON CONFLICT (char_id, nameid, unique_id)DO UPDATE set amount = inventory.amount + EXCLUDED.amount \
+                 RETURNING id, nameid, unique_id",
+                )
+                .bind(stackable_items.iter().map(|i| i.char_id).collect::<Vec<i32>>())
+                .bind(stackable_items.iter().map(|i| i.item_id).collect::<Vec<i32>>())
+                .bind(stackable_items.iter().map(|i| i.amount).collect::<Vec<i16>>())
+                .bind(stackable_items.iter().map(|i| i.identified).collect::<Vec<bool>>()),
             )
-            .bind(stackable_items.iter().map(|i| i.char_id).collect::<Vec<i32>>())
-            .bind(stackable_items.iter().map(|i| i.item_id).collect::<Vec<i32>>())
-            .bind(stackable_items.iter().map(|i| i.amount).collect::<Vec<i16>>())
-            .bind(stackable_items.iter().map(|i| i.identified).collect::<Vec<bool>>()),
-        )
-        .await?;
-        tx.execute(
-            sqlx::query(
-                "INSERT INTO inventory (char_id, nameid, amount, identified, unique_id) (SELECT * FROM UNNEST($1::int4[], $2::int4[], \
-                 $3::int2[], $4::bool[], $5::int8[]))",
+            .await?;
+        let not_stackable_rows = tx
+            .fetch_all(
+                sqlx::query(
+                    "INSERT INTO inventory (char_id, nameid, amount, identified, unique_id) (SELECT * FROM UNNEST($1::int4[], $2::int4[], \
+                 $3::int2[], $4::bool[], $5::int8[])) RETURNING id, nameid, unique_id",
+                )
+                .bind(not_stackable_items.iter().map(|i| i.char_id).collect::<Vec<i32>>())
+                .bind(not_stackable_items.iter().map(|i| i.item_id).collect::<Vec<i32>>())
+                .bind(not_stackable_items.iter().map(|i| i.amount).collect::<Vec<i16>>())
+                .bind(not_stackable_items.iter().map(|i| i.identified).collect::<Vec<bool>>())
+                .bind(not_stackable_items.iter().map(|i| i.unique_id).collect::<Vec<i64>>()),
             )
-            .bind(not_stackable_items.iter().map(|i| i.char_id).collect::<Vec<i32>>())
-            .bind(not_stackable_items.iter().map(|i| i.item_id).collect::<Vec<i32>>())
-            .bind(not_stackable_items.iter().map(|i| i.amount).collect::<Vec<i16>>())
-            .bind(not_stackable_items.iter().map(|i| i.identified).collect::<Vec<bool>>())
-            .bind(not_stackable_items.iter().map(|i| i.unique_id).collect::<Vec<i64>>()),
-        )
-        .await?;
+            .await?;
+        let inserted_rows: Vec<InsertedInventoryRow> = stackable_rows
+            .iter()
+            .chain(not_stackable_rows.iter())
+            .map(|row| InsertedInventoryRow {
+                id: row.get(0),
+                item_id: row.get(1),
+                unique_id: row.get(2),
+            })
+            .collect();
         if buy {
             let item_ids_prices = tx
                 .fetch_all(
@@ -75,13 +87,13 @@ impl InventoryRepository for PgRepository {
                 .await?;
             let zeny: i32 = updated_zeny.get(0);
             if zeny >= 0 {
-                tx.commit().await.map(|_| vec![])
+                tx.commit().await.map(|_| inserted_rows)
             } else {
                 tx.rollback().await?;
                 Err(PersistenceError::new("Rollbacking buy: not enough zeny".to_string()).into())
             }
         } else {
-            tx.commit().await.map(|_| vec![])
+            tx.commit().await.map(|_| inserted_rows)
         }
     }
 
