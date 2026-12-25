@@ -38,6 +38,18 @@ pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlay
     };
     debug!("Received atcommand: {} {:?}", command, args);
     let command = command.as_str();
+    if !can_use_atcommand(context.session().group_id, server.configuration.game.atcommand_min_group_id) {
+        warn!(
+            "Account {} (group {}) denied atcommand {}",
+            context.session().account_id,
+            context.session().group_id,
+            command
+        );
+        let mut denied = PacketZcNotifyPlayerChat::new();
+        denied.set_msg(format!("{symbol}{command} is an Unknown Command."));
+        send_chat_reply(&context, denied);
+        return;
+    }
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerChat::new();
     // let mut packets = vec![];
@@ -107,9 +119,13 @@ pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlay
             packet_zc_notify_playerchat.set_msg(format!("{symbol}{command} is an Unknown Command."));
         }
     }
-    packet_zc_notify_playerchat.set_packet_length((4 + packet_zc_notify_playerchat.msg.len()) as i16);
-    packet_zc_notify_playerchat.fill_raw();
-    socket_send!(context, packet_zc_notify_playerchat);
+    send_chat_reply(&context, packet_zc_notify_playerchat);
+}
+
+fn send_chat_reply(context: &Request, mut packet: PacketZcNotifyPlayerChat) {
+    packet.set_packet_length((4 + packet.msg.len()) as i16);
+    packet.fill_raw();
+    socket_send!(context, packet);
 }
 
 fn client_map_name(city_name: &str) -> &str {
@@ -130,8 +146,8 @@ fn client_map_name(city_name: &str) -> &str {
     }
 }
 
-pub(crate) fn can_use_atcommand(_group_id: i16, _min_group_id: i16) -> bool {
-    true
+pub(crate) fn can_use_atcommand(group_id: i16, min_group_id: i16) -> bool {
+    group_id >= min_group_id
 }
 
 pub(crate) fn city_index(arg: &str, cities_len: usize) -> Option<usize> {
