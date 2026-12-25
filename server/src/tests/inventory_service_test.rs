@@ -1981,7 +1981,6 @@ mod tests {
         let repository = Arc::new(RecordingInventoryRepository::default());
         let context = before_each(repository);
         let mut character = create_character();
-        let char_id = character.char_id;
         // When
         let result = context
             .inventory_service

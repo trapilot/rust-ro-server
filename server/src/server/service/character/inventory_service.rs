@@ -9,9 +9,9 @@ use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue};
 use models::item::{EquippedItem, Wearable};
 use packets::packets::{
     EquipSlotInfo, EquipmentItemExtraInfo, NormalItemExtraInfo, Packet, PacketZcAckItemComposition, PacketZcAttackRange,
-    PacketZcEquipArrow, PacketZcEquipmentItemList, PacketZcItemCompositionList, PacketZcItemFallEntry, PacketZcItemPickupAck,
-    PacketZcItemThrowAck, PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck,
-    PacketZcReqWearEquipAck, PacketZcSkillInfoList, PacketZcSpriteChange, SkillInfo,
+    PacketZcEquipArrow, PacketZcEquipmentItemList, PacketZcItemCompositionList, PacketZcItemPickupAck, PacketZcItemThrowAck,
+    PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck,
+    PacketZcSkillInfoList, PacketZcSpriteChange, SkillInfo,
 };
 use rand::RngCore;
 use tokio::runtime::Runtime;
@@ -738,7 +738,7 @@ impl InventoryService {
     }
 
     pub fn can_slot_card(
-        card: &InventoryItemModel,
+        _card: &InventoryItemModel,
         card_info: &ItemModel,
         equipment: &InventoryItemModel,
         equipment_info: &ItemModel,
