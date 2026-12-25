@@ -171,7 +171,12 @@ impl MapInstance {
 
     pub(crate) fn record_panic(&self, origin: &str, tick: u128) {
         self.panics.fetch_add(1, Ordering::Relaxed);
-        error!("Panic in map_instance_{} loop ({}) at tick {}, continuing", self.name(), origin, tick);
+        error!(
+            "Panic in map_instance_{} loop ({}) at tick {}, continuing",
+            self.name(),
+            origin,
+            tick
+        );
     }
 
     pub fn shutdown(&self) {

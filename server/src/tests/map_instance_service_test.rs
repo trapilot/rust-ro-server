@@ -950,7 +950,10 @@ mod free_cell_around {
             for _ in 0..200 {
                 let (found_x, found_y) = Map::find_random_free_cell_around(&cells, SIZE, SIZE, x, y, &mut rng);
                 assert!(found_x < SIZE && found_y < SIZE, "({found_x},{found_y}) outside the map");
-                assert!(found_x.abs_diff(x) <= 1 && found_y.abs_diff(y) <= 1, "({found_x},{found_y}) outside 3x3 around ({x},{y})");
+                assert!(
+                    found_x.abs_diff(x) <= 1 && found_y.abs_diff(y) <= 1,
+                    "({found_x},{found_y}) outside 3x3 around ({x},{y})"
+                );
             }
         }
     }

@@ -331,7 +331,12 @@ mod loop_publication {
             mob_y: 50,
         }));
         let dropped = wait_until(|| instance.view().dropped_items.values().any(|item| item.item_id == 1752));
-        let location = instance.view().dropped_items.values().find(|item| item.item_id == 1752).map(|item| item.location);
+        let location = instance
+            .view()
+            .dropped_items
+            .values()
+            .find(|item| item.item_id == 1752)
+            .map(|item| item.location);
         instance.shutdown();
         let (joined_sender, joined_receiver) = std::sync::mpsc::channel();
         thread::spawn(move || {

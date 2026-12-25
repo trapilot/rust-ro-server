@@ -91,14 +91,7 @@ impl Map {
         }
     }
 
-    pub fn find_random_free_cell_around(
-        cells: &[u16],
-        x_size: u16,
-        y_size: u16,
-        x: u16,
-        y: u16,
-        rng: &mut fastrand::Rng,
-    ) -> (u16, u16) {
+    pub fn find_random_free_cell_around(cells: &[u16], x_size: u16, y_size: u16, x: u16, y: u16, rng: &mut fastrand::Rng) -> (u16, u16) {
         let mut candidates: Vec<(u16, u16)> = Vec::with_capacity(9);
         for candidate_y in y.saturating_sub(1)..=y.saturating_add(1) {
             for candidate_x in x.saturating_sub(1)..=x.saturating_add(1) {
