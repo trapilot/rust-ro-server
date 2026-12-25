@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 pub use tracing::{debug, info, warn};
 #[inline]
 pub fn get_cell_index_of(x: u16, y: u16, x_size: u16) -> usize {
@@ -68,9 +69,22 @@ fn is_cell_walkable(cells: &[u16], x: u16, y: u16, x_size: u16) -> bool {
         warn!("Cannot call is_cell_walkable as cells are not initialized, returning false");
         return false;
     }
-    let index = get_cell_index_of(x, y, x_size);
-    (cells.get(index).unwrap() & 0b0000_0000_0000_0001) == 0b0000_0000_0000_0001
+    cells
+        .get(get_cell_index_of(x, y, x_size))
+        .is_some_and(|cell| cell & 0b0000_0000_0000_0001 == 0b0000_0000_0000_0001)
 }
+
+// Order matters: ties on f_cost are broken by discovery order, and client and server must agree.
+const NEIGHBORS: [(u8, i32, i32, u16, bool); 8] = [
+    (DIR_SOUTH | DIR_EAST, 1, -1, MOVE_DIAGONAL_COST, true),
+    (DIR_EAST, 1, 0, MOVE_COST, false),
+    (DIR_NORTH | DIR_EAST, 1, 1, MOVE_DIAGONAL_COST, true),
+    (DIR_NORTH, 0, 1, MOVE_COST, false),
+    (DIR_NORTH | DIR_WEST, -1, 1, MOVE_DIAGONAL_COST, true),
+    (DIR_WEST, -1, 0, MOVE_COST, false),
+    (DIR_SOUTH | DIR_WEST, -1, -1, MOVE_DIAGONAL_COST, true),
+    (DIR_SOUTH, 0, -1, MOVE_COST, false),
+];
 
 /**
  * Client use a A* algorithm for path finding.
@@ -84,11 +98,22 @@ pub fn path_search_client_side_algorithm(
     destination_x: u16,
     destination_y: u16,
 ) -> Vec<PathNode> {
+    if x_size == 0
+        || y_size == 0
+        || cells.len() < x_size as usize * y_size as usize
+        || source_x >= x_size
+        || source_y >= y_size
+        || destination_x >= x_size
+        || destination_y >= y_size
+    {
+        return vec![];
+    }
     let max_x = x_size - 1;
     let max_y = y_size - 1;
+    let start_id = node_id(source_x, source_y, x_size);
     let start_node = PathNode {
-        id: node_id(source_x, source_y, max_x),
-        parent_id: node_id(source_x, source_y, max_x),
+        id: start_id,
+        parent_id: start_id,
         x: source_x,
         y: source_y,
         g_cost: 0,
@@ -100,6 +125,8 @@ pub fn path_search_client_side_algorithm(
     open_set.push(start_node);
     let mut discovered_nodes = Vec::with_capacity(14 * 14);
     discovered_nodes.push(start_node);
+    let mut discovered_index: HashMap<u32, usize> = HashMap::with_capacity(14 * 14);
+    discovered_index.insert(start_id, 0);
     let mut current_node = start_node;
     let mut i = 0;
     while !open_set.is_empty() {
@@ -116,147 +143,53 @@ pub fn path_search_client_side_algorithm(
         current_node = *current.1;
         let current_index = current.0;
         if current_node.x == destination_x && current_node.y == destination_y {
-            // debug!("found destination");
             break;
         }
         if i > 100 {
-            // debug!("Path finding stuck in infinite loop. Abort");
             return vec![];
         }
-        // debug!("{:?}", open_set);
-        // debug!("iteration: {} -> current_node({}) {},{}", i, current_index,
-        // current_node.x, current_node.y);
         open_set.swap_remove(current_index);
-        // debug!("{:?}", open_set);
         current_node.set_is_open(false);
         i += 1;
         let allowed_dirs = allowed_dirs(max_x, max_y, current_node.x, current_node.y);
-        /*
-        For all allowed neighbor cells
-        */
-        if is_direction(allowed_dirs, DIR_SOUTH | DIR_EAST) && is_cell_walkable(cells, current_node.x + 1, current_node.y - 1, x_size) {
-            add_neighbor(
-                current_node.x + 1,
-                current_node.y - 1,
-                destination_x,
-                destination_y,
-                max_x,
-                &mut open_set,
-                &mut discovered_nodes,
-                &current_node,
-                MOVE_DIAGONAL_COST,
-                true,
-            );
-        }
-        if is_direction(allowed_dirs, DIR_EAST) && is_cell_walkable(cells, current_node.x + 1, current_node.y, x_size) {
-            add_neighbor(
-                current_node.x + 1,
-                current_node.y,
-                destination_x,
-                destination_y,
-                max_x,
-                &mut open_set,
-                &mut discovered_nodes,
-                &current_node,
-                MOVE_COST,
-                false,
-            );
-        }
-        if is_direction(allowed_dirs, DIR_NORTH | DIR_EAST) && is_cell_walkable(cells, current_node.x + 1, current_node.y + 1, x_size) {
-            add_neighbor(
-                current_node.x + 1,
-                current_node.y + 1,
-                destination_x,
-                destination_y,
-                max_x,
-                &mut open_set,
-                &mut discovered_nodes,
-                &current_node,
-                MOVE_DIAGONAL_COST,
-                true,
-            );
-        }
-        if is_direction(allowed_dirs, DIR_NORTH) && is_cell_walkable(cells, current_node.x, current_node.y + 1, x_size) {
-            add_neighbor(
-                current_node.x,
-                current_node.y + 1,
-                destination_x,
-                destination_y,
-                max_x,
-                &mut open_set,
-                &mut discovered_nodes,
-                &current_node,
-                MOVE_COST,
-                false,
-            );
-        }
-        if is_direction(allowed_dirs, DIR_NORTH | DIR_WEST) && is_cell_walkable(cells, current_node.x - 1, current_node.y + 1, x_size) {
-            add_neighbor(
-                current_node.x - 1,
-                current_node.y + 1,
-                destination_x,
-                destination_y,
-                max_x,
-                &mut open_set,
-                &mut discovered_nodes,
-                &current_node,
-                MOVE_DIAGONAL_COST,
-                true,
-            );
-        }
-        if is_direction(allowed_dirs, DIR_WEST) && is_cell_walkable(cells, current_node.x - 1, current_node.y, x_size) {
-            add_neighbor(
-                current_node.x - 1,
-                current_node.y,
-                destination_x,
-                destination_y,
-                max_x,
-                &mut open_set,
-                &mut discovered_nodes,
-                &current_node,
-                MOVE_COST,
-                false,
-            );
-        }
-        if is_direction(allowed_dirs, DIR_SOUTH | DIR_WEST) && is_cell_walkable(cells, current_node.x - 1, current_node.y - 1, x_size) {
-            add_neighbor(
-                current_node.x - 1,
-                current_node.y - 1,
-                destination_x,
-                destination_y,
-                max_x,
-                &mut open_set,
-                &mut discovered_nodes,
-                &current_node,
-                MOVE_DIAGONAL_COST,
-                true,
-            );
-        }
-        if is_direction(allowed_dirs, DIR_SOUTH) && is_cell_walkable(cells, current_node.x, current_node.y - 1, x_size) {
-            add_neighbor(
-                current_node.x,
-                current_node.y - 1,
-                destination_x,
-                destination_y,
-                max_x,
-                &mut open_set,
-                &mut discovered_nodes,
-                &current_node,
-                MOVE_COST,
-                false,
-            );
+        for (direction, dx, dy, move_cost, is_diagonal) in NEIGHBORS {
+            if !is_direction(allowed_dirs, direction) {
+                continue;
+            }
+            let x = (current_node.x as i32 + dx) as u16;
+            let y = (current_node.y as i32 + dy) as u16;
+            if !is_cell_walkable(cells, x, y, x_size) {
+                continue;
+            }
+            let id = node_id(x, y, x_size);
+            if discovered_index.contains_key(&id) {
+                continue;
+            }
+            let g_cost = current_node.g_cost + move_cost;
+            let neighbor = PathNode {
+                id,
+                parent_id: current_node.id,
+                x,
+                y,
+                g_cost,
+                f_cost: g_cost + client_side_heuristic(x, y, destination_x, destination_y),
+                is_open: true,
+                is_diagonal,
+            };
+            open_set.push(neighbor);
+            discovered_index.insert(id, discovered_nodes.len());
+            discovered_nodes.push(neighbor);
         }
     }
 
     let mut final_path: Vec<PathNode> = Vec::with_capacity(14 * 2);
     while current_node.id != current_node.parent_id {
         final_path.push(current_node);
-        let current_node_option = discovered_nodes.iter().find(|node| node.id == current_node.parent_id);
-        if current_node_option.is_none() {
-            debug!("current_node_option.is_none()");
+        let Some(&parent_position) = discovered_index.get(&current_node.parent_id) else {
+            debug!("parent of path node not found");
             break;
-        }
-        current_node = *current_node_option.unwrap();
+        };
+        current_node = discovered_nodes[parent_position];
     }
     final_path.reverse();
     final_path
@@ -277,51 +210,6 @@ pub fn allowed_dirs(max_x: u16, max_y: u16, x: u16, y: u16) -> u8 {
         allowed_dirs |= DIR_WEST;
     }
     allowed_dirs
-}
-
-#[allow(clippy::too_many_arguments)]
-fn add_neighbor(
-    x: u16,
-    y: u16,
-    destination_x: u16,
-    destination_y: u16,
-    max_x: u16,
-    open_set: &mut Vec<PathNode>,
-    discovered_nodes: &mut Vec<PathNode>,
-    current_node: &PathNode,
-    move_cost: u16,
-    is_diagonal: bool,
-) {
-    let neighbor_option = discovered_nodes.iter().find(|node| node.x == x && node.y == y);
-    let tentative_gcost = current_node.g_cost + move_cost;
-    let h_cost = client_side_heuristic(x, y, destination_x, destination_y);
-    let neighbor: PathNode;
-    if let Some(neighbor) = neighbor_option {
-        let mut neighbor = *neighbor;
-        if tentative_gcost < neighbor.g_cost {
-            neighbor.set_parent_id(current_node.id);
-            neighbor.set_g_cost(tentative_gcost);
-            neighbor.set_f_cost(tentative_gcost + h_cost);
-            if !neighbor.is_open {
-                open_set.push(neighbor);
-            }
-            neighbor.set_is_open(true);
-        }
-    } else {
-        // debug!("neighbor: {},{}", x, y);
-        neighbor = PathNode {
-            id: node_id(x, y, max_x),
-            parent_id: current_node.id,
-            x,
-            y,
-            g_cost: tentative_gcost,
-            f_cost: tentative_gcost + h_cost,
-            is_open: true,
-            is_diagonal,
-        };
-        open_set.push(neighbor);
-        discovered_nodes.push(neighbor);
-    }
 }
 
 pub fn reach_cell_distance(dx: i32, dy: i32) -> i32 {
