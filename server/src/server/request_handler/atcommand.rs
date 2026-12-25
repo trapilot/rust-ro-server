@@ -135,8 +135,7 @@ pub(crate) fn can_use_atcommand(_group_id: i16, _min_group_id: i16) -> bool {
 }
 
 pub(crate) fn city_index(arg: &str, cities_len: usize) -> Option<usize> {
-    let index = arg.parse::<i8>().ok()?;
-    (index < cities_len as i8).then_some(index as usize)
+    arg.parse::<usize>().ok().filter(|index| *index < cities_len)
 }
 
 pub(crate) fn find_city<'a>(cities: &'a [CityConfig], arg: &str) -> Option<&'a CityConfig> {
