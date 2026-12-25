@@ -8,8 +8,8 @@ use movement::Movable;
 use movement::path::in_attack_range;
 use movement::position::Position;
 use packets::packets::{
-    Packet, PacketCzRequestAct, PacketCzRequestMove, PacketZcAttackFailureForDistance, PacketZcMsgStateChange, PacketZcMsgStateChange2,
-    PacketZcNotifyAct, PacketZcNotifyMove, PacketZcNotifyStandEntry, PacketZcStopMove,
+    Packet, PacketCzRequestAct, PacketCzRequestMove, PacketCzUpgradeSkillLevel, PacketCzUseSkill, PacketZcAttackFailureForDistance,
+    PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyMove, PacketZcNotifyStandEntry, PacketZcStopMove,
 };
 
 use crate::server::model::action::Damage;
@@ -19,6 +19,8 @@ use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::model::warp::Warp;
 use crate::server::request_handler::action::action::handle_action;
+use crate::server::request_handler::action::character::handle_player_skill_allocation;
+use crate::server::request_handler::action::skill::handle_use_skill;
 use crate::server::request_handler::movement::handle_char_move;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::CharacterAction;
@@ -757,4 +759,56 @@ fn request_act_with_unknown_action_is_dropped() {
     handle_action(&world.ctx.server, request_for(id, &packet));
 
     assert!(drain_server_events(&world).is_empty());
+}
+
+fn use_skill_packet(skid: u16, selected_level: i16) -> PacketCzUseSkill {
+    let mut packet = PacketCzUseSkill::new();
+    packet.set_skid(skid);
+    packet.set_selected_level(selected_level);
+    packet.set_target_id(MOB_ID);
+    packet.fill_raw();
+    packet
+}
+
+#[test]
+fn use_skill_packet_with_unknown_skid_or_bad_level_is_dropped() {
+    let world = world(&[], Some((11, 10)));
+    let id = add_char(&world, 10, 10);
+
+    for (skid, level) in [(60000, 1), (19, -1), (19, 0), (19, 257)] {
+        handle_use_skill(&world.ctx.server, request_for(id, &use_skill_packet(skid, level)));
+        assert!(drain_server_events(&world).is_empty(), "skid {skid} level {level} was queued");
+    }
+
+    handle_use_skill(&world.ctx.server, request_for(id, &use_skill_packet(19, 10)));
+    let queued = drain_server_events(&world);
+    assert!(matches!(
+        queued.as_slice(),
+        [GameEvent::CharacterUseSkill(CharacterUseSkill {
+            skill_id: 19,
+            skill_level: 10,
+            ..
+        })]
+    ));
+}
+
+#[test]
+fn upgrade_skill_packet_with_unknown_skid_is_dropped() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+    let upgrade_packet = |skid: u16| {
+        let mut packet = PacketCzUpgradeSkillLevel::new();
+        packet.set_skid(skid);
+        packet.fill_raw();
+        packet
+    };
+
+    handle_player_skill_allocation(&world.ctx.server, request_for(id, &upgrade_packet(60000)));
+    assert!(drain_server_events(&world).is_empty());
+
+    handle_player_skill_allocation(&world.ctx.server, request_for(id, &upgrade_packet(5)));
+    assert!(matches!(
+        drain_server_events(&world).as_slice(),
+        [GameEvent::CharacterSkillUpgrade(_)]
+    ));
 }
