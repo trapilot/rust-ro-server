@@ -174,7 +174,12 @@ impl Server {
         }
         if let Some(tasks) = server_ref.pop_task() {
             for task in tasks {
-                Self::process_game_event(server_ref, &mut server_state_mut, task, tick);
+                let outcome = catch_unwind(AssertUnwindSafe(|| {
+                    Self::process_game_event(server_ref, &mut server_state_mut, task, tick)
+                }));
+                if outcome.is_err() {
+                    server_ref.record_game_thread_panic("game event", tick);
+                }
             }
         }
         Self::rebuild_fov_grids(&mut server_state_mut);
