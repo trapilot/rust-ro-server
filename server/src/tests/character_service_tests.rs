@@ -478,6 +478,20 @@ mod tests {
     }
 
     #[test]
+    fn update_base_level_saturates_on_huge_delta() {
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.base_level = 1;
+
+        context.character_service.update_base_level(&mut character, None, Some(i32::MAX));
+
+        assert_eq!(
+            character.status.base_level,
+            GlobalConfigService::instance().config().game.max_base_level
+        );
+    }
+
+    #[test]
     fn update_job_level_saturates_on_huge_negative_delta() {
         let context = before_each(mocked_repository());
         let mut character = create_character();
