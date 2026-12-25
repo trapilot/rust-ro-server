@@ -73,7 +73,7 @@ pub struct Server {
     server_service: ServerService,
     shutdown: AtomicBool,
     runtime: Arc<Runtime>,
-    recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
+    recording_sessions: Mutex<Vec<Arc<SessionRecord>>>,
     game_thread: OnceLock<ThreadId>,
     state_jobs: SyncSender<StateJob>,
     state_jobs_receiver: Mutex<Option<Receiver<StateJob>>>,
@@ -328,7 +328,7 @@ impl Server {
             movement_tasks_queue,
             server_service,
             shutdown: AtomicBool::new(false),
-            recording_sessions: MyUnsafeCell::new(vec![]),
+            recording_sessions: Mutex::new(vec![]),
             runtime,
             game_thread: OnceLock::new(),
             state_jobs,
@@ -357,7 +357,7 @@ impl Server {
             movement_tasks_queue: Arc::new(Default::default()),
             server_service,
             shutdown: AtomicBool::new(false),
-            recording_sessions: MyUnsafeCell::new(vec![]),
+            recording_sessions: Mutex::new(vec![]),
             runtime,
             game_thread: OnceLock::new(),
             state_jobs,
@@ -441,37 +441,44 @@ impl Server {
     }
 
     pub fn start_recording_session(&self, char_id: u32) {
-        let character = self.state().characters().get(&char_id).unwrap();
-        if !self.is_recording_session(char_id) {
-            self.recording_sessions.borrow_mut().push(SessionRecord::new(character));
+        let Some(record) = self.read_character(char_id, SessionRecord::new) else {
+            return;
+        };
+        let mut recordings = self.recording_sessions();
+        if !recordings.iter().any(|recording| recording.session_id == record.session_id) {
+            recordings.push(Arc::new(record));
         }
     }
 
     pub fn stop_recording_session(&self, char_id: u32) {
-        let session_id = self.state().characters().get(&char_id).unwrap().account_id;
-        if let Some(recording) = self.get_recording_session(session_id) {
-            recording.finish();
-        }
-        self.recording_sessions
-            .borrow_mut()
-            .retain(|recording_session_id| recording_session_id.session_id != session_id);
+        let Some(session_id) = self.read_character(char_id, |character| character.account_id) else {
+            return;
+        };
+        let stopped: Vec<Arc<SessionRecord>> = {
+            let mut recordings = self.recording_sessions();
+            let (stopped, kept) = recordings.drain(..).partition(|recording| recording.session_id == session_id);
+            *recordings = kept;
+            stopped
+        };
+        stopped.iter().for_each(|recording| recording.finish());
     }
 
     pub fn is_recording_session(&self, char_id: u32) -> bool {
-        let session_id = self.state().characters().get(&char_id).unwrap().account_id;
-        self.recording_sessions
-            .borrow()
-            .as_ref()
-            .iter()
-            .any(|recording_session_id| recording_session_id.session_id == session_id)
+        let Some(session_id) = self.read_character(char_id, |character| character.account_id) else {
+            return false;
+        };
+        self.get_recording_session(session_id).is_some()
     }
 
-    pub fn get_recording_session(&self, session_id: u32) -> Option<&SessionRecord> {
-        self.recording_sessions
-            .borrow()
-            .as_ref()
+    pub fn get_recording_session(&self, session_id: u32) -> Option<Arc<SessionRecord>> {
+        self.recording_sessions()
             .iter()
-            .find(|recording_session_id| recording_session_id.session_id == session_id)
+            .find(|recording| recording.session_id == session_id)
+            .cloned()
+    }
+
+    fn recording_sessions(&self) -> std::sync::MutexGuard<'_, Vec<Arc<SessionRecord>>> {
+        self.recording_sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub fn disconnect_character(&self, char_id: u32) {
