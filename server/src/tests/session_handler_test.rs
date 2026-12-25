@@ -441,3 +441,22 @@ fn handle_player_use_item_should_reject_index_equal_to_max_inventory() {
     );
 }
 
+#[test]
+fn session_keeps_group_id_across_recreate() {
+    let server = server();
+    let char_connection = server.connection();
+    let map_connection = server.connection();
+    let session = Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL, 99);
+
+    let recreated = [
+        session.recreate_with_char_connection(char_connection.clone()),
+        session.recreate_with_map_connection(map_connection.clone()),
+        session.recreate_with_character(CHAR_ID),
+        session_in_game(&char_connection, &map_connection).recreate_without_character(),
+        session.snapshot(),
+    ];
+
+    assert_eq!(session.group_id, 99);
+    assert!(recreated.iter().all(|recreated| recreated.group_id == 99));
+    assert_eq!(Session::create_simulated(ACCOUNT_ID, CHAR_ID).group_id, 0);
+}
