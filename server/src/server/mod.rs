@@ -104,12 +104,52 @@ impl Server {
             .take()
     }
 
-    pub(crate) fn run_state_job(&self, _job: StateJob) {
-        todo!()
+    pub(crate) fn run_state_job(&self, job: StateJob) {
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            let mut state = self.state_mut();
+            job(self, state.as_mut());
+        }));
+        if outcome.is_err() {
+            self.record_game_thread_panic("state job", get_tick());
+        }
     }
 
-    pub fn on_game_thread<R: Send + 'static>(&self, _f: impl FnOnce(&Server, &mut ServerState) -> R + Send + 'static) -> Option<R> {
-        todo!()
+    pub(crate) fn record_game_thread_panic(&self, origin: &str, tick: u128) {
+        self.game_thread_panics.fetch_add(1, Ordering::Relaxed);
+        error!("Panic in game thread ({}) at tick {}, continuing", origin, tick);
+    }
+
+    // Never call while holding a lock or from the notification and persistence threads: the game thread blocks on their channels.
+    pub fn on_game_thread<R: Send + 'static>(&self, f: impl FnOnce(&Server, &mut ServerState) -> R + Send + 'static) -> Option<R> {
+        if self.is_game_thread_or_unbound() {
+            let mut state = self.state_mut();
+            return Some(f(self, state.as_mut()));
+        }
+        let (reply_sender, reply_receiver) = mpsc::sync_channel(1);
+        let mut job: StateJob = Box::new(move |server, state| {
+            let _ = reply_sender.send(f(server, state));
+        });
+        let deadline = Instant::now() + STATE_JOB_REPLY_TIMEOUT;
+        loop {
+            match self.state_jobs.try_send(job) {
+                Ok(()) => break,
+                Err(mpsc::TrySendError::Full(returned)) if Instant::now() < deadline => {
+                    job = returned;
+                    thread::sleep(Duration::from_millis(1));
+                }
+                Err(_) => {
+                    warn!("Game thread job queue unavailable, request dropped");
+                    return None;
+                }
+            }
+        }
+        match reply_receiver.recv_timeout(deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(1))) {
+            Ok(result) => Some(result),
+            Err(error) => {
+                warn!("Game thread did not answer a state job: {}", error);
+                None
+            }
+        }
     }
 
     pub(crate) fn pop_task(&self) -> Option<Vec<GameEvent>> {
