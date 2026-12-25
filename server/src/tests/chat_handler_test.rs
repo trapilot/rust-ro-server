@@ -16,6 +16,7 @@ use crate::tests::common::server_helper::{TestServer, create_test_server};
 const SENDER_ID: u32 = 150_000;
 const LISTENER_ID: u32 = 150_001;
 const SENDER_ACCOUNT_ID: u32 = 2_000_000;
+const GM_GROUP_ID: i16 = 99;
 const MAP: &str = "prontera";
 const ZC_NOTIFY_CHAT_ID: i16 = 0x8D;
 const ZC_NOTIFY_PLAYERCHAT_ID: i16 = 0x8E;
@@ -43,7 +44,7 @@ fn send_chat(server: &TestServer, char_id: u32, msg: &str) {
     packet.set_msg(msg.to_string());
     packet.fill_raw();
     let connection = server.connection();
-    let session = Arc::new(Session::create_empty(SENDER_ACCOUNT_ID, 42, 7).recreate_with_character(char_id));
+    let session = Arc::new(Session::create_empty(SENDER_ACCOUNT_ID, 42, 7, GM_GROUP_ID).recreate_with_character(char_id));
     let request = server.request_with_session(&connection, &packet, session);
     handle_chat(&server.server, request);
 }
