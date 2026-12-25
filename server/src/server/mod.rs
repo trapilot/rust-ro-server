@@ -57,7 +57,7 @@ pub mod state;
 
 pub type StateJob = Box<dyn FnOnce(&Server, &mut ServerState) + Send>;
 
-const STATE_JOB_QUEUE_LEN: usize = 1024;
+pub(crate) const STATE_JOB_QUEUE_LEN: usize = 1024;
 const JOB_PENDING: u8 = 0;
 const JOB_RUNNING: u8 = 1;
 const JOB_ABANDONED: u8 = 2;

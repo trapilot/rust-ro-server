@@ -26,7 +26,7 @@ use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::map_instance_view::FovScratch;
 use crate::server::state::server::{ServerState, map_name_without_ext};
-use crate::server::{Server, StateJob};
+use crate::server::{STATE_JOB_QUEUE_LEN, Server, StateJob};
 use crate::util::cell::MyRefMut;
 use crate::util::tick::get_tick;
 
@@ -126,6 +126,10 @@ impl Server {
                 let now = get_tick();
                 let deadline = schedule.next_deadline();
                 if now >= deadline {
+                    // Steps that overrun leave no idle time, so queued jobs would otherwise starve and time out.
+                    jobs.try_iter()
+                        .take(STATE_JOB_QUEUE_LEN)
+                        .for_each(|job| server_ref.run_state_job(job));
                     break;
                 }
                 let wait = Duration::from_millis((deadline - now) as u64);
