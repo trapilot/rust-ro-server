@@ -364,7 +364,7 @@ fn outbound_preserves_order() {
 }
 
 fn session_with_char_connection(account_id: u32, connection: &Arc<Connection>) -> Session {
-    Session::create_empty(account_id, AUTH_CODE, USER_LEVEL).recreate_with_char_connection(connection.clone())
+    Session::create_empty(account_id, AUTH_CODE, USER_LEVEL, 0).recreate_with_char_connection(connection.clone())
 }
 
 #[test]
@@ -407,7 +407,7 @@ fn pending_simulated_session_binds_on_first_packet() {
     let mut sessions = Sessions::default();
     let simulator_addr = loopback(51234);
     sessions.insert(Arc::new(
-        Session::create_empty(ACCOUNT_ID, 0, 99).recreate_with_character(CHAR_ID),
+        Session::create_empty(ACCOUNT_ID, 0, 99, 0).recreate_with_character(CHAR_ID),
     ));
     sessions.add_pending_simulated(simulator_addr, ACCOUNT_ID);
     let (connection, _receiver) = Connection::detached(77, simulator_addr, 1);

@@ -92,7 +92,7 @@ fn enter_game_on(server: &Server, char_id: u32, at: Spot) -> Receiver<Vec<u8>> {
         4096,
     );
     server.add_session(Arc::new(
-        Session::create_empty(account_id, AUTH_CODE, USER_LEVEL)
+        Session::create_empty(account_id, AUTH_CODE, USER_LEVEL, 0)
             .recreate_with_map_connection(connection)
             .recreate_with_character(char_id),
     ));
@@ -207,7 +207,7 @@ fn register_in(state: &mut ServerState, resident: &Resident) -> Receiver<Vec<u8>
         4096,
     );
     state.sessions().write().unwrap().insert(Arc::new(
-        Session::create_empty(account_id, AUTH_CODE, USER_LEVEL)
+        Session::create_empty(account_id, AUTH_CODE, USER_LEVEL, 0)
             .recreate_with_map_connection(connection)
             .recreate_with_character(resident.char_id),
     ));

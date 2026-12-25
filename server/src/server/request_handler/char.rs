@@ -818,7 +818,7 @@ mod make_char_tests {
     fn make_char_refuses_occupied_slot() {
         let server = create_test_server(MockedRepository::default());
         let char_connection = server.connection();
-        let session = Arc::new(Session::create_empty(2000000, 42, 7).recreate_with_char_connection(char_connection.clone()));
+        let session = Arc::new(Session::create_empty(2000000, 42, 7, 0).recreate_with_char_connection(char_connection.clone()));
         let packet = valid_make_char();
 
         handle_make_char(&server.server, server.request_with_session(&char_connection, &packet, session));

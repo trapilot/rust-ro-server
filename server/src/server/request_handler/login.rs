@@ -29,7 +29,7 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
             proxy_login_to(server.as_ref(), context.packet(), context.connection());
             return;
         }
-        let new_user_session = Session::create_empty(account_id, auth_code, user_level);
+        let new_user_session = Session::create_empty(account_id, auth_code, user_level, 0);
         server.add_session(Arc::new(new_user_session));
     }
     socket_send!(context, res);
@@ -55,7 +55,7 @@ pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Pa
     }
     let row_result = server.repository.login(username, password).await;
     if row_result.is_ok() {
-        let account_id = row_result.unwrap();
+        let account_id = row_result.unwrap().account_id;
         let mut ac_accept_login = PacketAcAcceptLogin::new();
         ac_accept_login.set_aid(account_id);
         ac_accept_login.set_auth_code(rng.r#gen::<i32>());

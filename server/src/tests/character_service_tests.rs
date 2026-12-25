@@ -478,6 +478,18 @@ mod tests {
     }
 
     #[test]
+    fn update_job_level_saturates_on_huge_negative_delta() {
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.job = JobName::Paladin.value() as u32;
+        character.status.job_level = 10;
+
+        context.character_service.update_job_level(&mut character, None, Some(i32::MIN));
+
+        assert_eq!(character.status.job_level, 1);
+    }
+
+    #[test]
     fn test_update_base_level_should_defer_update_in_db() {
         // Given
         let context = before_each(mocked_repository());

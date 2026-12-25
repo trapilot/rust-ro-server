@@ -3,7 +3,7 @@ pub mod character_repository;
 mod hotkey_repository;
 pub mod inventory_repository;
 pub mod item_repository;
-mod login_repository;
+pub mod login_repository;
 pub mod mob_repository;
 pub mod model;
 pub mod persistence_error;
@@ -19,6 +19,7 @@ use sqlx::postgres::{PgPoolOptions, PgQueryResult};
 use sqlx::{Error, PgPool};
 use tokio::runtime::Runtime;
 
+use crate::repository::login_repository::LoginAccount;
 use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::repository::model::item_model::{GetItemModel, InventoryItemModel, ItemBuySellModel, ItemModel};
 use crate::repository::model::mob_model::MobModel;
@@ -89,7 +90,7 @@ impl Repository for PgRepository {}
 
 #[async_trait]
 pub trait LoginRepository {
-    async fn login(&self, _username: String, _password: String) -> Result<u32, Error> {
+    async fn login(&self, _username: String, _password: String) -> Result<LoginAccount, Error> {
         todo!()
     }
 }

@@ -130,6 +130,10 @@ fn client_map_name(city_name: &str) -> &str {
     }
 }
 
+pub(crate) fn can_use_atcommand(_group_id: i16, _min_group_id: i16) -> bool {
+    true
+}
+
 pub(crate) fn city_index(arg: &str, cities_len: usize) -> Option<usize> {
     let index = arg.parse::<i8>().ok()?;
     (index < cities_len as i8).then_some(index as usize)

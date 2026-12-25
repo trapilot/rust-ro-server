@@ -34,7 +34,7 @@ fn server_with_stored_char() -> TestServer {
 }
 
 fn char_connection_session(char_connection: &Arc<Connection>) -> Session {
-    Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL).recreate_with_char_connection(char_connection.clone())
+    Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL, 0).recreate_with_char_connection(char_connection.clone())
 }
 
 fn ch_select_char() -> Box<dyn Packet> {
@@ -60,7 +60,7 @@ fn character_on_map(char_id: u32, account_id: u32, map: &str) -> Character {
 }
 
 fn session_of(account_id: u32, char_id: u32) -> Arc<Session> {
-    Arc::new(Session::create_empty(account_id, AUTH_CODE, USER_LEVEL).recreate_with_character(char_id))
+    Arc::new(Session::create_empty(account_id, AUTH_CODE, USER_LEVEL, 0).recreate_with_character(char_id))
 }
 
 fn change_map_events(server: &TestServer, char_id: u32) -> Vec<(String, u8)> {
@@ -101,12 +101,12 @@ fn concurrent_first_entry_creates_one_map_instance() {
         state.insert_character(character_on_map(second_char_id, second_account_id, REAL_MAP));
     }
     server.add_session(
-        Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL)
+        Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL, 0)
             .recreate_with_char_connection(first_connection.clone())
             .recreate_with_character(CHAR_ID),
     );
     server.add_session(
-        Session::create_empty(second_account_id, AUTH_CODE, USER_LEVEL)
+        Session::create_empty(second_account_id, AUTH_CODE, USER_LEVEL, 0)
             .recreate_with_char_connection(second_connection.clone())
             .recreate_with_character(second_char_id),
     );

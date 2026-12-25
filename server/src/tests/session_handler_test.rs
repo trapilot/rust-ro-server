@@ -33,7 +33,7 @@ fn server() -> TestServer {
 }
 
 fn char_session() -> Session {
-    Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL)
+    Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL, 0)
 }
 
 fn session_with_char_connection(char_connection: &Arc<Connection>) -> Session {
@@ -139,7 +139,7 @@ fn enter2_before_char_select_is_rejected_without_poisoning() {
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert!(!sessions_poisoned(&server), "sessions lock was poisoned by client input");
-    server.server.add_session(Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1)));
+    server.server.add_session(Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1, 0)));
     assert!(peer_sees_closed_connection(&mut map_peer));
 }
 
