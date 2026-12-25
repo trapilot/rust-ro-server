@@ -19,6 +19,19 @@ use crate::server::model::session::Session;
 
 pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
     let packet_ca_login = cast!(context.packet(), PacketCaLogin);
+    let username = field_to_string(&packet_ca_login.id);
+    let ip = context.connection().peer_addr().ip();
+    let limits = &server.configuration.server.network;
+    let allowed = {
+        let mut throttle = LOGIN_THROTTLE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        throttle.configure(limits);
+        throttle.check(&username, ip, Instant::now())
+    };
+    if !allowed {
+        warn!("Login throttled for {ip}");
+        socket_send!(context, throttled_login_packet());
+        return;
+    }
     let (mut res, group_id) = server
         .runtime()
         .block_on(async { authenticate(server.as_ref(), packet_ca_login).await });
@@ -26,6 +39,14 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
         .as_any()
         .downcast_ref::<PacketAcAcceptLogin>()
         .map(|accept| (accept.aid, accept.auth_code, accept.user_level));
+    {
+        let mut throttle = LOGIN_THROTTLE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if accepted.is_some() {
+            throttle.record_success(&username);
+        } else {
+            throttle.record_failure(&username, ip, Instant::now());
+        }
+    }
     if let Some((account_id, auth_code, user_level)) = accepted {
         // Currently only handle this account to be able to still use proxy in other
         // accounts
@@ -39,24 +60,14 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
     socket_send!(context, res);
 }
 
+fn field_to_string(chars: &[char]) -> String {
+    chars.iter().take_while(|c| **c != '\0').collect()
+}
+
 pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> (Box<dyn Packet>, i16) {
     let mut rng = rand::thread_rng();
-    let mut username = String::new();
-    let mut password = String::new();
-    for c in packet.id {
-        if c == 0 as char {
-            break;
-        } else {
-            username.push(c)
-        }
-    }
-    for c in packet.passwd {
-        if c == 0 as char {
-            break;
-        } else {
-            password.push(c)
-        }
-    }
+    let username = field_to_string(&packet.id);
+    let password = field_to_string(&packet.passwd);
     let row_result = server.repository.login(username, password).await;
     if row_result.is_ok() {
         let account = row_result.unwrap();
@@ -93,7 +104,10 @@ pub(crate) fn refuse_login_packet() -> Box<dyn Packet> {
 }
 
 pub(crate) fn throttled_login_packet() -> Box<dyn Packet> {
-    todo!()
+    let mut refuse = PacketAcRefuseLogin::new();
+    refuse.set_error_code(3);
+    refuse.fill_raw();
+    Box::new(refuse)
 }
 
 const MAX_THROTTLE_KEYS: usize = 65_536;
