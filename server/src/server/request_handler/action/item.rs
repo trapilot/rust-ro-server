@@ -16,7 +16,7 @@ pub fn handle_player_use_item(server: &Server, context: Request) {
     let packet_cz_use_item = cast!(context.packet(), PacketCzUseItem);
     if packet_cz_use_item.index > context.configuration().game.max_inventory {
         error!("packet_cz_use_item index is out of max inventory size");
-        let mut packet_zc_use_item_ack2 = PacketZcUseItemAck2::new(GlobalConfigService::instance().packetver());
+        let mut packet_zc_use_item_ack2 = PacketZcUseItemAck2::new();
         packet_zc_use_item_ack2.set_aid(packet_cz_use_item.aid);
         packet_zc_use_item_ack2.set_index(packet_cz_use_item.index);
         packet_zc_use_item_ack2.set_result(false);

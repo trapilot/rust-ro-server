@@ -72,10 +72,6 @@ impl GlobalConfigService {
         });
     }
 
-    pub fn packetver(&self) -> u32 {
-        self.configuration.packetver()
-    }
-
     pub fn config(&self) -> &Config {
         &self.configuration
     }

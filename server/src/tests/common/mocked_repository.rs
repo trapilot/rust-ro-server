@@ -8,8 +8,8 @@ use sqlx::postgres::PgQueryResult;
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel};
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::repository::{
-    CameraViewRepository, CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MobRepository, Repository,
-    ScriptVariableRepository,
+    CameraViewRepository, CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MobRepository,
+    Repository, ScriptVariableRepository,
 };
 use crate::server::model::camera_view::CameraView;
 use crate::server::model::events::game_event::CharacterRemoveItem;

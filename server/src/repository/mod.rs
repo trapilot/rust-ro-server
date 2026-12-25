@@ -1,5 +1,5 @@
-pub mod character_repository;
 mod camera_view_repository;
+pub mod character_repository;
 mod hotkey_repository;
 pub mod inventory_repository;
 pub mod item_repository;
@@ -22,9 +22,9 @@ use tokio::runtime::Runtime;
 use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::repository::model::item_model::{GetItemModel, InventoryItemModel, ItemBuySellModel, ItemModel};
 use crate::repository::model::mob_model::MobModel;
+use crate::server::model::camera_view::CameraView;
 use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
-use crate::server::model::camera_view::CameraView;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::script::Value;
 

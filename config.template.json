@@ -7,7 +7,7 @@
     "log_level_module_override": [],
     "log_level": "info",
     "trace_packet": false,
-    "packetver": 20111102,
+    "packetver": 20120307,
     "port": 6900,
     "simulator_replay_restart_delay_ms": 200,
     "network": {

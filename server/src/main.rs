@@ -67,6 +67,10 @@ pub async fn main() {
     let _ = CONFIGS.set(Config::load("").unwrap());
 
     setup_logger(configs());
+    if let Err(reason) = crate::server::boot::check_packetver(configs().server.packetver) {
+        error!("{reason}");
+        std::process::exit(1);
+    }
     let runtime = Arc::new(Runtime::new().unwrap());
     let repository: PgRepository = PgRepository::new_pg(&configs().database, runtime.clone()).await;
     let repository_arc = Arc::new(repository);
@@ -148,8 +152,8 @@ pub async fn main() {
     // configuration to disable this.
     let char_proxy = CharProxy::new(&configs().proxy);
     let map_proxy = MapProxy::new(&configs().proxy);
-    let _ = &handles.push(char_proxy.proxy(configs().server.packetver));
-    let _ = &handles.push(map_proxy.proxy(configs().server.packetver));
+    let _ = &handles.push(char_proxy.proxy());
+    let _ = &handles.push(map_proxy.proxy());
 
     if configs().server.enable_visual_debugger {
         #[cfg(feature = "visual_debugger")]

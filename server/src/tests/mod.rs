@@ -5,9 +5,9 @@ mod camera_view_repository_integration_test;
 #[cfg(test)]
 mod character_service_tests;
 #[cfg(test)]
-mod connection_test;
-#[cfg(test)]
 pub mod common;
+#[cfg(test)]
+mod connection_test;
 #[cfg(test)]
 mod inventory_service_test;
 #[cfg(test)]
@@ -25,10 +25,10 @@ mod mob_service_test;
 #[cfg(test)]
 mod server_service_test;
 #[cfg(test)]
+mod session_handler_test;
+#[cfg(test)]
 mod skill_service_test;
 #[cfg(test)]
 mod skill_tree_service_test;
 #[cfg(test)]
 mod status_service_test;
-#[cfg(test)]
-mod session_handler_test;

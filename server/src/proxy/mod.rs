@@ -7,7 +7,7 @@ use std::thread::{JoinHandle, spawn};
 use std::{panic, thread};
 
 use packets::packets::Packet;
-use packets::packets_parser::parse;
+use packets::parse_server_packet;
 use tokio::runtime::Runtime;
 
 use crate::util::packet::{PacketDirection, debug_packets};
@@ -29,7 +29,7 @@ pub trait PacketHandler {
 }
 
 impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
-    pub fn proxy(&self, packetver: u32) -> JoinHandle<()> {
+    pub fn proxy(&self) -> JoinHandle<()> {
         let listener = TcpListener::bind(format!("0.0.0.0:{}", self.local_port)).unwrap();
         let immutable_self_ref = Arc::new(self.clone()); // make An Arc of self to be able to share it with other threads
         let server_ref = immutable_self_ref.clone(); // cloning the ref to use in thread below
@@ -49,7 +49,7 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
                 spawn(move || {
                     // Use Arc to be able to share reference across thread.
                     // Arc are immutable, use a mutex to be able to mutate arc value.
-                    server_ref.proxy_connection(tcp_stream.unwrap(), packetver);
+                    server_ref.proxy_connection(tcp_stream.unwrap());
                 });
             }
             info!("shutdown proxy for {}", server_ref.name);
@@ -67,7 +67,7 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
         self.is_alive.load(SeqCst)
     }
 
-    fn proxy_connection(&self, incoming_stream: TcpStream, packetver: u32) {
+    fn proxy_connection(&self, incoming_stream: TcpStream) {
         let mut forward_thread_incoming = incoming_stream.try_clone().unwrap();
         debug!(
             "Client connected from: {:#?} to {:#?}",
@@ -94,7 +94,6 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
                     &mut forward_thread_outgoing,
                     PacketDirection::Forward,
                     &rt,
-                    packetver,
                 )
             })
             .unwrap();
@@ -107,7 +106,6 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
                     &mut backward_thread_incoming_clone,
                     PacketDirection::Backward,
                     &rt,
-                    packetver,
                 )
             })
             .unwrap();
@@ -123,7 +121,6 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
         outgoing: &mut TcpStream,
         direction: PacketDirection,
         _runtime: &Runtime,
-        packetver: u32,
     ) -> Result<(), String> {
         let mut buffer = [0; 2048];
         loop {
@@ -146,11 +143,10 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
                     }
                     let tcp_stream_ref = Arc::new(Mutex::new(incoming.try_clone().unwrap()));
                     info!("Proxy: {:02X?}", buffer);
-                    self.proxy_request(outgoing, tcp_stream_ref, &buffer[..bytes_read], bytes_read, packetver);
+                    self.proxy_request(outgoing, tcp_stream_ref, &buffer[..bytes_read], bytes_read);
                     debug_packets(
                         Some(outgoing.peer_addr().as_ref().unwrap()),
                         direction,
-                        packetver,
                         &mut buffer,
                         bytes_read,
                         &Some(self.name.clone()),
@@ -162,18 +158,19 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
         Ok(())
     }
 
-    fn proxy_request(
-        &self,
-        outgoing: &mut TcpStream,
-        tcp_stream_ref: Arc<Mutex<TcpStream>>,
-        buffer: &[u8],
-        bytes_read: usize,
-        packetver: u32,
-    ) {
+    fn proxy_request(&self, outgoing: &mut TcpStream, tcp_stream_ref: Arc<Mutex<TcpStream>>, buffer: &[u8], bytes_read: usize) {
         if (buffer[0] == 0x71 && buffer[1] == 0x0) || (buffer[0] == 0xC5 && buffer[1] == 0x0A) {
-            let mut packet = parse(&buffer[..bytes_read], packetver);
-            self.specific_proxy.handle_packet(tcp_stream_ref, packet.as_mut());
-            if outgoing.write(packet.raw()).is_ok() {
+            let payload = match parse_server_packet(&buffer[..bytes_read]) {
+                Ok(mut packet) => {
+                    self.specific_proxy.handle_packet(tcp_stream_ref, packet.as_mut());
+                    packet.raw().clone()
+                }
+                Err(error) => {
+                    warn!("Proxy: forwarding undecodable packet unchanged: {error:?}");
+                    buffer[..bytes_read].to_vec()
+                }
+            };
+            if outgoing.write(&payload).is_ok() {
                 outgoing
                     .flush()
                     .expect("Failed to flush packet for outgoing socket to proxied server");

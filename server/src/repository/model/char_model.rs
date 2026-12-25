@@ -15,14 +15,12 @@ pub struct CharacterInfoNeoUnionWrapped {
 
 impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
     fn from_row(row: &'r PgRow) -> Result<Self, Error> {
-        let mut character_info_neo_union = CharacterInfoNeoUnion::new(0);
+        let mut character_info_neo_union = CharacterInfoNeoUnion::new();
 
         character_info_neo_union.set_gid(row.get::<i32, _>("char_id") as u32);
         character_info_neo_union.set_exp(row.get::<i32, _>("base_exp") as u32);
-        character_info_neo_union.set_exp_64(row.get::<i32, _>("base_exp") as u64);
         character_info_neo_union.set_money(row.get::<i32, _>("zeny") as u32);
         character_info_neo_union.set_jobexp(row.get::<i32, _>("job_exp") as u32);
-        character_info_neo_union.set_jobexp_64(row.get::<i32, _>("job_exp") as u64);
         character_info_neo_union.set_joblevel(row.get::<i32, _>("job_level") as u32);
         character_info_neo_union.set_bodystate(0_u32);
         character_info_neo_union.set_healthstate(0_u32);
@@ -31,14 +29,11 @@ impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
         character_info_neo_union.set_honor(row.get::<i32, _>("manner"));
         character_info_neo_union.set_status_point(row.get::<i16, _>("status_point") as u16);
         character_info_neo_union.set_hp(row.get::<i32, _>("hp") as u32);
-        character_info_neo_union.set_hp_16(row.get::<i32, _>("hp") as u16);
         character_info_neo_union.set_maxhp(row.get::<i32, _>("max_hp") as u32);
-        character_info_neo_union.set_maxhp_16(row.get::<i32, _>("max_hp") as u16);
         character_info_neo_union.set_sp(row.get::<i32, _>("sp") as u16);
         character_info_neo_union.set_maxsp(row.get::<i32, _>("max_sp") as u16);
         character_info_neo_union.set_class(row.get::<i16, _>("class") as u16);
         character_info_neo_union.set_head(row.get::<i16, _>("hair") as u16);
-        character_info_neo_union.set_body(row.get::<i16, _>("body") as u16);
         character_info_neo_union.set_weapon(row.get::<i16, _>("weapon") as u16);
         character_info_neo_union.set_level(row.get::<i32, _>("base_level") as u16);
         character_info_neo_union.set_skill_point(row.get::<i16, _>("skill_point") as u16);
@@ -76,7 +71,6 @@ impl<'r> FromRow<'r, PgRow> for CharacterInfoNeoUnionWrapped {
         character_info_neo_union.set_robe(row.get::<i32, _>("robe") as u32);
         character_info_neo_union.set_slot_addon(0);
         character_info_neo_union.set_rename_addon(0);
-        character_info_neo_union.set_sex(if row.get::<String, _>("sex") == "M" { 1 } else { 0 });
         character_info_neo_union.fill_raw();
         let wrapped = CharacterInfoNeoUnionWrapped {
             data: character_info_neo_union,

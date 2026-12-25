@@ -1176,10 +1176,6 @@ impl Config {
             defined_property_fn(current_config)
         };
     }
-
-    pub fn packetver(&self) -> u32 {
-        self.server.packetver
-    }
 }
 
 #[cfg(test)]
@@ -1256,7 +1252,7 @@ mod tests {
     fn server_config_simulator_delay_defaults_to_200() {
         let json = r#"{
             "log_level": "info", "trace_packet": false, "log_level_module_override": [], "accounts": [2000000],
-            "port": 6900, "enable_visual_debugger": false, "packetver": 20111102
+            "port": 6900, "enable_visual_debugger": false, "packetver": 20120307
         }"#;
         let config: ServerConfig = serde_json::from_str(json).unwrap();
 

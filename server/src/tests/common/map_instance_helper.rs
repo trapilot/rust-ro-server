@@ -48,7 +48,10 @@ pub fn create_empty_map_instance(
 ) -> MapInstance {
     let cells: Vec<u16> = vec![CellType::Walkable.as_flag(); 100 * 100 + 1];
     MapInstance::from_map(
-        Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value())),
+        Arc::new(Vm::new(
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+            DebugFlag::None.value(),
+        )),
         create_empty_map(),
         0,
         cells,
@@ -75,7 +78,10 @@ pub fn create_named_map_instance(
     )));
     let cells: Vec<u16> = vec![CellType::Walkable.as_flag(); 100 * 100 + 1];
     MapInstance::from_map(
-        Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value())),
+        Arc::new(Vm::new(
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+            DebugFlag::None.value(),
+        )),
         map,
         0,
         cells,
@@ -104,7 +110,10 @@ pub fn create_named_map_instance_with_cells(
         Default::default(),
     )));
     MapInstance::from_map(
-        Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value())),
+        Arc::new(Vm::new(
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+            DebugFlag::None.value(),
+        )),
         map,
         0,
         cells,

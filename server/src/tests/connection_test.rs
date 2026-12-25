@@ -8,16 +8,15 @@ use std::time::{Duration, Instant};
 use configuration::configuration::{Config, NetLimits};
 use packets::framing::{FrameLen, frame_len};
 use packets::packets::{
-    Packet, PacketCaLogin, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved, PacketChDeleteChar4Reserved,
-    PacketChEnter, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketChSelectChar, PacketCzAckSelectDealtype,
-    PacketCzBlockingPlayCancel, PacketCzCameraViewSave, PacketCzCancelLockon, PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2,
-    PacketCzInputEditdlg, PacketCzInputEditdlgstr, PacketCzItemPickup, PacketCzItemThrow, PacketCzNotifyActorinit,
-    PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPlayerChat, PacketCzReqDisconnect2, PacketCzReqItemcomposition,
-    PacketCzReqItemcompositionList, PacketCzReqMobStatus, PacketCzReqNextScript, PacketCzReqTakeoffEquip, PacketCzReqWearEquip,
-    PacketCzReqname, PacketCzReqnameall2, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestMove2, PacketCzRequestTime,
+    Packet, PacketCaLogin, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved, PacketChEnter, PacketChMakeChar2,
+    PacketChSelectChar, PacketCzAckSelectDealtype, PacketCzBlockingPlayCancel, PacketCzCameraViewSave, PacketCzCancelLockon,
+    PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg, PacketCzInputEditdlgstr, PacketCzItemPickup,
+    PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPlayerChat,
+    PacketCzReqDisconnect, PacketCzReqItemcomposition, PacketCzReqItemcompositionList, PacketCzReqMobStatus, PacketCzReqNextScript,
+    PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzReqname, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime,
     PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkilllevel, PacketCzUseItem, PacketCzUseSkill,
 };
-use packets::packets_parser::parse;
+use packets::{Direction, parse_client_packet};
 
 use crate::server::Server;
 use crate::server::model::connection::{Connection, ConnectionLimiter, FrameOutcome, FrameRate, drain_frames};
@@ -29,8 +28,6 @@ use crate::tests::common::character_helper::create_character;
 use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::server_helper::{HandlerOutcome, TestServer, create_test_server, create_test_server_with_config, join_within};
 
-const PV_2012: u32 = 20120307;
-const PV_2011: u32 = 20111102;
 const ACCOUNT_ID: u32 = 2000000;
 const CHAR_ID: u32 = 150000;
 const AUTH_CODE: i32 = 42;
@@ -60,17 +57,17 @@ fn real_connection(id: u64, limits: &NetLimits) -> (Arc<Connection>, TcpStream) 
     (Connection::spawn(server_side, id, limits).unwrap(), peer)
 }
 
-fn raw_of(mut packet: impl Packet, pv: u32) -> Vec<u8> {
-    packet.fill_raw_with_packetver(Some(pv));
+fn raw_of(mut packet: impl Packet) -> Vec<u8> {
+    packet.fill_raw();
     packet.raw().clone()
 }
 
-fn cz_restart(pv: u32) -> Vec<u8> {
-    raw_of(PacketCzRestart::new(pv), pv)
+fn cz_restart() -> Vec<u8> {
+    raw_of(PacketCzRestart::new())
 }
 
-fn cz_request_move(pv: u32) -> Vec<u8> {
-    raw_of(PacketCzRequestMove::new(pv), pv)
+fn cz_request_move() -> Vec<u8> {
+    raw_of(PacketCzRequestMove::new())
 }
 
 fn chat_with_declared_len(declared: u16, body_len: usize) -> Vec<u8> {
@@ -106,7 +103,7 @@ fn names(packets: &[Box<dyn Packet>]) -> Vec<String> {
 fn truncated_header_waits_for_more_bytes() {
     for initial in [vec![], vec![0xF3]] {
         let mut buf = initial.clone();
-        let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits());
+        let (packets, outcome) = drain_frames(&mut buf, &limits());
         assert!(packets.is_empty());
         assert_eq!(outcome, FrameOutcome::Continue);
         assert_eq!(buf, initial, "incomplete bytes must be kept");
@@ -115,23 +112,34 @@ fn truncated_header_waits_for_more_bytes() {
 
 #[test]
 fn malformed_known_packet_closes_connection() {
-    let mut buf = vec![0xF3, 0x00, 0x04, 0x00];
-    let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits());
+    let mut buf = PacketCzInputEditdlgstr::PACKET_ID.to_le_bytes().to_vec();
+    buf.extend_from_slice(&6u16.to_le_bytes());
+    buf.extend_from_slice(&[0, 0]);
+    let (packets, outcome) = drain_frames(&mut buf, &limits());
     assert!(packets.is_empty());
     assert_eq!(outcome, FrameOutcome::Close);
 }
 
 #[test]
+fn chat_without_message_decodes_to_empty_text() {
+    let mut buf = vec![0xF3, 0x00, 0x04, 0x00];
+    let (packets, outcome) = drain_frames(&mut buf, &limits());
+    assert_eq!(outcome, FrameOutcome::Continue);
+    assert_eq!(packets.len(), 1);
+    assert_eq!(cast!(packets[0], PacketCzPlayerChat).msg, "");
+}
+
+#[test]
 fn fixed_packet_split_across_reads_is_reassembled() {
-    let full = cz_request_move(PV_2012);
+    let full = cz_request_move();
     let mut buf = full[..2].to_vec();
-    let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits());
+    let (packets, outcome) = drain_frames(&mut buf, &limits());
     assert!(packets.is_empty());
     assert_eq!(outcome, FrameOutcome::Continue);
     assert_eq!(buf, full[..2].to_vec());
 
     buf.extend_from_slice(&full[2..]);
-    let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits());
+    let (packets, outcome) = drain_frames(&mut buf, &limits());
     assert_eq!(outcome, FrameOutcome::Continue);
     assert_eq!(names(&packets), vec!["PacketCzRequestMove".to_string()]);
     assert!(buf.is_empty());
@@ -139,10 +147,10 @@ fn fixed_packet_split_across_reads_is_reassembled() {
 
 #[test]
 fn coalesced_packets_are_all_dispatched() {
-    let mut buf = cz_restart(PV_2012);
-    buf.extend(cz_request_move(PV_2012));
-    buf.extend(cz_restart(PV_2012));
-    let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits());
+    let mut buf = cz_restart();
+    buf.extend(cz_request_move());
+    buf.extend(cz_restart());
+    let (packets, outcome) = drain_frames(&mut buf, &limits());
     assert_eq!(outcome, FrameOutcome::Continue);
     assert_eq!(
         names(&packets),
@@ -158,7 +166,7 @@ fn coalesced_packets_are_all_dispatched() {
 #[test]
 fn oversized_or_unbounded_frame_closes_connection() {
     let mut declared_too_big = chat_with_declared_len(9000, 4);
-    let (_, outcome) = drain_frames(&mut declared_too_big, PV_2012, &limits());
+    let (_, outcome) = drain_frames(&mut declared_too_big, &limits());
     assert_eq!(outcome, FrameOutcome::Close);
 
     let tiny = NetLimits {
@@ -166,7 +174,7 @@ fn oversized_or_unbounded_frame_closes_connection() {
         ..limits()
     };
     let mut unbounded = vec![0xF3, 0x00, 0x09];
-    let (_, outcome) = drain_frames(&mut unbounded, PV_2012, &tiny);
+    let (_, outcome) = drain_frames(&mut unbounded, &tiny);
     assert_eq!(outcome, FrameOutcome::Close);
 }
 
@@ -178,7 +186,7 @@ fn packet_exactly_max_len_is_accepted() {
     };
     let mut buf = chat_with_declared_len(64, 60);
     buf[63] = 0;
-    let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits);
+    let (packets, outcome) = drain_frames(&mut buf, &limits);
     assert_eq!(outcome, FrameOutcome::Continue);
     assert_eq!(names(&packets), vec!["PacketCzPlayerChat".to_string()]);
 }
@@ -186,82 +194,66 @@ fn packet_exactly_max_len_is_accepted() {
 #[test]
 fn unknown_packet_id_is_dropped_like_before() {
     let mut buf = vec![0xFF, 0xFF, 0x00, 0x00, 0x01];
-    let (packets, outcome) = drain_frames(&mut buf, PV_2012, &limits());
+    let (packets, outcome) = drain_frames(&mut buf, &limits());
     assert!(packets.is_empty());
     assert_eq!(outcome, FrameOutcome::Continue);
     assert!(buf.is_empty());
 }
 
 macro_rules! assert_frames_to_own_length {
-    ($pv:expr, fixed [$($fixed:ident),* $(,)?], variable [$($variable:ident),* $(,)?]) => {{
+    (fixed [$($fixed:ident),* $(,)?], variable [$($variable:ident),* $(,)?]) => {{
         $(
-            let mut packet = $fixed::new($pv);
-            packet.fill_raw_with_packetver(Some($pv));
-            check_frames_to_own_length(stringify!($fixed), packet.raw().clone(), $pv, false);
+            let mut packet = $fixed::new();
+            packet.fill_raw();
+            check_frames_to_own_length(stringify!($fixed), packet.raw().clone(), Some($fixed::BASE_LEN));
         )*
         $(
-            let mut packet = $variable::new($pv);
-            packet.set_packet_length($variable::base_len($pv) as i16);
-            packet.fill_raw_with_packetver(Some($pv));
-            check_frames_to_own_length(stringify!($variable), packet.raw().clone(), $pv, true);
+            let mut packet = $variable::new();
+            packet.fill_raw();
+            check_frames_to_own_length(stringify!($variable), packet.raw().clone(), None);
         )*
     }};
 }
 
-fn check_frames_to_own_length(name: &str, raw: Vec<u8>, pv: u32, variable: bool) {
-    let parsed = std::panic::catch_unwind(|| {
-        let packet = parse(&raw, pv);
-        (packet.name().to_string(), packet.base_len(pv))
-    });
-    if matches!(&parsed, Ok((parsed_name, _)) if parsed_name == "PacketUnknown") {
-        assert_eq!(
-            frame_len(&raw, pv),
-            FrameLen::Unusable,
-            "{name} is unknown at {pv}, so it must be unusable"
-        );
-        return;
-    }
-    let expected = match &parsed {
-        Ok((_, base_len)) if !variable => *base_len,
-        _ => raw.len(),
-    };
+fn check_frames_to_own_length(name: &str, raw: Vec<u8>, fixed_len: Option<usize>) {
+    let expected = fixed_len.unwrap_or(raw.len());
     assert_eq!(
-        frame_len(&raw, pv),
+        frame_len(&raw, Direction::ClientToServer),
         FrameLen::Known(expected),
-        "{name} at {pv}, parsed as {parsed:?}"
+        "{name} must frame to its own length"
+    );
+    assert!(
+        parse_client_packet(&raw[..expected]).is_ok(),
+        "{name} must decode its own frame"
     );
     for k in 0..expected {
         let mut prefix = raw[..k].to_vec();
-        let (packets, outcome) = drain_frames(&mut prefix, pv, &NetLimits::default());
-        assert!(packets.is_empty(), "{name} at {pv}: prefix of {k} bytes produced a packet");
+        let (packets, outcome) = drain_frames(&mut prefix, &NetLimits::default());
+        assert!(packets.is_empty(), "{name}: prefix of {k} bytes produced a packet");
         assert_eq!(
             outcome,
             FrameOutcome::Continue,
-            "{name} at {pv}: prefix of {k} bytes closed the connection"
+            "{name}: prefix of {k} bytes closed the connection"
         );
     }
 }
 
 #[test]
 fn every_handled_packet_frames_to_its_own_length() {
-    for pv in [PV_2011, PV_2012] {
-        assert_frames_to_own_length!(
-            pv,
-            fixed [
-                PacketCaLogin, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved,
-                PacketChDeleteChar4Reserved, PacketChEnter, PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3,
-                PacketChSelectChar, PacketCzAckSelectDealtype, PacketCzBlockingPlayCancel, PacketCzCameraViewSave,
-                PacketCzCancelLockon, PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg,
-                PacketCzItemPickup, PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzReqDisconnect2,
-                PacketCzReqItemcomposition, PacketCzReqItemcompositionList, PacketCzReqMobStatus, PacketCzReqname,
-                PacketCzReqnameall2, PacketCzReqNextScript, PacketCzReqTakeoffEquip, PacketCzRequestAct,
-                PacketCzRequestMove, PacketCzRequestMove2, PacketCzRequestTime, PacketCzReqWearEquip, PacketCzRestart,
-                PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkilllevel, PacketCzUseItem,
-                PacketCzUseSkill,
-            ],
-            variable [PacketCzInputEditdlgstr, PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPlayerChat]
-        );
-    }
+    assert_frames_to_own_length!(
+        fixed [
+            PacketCaLogin, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved,
+            PacketChEnter, PacketChMakeChar2, PacketChSelectChar, PacketCzAckSelectDealtype,
+            PacketCzBlockingPlayCancel, PacketCzCameraViewSave, PacketCzCancelLockon, PacketCzChooseMenu,
+            PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg, PacketCzItemPickup, PacketCzItemThrow,
+            PacketCzNotifyActorinit, PacketCzReqDisconnect, PacketCzReqItemcomposition,
+            PacketCzReqItemcompositionList, PacketCzReqMobStatus, PacketCzReqname, PacketCzReqNextScript,
+            PacketCzReqTakeoffEquip, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime,
+            PacketCzReqWearEquip, PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange,
+            PacketCzUpgradeSkilllevel, PacketCzUseItem, PacketCzUseSkill,
+        ],
+        variable [PacketCzInputEditdlgstr, PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPlayerChat]
+    );
 }
 
 #[test]
@@ -269,9 +261,9 @@ fn packet_flood_closes_connection() {
     let limits = limits();
     let mut buf = Vec::new();
     for _ in 0..(limits.max_packets_per_second + 1) {
-        buf.extend(cz_restart(PV_2012));
+        buf.extend(cz_restart());
     }
-    let (_, outcome) = drain_frames(&mut buf, PV_2012, &limits);
+    let (_, outcome) = drain_frames(&mut buf, &limits);
     assert_eq!(outcome, FrameOutcome::Close);
 }
 
@@ -372,7 +364,7 @@ fn outbound_preserves_order() {
 }
 
 fn session_with_char_connection(account_id: u32, connection: &Arc<Connection>) -> Session {
-    Session::create_empty(account_id, AUTH_CODE, USER_LEVEL, PV_2012).recreate_with_char_connection(connection.clone())
+    Session::create_empty(account_id, AUTH_CODE, USER_LEVEL).recreate_with_char_connection(connection.clone())
 }
 
 #[test]
@@ -415,7 +407,7 @@ fn pending_simulated_session_binds_on_first_packet() {
     let mut sessions = Sessions::default();
     let simulator_addr = loopback(51234);
     sessions.insert(Arc::new(
-        Session::create_empty(ACCOUNT_ID, 0, 99, PV_2012).recreate_with_character(CHAR_ID),
+        Session::create_empty(ACCOUNT_ID, 0, 99).recreate_with_character(CHAR_ID),
     ));
     sessions.add_pending_simulated(simulator_addr, ACCOUNT_ID);
     let (connection, _receiver) = Connection::detached(77, simulator_addr, 1);
@@ -563,14 +555,14 @@ fn config_with_remote_login(remote_port: u16, server_port: u16) -> &'static Conf
     Box::leak(Box::new(config))
 }
 
-fn login_request(pv: u32) -> Box<dyn Packet> {
-    let mut packet = PacketCaLogin::new(pv);
+fn login_request() -> Box<dyn Packet> {
+    let mut packet = PacketCaLogin::new();
     packet.fill_raw();
     Box::new(packet)
 }
 
-fn refuse_bytes(pv: u32) -> Vec<u8> {
-    let mut packet = refuse_login_packet(pv);
+fn refuse_bytes() -> Vec<u8> {
+    let mut packet = refuse_login_packet();
     packet.fill_raw();
     packet.raw().clone()
 }
@@ -582,11 +574,10 @@ fn proxy_to_self_is_refused() {
     let port = self_listener.local_addr().unwrap().port();
     let server = create_test_server_with_config(MockedRepository::default(), config_with_remote_login(port, port));
     let (connection, receiver) = detached(1);
-    let pv = server.server.packetver();
 
-    proxy_login_to(&server.server, login_request(pv).as_ref(), &connection);
+    proxy_login_to(&server.server, login_request().as_ref(), &connection);
 
-    assert_eq!(receiver.try_recv().unwrap(), refuse_bytes(pv));
+    assert_eq!(receiver.try_recv().unwrap(), refuse_bytes());
     assert!(self_listener.accept().is_err(), "proxy must not connect to itself");
 }
 
@@ -595,9 +586,8 @@ fn proxy_unreachable_remote_refuses() {
     let unused_port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let server = create_test_server_with_config(MockedRepository::default(), config_with_remote_login(unused_port, 6900));
     let (connection, receiver) = detached(1);
-    let pv = server.server.packetver();
 
-    proxy_login_to(&server.server, login_request(pv).as_ref(), &connection);
+    proxy_login_to(&server.server, login_request().as_ref(), &connection);
 
-    assert_eq!(receiver.try_recv().unwrap(), refuse_bytes(pv));
+    assert_eq!(receiver.try_recv().unwrap(), refuse_bytes());
 }

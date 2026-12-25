@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use packets::packets::{
-    PacketCaLogin, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved, PacketChDeleteChar4Reserved, PacketChEnter,
-    PacketChMakeChar, PacketChMakeChar2, PacketChMakeChar3, PacketChSelectChar, PacketCzAckSelectDealtype, PacketCzBlockingPlayCancel,
-    PacketCzCameraViewSave, PacketCzCancelLockon, PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg,
-    PacketCzInputEditdlgstr, PacketCzItemPickup, PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzPcPurchaseItemlist,
-    PacketCzPcSellItemlist, PacketCzPlayerChat, PacketCzReqDisconnect2, PacketCzReqItemcomposition, PacketCzReqItemcompositionList,
-    PacketCzReqMobStatus, PacketCzReqNextScript, PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzReqname, PacketCzReqnameall2,
-    PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestMove2, PacketCzRequestTime, PacketCzRestart, PacketCzShortcutKeyChange,
-    PacketCzStatusChange, PacketCzUpgradeSkilllevel, PacketCzUseItem, PacketCzUseSkill, PacketUnknown, PacketZcNotifyTime,
+    PacketCaLogin, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved, PacketChEnter, PacketChMakeChar2,
+    PacketChSelectChar, PacketCzAckSelectDealtype, PacketCzBlockingPlayCancel, PacketCzCameraViewSave, PacketCzCancelLockon,
+    PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg, PacketCzInputEditdlgstr, PacketCzItemPickup,
+    PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPing, PacketCzPlayerChat,
+    PacketCzReqDisconnect, PacketCzReqItemcomposition, PacketCzReqItemcompositionList, PacketCzReqMobStatus, PacketCzReqNextScript,
+    PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzReqname, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime,
+    PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkilllevel, PacketCzUseItem, PacketCzUseSkill,
+    PacketZcNotifyTime,
 };
 
 use crate::packets::packets::Packet;
@@ -37,7 +37,6 @@ use crate::server::request_handler::chat::handle_chat;
 use crate::server::request_handler::login::handle_login;
 use crate::server::request_handler::map::{handle_char_loaded_client_side, handle_map_item_name};
 use crate::server::request_handler::movement::handle_char_move;
-use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::tick::{get_tick, get_tick_client};
 
 pub mod action;
@@ -53,10 +52,7 @@ pub mod movement;
 
 fn is_char_server_packet(packet: &dyn Packet) -> bool {
     let any = packet.as_any();
-    any.downcast_ref::<PacketChMakeChar>().is_some()
-        || any.downcast_ref::<PacketChMakeChar2>().is_some()
-        || any.downcast_ref::<PacketChMakeChar3>().is_some()
-        || any.downcast_ref::<PacketChDeleteChar4Reserved>().is_some()
+    any.downcast_ref::<PacketChMakeChar2>().is_some()
         || any.downcast_ref::<PacketChDeleteChar3Reserved>().is_some()
         || any.downcast_ref::<PacketChDeleteChar3>().is_some()
         || any.downcast_ref::<PacketChDeleteChar3Cancel>().is_some()
@@ -76,15 +72,6 @@ fn packet_allowed_in_stage(server: &Server, session: &Session, role: SocketRole,
 }
 
 pub fn handle(server: Arc<Server>, mut context: Request) {
-    if context.packet().as_any().downcast_ref::<PacketUnknown>().is_some() {
-        error!(
-            "Unknown packet {} of length {}: {:02X?}",
-            context.packet().id(GlobalConfigService::instance().packetver()),
-            context.packet().raw().len(),
-            context.packet().raw()
-        );
-        return;
-    }
     // Login
     if context.packet().as_any().downcast_ref::<PacketCaLogin>().is_some() {
         debug!("PacketCaLogin");
@@ -112,12 +99,7 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         return;
     };
     if let Some(session_record) = server.get_recording_session(session_id) {
-        session_record.record(
-            get_tick(),
-            context.packet().id(server.configuration.packetver()).to_owned(),
-            context.packet().name().to_owned(),
-            context.packet(),
-        );
+        session_record.record(get_tick(), context.packet());
     }
     if !packet_allowed_in_stage(server.as_ref(), &session, socket_role, context.packet()) {
         debug!(
@@ -130,23 +112,11 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     }
     context.set_session(session);
     // Char creation
-    if context.packet().as_any().downcast_ref::<PacketChMakeChar>().is_some() {
-        debug!("PacketChMakeChar");
-        return handle_make_char(server.as_ref(), context);
-    }
     if context.packet().as_any().downcast_ref::<PacketChMakeChar2>().is_some() {
         debug!("PacketChMakeChar2");
         return handle_make_char(server.as_ref(), context);
     }
-    if context.packet().as_any().downcast_ref::<PacketChMakeChar3>().is_some() {
-        debug!("PacketChMakeChar3");
-        return handle_make_char(server.as_ref(), context);
-    }
     // Delete char reservation
-    if context.packet().as_any().downcast_ref::<PacketChDeleteChar4Reserved>().is_some() {
-        debug!("PacketChDeleteChar4Reserved");
-        return handle_delete_reserved_char(server.as_ref(), context);
-    }
     if context.packet().as_any().downcast_ref::<PacketChDeleteChar3Reserved>().is_some() {
         debug!("PacketChDeleteChar3Reserved");
         return handle_delete_reserved_char(server.as_ref(), context);
@@ -170,15 +140,11 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
         return handle_restart(server.as_ref(), context);
     }
     // Game menu "Exit to windows"
-    if context.packet().as_any().downcast_ref::<PacketCzReqDisconnect2>().is_some() {
-        debug!("PacketCzReqDisconnect2");
+    if context.packet().as_any().downcast_ref::<PacketCzReqDisconnect>().is_some() {
+        debug!("PacketCzReqDisconnect");
         return handle_disconnect(server.as_ref(), context);
     }
     // Player click on map cell
-    if context.packet().as_any().downcast_ref::<PacketCzRequestMove2>().is_some() {
-        debug!("PacketCzRequestMove2");
-        return handle_char_move(server.as_ref(), context);
-    }
     if context.packet().as_any().downcast_ref::<PacketCzRequestMove>().is_some() {
         debug!("PacketCzRequestMove");
         return handle_char_move(server.as_ref(), context);
@@ -204,11 +170,6 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     if context.packet().as_any().downcast_ref::<PacketCzItemPickup>().is_some() {
         debug!("PacketCzItemPickup");
         return handle_pickup_item(server.as_ref(), context);
-    }
-
-    if context.packet().as_any().downcast_ref::<PacketCzReqnameall2>().is_some() {
-        debug!("PacketCzReqnameall2");
-        return handle_map_item_name(server.as_ref(), context);
     }
 
     if context.packet().as_any().downcast_ref::<PacketCzReqname>().is_some() {
@@ -318,18 +279,14 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     }
 
     if context.packet().as_any().downcast_ref::<PacketCzRequestTime>().is_some() {
-        let mut packet_zc_notify_time = PacketZcNotifyTime::new(GlobalConfigService::instance().packetver());
+        let mut packet_zc_notify_time = PacketZcNotifyTime::new();
         packet_zc_notify_time.set_time(get_tick_client());
         packet_zc_notify_time.fill_raw();
         socket_send!(context, packet_zc_notify_time);
         return;
     }
 
-    if context.packet().id(GlobalConfigService::instance().packetver()) == "0x6003" // PacketCzRequestTime2
-        || context.packet().id(GlobalConfigService::instance().packetver()) == "0x187"
-    // PacketPing
-    {
-        // TODO handle those packets
+    if context.packet().as_any().downcast_ref::<PacketCzPing>().is_some() {
         return;
     }
     context.packet().display();

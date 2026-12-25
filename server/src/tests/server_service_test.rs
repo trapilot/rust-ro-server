@@ -147,37 +147,41 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use models::enums::{EnumWithMaskValueU16, EnumWithMaskValueU64};
     use models::enums::bonus::BonusType;
     use models::enums::cell::CellType;
     use models::enums::element::Element;
     use models::enums::item::EquipmentLocation;
-    use models::enums::weapon::WeaponType;
-    use models::item::WearWeapon;
     use models::enums::skill_enums::SkillEnum;
+    use models::enums::weapon::WeaponType;
+    use models::enums::{EnumWithMaskValueU16, EnumWithMaskValueU64};
     use models::item::DroppedItem;
-    use movement::path::path_search_client_side_algorithm;
-    use movement::Movement;
-    use movement::position::Position;
+    use models::item::WearWeapon;
     use models::status::KnownSkill;
     use models::status_bonus::{StatusBonus, StatusBonuses};
+    use movement::Movement;
+    use movement::path::path_search_client_side_algorithm;
+    use movement::position::Position;
     use packets::packets::{PacketZcMsgStateChange, PacketZcMsgStateChange2};
 
     use crate::server::Server;
-    use crate::server::model::events::game_event::{CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, GameEvent};
+    use crate::server::model::events::game_event::{
+        CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, GameEvent,
+    };
     use crate::server::model::events::map_event::MapEvent;
     use crate::server::model::map::Map;
     use crate::server::model::map_item::ToMapItem;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::state::character::{Character, CharacterAction};
     use crate::server::state::server::ServerState;
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
     use crate::tests::common::character_helper::create_character;
-    use crate::server::state::character::{Character, CharacterAction};
+    use crate::tests::common::map_instance_helper::{
+        create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells,
+    };
     use crate::tests::common::mob_helper::create_mob_at_position;
-    use crate::tests::common::map_instance_helper::{create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells};
     use crate::tests::common::server_helper::create_empty_server_state;
     use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
     use crate::util::tick::get_tick;
@@ -568,22 +572,25 @@ mod tests {
                 .wait_expected_count_with_timeout(4, Duration::from_millis(400));
             assert_sent_packet_in_current_packetver!(
                 context,
-                NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                    PacketZcMsgStateChange2::packet_id(GlobalConfigService::instance().packetver()),
-                    1
-                )])
+                NotificationExpectation::of_char(
+                    character.char_id,
+                    vec![SentPacket::with_count(PacketZcMsgStateChange2::PACKET_ID, 1)]
+                )
             );
         }
         // Then
         let character = mem::take(&mut server_state_mut.characters_mut().get_mut(&char_id)).unwrap();
         assert!(!character.status.temporary_bonuses.is_empty());
-        assert_vec_equals!(character.status.temporary_bonuses.to_vec(), vec![
-            StatusBonus::new(BonusType::Dex(110)),
-            StatusBonus::new(BonusType::Str(10)),
-            StatusBonus::new(BonusType::Int(10)),
-            StatusBonus::new(BonusType::Agi(12)),
-            StatusBonus::new(BonusType::SpeedPercentage(25))
-        ]);
+        assert_vec_equals!(
+            character.status.temporary_bonuses.to_vec(),
+            vec![
+                StatusBonus::new(BonusType::Dex(110)),
+                StatusBonus::new(BonusType::Str(10)),
+                StatusBonus::new(BonusType::Int(10)),
+                StatusBonus::new(BonusType::Agi(12)),
+                StatusBonus::new(BonusType::SpeedPercentage(25))
+            ]
+        );
 
         // Then after skills duration, temporary bonuses have expired, a packet is sent
         // to client
@@ -593,10 +600,10 @@ mod tests {
 
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcMsgStateChange::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcMsgStateChange::PACKET_ID, 1)]
+            )
         );
     }
 
@@ -612,8 +619,16 @@ mod tests {
     fn state_with_char_and_map(context: &ServerServiceTestContext, map_name: &str) -> ServerState {
         let mut server_state = create_empty_server_state();
         server_state.insert_character(create_character());
-        let instance = create_named_map_instance(map_name, context.client_notification_sender.clone(), Arc::new(TasksQueue::new()));
-        server_state.map_instances_mut().entry(map_name.to_string()).or_default().push(Arc::new(instance));
+        let instance = create_named_map_instance(
+            map_name,
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        );
+        server_state
+            .map_instances_mut()
+            .entry(map_name.to_string())
+            .or_default()
+            .push(Arc::new(instance));
         server_state
     }
 
@@ -667,10 +682,11 @@ mod tests {
         let context = before_each();
         let mut server_state = state_with_char_and_map(&context, "prt_fild09");
 
-        let scheduled = context
-            .server
-            .server_service()
-            .schedule_warp_to_walkable_cell(&mut server_state, "prt_fild09.gat", 100, 50, 150000);
+        let scheduled =
+            context
+                .server
+                .server_service()
+                .schedule_warp_to_walkable_cell(&mut server_state, "prt_fild09.gat", 100, 50, 150000);
 
         assert!(scheduled);
         let change_map = drain(&context.server_task_queue)
@@ -692,7 +708,15 @@ mod tests {
         cells
     }
 
-    fn warp_destination(context: &ServerServiceTestContext, map_name: &str, cells: Vec<u16>, x_size: u16, y_size: u16, x: u16, y: u16) -> Position {
+    fn warp_destination(
+        context: &ServerServiceTestContext,
+        map_name: &str,
+        cells: Vec<u16>,
+        x_size: u16,
+        y_size: u16,
+        x: u16,
+        y: u16,
+    ) -> Position {
         let mut server_state = create_empty_server_state();
         server_state.insert_character(create_character());
         let instance = create_named_map_instance_with_cells(
@@ -703,12 +727,18 @@ mod tests {
             context.client_notification_sender.clone(),
             Arc::new(TasksQueue::new()),
         );
-        server_state.map_instances_mut().entry(map_name.to_string()).or_default().push(Arc::new(instance));
+        server_state
+            .map_instances_mut()
+            .entry(map_name.to_string())
+            .or_default()
+            .push(Arc::new(instance));
 
-        assert!(context
-            .server
-            .server_service()
-            .schedule_warp_to_walkable_cell(&mut server_state, map_name, x, y, 150000));
+        assert!(
+            context
+                .server
+                .server_service()
+                .schedule_warp_to_walkable_cell(&mut server_state, map_name, x, y, 150000)
+        );
 
         drain(&context.server_task_queue)
             .into_iter()
@@ -732,7 +762,15 @@ mod tests {
     fn schedule_warp_should_keep_walkable_target() {
         let context = before_each();
 
-        let destination = warp_destination(&context, "prt_fild09", grid_with_single_walkable_cell(), GRID, GRID, ONLY_WALKABLE_CELL.0, ONLY_WALKABLE_CELL.1);
+        let destination = warp_destination(
+            &context,
+            "prt_fild09",
+            grid_with_single_walkable_cell(),
+            GRID,
+            GRID,
+            ONLY_WALKABLE_CELL.0,
+            ONLY_WALKABLE_CELL.1,
+        );
 
         assert_eq!((destination.x, destination.y), ONLY_WALKABLE_CELL);
     }
@@ -743,9 +781,20 @@ mod tests {
         let map_cells = map_cache::read_mcache(std::path::Path::new("../config/maps/pre-re"), "prt_fild03").expect("prt_fild03 map cache");
         // Default save position of a new character (last_x/last_y column defaults)
         let (saved_x, saved_y) = (53, 111);
-        assert!(!map_cells.is_walkable(saved_x, saved_y), "premise: the saved cell is blocked on prt_fild03");
+        assert!(
+            !map_cells.is_walkable(saved_x, saved_y),
+            "premise: the saved cell is blocked on prt_fild03"
+        );
 
-        let start = warp_destination(&context, "prt_fild03", map_cells.cells.clone(), map_cells.xs, map_cells.ys, saved_x, saved_y);
+        let start = warp_destination(
+            &context,
+            "prt_fild03",
+            map_cells.cells.clone(),
+            map_cells.xs,
+            map_cells.ys,
+            saved_x,
+            saved_y,
+        );
 
         assert!(map_cells.is_walkable(start.x, start.y));
         let reachable_east = (1..=8u16)
@@ -776,21 +825,33 @@ mod tests {
         cells[9 + 9 * GRID as usize] = CellType::Walkable.as_flag();
 
         assert_eq!(Map::find_nearest_walkable_cell(&cells, GRID, GRID, 8, 8), Some((9, 9)));
-        assert_eq!(Map::find_nearest_walkable_cell(&cells, GRID, GRID, 5, 5), Some(ONLY_WALKABLE_CELL));
+        assert_eq!(
+            Map::find_nearest_walkable_cell(&cells, GRID, GRID, 5, 5),
+            Some(ONLY_WALKABLE_CELL)
+        );
     }
 
     #[test]
     fn find_nearest_walkable_cell_should_handle_origin_outside_the_grid() {
         let cells = grid_with_single_walkable_cell();
 
-        assert_eq!(Map::find_nearest_walkable_cell(&cells, GRID, GRID, u16::MAX - 1, 2), Some(ONLY_WALKABLE_CELL));
+        assert_eq!(
+            Map::find_nearest_walkable_cell(&cells, GRID, GRID, u16::MAX - 1, 2),
+            Some(ONLY_WALKABLE_CELL)
+        );
     }
 
     #[test]
     fn is_walkable_cell_should_be_false_outside_the_grid() {
         let cells = grid_with_single_walkable_cell();
 
-        assert!(Map::is_walkable_cell(&cells, GRID, GRID, ONLY_WALKABLE_CELL.0, ONLY_WALKABLE_CELL.1));
+        assert!(Map::is_walkable_cell(
+            &cells,
+            GRID,
+            GRID,
+            ONLY_WALKABLE_CELL.0,
+            ONLY_WALKABLE_CELL.1
+        ));
         assert!(!Map::is_walkable_cell(&cells, GRID, GRID, 0, 0));
         assert!(!Map::is_walkable_cell(&cells, GRID, GRID, GRID, 3));
         assert!(!Map::is_walkable_cell(&cells, GRID, GRID, 3, GRID));
@@ -823,9 +884,15 @@ mod tests {
             context.client_notification_sender.clone(),
             Arc::new(TasksQueue::new()),
         );
-        instance.state_mut().insert_mob(create_mob_at_position(MOB_ID, "PORING", mob_x, mob_y));
+        instance
+            .state_mut()
+            .insert_mob(create_mob_at_position(MOB_ID, "PORING", mob_x, mob_y));
         instance.publish_view();
-        server_state.map_instances_mut().entry(ATTACK_MAP.to_string()).or_default().push(Arc::new(instance));
+        server_state
+            .map_instances_mut()
+            .entry(ATTACK_MAP.to_string())
+            .or_default()
+            .push(Arc::new(instance));
         server_state
     }
 
@@ -870,7 +937,10 @@ mod tests {
         let server_state = state_with_mob(&context, 16, 16, &[]);
         let mut character = attacking_character(10, 10, 9);
 
-        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+        context
+            .server
+            .server_service()
+            .character_attack(&server_state, 1000, &mut character);
 
         assert!(queued_character_moves(&context).is_empty());
     }
@@ -881,7 +951,10 @@ mod tests {
         let server_state = state_with_mob(&context, 20, 10, &[]);
         let mut character = attacking_character(10, 10, 1);
 
-        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+        context
+            .server
+            .server_service()
+            .character_attack(&server_state, 1000, &mut character);
 
         let moves = queued_character_moves(&context);
         assert_eq!(moves.len(), 1);
@@ -897,7 +970,10 @@ mod tests {
         let mut character = attacking_character(10, 10, 1);
         character.movements = vec![Movement::new(11, 10, 0)];
 
-        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+        context
+            .server
+            .server_service()
+            .character_attack(&server_state, 1000, &mut character);
 
         assert!(queued_character_moves(&context).is_empty());
     }
@@ -909,7 +985,10 @@ mod tests {
         let mut character = attacking_character(10, 10, 1);
         character.set_attack(MOB_ID + 1, true, 0);
 
-        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+        context
+            .server
+            .server_service()
+            .character_attack(&server_state, 1000, &mut character);
 
         assert!(!character.is_attacking());
         assert!(queued_character_moves(&context).is_empty());
@@ -918,11 +997,17 @@ mod tests {
     #[test]
     fn character_attack_should_not_enqueue_empty_chase() {
         let context = before_each();
-        let walls: Vec<(u16, u16)> = (19..=21).flat_map(|x| (9..=11).map(move |y| (x, y))).filter(|cell| *cell != (20, 10)).collect();
+        let walls: Vec<(u16, u16)> = (19..=21)
+            .flat_map(|x| (9..=11).map(move |y| (x, y)))
+            .filter(|cell| *cell != (20, 10))
+            .collect();
         let server_state = state_with_mob(&context, 20, 10, &walls);
         let mut character = attacking_character(10, 10, 1);
 
-        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+        context
+            .server
+            .server_service()
+            .character_attack(&server_state, 1000, &mut character);
 
         assert!(queued_character_moves(&context).is_empty());
     }
@@ -984,7 +1069,10 @@ mod tests {
         character.set_attack(MOB_ID + 1, true, 0);
 
         character.request_attack(MOB_ID, true);
-        context.server.server_service().character_attack(&server_state, 1000, &mut character);
+        context
+            .server
+            .server_service()
+            .character_attack(&server_state, 1000, &mut character);
 
         let moves = queued_character_moves(&context);
         assert_eq!(moves.len(), 1);
@@ -998,8 +1086,8 @@ mod request_handler_tests {
     use std::net::SocketAddr;
     use std::sync::Arc;
 
-    use models::enums::cell::CellType;
     use models::enums::EnumWithMaskValueU16;
+    use models::enums::cell::CellType;
     use packets::packets::{Packet, PacketCzCancelLockon, PacketCzRequestMove};
 
     use crate::server::model::connection::Connection;
@@ -1011,21 +1099,19 @@ mod request_handler_tests {
     use crate::server::request_handler::movement::handle_char_move;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common::character_helper::create_character;
-    use crate::tests::common::map_instance_helper::create_named_map_instance_with_cells;
     use crate::tests::common::create_mpsc;
+    use crate::tests::common::map_instance_helper::create_named_map_instance_with_cells;
     use crate::tests::server_service_test::before_each;
     use crate::util::tick::get_tick;
 
     fn request_for<'a>(char_id: u32, packet: &'a dyn Packet) -> Request<'static, 'a> {
         let (connection, _outbound) = Connection::detached(1, SocketAddr::from(([127, 0, 0, 1], 40000)), 1);
         let (notification_sender, _) = create_mpsc();
-        let packetver = GlobalConfigService::instance().packetver();
-        let mut session = Session::create_empty(2000000, 0, 0, packetver);
+        let mut session = Session::create_empty(2000000, 0, 0);
         session.char_id = Some(char_id);
         let mut request = Request::new(
             GlobalConfigService::instance().config(),
             None,
-            packetver,
             connection,
             packet,
             notification_sender,
@@ -1038,11 +1124,14 @@ mod request_handler_tests {
     fn cancel_lockon_packet_routes() {
         // Given
         let context = before_each();
-        let packet = PacketCzCancelLockon::new(GlobalConfigService::instance().packetver());
+        let packet = PacketCzCancelLockon::new();
         // When
         handle_cancel_lockon(&context.server, request_for(150000, &packet));
         // Then
-        assert_eq!(context.server_task_queue.pop(), Some(vec![GameEvent::CharacterCancelAttack(150000)]));
+        assert_eq!(
+            context.server_task_queue.pop(),
+            Some(vec![GameEvent::CharacterCancelAttack(150000)])
+        );
     }
 
     #[test]
@@ -1061,14 +1150,27 @@ mod request_handler_tests {
             context.client_notification_sender.clone(),
             Arc::new(TasksQueue::new()),
         );
-        context.server.state_mut().map_instances_mut().entry("Prontera".to_string()).or_default().push(Arc::new(instance));
+        context
+            .server
+            .state_mut()
+            .map_instances_mut()
+            .entry("Prontera".to_string())
+            .or_default()
+            .push(Arc::new(instance));
         context.server.state_mut().insert_character(character);
-        let packet = PacketCzRequestMove::new(GlobalConfigService::instance().packetver());
+        let packet = PacketCzRequestMove::new();
         let before = get_tick();
         // When
         handle_char_move(&context.server, request_for(char_id, &packet));
         // Then
-        let recorded = context.server.state().characters().get(&char_id).unwrap().timing.get_last_move_request_tick();
+        let recorded = context
+            .server
+            .state()
+            .characters()
+            .get(&char_id)
+            .unwrap()
+            .timing
+            .get_last_move_request_tick();
         assert!(recorded >= before, "recorded {recorded} < {before}");
     }
 }

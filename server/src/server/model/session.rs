@@ -5,9 +5,9 @@ use std::io::Write;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
-use packets::packets::{Packet, PacketUnknown};
+use packets::packets::Packet;
+use packets::parse_client_packet;
 use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
 use tokio::sync::mpsc::Sender;
 
 use crate::server::model::connection::Connection;
@@ -22,7 +22,6 @@ pub struct Session {
     // random value, known as login_id2 in hercules
     pub user_level: u32,
     pub char_id: Option<u32>,
-    pub packetver: u32,
     pub is_simulated: bool,
     pub script_handler_channel_sender: Mutex<Option<Sender<Vec<u8>>>>, /* TODO keep track on creation. Abort script thread after X
                                                                         * minutes + abort on new script interaction */
@@ -46,7 +45,6 @@ pub struct SessionRecord {
     pub char_id: Option<u32>,
     pub map_name: String,
     pub position: Position,
-    packetver: u32,
     pub entries: Mutex<Vec<SessionRecordEntry>>,
     #[serde(skip)]
     pub entries_formatted: String,
@@ -60,7 +58,7 @@ pub struct Position {
 
 const PACKET_TO_RECORDS: &'static [&'static str; 2] = &["PacketCzRequestMove", "PacketCzPlayerChat"];
 impl SessionRecord {
-    pub fn new(character: &Character, packetver: u32) -> Self {
+    pub fn new(character: &Character) -> Self {
         Self {
             session_id: character.account_id,
             char_id: Some(character.char_id),
@@ -71,21 +69,19 @@ impl SessionRecord {
                 dir: character.dir,
             },
             entries: Mutex::new(vec![]),
-            packetver,
             entries_formatted: String::new(),
         }
     }
 
-    pub fn record(&self, tick: u128, packet_id: String, packet_name: String, packet: &dyn Packet) {
-        if PACKET_TO_RECORDS.contains(&packet_name.as_str()) {
-            let packet_to_json = packet.to_json(self.packetver);
-            debug!("Recording {}", packet_to_json);
+    pub fn record(&self, tick: u128, packet: &dyn Packet) {
+        let packet_name = packet.name();
+        if PACKET_TO_RECORDS.contains(&packet_name) {
+            debug!("Recording {}", packet_name);
             self.entries.lock().unwrap().push(SessionRecordEntry {
                 time: tick,
-                packet_id,
-                packetver: self.packetver,
-                packet_name,
-                data: RawValue::from_string(packet_to_json).unwrap(),
+                packet_id: format!("{:#06x}", packet.id()),
+                packet_name: packet_name.to_string(),
+                raw: packet.raw().clone(),
                 packet: None,
             });
         } else {
@@ -147,7 +143,6 @@ impl Clone for SessionRecord {
             char_id: self.char_id.clone(),
             map_name: self.map_name.clone(),
             position: self.position.clone(),
-            packetver: self.packetver,
             entries: Mutex::new(self.entries.lock().unwrap().clone()),
             entries_formatted: self.entries_formatted.clone(),
         }
@@ -158,9 +153,9 @@ impl Clone for SessionRecord {
 pub struct SessionRecordEntry {
     pub time: u128,
     pub packet_id: String,
-    pub packetver: u32,
     pub packet_name: String,
-    pub data: Box<RawValue>,
+    #[serde(default)]
+    pub raw: Vec<u8>,
     #[serde(skip)]
     packet: Option<Box<dyn Packet>>,
 }
@@ -173,31 +168,28 @@ impl Clone for SessionRecordEntry {
         Self {
             time: self.time,
             packet_id: self.packet_id.clone(),
-            packetver: self.packetver,
             packet_name: self.packet_name.to_string(),
-            data: self.data.clone(),
+            raw: self.raw.clone(),
             packet: None,
         }
     }
 }
 
 impl SessionRecordEntry {
-    pub fn packet(&mut self) -> &Box<dyn Packet> {
-        if let Some(ref packet) = self.packet {
-            return packet;
+    pub fn packet(&mut self) -> Option<&dyn Packet> {
+        if self.packet.is_none() {
+            match parse_client_packet(&self.raw) {
+                Ok(packet) => self.packet = Some(packet),
+                Err(error) => {
+                    warn!(
+                        "Skipping session record entry {} that cannot be decoded: {:?}",
+                        self.packet_name, error
+                    );
+                    return None;
+                }
+            }
         }
-        let result = packets::packets_parser::parse_json(self.data.get(), self.packetver);
-        if let Ok(mut packet) = result {
-            packet.fill_raw();
-            self.packet = Some(packet);
-        } else {
-            error!("can't parse packet from session record due to {}", result.err().unwrap());
-            self.packet = Some(Box::new(PacketUnknown {
-                raw: vec![],
-                packet_id: "".to_string(),
-            }));
-        }
-        self.packet.as_ref().unwrap()
+        self.packet.as_deref()
     }
 }
 
@@ -265,7 +257,7 @@ impl Sessions {
 }
 
 impl Session {
-    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32, packetver: u32) -> Session {
+    pub fn create_empty(account_id: u32, auth_code: i32, user_level: u32) -> Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
@@ -273,7 +265,6 @@ impl Session {
             auth_code,
             user_level,
             char_id: None,
-            packetver,
             is_simulated: false,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -287,7 +278,6 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: self.char_id,
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -301,13 +291,12 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: self.char_id,
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
     }
 
-    pub fn create_simulated(account_id: u32, char_id: u32, packetver: u32) -> Session {
+    pub fn create_simulated(account_id: u32, char_id: u32) -> Session {
         Session {
             char_server_socket: None,
             map_server_socket: None,
@@ -315,7 +304,6 @@ impl Session {
             auth_code: 0,
             user_level: 99,
             char_id: Some(char_id),
-            packetver,
             is_simulated: true,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -329,7 +317,6 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: Some(char_id),
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -343,7 +330,6 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: None,
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -357,7 +343,6 @@ impl Session {
             auth_code: self.auth_code,
             user_level: self.user_level,
             char_id: self.char_id,
-            packetver: self.packetver,
             is_simulated: self.is_simulated,
             script_handler_channel_sender: Mutex::new(None),
         }
@@ -375,5 +360,45 @@ impl Session {
         for connection in [&self.char_server_socket, &self.map_server_socket].into_iter().flatten() {
             connection.close();
         }
+    }
+}
+
+#[cfg(test)]
+mod session_record_tests {
+    use packets::packets::{Packet, PacketCzRequestMove};
+
+    use super::{SessionRecord, SessionRecordEntry};
+    use crate::tests::common::character_helper::create_character;
+
+    fn recorded_move() -> (SessionRecord, Vec<u8>) {
+        let mut packet = PacketCzRequestMove::new();
+        packet.set_dest([1, 2, 3]);
+        packet.fill_raw();
+        let expected = packet.raw().clone();
+        let record = SessionRecord::new(&create_character());
+        record.record(10, &packet);
+        (record, expected)
+    }
+
+    #[test]
+    fn session_record_round_trips_raw_bytes() {
+        let (record, expected) = recorded_move();
+
+        let json = serde_json::to_string(&record).unwrap();
+        let restored: SessionRecord = serde_json::from_str(&json).unwrap();
+
+        let entry = &mut restored.entries.lock().unwrap()[0];
+        let packet = entry.packet().expect("recorded packet must decode");
+        assert_eq!(packet.id(), PacketCzRequestMove::PACKET_ID);
+        assert_eq!(packet.raw(), &expected);
+    }
+
+    #[test]
+    fn old_session_dump_entry_is_ignored() {
+        let mut entry: SessionRecordEntry =
+            serde_json::from_str(r#"{"time":1,"packet_id":"0x0437","packet_name":"PacketCzRequestMove","packet":{"dest":[1,2,3]}}"#)
+                .unwrap();
+
+        assert!(entry.packet().is_none());
     }
 }

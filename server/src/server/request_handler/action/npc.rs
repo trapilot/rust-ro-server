@@ -85,7 +85,7 @@ pub fn handle_player_choose_menu(context: Request) {
         .unwrap()
         .as_ref()
         .unwrap()
-        .blocking_send(Vec::from(packet_cz_choose_menu.num_raw))
+        .blocking_send(packet_cz_choose_menu.num.to_le_bytes().to_vec())
         .unwrap();
 }
 pub fn handle_player_input_number(context: Request) {
@@ -97,7 +97,7 @@ pub fn handle_player_input_number(context: Request) {
         .unwrap()
         .as_ref()
         .unwrap()
-        .blocking_send(Vec::from(packet_cz_input_editlg.value_raw))
+        .blocking_send(packet_cz_input_editlg.value.to_le_bytes().to_vec())
         .unwrap();
 }
 pub fn handle_player_input_string(context: Request) {
@@ -109,7 +109,7 @@ pub fn handle_player_input_string(context: Request) {
         .unwrap()
         .as_ref()
         .unwrap()
-        .blocking_send(packet_cz_input_editlgstr.msg_raw.clone())
+        .blocking_send(packet_cz_input_editlgstr.raw[PacketCzInputEditdlgstr::BASE_LEN..].to_vec())
         .unwrap();
 }
 
@@ -130,8 +130,8 @@ pub fn handle_player_purchase_items(context: Request) {
     let packet_cz_pc_purchase_item_list = cast!(context.packet(), PacketCzPcPurchaseItemlist);
     let mut bytes = Vec::<u8>::new();
     bytes.push(packet_cz_pc_purchase_item_list.item_list.len() as u8);
-    for item_raw in packet_cz_pc_purchase_item_list.item_list_raw.iter() {
-        bytes.extend(item_raw.clone());
+    for item in packet_cz_pc_purchase_item_list.item_list.iter() {
+        bytes.extend(item.raw.iter());
     }
     context
         .session()
@@ -147,8 +147,8 @@ pub fn handle_player_sell_items(context: Request) {
     let packet_cz_pc_sell_item_list = cast!(context.packet(), PacketCzPcSellItemlist);
     let mut bytes = Vec::<u8>::new();
     bytes.push(packet_cz_pc_sell_item_list.item_list.len() as u8);
-    for item_raw in packet_cz_pc_sell_item_list.item_list_raw.iter() {
-        bytes.extend(item_raw.clone());
+    for item in packet_cz_pc_sell_item_list.item_list.iter() {
+        bytes.extend(item.raw.iter());
     }
     context
         .session()

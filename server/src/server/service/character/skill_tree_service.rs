@@ -67,7 +67,7 @@ impl SkillTreeService {
                 let skill_enum = skill.value;
                 let know_level = skill.level;
                 if let Some(skill) = skills::skill_enums::to_object(skill_enum, know_level) {
-                    let mut skill_info = SKILLINFO::new(self.configuration_service.packetver());
+                    let mut skill_info = SKILLINFO::new();
                     skill_info.set_skid(skill.id() as i16);
                     skill_info.set_atype(skill.client_type() as i32);
                     skill_info.set_level(skill.level() as i16);
@@ -89,11 +89,8 @@ impl SkillTreeService {
                 None
             })
             .collect::<Vec<SKILLINFO>>();
-        let mut packet_zc_skillinfo_list = PacketZcSkillinfoList::new(self.configuration_service.packetver());
-        packet_zc_skillinfo_list.set_packet_length(
-            (PacketZcSkillinfoList::base_len(self.configuration_service.packetver())
-                + (skills_info.len() * SKILLINFO::base_len(self.configuration_service.packetver()))) as i16,
-        );
+        let mut packet_zc_skillinfo_list = PacketZcSkillinfoList::new();
+        packet_zc_skillinfo_list.set_packet_length((PacketZcSkillinfoList::BASE_LEN + (skills_info.len() * SKILLINFO::BASE_LEN)) as i16);
         packet_zc_skillinfo_list.set_skill_list(skills_info);
         packet_zc_skillinfo_list.fill_raw();
         self.client_notification_sender

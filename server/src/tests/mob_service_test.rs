@@ -6,7 +6,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::mob_service::MobService;
 use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
-use crate::tests::common::{create_mpsc, TestContext};
+use crate::tests::common::{TestContext, create_mpsc};
 
 struct MobServiceTestContext {
     test_context: TestContext,
@@ -33,8 +33,8 @@ fn before_each() -> MobServiceTestContext {
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
-    use models::enums::mob::MobMode;
     use models::enums::EnumWithMaskValueU32;
+    use models::enums::mob::MobMode;
     use movement::position::Position;
 
     use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType};

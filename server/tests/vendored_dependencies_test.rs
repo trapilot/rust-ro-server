@@ -84,13 +84,11 @@ fn vendored_crates_document_upstream() {
     assert!(!dirs.is_empty(), "no vendored crates in lib/vendor");
     for dir in dirs {
         let doc = read(&dir.join("VENDORED.md"));
-        let has_full_sha = doc
-            .split(|c: char| !c.is_ascii_hexdigit())
-            .any(|token| token.len() == 40);
+        let has_full_sha = doc.split(|c: char| !c.is_ascii_hexdigit()).any(|token| token.len() == 40);
         assert!(has_full_sha, "{} VENDORED.md has no full upstream SHA", dir.display());
-        let has_license = fs::read_dir(&dir).unwrap().any(|e| {
-            e.unwrap().file_name().to_string_lossy().to_uppercase().starts_with("LICENSE")
-        });
+        let has_license = fs::read_dir(&dir)
+            .unwrap()
+            .any(|e| e.unwrap().file_name().to_string_lossy().to_uppercase().starts_with("LICENSE"));
         let declares_no_upstream_license = doc.contains("no LICENSE file in upstream");
         assert!(
             has_license || declares_no_upstream_license,

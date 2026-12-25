@@ -1564,12 +1564,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "json-flat-parser"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "111035cde80fcfec77ed5b9fcf6369f605b856fdaafd5d90bea775c08879e4f7"
-
-[[package]]
 name = "khronos_api"
 version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2157,10 +2151,6 @@ dependencies = [
 [[package]]
 name = "packets"
 version = "0.1.0"
-dependencies = [
- "byteorder",
- "json-flat-parser",
-]
 
 [[package]]
 name = "page_size"

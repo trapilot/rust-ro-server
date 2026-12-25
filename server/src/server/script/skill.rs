@@ -77,7 +77,7 @@ impl ScriptSkillService {
                         RANDOM_CELL.1,
                         source_char_id,
                     );
-                    let mut packet_zc_notify_vanish = PacketZcNotifyVanish::new(self.configuration.packetver());
+                    let mut packet_zc_notify_vanish = PacketZcNotifyVanish::new();
                     packet_zc_notify_vanish.set_gid(character_ref.char_id);
                     packet_zc_notify_vanish.set_atype(VanishType::Teleport.value() as u8);
                     packet_zc_notify_vanish.fill_raw();
