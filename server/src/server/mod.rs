@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -39,6 +40,7 @@ use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::server::{CharacterDirectory, ServerState, map_name_without_ext};
 use crate::util::cell::{MyRefMut, MyUnsafeCell};
+use crate::util::hasher::NoopHasherU32;
 use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec, print_packet};
 use crate::util::tick::{delayed_tick, get_tick};
 
@@ -655,7 +657,7 @@ impl Server {
             let directory = server_ref.directory();
             let player_fov = server_ref.configuration.game.player_fov;
             packets_by_session.retain(|buffer| {
-                if buffer.should_flush() {
+                if buffer.should_flush(get_tick()) {
                     if let Some(connection) = directory.entry(buffer.session_id()).and_then(|entry| entry.connection.as_ref()) {
                         connection.send(buffer.data().to_vec());
                     }
@@ -711,7 +713,7 @@ impl Server {
     fn buffer_packets(packets_by_session: &mut Vec<PacketsBuffer>, char_id: u32, data: &[u8]) {
         let maybe_buffer = packets_by_session.iter_mut().find(|buffer| buffer.session_id() == char_id);
         if maybe_buffer.is_none() {
-            let mut buffer = PacketsBuffer::new(char_id, 2048);
+            let mut buffer = PacketsBuffer::new(char_id, 2048, get_tick());
             buffer.push(data);
             packets_by_session.push(buffer);
         } else {
@@ -719,7 +721,7 @@ impl Server {
             if buffer.can_contain(data.len()) {
                 buffer.push(data);
             } else {
-                let mut buffer = PacketsBuffer::new(char_id, 2048);
+                let mut buffer = PacketsBuffer::new(char_id, 2048, get_tick());
                 buffer.push(data);
                 packets_by_session.push(buffer);
             }
@@ -860,5 +862,34 @@ impl Server {
 }
 
 const READ_CHUNK_LEN: usize = 4096;
+const PACKETS_BUFFER_CAPACITY: usize = 2048;
+
+pub(crate) struct NotificationRouter {
+    buffers: HashMap<u32, VecDeque<PacketsBuffer>, NoopHasherU32>,
+    last_flush: u128,
+    trace_packets: bool,
+}
+
+impl NotificationRouter {
+    pub(crate) fn new(trace_packets: bool) -> Self {
+        Self {
+            buffers: Default::default(),
+            last_flush: 0,
+            trace_packets,
+        }
+    }
+
+    pub(crate) fn route(&mut self, directory: &CharacterDirectory, notification: Notification, player_fov: u16, now: u128) {
+        todo!("route {} {} {}", directory.entry(0).is_none(), player_fov, now);
+    }
+
+    pub(crate) fn flush(&mut self, directory: &CharacterDirectory, now: u128, force: bool) {
+        todo!("flush {} {} {}", directory.entry(0).is_none(), now, force);
+    }
+
+    pub(crate) fn pending_chars(&self) -> usize {
+        self.buffers.len()
+    }
+}
 const ENFILE: i32 = 23;
 const EMFILE: i32 = 24;
