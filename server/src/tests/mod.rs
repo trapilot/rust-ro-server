@@ -19,6 +19,8 @@ mod fov_grid_test;
 #[cfg(test)]
 mod game_thread_test;
 #[cfg(test)]
+mod inventory_repository_integration_test;
+#[cfg(test)]
 mod inventory_service_test;
 #[cfg(test)]
 mod item_service_test;
