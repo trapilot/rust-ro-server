@@ -30,6 +30,12 @@ use crate::tests::common::{CONFIGS, create_mpsc};
 
 static INIT: Once = Once::new();
 pub static SERVER: OnceLock<Arc<Server>> = OnceLock::new();
+static PG_REPOSITORY: OnceLock<Arc<PgRepository>> = OnceLock::new();
+
+pub async fn before_all_with_pg_repository() -> Arc<PgRepository> {
+    before_all().await;
+    PG_REPOSITORY.get().unwrap().clone()
+}
 
 pub async fn before_all() -> Arc<Server> {
     INIT.call_once(|| unsafe {
@@ -109,6 +115,7 @@ pub async fn before_all() -> Arc<Server> {
         };
         let repository = connect_when_ready(&database_config, &runtime);
         let repository_arc = Arc::new(repository);
+        let _ = PG_REPOSITORY.set(repository_arc.clone());
         let mut map_item_ids = MapItems::default();
 
         let mob_models =
