@@ -649,81 +649,24 @@ impl Server {
     }
 
     pub(crate) fn notification_thread_loop(server_ref: Arc<Server>, single_client_notification_receiver: Receiver<Notification>) {
-        let mut packets_by_session: Vec<PacketsBuffer> = Vec::new();
+        let player_fov = server_ref.configuration.game.player_fov;
+        let mut router = NotificationRouter::new(server_ref.configuration.server.trace_packet);
         loop {
             if !server_ref.is_alive() {
                 thread::sleep(Duration::from_millis(500));
             }
             let directory = server_ref.directory();
-            let player_fov = server_ref.configuration.game.player_fov;
-            packets_by_session.retain(|buffer| {
-                if buffer.should_flush(get_tick()) {
-                    if let Some(connection) = directory.entry(buffer.session_id()).and_then(|entry| entry.connection.as_ref()) {
-                        connection.send(buffer.data().to_vec());
-                    }
-                    return false;
+            let timed_out = match single_client_notification_receiver.recv_timeout(Duration::from_millis(16)) {
+                Ok(notification) => {
+                    router.route(&directory, notification, player_fov, get_tick());
+                    false
                 }
-                true
-            });
-            match single_client_notification_receiver.recv_timeout(Duration::from_millis(16)) {
-                Ok(response) => match response {
-                    Notification::Char(char_notification) => {
-                        Self::buffer_packets(
-                            &mut packets_by_session,
-                            char_notification.char_id(),
-                            char_notification.serialized_packet().as_slice(),
-                        );
-                    }
-                    Notification::Area(area_notification) => match area_notification.range_type {
-                        AreaNotificationRangeType::Map => {}
-                        AreaNotificationRangeType::Fov { x, y, exclude_id } => {
-                            directory
-                                .characters_in(&area_notification.map_name, area_notification.map_instance_id)
-                                .iter()
-                                .filter(|(char_id, char_x, char_y)| {
-                                    manhattan_distance(*char_x, *char_y, x, y) <= player_fov && exclude_id != Some(*char_id)
-                                })
-                                .for_each(|(char_id, _, _)| {
-                                    if server_ref.configuration.server.trace_packet {
-                                        debug_packets_from_vec(
-                                            None,
-                                            PacketDirection::Backward,
-                                            area_notification.serialized_packet(),
-                                            &Some(String::from("Enqueu in buffer")),
-                                        );
-                                    }
-                                    Self::buffer_packets(
-                                        &mut packets_by_session,
-                                        *char_id,
-                                        area_notification.serialized_packet().as_slice(),
-                                    );
-                                });
-                        }
-                    },
-                },
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
-                _ => {}
-            }
+                Err(mpsc::RecvTimeoutError::Timeout) => true,
+                Err(_) => false,
+            };
+            router.flush(&directory, get_tick(), timed_out);
             if !server_ref.is_alive() {
                 break;
-            }
-        }
-    }
-
-    fn buffer_packets(packets_by_session: &mut Vec<PacketsBuffer>, char_id: u32, data: &[u8]) {
-        let maybe_buffer = packets_by_session.iter_mut().find(|buffer| buffer.session_id() == char_id);
-        if maybe_buffer.is_none() {
-            let mut buffer = PacketsBuffer::new(char_id, 2048, get_tick());
-            buffer.push(data);
-            packets_by_session.push(buffer);
-        } else {
-            let buffer = maybe_buffer.unwrap();
-            if buffer.can_contain(data.len()) {
-                buffer.push(data);
-            } else {
-                let mut buffer = PacketsBuffer::new(char_id, 2048, get_tick());
-                buffer.push(data);
-                packets_by_session.push(buffer);
             }
         }
     }
@@ -863,6 +806,7 @@ impl Server {
 
 const READ_CHUNK_LEN: usize = 4096;
 const PACKETS_BUFFER_CAPACITY: usize = 2048;
+const MIN_FLUSH_INTERVAL_MS: u128 = 2;
 
 pub(crate) struct NotificationRouter {
     buffers: HashMap<u32, VecDeque<PacketsBuffer>, NoopHasherU32>,
@@ -880,11 +824,58 @@ impl NotificationRouter {
     }
 
     pub(crate) fn route(&mut self, directory: &CharacterDirectory, notification: Notification, player_fov: u16, now: u128) {
-        todo!("route {} {} {}", directory.entry(0).is_none(), player_fov, now);
+        match notification {
+            Notification::Char(char_notification) => {
+                self.buffer(char_notification.char_id(), char_notification.serialized_packet(), now);
+            }
+            Notification::Area(area_notification) => match area_notification.range_type {
+                AreaNotificationRangeType::Map => {}
+                AreaNotificationRangeType::Fov { x, y, exclude_id } => {
+                    if self.trace_packets {
+                        debug_packets_from_vec(
+                            None,
+                            PacketDirection::Backward,
+                            area_notification.serialized_packet(),
+                            &Some(String::from("Enqueu in buffer")),
+                        );
+                    }
+                    for (char_id, char_x, char_y) in directory.characters_in(&area_notification.map_name, area_notification.map_instance_id)
+                    {
+                        if manhattan_distance(*char_x, *char_y, x, y) <= player_fov && exclude_id != Some(*char_id) {
+                            self.buffer(*char_id, area_notification.serialized_packet(), now);
+                        }
+                    }
+                }
+            },
+        }
     }
 
     pub(crate) fn flush(&mut self, directory: &CharacterDirectory, now: u128, force: bool) {
-        todo!("flush {} {} {}", directory.entry(0).is_none(), now, force);
+        if !force && now.saturating_sub(self.last_flush) < MIN_FLUSH_INTERVAL_MS {
+            return;
+        }
+        self.last_flush = now;
+        self.buffers.retain(|char_id, queue| {
+            while queue.front().is_some_and(|buffer| buffer.should_flush(now)) {
+                let buffer = queue.pop_front().expect("front checked above");
+                if let Some(connection) = directory.entry(*char_id).and_then(|entry| entry.connection.as_ref()) {
+                    connection.send(buffer.data().to_vec());
+                }
+            }
+            !queue.is_empty()
+        });
+    }
+
+    fn buffer(&mut self, char_id: u32, data: &[u8], now: u128) {
+        let queue = self.buffers.entry(char_id).or_default();
+        match queue.back_mut() {
+            Some(last) if last.can_contain(data.len()) => last.push(data),
+            _ => {
+                let mut buffer = PacketsBuffer::new(char_id, PACKETS_BUFFER_CAPACITY, now);
+                buffer.push(data);
+                queue.push_back(buffer);
+            }
+        }
     }
 
     pub(crate) fn pending_chars(&self) -> usize {
