@@ -13,7 +13,7 @@ use models::enums::skill_enums::SkillEnum;
 use models::status::{Status, StatusSnapshot};
 use models::status_bonus::BonusExpiry;
 use movement::position::Position;
-use packets::packets::{Packet, PacketZcMsgStateChange, PacketZcNotifyAct};
+use packets::packets::{Packet, PacketZcItemPickupAck, PacketZcMsgStateChange, PacketZcNotifyAct};
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use tokio::runtime::Runtime;
 
@@ -28,6 +28,7 @@ use crate::server::model::events::game_event::{
     MovementKind,
 };
 use crate::server::model::events::map_event::MapEvent;
+use crate::server::model::item::PICKUP_RANGE;
 use crate::server::model::map::{Map, RANDOM_CELL};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{
@@ -655,61 +656,91 @@ impl ServerService {
             return;
         }
         // Limit pickable item on items present in player fov
-        if character.is_map_item_in_fov(map_item_id) {
-            if let Some(dropped_item) = map_instance.view().get_dropped_item(map_item_id) {
-                if let Some(owner) = dropped_item.owner_id {
-                    if owner != character.char_id
-                        && (get_tick() - dropped_item.dropped_at)
-                            < (self
-                                .configuration_service
-                                .config()
-                                .game
-                                .mob_dropped_item_locked_to_owner_duration_in_secs as u128
-                                * 1000)
-                    {
-                        return;
-                    }
-                }
-                server_state.insert_locked_map_item(map_item_id);
-                let item = self.configuration_service.get_item(dropped_item.item_id);
-                self.inventory_service.add_items_in_inventory(
-                    runtime,
-                    CharacterAddItems {
-                        char_id: character.char_id,
-                        should_perform_check: true,
-                        buy: false,
-                        items: vec![InventoryItemModel::from_item_model(
-                            item,
-                            dropped_item.amount as i16,
-                            dropped_item.is_identified,
-                        )],
-                    },
-                    character,
-                );
-                let mut packet_zc_notify_act = PacketZcNotifyAct::new();
-                packet_zc_notify_act.set_gid(character.char_id);
-                packet_zc_notify_act.set_action(ActionType::Itempickup.value() as u8);
-                packet_zc_notify_act.set_start_time(get_tick_client());
-                packet_zc_notify_act.fill_raw();
-                self.client_notification_sender
-                    .send(Notification::Area(AreaNotification::new(
-                        map_instance.key().map_name().clone(),
-                        map_instance.key().map_instance(),
-                        AreaNotificationRangeType::Fov {
-                            x: dropped_item.x(),
-                            y: dropped_item.y(),
-                            exclude_id: None,
-                        },
-                        packet_zc_notify_act.raw,
-                    )))
-                    .unwrap_or_else(|_| error!("Failed to send notification packet_zc_notify_act to client"));
-                map_instance.add_to_next_tick(MapEvent::RemoveDroppedItemFromMap(map_item_id));
-            }
-        } else {
+        if !character.is_map_item_in_fov(map_item_id) {
             warn!(
                 "Character {} tried to loot item with map item id {} not in his fov",
                 character.char_id, map_item_id
             );
+            return;
         }
+        let view = map_instance.view();
+        let Some(dropped_item) = view.get_dropped_item(map_item_id) else {
+            return;
+        };
+        if character.x.abs_diff(dropped_item.x()).max(character.y.abs_diff(dropped_item.y())) > PICKUP_RANGE {
+            warn!(
+                "Character {} tried to loot item with map item id {} out of pickup range",
+                character.char_id, map_item_id
+            );
+            return;
+        }
+        if let Some(owner) = dropped_item.owner_id {
+            if owner != character.char_id
+                && (get_tick() - dropped_item.dropped_at)
+                    < (self
+                        .configuration_service
+                        .config()
+                        .game
+                        .mob_dropped_item_locked_to_owner_duration_in_secs as u128
+                        * 1000)
+            {
+                return;
+            }
+        }
+        let item = self.configuration_service.get_item(dropped_item.item_id);
+        let can_carry = u32::try_from(item.weight)
+            .ok()
+            .and_then(|weight| weight.checked_mul(dropped_item.amount as u32))
+            .is_some_and(|total_weight| self.character_service.can_carry_weight(character, total_weight));
+        if !can_carry {
+            let mut packet_zc_item_pickup_ack = PacketZcItemPickupAck::new();
+            packet_zc_item_pickup_ack.set_itid(dropped_item.item_id as u16);
+            packet_zc_item_pickup_ack.set_count(dropped_item.amount);
+            packet_zc_item_pickup_ack.set_result(2);
+            packet_zc_item_pickup_ack.fill_raw();
+            self.client_notification_sender
+                .send(Notification::Char(CharNotification::new(
+                    character.char_id,
+                    packet_zc_item_pickup_ack.raw,
+                )))
+                .unwrap_or_else(|_| error!("Failed to send notification packet_zc_item_pickup_ack to client"));
+            return;
+        }
+        let add_result = self.inventory_service.add_items_in_inventory(
+            runtime,
+            CharacterAddItems {
+                char_id: character.char_id,
+                should_perform_check: true,
+                buy: false,
+                items: vec![InventoryItemModel::from_item_model(
+                    item,
+                    dropped_item.amount as i16,
+                    dropped_item.is_identified,
+                )],
+            },
+            character,
+        );
+        if add_result.is_err() {
+            return;
+        }
+        server_state.insert_locked_map_item(map_item_id);
+        let mut packet_zc_notify_act = PacketZcNotifyAct::new();
+        packet_zc_notify_act.set_gid(character.char_id);
+        packet_zc_notify_act.set_action(ActionType::Itempickup.value() as u8);
+        packet_zc_notify_act.set_start_time(get_tick_client());
+        packet_zc_notify_act.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Area(AreaNotification::new(
+                map_instance.key().map_name().clone(),
+                map_instance.key().map_instance(),
+                AreaNotificationRangeType::Fov {
+                    x: dropped_item.x(),
+                    y: dropped_item.y(),
+                    exclude_id: None,
+                },
+                packet_zc_notify_act.raw,
+            )))
+            .unwrap_or_else(|_| error!("Failed to send notification packet_zc_notify_act to client"));
+        map_instance.add_to_next_tick(MapEvent::RemoveDroppedItemFromMap(map_item_id));
     }
 }

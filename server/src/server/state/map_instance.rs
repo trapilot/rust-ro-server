@@ -28,6 +28,7 @@ pub struct MapInstanceState {
     characters: Vec<MapItemSnapshot>,
 
     mob_movement_paused: bool,
+    removed_item_notifications: Vec<u32>,
 }
 
 pub fn is_warp_cell_in(cells: &[u16], x_size: u16, x: u16, y: u16) -> bool {
@@ -98,6 +99,7 @@ impl MapInstanceState {
             mob_spawns_tracks,
             characters: Vec::new(),
             mob_movement_paused: false,
+            removed_item_notifications: Vec::new(),
         }
     }
 
@@ -164,6 +166,14 @@ impl MapInstanceState {
         self.insert_item(dropped_item.to_map_item());
         self.dropped_items_mut()
             .insert_unique_unchecked(dropped_item.map_item_id, dropped_item);
+    }
+
+    pub fn push_removed_item_notification(&mut self, dropped_item_id: u32) {
+        self.removed_item_notifications.push(dropped_item_id);
+    }
+
+    pub fn take_removed_item_notifications(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.removed_item_notifications)
     }
 
     pub fn remove_dropped_item(&mut self, id: u32) -> Option<DroppedItem> {

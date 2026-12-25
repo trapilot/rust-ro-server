@@ -28,6 +28,7 @@ pub struct MockedRepository {
     pub saved_char_batches: Mutex<Vec<Vec<i32>>>,
     pub slow_save_millis: u64,
     pub saves_completed: AtomicUsize,
+    pub fail_inventory_add: bool,
 }
 
 impl MockedRepository {
@@ -113,6 +114,9 @@ impl LoginRepository for MockedRepository {}
 #[async_trait]
 impl InventoryRepository for MockedRepository {
     async fn character_inventory_update_add(&self, _inventory_update_items: &[InventoryItemUpdate], _buy: bool) -> Result<(), Error> {
+        if self.fail_inventory_add {
+            return Err(Error::RowNotFound);
+        }
         Ok(())
     }
 

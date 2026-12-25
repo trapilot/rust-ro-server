@@ -72,7 +72,7 @@ mod tests {
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use packets::framing::{FrameLen, frame_len};
     use packets::packets::{
-        PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
+        Packet, PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
         PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
     };
     use packets::{Direction, parse_server_packet};
@@ -87,6 +87,7 @@ mod tests {
     };
     use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
     use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
+    use crate::server::model::item::AddItemFailure;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common::assert_helper::{
@@ -214,6 +215,52 @@ mod tests {
             }),
             0
         );
+    }
+
+    #[test]
+    fn add_items_in_inventory_should_reject_buy_when_inventory_full() {
+        // Given
+        #[derive(Default)]
+        struct CountingInventoryRepository {
+            update_add_calls: AtomicUsize,
+        }
+
+        #[async_trait]
+        impl InventoryRepository for CountingInventoryRepository {
+            async fn character_inventory_update_add(
+                &self,
+                _inventory_update_items: &[InventoryItemUpdate],
+                _buy: bool,
+            ) -> Result<(), Error> {
+                self.update_add_calls.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            }
+        }
+        let repository = Arc::new(CountingInventoryRepository::default());
+        let context = before_each_with_latch(repository.clone(), 1);
+        let mut character = create_character();
+        for _ in 0..100 {
+            add_item_in_inventory(&mut character, "Knife");
+        }
+        let character_add_items = CharacterAddItems {
+            char_id: character.char_id,
+            should_perform_check: true,
+            buy: true,
+            items: vec![create_inventory_item("Red_Potion", 10)],
+        };
+        // When
+        let result = context
+            .inventory_service
+            .add_items_in_inventory(context.runtime(), character_add_items, &mut character);
+        // Then
+        assert_eq!(result, Err(AddItemFailure::InventoryFull));
+        assert_eq!(repository.update_add_calls.load(Ordering::SeqCst), 0);
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let packets = context.test_context.get_sent_packet(vec![PacketZcPcPurchaseResult::PACKET_ID]);
+        assert_eq!(cast!(packets[0], PacketZcPcPurchaseResult).result, 3);
     }
 
     #[test]

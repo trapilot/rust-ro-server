@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use packets::packets::{
     Packet, PacketChEnter, PacketChMakeChar, PacketChSelectChar, PacketCzEnter, PacketCzPing, PacketCzReqDisconnect, PacketCzReqName,
-    PacketCzRequestMove, PacketCzRequestTime, PacketCzRestart,
+    PacketCzRequestMove, PacketCzRequestTime, PacketCzRestart, PacketCzUseItem,
 };
 use packets::parse_client_packet;
 
@@ -12,6 +12,7 @@ use crate::server::model::connection::Connection;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::session::Session;
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::service::global_config_service::GlobalConfigService;
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::map_instance_helper::create_named_map_instance;
 use crate::tests::common::mob_helper::create_mob;
@@ -409,4 +410,33 @@ fn reqname_reply_is_zc_ack_reqnameall() {
     assert_eq!(u32::from_le_bytes([reply[2], reply[3], reply[4], reply[5]]), MOB_ID);
     let cname: String = reply[6..30].iter().take_while(|b| **b != 0).map(|b| *b as char).collect();
     assert_eq!(cname, mob_name);
+}
+
+#[test]
+fn handle_player_use_item_should_reject_index_equal_to_max_inventory() {
+    let server = server();
+    put_character_in_game(&server);
+    let char_connection = server.connection();
+    let map_connection = server.connection();
+    server.add_session(session_in_game(&char_connection, &map_connection));
+    let max_inventory = GlobalConfigService::instance().config().game.max_inventory;
+
+    let outcome = run(&server, &map_connection, move || {
+        let mut packet = PacketCzUseItem::new();
+        packet.set_index(max_inventory);
+        packet.set_aid(CHAR_ID);
+        packet.fill_raw();
+        Box::new(packet)
+    });
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    assert_eq!(server.drain_responses().len(), 1, "a failed ZcUseItemAck is expected");
+    assert!(
+        !server
+            .queued_events()
+            .iter()
+            .flatten()
+            .any(|event| matches!(event, GameEvent::CharacterUseItem(_))),
+        "no CharacterUseItem must be queued"
+    );
 }

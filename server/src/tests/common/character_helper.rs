@@ -58,6 +58,13 @@ pub fn create_character() -> Character {
     character
 }
 
+pub fn create_character_at(x: u16, y: u16) -> Character {
+    let mut character = create_character();
+    character.x = x;
+    character.y = y;
+    character
+}
+
 pub fn equip_item_from_name(character: &mut Character, aegis_name: &str) -> usize {
     let item = GlobalConfigService::instance().get_item_by_name(aegis_name);
     equip_item(character, item)

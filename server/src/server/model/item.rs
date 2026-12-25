@@ -9,3 +9,28 @@ impl ToMapItem for DroppedItem {
 }
 
 pub const MAX_ITEM_STACK: i16 = 30000;
+pub const PICKUP_RANGE: u16 = 2;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AddItemFailure {
+    InventoryFull,
+    StackLimit,
+    Database,
+}
+
+impl AddItemFailure {
+    pub fn pickup_ack_result(&self) -> u8 {
+        match self {
+            AddItemFailure::InventoryFull => 4,
+            AddItemFailure::StackLimit => 5,
+            AddItemFailure::Database => 1,
+        }
+    }
+
+    pub fn purchase_result(&self) -> u8 {
+        match self {
+            AddItemFailure::InventoryFull | AddItemFailure::StackLimit => 3,
+            AddItemFailure::Database => 1,
+        }
+    }
+}

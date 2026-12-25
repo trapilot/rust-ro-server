@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
@@ -27,6 +27,7 @@ use crate::server::model::events::game_event::{
 };
 use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
 use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
+use crate::server::model::item::{AddItemFailure, MAX_ITEM_STACK};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -66,7 +67,69 @@ impl InventoryService {
         }
     }
 
-    pub fn add_items_in_inventory(&self, runtime: &Runtime, add_items: CharacterAddItems, character: &mut Character) {
+    pub fn check_can_add(&self, character: &Character, items: &[InventoryItemModel]) -> Result<(), AddItemFailure> {
+        let mut added_amount_by_stackable_item: HashMap<i32, i32> = HashMap::new();
+        let mut new_slots = 0;
+        for item in items {
+            if item.amount < 1 {
+                return Err(AddItemFailure::StackLimit);
+            }
+            if item.item_type().is_stackable() {
+                let added_amount = added_amount_by_stackable_item.entry(item.item_id).or_insert(0);
+                if *added_amount == 0 && character.find_stackable_item(item.item_id).is_none() {
+                    new_slots += 1;
+                }
+                *added_amount += item.amount as i32;
+            } else {
+                new_slots += 1;
+            }
+        }
+        for (item_id, added_amount) in added_amount_by_stackable_item {
+            let current_amount = character.find_stackable_item(item_id).map_or(0, |item| item.amount as i32);
+            if current_amount + added_amount > MAX_ITEM_STACK as i32 {
+                return Err(AddItemFailure::StackLimit);
+            }
+        }
+        let used_slots = character.inventory.iter().flatten().count();
+        if used_slots + new_slots > self.configuration_service.config().game.max_inventory as usize {
+            return Err(AddItemFailure::InventoryFull);
+        }
+        Ok(())
+    }
+
+    fn notify_add_items_failure(&self, char_id: u32, add_items: &CharacterAddItems, failure: AddItemFailure) {
+        let raw = if add_items.buy {
+            let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
+            packet_zc_pc_purchase_result.set_result(failure.purchase_result());
+            packet_zc_pc_purchase_result.fill_raw();
+            packet_zc_pc_purchase_result.raw
+        } else {
+            let mut packet_zc_item_pickup_ack = PacketZcItemPickupAck::new();
+            if let Some(item) = add_items.items.first() {
+                packet_zc_item_pickup_ack.set_itid(item.item_id as u16);
+                packet_zc_item_pickup_ack.set_count(item.amount as u16);
+            }
+            packet_zc_item_pickup_ack.set_result(failure.pickup_ack_result());
+            packet_zc_item_pickup_ack.fill_raw();
+            packet_zc_item_pickup_ack.raw
+        };
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(char_id, raw)))
+            .unwrap_or_else(|_| error!("Failed to send add items failure notification to client"));
+    }
+
+    pub fn add_items_in_inventory(
+        &self,
+        runtime: &Runtime,
+        add_items: CharacterAddItems,
+        character: &mut Character,
+    ) -> Result<(), AddItemFailure> {
+        if add_items.should_perform_check {
+            if let Err(failure) = self.check_can_add(character, &add_items.items) {
+                self.notify_add_items_failure(character.char_id, &add_items, failure);
+                return Err(failure);
+            }
+        }
         let mut rng = rand::thread_rng();
         let inventory_item_updates: Vec<InventoryItemUpdate> = add_items
             .items
@@ -134,19 +197,11 @@ impl InventoryService {
                     packets_raws_by_value,
                 )))
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
+            Ok(())
         } else {
-            if add_items.buy {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
-                packet_zc_pc_purchase_result.set_result(1);
-                packet_zc_pc_purchase_result.fill_raw();
-                self.client_notification_sender
-                    .send(Notification::Char(CharNotification::new(
-                        character.char_id,
-                        packet_zc_pc_purchase_result.raw,
-                    )))
-                    .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
-            }
+            self.notify_add_items_failure(character.char_id, &add_items, AddItemFailure::Database);
             error!("{:?}", result.err());
+            Err(AddItemFailure::Database)
         }
     }
 

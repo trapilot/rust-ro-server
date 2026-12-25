@@ -469,10 +469,52 @@ mod tests {
             context,
             NotificationExpectation::of_fov(50, 50, vec![SentPacket::with_id(PacketZcItemDisappear::PACKET_ID)])
         );
+        assert!(
+            context.server_task_queue.is_empty(),
+            "removal must not be notified before the view is published"
+        );
+        context
+            .map_instance_service
+            .flush_removed_item_notifications(&mut map_instance_state);
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue.clone(),
             GameEvent::MapNotifyItemRemoved(clover.map_item_id),
             0
+        );
+    }
+
+    #[test]
+    fn remove_dropped_item_should_notify_game_loop_only_after_flush() {
+        // Given
+        let context = before_each();
+        let mut map_instance_state = create_empty_map_instance_state();
+        let item_id = 1000;
+        map_instance_state.insert_dropped_item(DroppedItem {
+            map_item_id: item_id,
+            item_id: GlobalConfigService::instance().get_item_id_from_name("Clover") as i32,
+            location: Position { x: 50, y: 50, dir: 0 },
+            sub_location: Position { x: 3, y: 3, dir: 0 },
+            owner_id: None,
+            dropped_at: 0,
+            amount: 2,
+            is_identified: true,
+        });
+        // When
+        context
+            .map_instance_service
+            .remove_dropped_item_from_map(&mut map_instance_state, item_id);
+        // Then
+        assert!(context.server_task_queue.is_empty());
+        context
+            .map_instance_service
+            .flush_removed_item_notifications(&mut map_instance_state);
+        assert_task_queue_contains_event_at_tick!(context.server_task_queue.clone(), GameEvent::MapNotifyItemRemoved(item_id), 0);
+        context
+            .map_instance_service
+            .flush_removed_item_notifications(&mut map_instance_state);
+        assert!(
+            context.server_task_queue.is_empty(),
+            "a flushed notification must not be sent twice"
         );
     }
 }
