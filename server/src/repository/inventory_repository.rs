@@ -84,8 +84,9 @@ impl InventoryRepository for PgRepository {
     async fn character_inventory_update_remove(
         &self,
         inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-        sell: bool,
+        sell_zeny: Option<i32>,
     ) -> Result<(), Error> {
+        let sell = sell_zeny.is_some();
         if inventory_update_items.is_empty() {
             return Ok(());
         }

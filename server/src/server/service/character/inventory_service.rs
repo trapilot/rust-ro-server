@@ -201,7 +201,11 @@ impl InventoryService {
                 items.push((item, *remove_item));
             }
         }
-        let result = runtime.block_on(async { self.repository.character_inventory_update_remove(&items, remove_items.sell).await });
+        let result = runtime.block_on(async {
+            self.repository
+                .character_inventory_update_remove(&items, remove_items.sell.then_some(0))
+                .await
+        });
 
         if result.is_ok() {
             let mut packets = vec![];

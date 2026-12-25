@@ -61,7 +61,7 @@ fn before_each_with_latch(inventory_repository: Arc<dyn InventoryRepository + Sy
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -72,7 +72,7 @@ mod tests {
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use packets::packets::{
         PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
-        PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
+        PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
     };
     use sqlx::Error;
 
@@ -989,7 +989,7 @@ mod tests {
             async fn character_inventory_update_remove(
                 &self,
                 inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-                _buy: bool,
+                _sell_zeny: Option<i32>,
             ) -> Result<(), Error> {
                 let mut guard = self.inventory_update_items.lock().unwrap();
                 guard.extend(
@@ -1228,7 +1228,7 @@ mod tests {
             async fn character_inventory_update_remove(
                 &self,
                 _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-                _buy: bool,
+                _sell_zeny: Option<i32>,
             ) -> Result<(), Error> {
                 Err(Error::Database(Box::new(PersistenceError::new("mocked error".to_string()))))
             }
@@ -1334,7 +1334,7 @@ mod tests {
             async fn character_inventory_update_remove(
                 &self,
                 inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-                _buy: bool,
+                _sell_zeny: Option<i32>,
             ) -> Result<(), Error> {
                 let mut guard = self.inventory_update_items.lock().unwrap();
                 guard.extend(
