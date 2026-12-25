@@ -352,6 +352,39 @@ fn on_game_thread_runs_inline_on_owner_or_unbound() {
 }
 
 #[test]
+fn shutdown_saves_after_last_step() {
+    let server = create_test_server(MockedRepository::with_slow_save(150));
+    {
+        let mut state = server.server.state_mut();
+        for offset in 0..3 {
+            state.insert_character(character_on_map(CHAR_ID + offset, ACCOUNT_ID + offset, "unmapped_test_map"));
+        }
+    }
+    let receiver = server.server.take_state_jobs_receiver().unwrap();
+    let game_thread = {
+        let server_ref = server.server.clone();
+        let notification_sender = server.test_context.client_notification_sender();
+        let persistence_sender = server.test_context.persistence_event_sender();
+        thread::spawn(move || Server::game_thread_loop(server_ref, notification_sender, persistence_sender, receiver))
+    };
+    thread::sleep(Duration::from_millis(100));
+
+    server.server.request_shutdown();
+    let outcome = join_within(game_thread, Duration::from_secs(5));
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    server.test_context.wait_for_persistence_event(&PersistenceEvent::Shutdown);
+    assert_eq!(server.repository.saves_completed(), 1, "Shutdown must come after the save");
+    let batches = server.repository.saved_char_batches();
+    assert_eq!(batches.len(), 1);
+    let mut saved = batches[0].clone();
+    saved.sort();
+    assert_eq!(saved, vec![CHAR_ID as i32, CHAR_ID as i32 + 1, CHAR_ID as i32 + 2]);
+    let events = server.test_context.received_persistence_events();
+    assert_eq!(events.lock().unwrap().last(), Some(&PersistenceEvent::Shutdown));
+}
+
+#[test]
 #[cfg_attr(debug_assertions, ignore = "stress run, use --release")]
 fn state_jobs_stress_no_race() {
     const THREADS: u32 = 8;
