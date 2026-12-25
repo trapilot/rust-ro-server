@@ -27,6 +27,9 @@ pub(crate) fn hash_password(password: &str) -> String {
 }
 
 pub(crate) fn password_matches(stored: &str, candidate: &str) -> bool {
+    if candidate.is_empty() {
+        return false;
+    }
     if stored.starts_with(ARGON2_PREFIX) {
         return match PasswordHash::new(stored) {
             Ok(parsed) => Argon2::default().verify_password(candidate.as_bytes(), &parsed).is_ok(),
@@ -50,6 +53,9 @@ fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
 #[async_trait]
 impl LoginRepository for PgRepository {
     async fn login(&self, username: String, password: String) -> Result<LoginAccount, Error> {
+        if password.is_empty() {
+            return Err(Error::RowNotFound);
+        }
         let row = sqlx::query("SELECT account_id, group_id, user_pass FROM login WHERE userid = $1")
             .bind(&username)
             .fetch_optional(&self.pool)
