@@ -130,6 +130,26 @@ fn persistence_does_not_retry_increment_after_ambiguous_error() {
     assert!(log.contains(&format!("reset_skills:{CHAR_ID}")), "{log:?}");
 }
 
+#[test]
+fn persistence_keeps_order_of_ordered_writes() {
+    let (server, sender, handle) = start(MockedRepository::with_transient_write_failures(1));
+
+    let _ = sender.send(reset_skills());
+    let _ = sender.send(increase_skill());
+    let _ = sender.send(delete_items());
+    let _ = sender.send(PersistenceEvent::Shutdown);
+
+    assert_eq!(join_within(handle, JOIN_LIMIT), HandlerOutcome::Completed);
+    assert_eq!(
+        server.repository.write_log(),
+        vec![
+            format!("reset_skills:{CHAR_ID}"),
+            format!("skill_up:{CHAR_ID}:{}", SkillEnum::NvBasic.id()),
+            format!("inventory_delete:{CHAR_ID}"),
+        ]
+    );
+}
+
 const COLUMNS: [&str; 3] = ["base_exp", "job_exp", "zeny"];
 
 fn flood(sender: &SyncSender<PersistenceEvent>) -> (HashMap<(u32, &'static str), u32>, bool) {
