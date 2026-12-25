@@ -171,6 +171,24 @@ pub fn create_mpsc<T>() -> (SyncSender<T>, Receiver<T>) {
     std::sync::mpsc::sync_channel::<T>(0)
 }
 
+pub const REAL_MAP: &str = "prt_fild08";
+pub const CITY_MAP: &str = "prontera";
+
+fn real_map(name: &str) -> Map {
+    let cache_dir = file_paths::at_str("..", file_paths::map::CACHE_DIR);
+    let cells = map_cache::read_mcache(std::path::Path::new(&cache_dir), name).unwrap();
+    Map::new(
+        cells.xs,
+        cells.ys,
+        cells.xs as i32 * cells.ys as i32,
+        name.to_string(),
+        format!("{name}.gat"),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+    )
+}
+
 pub fn before_all() {
     INIT.call_once(|| {
         let mut config: Config =
@@ -207,20 +225,27 @@ pub fn before_all() {
             job_configs,
             job_skills_tree,
             skills_config,
-            HashMap::from([(
-                "prt_fixture".to_string(),
-                Map::new(
-                    1,
-                    1,
-                    1,
+            HashMap::from([
+                (
                     "prt_fixture".to_string(),
-                    "prt_fixture.gat".to_string(),
-                    Default::default(),
-                    Default::default(),
-                    Default::default(),
+                    Map::new(
+                        1,
+                        1,
+                        1,
+                        "prt_fixture".to_string(),
+                        "prt_fixture.gat".to_string(),
+                        Default::default(),
+                        Default::default(),
+                        Default::default(),
+                    ),
                 ),
-            )]),
+                (REAL_MAP.to_string(), real_map(REAL_MAP)),
+                (CITY_MAP.to_string(), real_map(CITY_MAP)),
+            ]),
         );
+        unsafe {
+            crate::MAP_DIR = Box::leak(file_paths::at_str("..", file_paths::map::CACHE_DIR).into_boxed_str());
+        }
     });
     // unsafe { GlobalConfigService::instance_mut().set_config(CONFIGS.clone().
     // unwrap()); }

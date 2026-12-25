@@ -1,9 +1,10 @@
 use std::borrow::Borrow;
 use std::collections::HashMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-use std::sync::mpsc::SyncSender;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::thread::sleep;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use models::enums::skill_enums::SkillEnum;
 use movement::path::{in_attack_range, path_search_client_side_algorithm, truncate_path_to_range};
@@ -12,7 +13,6 @@ use packets::packets::{Packet, PacketZcAttackFailureForDistance, PacketZcNotifyM
 
 use crate::PersistenceEvent;
 use crate::PersistenceEvent::SaveCharacterPosition;
-use crate::server::Server;
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, ChasePurpose, GameEvent, MovementKind};
 use crate::server::model::events::map_event::MapEvent;
@@ -22,29 +22,139 @@ use crate::server::model::movement::{Movable, Movement};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
+use crate::server::{Server, StateJob};
+use crate::util::tick::get_tick;
 
 const MOVEMENT_TICK_RATE: u128 = 20;
 const PATH_SEARCH_WARN_THRESHOLD: Duration = Duration::from_millis(5);
 pub const GAME_TICK_RATE: u128 = 40;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    Movement,
+    Game,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct StepSchedule {
+    pub next_movement: u128,
+    pub next_game: u128,
+}
+
+impl StepSchedule {
+    pub(crate) fn starting_at(now: u128) -> Self {
+        Self {
+            next_movement: now,
+            next_game: now,
+        }
+    }
+
+    pub(crate) fn next_deadline(&self) -> u128 {
+        self.next_movement.min(self.next_game)
+    }
+
+    pub(crate) fn run_due(&mut self, now: u128, mut run: impl FnMut(Step)) {
+        if now >= self.next_movement {
+            run(Step::Movement);
+            self.next_movement = Self::advance(self.next_movement, MOVEMENT_TICK_RATE, now);
+        }
+        if now >= self.next_game {
+            run(Step::Game);
+            self.next_game = Self::advance(self.next_game, GAME_TICK_RATE, now);
+        }
+    }
+
+    fn advance(next: u128, rate: u128, now: u128) -> u128 {
+        let following = next + rate;
+        if following <= now { now + rate } else { following }
+    }
+}
+
 impl Server {
-    pub(crate) fn game_loop(server_ref: Arc<Server>) {
-        loop {
-            if !server_ref.is_alive() {
-                break;
+    pub(crate) fn run_due_steps(
+        &self,
+        now: u128,
+        schedule: &mut StepSchedule,
+        client_notification_sender: &SyncSender<Notification>,
+        persistence_event_sender: &SyncSender<PersistenceEvent>,
+    ) {
+        schedule.run_due(now, |step| {
+            let (origin, rate) = match step {
+                Step::Movement => ("movement step", MOVEMENT_TICK_RATE),
+                Step::Game => ("game step", GAME_TICK_RATE),
+            };
+            let started = Instant::now();
+            let outcome = catch_unwind(AssertUnwindSafe(|| match step {
+                Step::Movement => Self::movement_loop_iteration(self, now, client_notification_sender, persistence_event_sender),
+                Step::Game => Self::game_loop_iteration(self, now),
+            }));
+            if outcome.is_err() {
+                self.record_game_thread_panic(origin, now);
             }
-            let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
-            Self::game_loop_iteration(server_ref.clone().as_ref(), tick);
-            let time_spent = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() - tick;
-            let sleep_duration = (GAME_TICK_RATE as i128 - time_spent as i128).max(0) as u64;
-            if sleep_duration < 5 {
+            let time_spent = started.elapsed().as_millis();
+            if time_spent + 5 > rate {
                 warn!(
-                    "Less than 5 milliseconds of sleep, game loop is too slow - {}ms because game loop took {}ms",
-                    sleep_duration, time_spent
+                    "Less than 5 milliseconds of sleep, {} is too slow - it took {}ms for a {}ms rate",
+                    origin, time_spent, rate
                 );
             }
-            sleep(Duration::from_millis(sleep_duration));
+        });
+    }
+
+    pub(crate) fn game_thread_loop(
+        server_ref: Arc<Server>,
+        client_notification_sender: SyncSender<Notification>,
+        persistence_event_sender: SyncSender<PersistenceEvent>,
+        jobs: Receiver<StateJob>,
+    ) {
+        server_ref.bind_game_thread();
+        let mut schedule = StepSchedule::starting_at(get_tick());
+        while server_ref.is_alive() {
+            server_ref.run_due_steps(
+                get_tick(),
+                &mut schedule,
+                &client_notification_sender,
+                &persistence_event_sender,
+            );
+            while server_ref.is_alive() {
+                let now = get_tick();
+                let deadline = schedule.next_deadline();
+                if now >= deadline {
+                    break;
+                }
+                let wait = Duration::from_millis((deadline - now) as u64);
+                match jobs.recv_timeout(wait) {
+                    Ok(job) => server_ref.run_state_job(job),
+                    Err(RecvTimeoutError::Timeout) => break,
+                    Err(RecvTimeoutError::Disconnected) => {
+                        sleep(wait);
+                        break;
+                    }
+                }
+            }
         }
+        drop(jobs);
+        server_ref.shutdown_on_game_thread(&persistence_event_sender);
+    }
+
+    fn shutdown_on_game_thread(&self, persistence_event_sender: &SyncSender<PersistenceEvent>) {
+        self.state()
+            .map_instances()
+            .values()
+            .for_each(|instances| instances.iter().for_each(|instance| instance.shutdown()));
+        self.runtime.block_on(
+            self.character_service()
+                .save_characters_state(self.state().characters().values().collect(), get_tick()),
+        );
+        self.state()
+            .sessions()
+            .write()
+            .unwrap()
+            .values()
+            .for_each(|session| session.disconnect());
+        persistence_event_sender
+            .send(PersistenceEvent::Shutdown)
+            .unwrap_or_else(|_| error!("Failed to send shutdown to persistence"));
     }
 
     pub(crate) fn game_loop_iteration(server_ref: &Server, tick: u128) {
@@ -746,35 +856,6 @@ impl Server {
                     y: character.y(),
                 }))
                 .unwrap_or_else(|_| error!("Failed to send character position to persistence"));
-        }
-    }
-
-    pub(crate) fn character_movement_loop(
-        server_ref: Arc<Server>,
-        client_notification_sender_clone: SyncSender<Notification>,
-        persistence_event_sender: SyncSender<PersistenceEvent>,
-    ) {
-        loop {
-            if !server_ref.is_alive() {
-                break;
-            }
-            let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
-            Self::movement_loop_iteration(
-                server_ref.as_ref(),
-                tick,
-                &client_notification_sender_clone,
-                &persistence_event_sender,
-            );
-
-            let time_spent = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() - tick;
-            let sleep_duration = (MOVEMENT_TICK_RATE as i128 - time_spent as i128).max(0) as u64;
-            if sleep_duration < 5 {
-                warn!(
-                    "Movement loop: less than 5 milliseconds of sleep, movement loop is too slow - {}ms because movement loop took {}ms",
-                    sleep_duration, time_spent
-                );
-            }
-            sleep(Duration::from_millis(sleep_duration));
         }
     }
 }

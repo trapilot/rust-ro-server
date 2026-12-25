@@ -262,21 +262,17 @@ impl PlayerInteractionScriptHandler {
                                 .unwrap_or(&(*id, 0_i16))
                                 .1 as i32)
                     });
-                let character_ref = self
+                let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
+                let can_carry = self
                     .server
-                    .state()
-                    .get_character_unsafe(execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID));
-                execution_thread.push_constant_on_stack(value::Value::new_number(
-                    if self
-                        .server
-                        .character_service()
-                        .can_carry_weight(character_ref, items_total_weight as u32)
-                    {
-                        1
-                    } else {
-                        0
-                    },
-                ));
+                    .on_game_thread(move |server, state| {
+                        state
+                            .get_character(char_id)
+                            .map(|character| server.character_service().can_carry_weight(character, items_total_weight as u32))
+                    })
+                    .flatten()
+                    .unwrap_or(false);
+                execution_thread.push_constant_on_stack(value::Value::new_number(if can_carry { 1 } else { 0 }));
             });
             return true;
         } else if native.name.eq("select") {

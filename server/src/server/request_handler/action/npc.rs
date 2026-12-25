@@ -18,29 +18,34 @@ use crate::server::service::global_config_service::GlobalConfigService;
 pub fn handle_contact_npc(server: Arc<Server>, context: Request) {
     let packet_cz_contact_npc = cast!(context.packet(), PacketCzContactNpc);
     let npc_id = packet_cz_contact_npc.naid;
-    let character = server.state().get_character_from_context_unsafe(&context);
-    let maybe_map_item = server
-        .state()
-        .map_item(npc_id, character.current_map_name(), character.current_map_instance());
-    if maybe_map_item.is_none() {
+    let Some(char_id) = context.session().char_id else {
+        error!("Contact npc requested by a session without character");
+        return;
+    };
+    let lookup = server
+        .on_game_thread(move |_, state| {
+            let character = state.get_character(char_id)?;
+            let map_name = character.current_map_name().clone();
+            let map_instance = character.current_map_instance();
+            let map_item = state.map_item(npc_id, &map_name, map_instance)?;
+            Some((map_item, map_name, map_instance))
+        })
+        .flatten();
+    let Some((map_item, map_name, map_instance)) = lookup else {
         error!("Can't find map item with id: {}", npc_id);
         return;
-    }
-    let map_item = maybe_map_item.unwrap();
+    };
     let server_clone = server.clone();
     let (tx, rx) = mpsc::channel(1);
     let session = context.session();
     session.set_script_handler_channel_sender(tx);
     let client_notification_channel = context.client_notification_channel();
-    let character = server.state().get_character_from_context_unsafe(&context);
-    let map_name = character.current_map_name().clone();
-    let map_instance = character.current_map_instance();
     thread::Builder::new()
         .name(format!("script-player-{}-thread", session.account_id))
         .spawn(move || {
             let script = server_clone
-                .state()
-                .map_item_script(&map_item, &map_name, map_instance)
+                .on_game_thread(move |_, state| state.map_item_script(&map_item, &map_name, map_instance))
+                .flatten()
                 .expect("Expect to retrieve script from map instance");
             let mut thread_constants = vec![];
             thread_constants.insert(VM_THREAD_CONSTANT_INDEX_NPC_ID, npc_id);

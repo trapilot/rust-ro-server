@@ -1,4 +1,6 @@
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use models::status::KnownSkill;
@@ -23,6 +25,9 @@ pub struct MockedRepository {
     pub stored_char_last_map: String,
     pub character_fetch_calls: AtomicUsize,
     pub character_insert_calls: AtomicUsize,
+    pub saved_char_batches: Mutex<Vec<Vec<i32>>>,
+    pub slow_save_millis: u64,
+    pub saves_completed: AtomicUsize,
 }
 
 impl MockedRepository {
@@ -45,6 +50,21 @@ impl MockedRepository {
         self.character_fetch_calls.load(Ordering::SeqCst)
     }
 
+    pub fn with_slow_save(millis: u64) -> Self {
+        Self {
+            slow_save_millis: millis,
+            ..Default::default()
+        }
+    }
+
+    pub fn saved_char_batches(&self) -> Vec<Vec<i32>> {
+        self.saved_char_batches.lock().unwrap().clone()
+    }
+
+    pub fn saves_completed(&self) -> usize {
+        self.saves_completed.load(Ordering::SeqCst)
+    }
+
     pub fn character_insert_calls(&self) -> usize {
         self.character_insert_calls.load(Ordering::SeqCst)
     }
@@ -64,6 +84,10 @@ impl Repository for MockedRepository {}
 impl HotKeyRepository for MockedRepository {
     async fn load_hotkeys(&self, _char_id: u32) -> Result<Vec<Hotkey>, Error> {
         Ok(vec![])
+    }
+
+    async fn save_hotkeys(&self, _char_id: u32, _hotkeys: &Vec<Hotkey>) -> Result<(), Error> {
+        Ok(())
     }
 }
 
@@ -141,6 +165,38 @@ impl CharacterRepository for MockedRepository {
 
     async fn character_skills(&self, _char_id: u32) -> Result<Vec<KnownSkill>, Error> {
         Ok(vec![])
+    }
+
+    async fn characters_update(
+        &self,
+        _statuses: Vec<&models::status::Status>,
+        _snapshots: Vec<models::status::StatusSnapshot>,
+        char_ids: Vec<i32>,
+        _x: Vec<i16>,
+        _y: Vec<i16>,
+        _maps: Vec<String>,
+    ) -> Result<(), Error> {
+        self.saved_char_batches.lock().unwrap().push(char_ids);
+        tokio::time::sleep(Duration::from_millis(self.slow_save_millis)).await;
+        self.saves_completed.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
+    async fn character_save_temporary_bonus(
+        &self,
+        _char_id: u32,
+        _account_id: u32,
+        _temporary_bonuses: &models::status_bonus::TemporaryStatusBonuses,
+    ) -> Result<(), Error> {
+        Ok(())
+    }
+
+    async fn character_load_temporary_bonus(
+        &self,
+        _char_id: u32,
+        _account_id: u32,
+    ) -> Result<models::status_bonus::TemporaryStatusBonuses, Error> {
+        Ok(Default::default())
     }
 
     async fn character_insert(&self, _char_model: &CharInsertModel) -> Result<(), Error> {

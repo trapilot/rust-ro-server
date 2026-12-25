@@ -4,9 +4,9 @@ use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::thread;
-use std::thread::Scope;
+use std::thread::{Scope, ThreadId};
 use std::time::{Duration, Instant};
 
 use configuration::configuration::{Config, NetLimits};
@@ -25,6 +25,7 @@ use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
 use crate::server::model::session::{SessionRecord, SocketRole};
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
 use crate::server::service::character::inventory_service::InventoryService;
@@ -35,13 +36,14 @@ use crate::server::service::script_service::ScriptService;
 use crate::server::service::server_service::ServerService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
+use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
 use crate::util::cell::{MyRefMut, MyUnsafeCell};
 use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec, print_packet};
 use crate::util::tick::{delayed_tick, get_tick};
 
 pub mod boot;
-mod game_loop;
+pub(crate) mod game_loop;
 pub mod map_instance_loop;
 pub mod model;
 pub mod persistence;
@@ -49,6 +51,11 @@ pub mod request_handler;
 pub mod script;
 pub mod service;
 pub mod state;
+
+pub type StateJob = Box<dyn FnOnce(&Server, &mut ServerState) + Send>;
+
+const STATE_JOB_QUEUE_LEN: usize = 1024;
+const STATE_JOB_REPLY_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub struct Server {
     pub configuration: &'static Config,
@@ -60,6 +67,10 @@ pub struct Server {
     shutdown: AtomicBool,
     runtime: Arc<Runtime>,
     recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
+    game_thread: OnceLock<ThreadId>,
+    state_jobs: SyncSender<StateJob>,
+    state_jobs_receiver: Mutex<Option<Receiver<StateJob>>>,
+    game_thread_panics: AtomicU64,
 }
 
 unsafe impl Sync for Server {}
@@ -72,7 +83,95 @@ impl Server {
     }
 
     pub fn state_mut(&self) -> MyRefMut<ServerState> {
+        debug_assert!(self.is_game_thread_or_unbound(), "server state mutated outside the game thread");
         self.state.borrow_mut()
+    }
+
+    pub fn bind_game_thread(&self) {
+        let _ = self.game_thread.set(thread::current().id());
+    }
+
+    pub fn is_game_thread_or_unbound(&self) -> bool {
+        self.game_thread.get().is_none_or(|id| *id == thread::current().id())
+    }
+
+    pub fn game_thread_panics(&self) -> u64 {
+        self.game_thread_panics.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn take_state_jobs_receiver(&self) -> Option<Receiver<StateJob>> {
+        self.state_jobs_receiver
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take()
+    }
+
+    pub(crate) fn run_state_job(&self, job: StateJob) {
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            let mut state = self.state_mut();
+            job(self, state.as_mut());
+        }));
+        if outcome.is_err() {
+            self.record_game_thread_panic("state job", get_tick());
+        }
+    }
+
+    pub(crate) fn record_game_thread_panic(&self, origin: &str, tick: u128) {
+        self.game_thread_panics.fetch_add(1, Ordering::Relaxed);
+        error!("Panic in game thread ({}) at tick {}, continuing", origin, tick);
+    }
+
+    // Never call while holding a lock or from the notification and persistence threads: the game thread blocks on their channels.
+    pub fn on_game_thread<R: Send + 'static>(&self, f: impl FnOnce(&Server, &mut ServerState) -> R + Send + 'static) -> Option<R> {
+        if self.is_game_thread_or_unbound() {
+            let mut state = self.state_mut();
+            return Some(f(self, state.as_mut()));
+        }
+        let (reply_sender, reply_receiver) = mpsc::sync_channel(1);
+        let mut job: StateJob = Box::new(move |server, state| {
+            let _ = reply_sender.send(f(server, state));
+        });
+        let deadline = Instant::now() + STATE_JOB_REPLY_TIMEOUT;
+        loop {
+            match self.state_jobs.try_send(job) {
+                Ok(()) => break,
+                Err(mpsc::TrySendError::Full(returned)) if Instant::now() < deadline => {
+                    job = returned;
+                    thread::sleep(Duration::from_millis(1));
+                }
+                Err(_) => {
+                    warn!("Game thread job queue unavailable, request dropped");
+                    return None;
+                }
+            }
+        }
+        match reply_receiver.recv_timeout(deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(1))) {
+            Ok(result) => Some(result),
+            Err(error) => {
+                warn!("Game thread did not answer a state job: {}", error);
+                None
+            }
+        }
+    }
+
+    pub(crate) fn read_character<R: Send + 'static>(&self, char_id: u32, read: impl FnOnce(&Character) -> R + Send + 'static) -> Option<R> {
+        let value = self
+            .on_game_thread(move |_, state| state.get_character(char_id).map(read))
+            .flatten();
+        if value.is_none() {
+            warn!("Character {char_id} is not available on the game thread");
+        }
+        value
+    }
+
+    pub(crate) fn with_script_variable_store<R: Send + 'static>(
+        &self,
+        char_id: u32,
+        access: impl FnOnce(&mut ScriptGlobalVariableStore) -> R + Send + 'static,
+    ) -> Option<R> {
+        self.read_character(char_id, move |character| {
+            access(&mut character.script_variable_store.lock().unwrap())
+        })
     }
 
     pub(crate) fn pop_task(&self) -> Option<Vec<GameEvent>> {
@@ -160,6 +259,7 @@ impl Server {
                 GlobalConfigService::instance(),
             ),
         );
+        let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
         Server {
             configuration,
             repository,
@@ -170,6 +270,10 @@ impl Server {
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             runtime,
+            game_thread: OnceLock::new(),
+            state_jobs,
+            state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
+            game_thread_panics: AtomicU64::new(0),
         }
     }
 
@@ -181,6 +285,7 @@ impl Server {
         server_service: ServerService,
         runtime: Arc<Runtime>,
     ) -> Server {
+        let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
         Server {
             configuration,
             repository,
@@ -191,25 +296,15 @@ impl Server {
             shutdown: AtomicBool::new(false),
             recording_sessions: MyUnsafeCell::new(vec![]),
             runtime,
+            game_thread: OnceLock::new(),
+            state_jobs,
+            state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
+            game_thread_panics: AtomicU64::new(0),
         }
     }
 
-    pub async fn shutdown(&self) {
+    pub fn request_shutdown(&self) {
         self.shutdown.store(true, Ordering::Relaxed);
-        self.state
-            .borrow()
-            .map_instances()
-            .iter()
-            .for_each(|(_, instances)| instances.iter().for_each(|instance| instance.shutdown()));
-        self.character_service()
-            .save_characters_state(self.state.borrow().characters().values().collect(), get_tick())
-            .await;
-        self.state_mut()
-            .sessions()
-            .write()
-            .unwrap()
-            .values()
-            .for_each(|session| session.disconnect());
     }
 
     pub fn is_alive(&self) -> bool {
@@ -503,25 +598,21 @@ impl Server {
                 info!("Server does not listen client requests");
             }
             let server_ref_clone = server_ref.clone();
+            let game_thread_notification_sender = client_notification_sender.clone();
+            let game_thread_persistence_sender = persistence_event_sender.clone();
+            let state_jobs = server_ref.take_state_jobs_receiver().expect("state job receiver is already taken");
+            let (game_thread_done_sender, game_thread_done) = mpsc::sync_channel::<()>(1);
             thread::Builder::new()
-                .name("game_loop_thread".to_string())
+                .name("game_thread".to_string())
                 .spawn_scoped(server_thread_scope, move || {
-                    Self::game_loop(server_ref_clone);
-                    info!("Shutdown game_loop_thread");
-                })
-                .unwrap();
-            let server_ref_clone = server_ref.clone();
-            let client_notification_sender_clone = client_notification_sender.clone();
-            let persistence_event_sender_clone = persistence_event_sender.clone();
-            thread::Builder::new()
-                .name("movement_loop_thread".to_string())
-                .spawn_scoped(server_thread_scope, move || {
-                    Self::character_movement_loop(
+                    Self::game_thread_loop(
                         server_ref_clone,
-                        client_notification_sender_clone,
-                        persistence_event_sender_clone,
+                        game_thread_notification_sender,
+                        game_thread_persistence_sender,
+                        state_jobs,
                     );
-                    info!("Shutdown movement_loop_thread");
+                    let _ = game_thread_done_sender.try_send(());
+                    info!("Shutdown game_thread");
                 })
                 .unwrap();
             let server_ref_clone = server_ref.clone();
@@ -542,8 +633,8 @@ impl Server {
                 .spawn_scoped(server_thread_scope, move || {
                     server_ref_clone.runtime.block_on(async {
                         tokio::signal::ctrl_c().await.unwrap();
-                        persistence_event_sender.send(PersistenceEvent::Shutdown).unwrap();
-                        server_ref_clone.shutdown().await;
+                        server_ref_clone.request_shutdown();
+                        let _ = game_thread_done.recv();
                         info!("Hello ctrl+c");
                         TcpStream::connect(format!("127.0.0.1:{port}"))
                             .map(|mut stream| stream.flush())

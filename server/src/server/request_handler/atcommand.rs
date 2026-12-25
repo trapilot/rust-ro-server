@@ -165,9 +165,13 @@ pub fn handle_go(server: &Server, session: Arc<Session>, args: Vec<&str>) -> Str
 
     city.name = client_map_name(&city.name).to_string();
 
-    server
-        .server_service()
-        .schedule_warp_to_walkable_cell(server.state_mut().as_mut(), &city.name, city.x, city.y, session.char_id());
+    let char_id = session.char_id();
+    let (warp_map, warp_x, warp_y) = (city.name.clone(), city.x, city.y);
+    server.on_game_thread(move |server, state| {
+        server
+            .server_service()
+            .schedule_warp_to_walkable_cell(state, &warp_map, warp_x, warp_y, char_id);
+    });
     format!("Warping at {} {},{}", city.name.clone(), city.x, city.y)
 }
 
@@ -186,12 +190,18 @@ pub fn handle_warp(server: &Server, session: Arc<Session>, args: Vec<&str>) -> S
                 y = parse_y_res;
             }
         }
-        server
-            .server_service()
-            .schedule_warp_to_walkable_cell(server.state_mut().as_mut(), &map_name, x, y, session.char_id());
         let char_id = session.char_id();
-        let character = server.state().get_character_unsafe(char_id);
-        return format!("Warp to map {} at {},{}", map_name, character.x(), character.y());
+        let warp_map = map_name.clone();
+        let position = server.on_game_thread(move |server, state| {
+            server
+                .server_service()
+                .schedule_warp_to_walkable_cell(state, &warp_map, x, y, char_id);
+            state.get_character(char_id).map(|character| (character.x(), character.y()))
+        });
+        return match position {
+            Some(Some((x, y))) => format!("Warp to map {map_name} at {x},{y}"),
+            _ => format!("Failed to warp to map {map_name}"),
+        };
     }
     format!("Map not found: {map_name}")
 }
@@ -218,8 +228,10 @@ pub fn handle_item(server: &Server, session: Arc<Session>, args: Vec<&str>) -> S
 
 pub fn handle_inspect(server: &Server, session: Arc<Session>, _args: Vec<&str>) -> String {
     let char_id = session.char_id();
-    let character = server.state().get_character_unsafe(char_id);
-    server.character_service().print(character);
+    server.on_game_thread(move |server, state| match state.get_character(char_id) {
+        Some(character) => server.character_service().print(character),
+        None => warn!("Cannot inspect char {char_id}, not in game"),
+    });
     String::new()
 }
 

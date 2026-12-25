@@ -1,0 +1,491 @@
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Barrier, Mutex, mpsc};
+use std::thread::{self, JoinHandle, ThreadId};
+use std::time::{Duration, Instant};
+
+use packets::packets::{Packet, PacketChSelectChar, PacketCzEnter};
+
+use crate::server::Server;
+use crate::server::game_loop::{Step, StepSchedule};
+use crate::server::model::connection::Connection;
+use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
+use crate::server::model::events::persistence_event::PersistenceEvent;
+use crate::server::model::map_instance::MapInstanceKey;
+use crate::server::model::session::Session;
+use crate::server::request_handler::atcommand::{handle_go, handle_warp};
+use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::state::character::Character;
+use crate::tests::common::character_helper::create_character;
+use crate::tests::common::mocked_repository::MockedRepository;
+use crate::tests::common::server_helper::{HandlerOutcome, TestServer, create_test_server, join_within};
+use crate::tests::common::{CITY_MAP, REAL_MAP};
+
+const ACCOUNT_ID: u32 = 2_000_000;
+const CHAR_ID: u32 = 150_000;
+const AUTH_CODE: i32 = 42;
+const USER_LEVEL: u32 = 7;
+const HANDLER_TIME_LIMIT: Duration = Duration::from_secs(5);
+
+struct JobDriver {
+    stop: Arc<AtomicBool>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl JobDriver {
+    fn start(server: &Arc<Server>) -> Self {
+        let receiver = server.take_state_jobs_receiver().expect("jobs receiver already taken");
+        let stop = Arc::new(AtomicBool::new(false));
+        let (ready_sender, ready_receiver) = mpsc::channel();
+        let handle = {
+            let server = server.clone();
+            let stop = stop.clone();
+            thread::spawn(move || {
+                server.bind_game_thread();
+                ready_sender.send(()).unwrap();
+                while !stop.load(Ordering::Relaxed) {
+                    if let Ok(job) = receiver.recv_timeout(Duration::from_millis(2)) {
+                        server.run_state_job(job);
+                    }
+                }
+            })
+        };
+        ready_receiver.recv().unwrap();
+        Self {
+            stop,
+            handle: Some(handle),
+        }
+    }
+}
+
+impl Drop for JobDriver {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+fn server_with_stored_char() -> TestServer {
+    create_test_server(MockedRepository::with_stored_char(CHAR_ID as i32, "unmapped_test_map"))
+}
+
+fn char_connection_session(char_connection: &Arc<Connection>) -> Session {
+    Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL).recreate_with_char_connection(char_connection.clone())
+}
+
+fn ch_select_char() -> Box<dyn Packet> {
+    let mut packet = PacketChSelectChar::new();
+    packet.set_char_num(0);
+    Box::new(packet)
+}
+
+fn cz_enter2(aid: u32, gid: u32) -> Box<dyn Packet> {
+    let mut packet = PacketCzEnter::new();
+    packet.set_aid(aid);
+    packet.set_gid(gid);
+    packet.set_auth_code(AUTH_CODE);
+    Box::new(packet)
+}
+
+fn character_on_map(char_id: u32, account_id: u32, map: &str) -> Character {
+    let mut character = create_character();
+    character.char_id = char_id;
+    character.account_id = account_id;
+    character.set_current_map(map.to_string(), 0);
+    character
+}
+
+fn session_of(account_id: u32, char_id: u32) -> Arc<Session> {
+    Arc::new(Session::create_empty(account_id, AUTH_CODE, USER_LEVEL).recreate_with_character(char_id))
+}
+
+fn change_map_events(server: &TestServer, char_id: u32) -> Vec<(String, u8)> {
+    server
+        .queued_events()
+        .into_iter()
+        .flatten()
+        .filter_map(|event| match event {
+            GameEvent::CharacterChangeMap(change) if change.char_id == char_id => Some((change.new_map_name, change.new_instance_id)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn select_char_inserts_character_on_game_thread() {
+    let server = server_with_stored_char();
+    let char_connection = server.connection();
+    server.add_session(char_connection_session(&char_connection));
+    let _driver = JobDriver::start(&server.server);
+
+    let outcome = join_within(server.dispatch(&char_connection, ch_select_char), HANDLER_TIME_LIMIT);
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    assert!(server.server.state().get_character(CHAR_ID).is_some());
+}
+
+#[test]
+fn concurrent_first_entry_creates_one_map_instance() {
+    let server = server_with_stored_char();
+    let second_char_id = CHAR_ID + 1;
+    let second_account_id = ACCOUNT_ID + 1;
+    let first_connection = server.connection();
+    let second_connection = server.connection();
+    {
+        let mut state = server.server.state_mut();
+        state.insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, REAL_MAP));
+        state.insert_character(character_on_map(second_char_id, second_account_id, REAL_MAP));
+    }
+    server.add_session(
+        Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL)
+            .recreate_with_char_connection(first_connection.clone())
+            .recreate_with_character(CHAR_ID),
+    );
+    server.add_session(
+        Session::create_empty(second_account_id, AUTH_CODE, USER_LEVEL)
+            .recreate_with_char_connection(second_connection.clone())
+            .recreate_with_character(second_char_id),
+    );
+    let _driver = JobDriver::start(&server.server);
+    let barrier = Arc::new(Barrier::new(2));
+
+    let first = {
+        let barrier = barrier.clone();
+        server.dispatch(&first_connection, move || {
+            barrier.wait();
+            cz_enter2(ACCOUNT_ID, CHAR_ID)
+        })
+    };
+    let second = {
+        let barrier = barrier.clone();
+        server.dispatch(&second_connection, move || {
+            barrier.wait();
+            cz_enter2(second_account_id, second_char_id)
+        })
+    };
+
+    assert_eq!(join_within(first, HANDLER_TIME_LIMIT), HandlerOutcome::Completed);
+    assert_eq!(join_within(second, HANDLER_TIME_LIMIT), HandlerOutcome::Completed);
+    let instances = server.server.state().map_instances().get(REAL_MAP).map(|instances| instances.len());
+    assert_eq!(instances, Some(1));
+    assert_eq!(server.server.state().map_instances_count().load(Ordering::SeqCst), 1);
+    let events: Vec<(u32, String, u8)> = server
+        .queued_events()
+        .into_iter()
+        .flatten()
+        .filter_map(|event| match event {
+            GameEvent::CharacterChangeMap(change) => Some((change.char_id, change.new_map_name, change.new_instance_id)),
+            _ => None,
+        })
+        .collect();
+    assert!(events.contains(&(CHAR_ID, REAL_MAP.to_string(), 0)), "{events:?}");
+    assert!(events.contains(&(second_char_id, REAL_MAP.to_string(), 0)), "{events:?}");
+}
+
+#[test]
+fn warp_paths_run_on_game_thread() {
+    let server = server_with_stored_char();
+    server
+        .server
+        .state_mut()
+        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, REAL_MAP));
+    let _driver = JobDriver::start(&server.server);
+    let session = session_of(ACCOUNT_ID, CHAR_ID);
+
+    let warp_reply = {
+        let server_ref = server.server.clone();
+        let session = session.clone();
+        thread::spawn(move || handle_warp(server_ref.as_ref(), session, vec![CITY_MAP, "150", "150"]))
+            .join()
+            .expect("handle_warp must not panic")
+    };
+    let go_reply = {
+        let server_ref = server.server.clone();
+        let session = session.clone();
+        thread::spawn(move || handle_go(server_ref.as_ref(), session, vec![CITY_MAP]))
+            .join()
+            .expect("handle_go must not panic")
+    };
+    let teleport = {
+        let server_ref = server.server.clone();
+        thread::spawn(move || {
+            let skill = GlobalConfigService::instance().get_skill_config_by_name("AL_TELEPORT");
+            server_ref
+                .script_skill_service()
+                .handle_skill(server_ref.as_ref(), skill, 1, false, CHAR_ID);
+        })
+        .join()
+    };
+
+    let (x, y) = {
+        let state = server.server.state();
+        let character = state.get_character(CHAR_ID).unwrap();
+        (character.x(), character.y())
+    };
+    assert_eq!(warp_reply, format!("Warp to map {CITY_MAP} at {x},{y}"));
+    assert!(go_reply.starts_with("Warping at"), "{go_reply}");
+    assert!(teleport.is_ok(), "AL_TELEPORT must not panic");
+    let changes = change_map_events(&server, CHAR_ID);
+    assert_eq!(changes.len(), 3, "{changes:?}");
+}
+
+#[test]
+fn steps_run_on_one_thread_in_fixed_order() {
+    let start = 1_000_000u128;
+    let mut schedule = StepSchedule::starting_at(start);
+    let mut log: Vec<(u128, Step, ThreadId)> = Vec::new();
+    let mut in_step = false;
+
+    for now in start..start + 400 {
+        schedule.run_due(now, |step| {
+            assert!(!in_step, "a step started while another one was running");
+            in_step = true;
+            log.push((now, step, thread::current().id()));
+            in_step = false;
+        });
+    }
+
+    let movement = log.iter().filter(|(_, step, _)| *step == Step::Movement).count();
+    let game = log.iter().filter(|(_, step, _)| *step == Step::Game).count();
+    assert_eq!((movement, game), (20, 10));
+    for (index, (now, step, _)) in log.iter().enumerate() {
+        if *step == Step::Game && (now - start) % 20 == 0 {
+            assert_eq!(log[index - 1].0, *now);
+            assert_eq!(log[index - 1].1, Step::Movement, "movement must run before game at {now}");
+        }
+    }
+    assert!(log.iter().all(|(_, _, thread_id)| *thread_id == thread::current().id()));
+}
+
+#[test]
+fn late_schedule_does_not_burst() {
+    let start = 1_000_000u128;
+    let mut schedule = StepSchedule::starting_at(start);
+    let now = start + 130;
+    let mut ran = Vec::new();
+
+    schedule.run_due(now, |step| ran.push(step));
+
+    assert_eq!(ran, vec![Step::Movement, Step::Game]);
+    assert_eq!(schedule.next_movement, now + 20);
+    assert_eq!(schedule.next_game, now + 40);
+}
+
+#[test]
+fn panic_in_step_does_not_stop_game_thread() {
+    let server = server_with_stored_char();
+    server
+        .server
+        .state_mut()
+        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"));
+    server
+        .tasks_queue
+        .add_to_first_index(GameEvent::CharacterKillMonster(CharacterKillMonster {
+            char_id: CHAR_ID,
+            mob_id: 1002,
+            mob_x: 10,
+            mob_y: 10,
+            map_instance_key: MapInstanceKey::new("no_such_map".to_string(), 0),
+            mob_base_exp: 1,
+            mob_job_exp: 1,
+        }));
+    server.tasks_queue.add_to_index(GameEvent::CharacterJoinGame(CHAR_ID), 1);
+    let mut schedule = StepSchedule::starting_at(1_000);
+    let notifications = server.test_context.received_notification();
+    let notification_sender = server.test_context.client_notification_sender();
+    let persistence_sender = server.test_context.persistence_event_sender();
+
+    server
+        .server
+        .run_due_steps(1_000, &mut schedule, &notification_sender, &persistence_sender);
+    server
+        .server
+        .run_due_steps(1_040, &mut schedule, &notification_sender, &persistence_sender);
+
+    assert_eq!(server.server.game_thread_panics(), 1);
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while notifications.lock().unwrap().is_empty() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        !notifications.lock().unwrap().is_empty(),
+        "CharacterJoinGame after the panic was not processed"
+    );
+}
+
+#[test]
+fn panic_in_job_returns_none_and_loop_continues() {
+    let server = server_with_stored_char();
+    let _driver = JobDriver::start(&server.server);
+
+    let panicking: Option<u8> = server.server.on_game_thread(|_, _| panic!("job failure"));
+    let normal = server.server.on_game_thread(|_, _| 5u8);
+
+    assert_eq!(panicking, None);
+    assert_eq!(normal, Some(5));
+    assert_eq!(server.server.game_thread_panics(), 1);
+}
+
+#[test]
+fn on_game_thread_times_out_when_loop_stopped() {
+    let server = server_with_stored_char();
+    let server_ref = server.server.clone();
+    thread::spawn(move || server_ref.bind_game_thread()).join().unwrap();
+    let started = Instant::now();
+
+    let result = server.server.on_game_thread(|_, _| 1u8);
+
+    assert_eq!(result, None);
+    assert!(
+        started.elapsed() <= Duration::from_millis(2500),
+        "waited {:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn on_game_thread_runs_inline_on_owner_or_unbound() {
+    let server = server_with_stored_char();
+
+    let unbound = server.server.on_game_thread(|_, _| 1u8);
+    let _driver = JobDriver::start(&server.server);
+    let nested = server.server.on_game_thread(|server, _| server.on_game_thread(|_, _| 7u8));
+
+    assert_eq!(unbound, Some(1));
+    assert_eq!(nested, Some(Some(7)));
+}
+
+#[test]
+fn shutdown_saves_after_last_step() {
+    let server = create_test_server(MockedRepository::with_slow_save(150));
+    {
+        let mut state = server.server.state_mut();
+        for offset in 0..3 {
+            state.insert_character(character_on_map(CHAR_ID + offset, ACCOUNT_ID + offset, "unmapped_test_map"));
+        }
+    }
+    let receiver = server.server.take_state_jobs_receiver().unwrap();
+    let game_thread = {
+        let server_ref = server.server.clone();
+        let notification_sender = server.test_context.client_notification_sender();
+        let persistence_sender = server.test_context.persistence_event_sender();
+        thread::spawn(move || Server::game_thread_loop(server_ref, notification_sender, persistence_sender, receiver))
+    };
+    thread::sleep(Duration::from_millis(100));
+
+    server.server.request_shutdown();
+    let outcome = join_within(game_thread, Duration::from_secs(5));
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    server.test_context.wait_for_persistence_event(&PersistenceEvent::Shutdown);
+    assert_eq!(server.repository.saves_completed(), 1, "Shutdown must come after the save");
+    let batches = server.repository.saved_char_batches();
+    assert_eq!(batches.len(), 1);
+    let mut saved = batches[0].clone();
+    saved.sort();
+    assert_eq!(saved, vec![CHAR_ID as i32, CHAR_ID as i32 + 1, CHAR_ID as i32 + 2]);
+    let events = server.test_context.received_persistence_events();
+    assert_eq!(events.lock().unwrap().last(), Some(&PersistenceEvent::Shutdown));
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "stress run, use --release")]
+fn state_jobs_stress_no_race() {
+    const THREADS: u32 = 8;
+    const RUN: Duration = Duration::from_secs(3);
+    let server = create_test_server(MockedRepository::default());
+    let receiver = server.server.take_state_jobs_receiver().unwrap();
+    let game_thread = {
+        let server_ref = server.server.clone();
+        let notification_sender = server.test_context.client_notification_sender();
+        let persistence_sender = server.test_context.persistence_event_sender();
+        thread::spawn(move || Server::game_thread_loop(server_ref, notification_sender, persistence_sender, receiver))
+    };
+    thread::sleep(Duration::from_millis(50));
+    let deadline = Instant::now() + RUN;
+
+    let inserted_ids: Arc<Mutex<HashSet<u32>>> = Arc::default();
+    let requested_logouts: Arc<Mutex<HashSet<u32>>> = Arc::default();
+
+    let workers: Vec<JoinHandle<()>> = (0..THREADS)
+        .map(|worker| {
+            let server_ref = server.server.clone();
+            let inserted_ids = inserted_ids.clone();
+            let requested_logouts = requested_logouts.clone();
+            thread::spawn(move || {
+                use rand::{Rng, SeedableRng};
+                let mut rng = rand::rngs::StdRng::seed_from_u64(worker as u64 + 1);
+                let mut owned: Vec<u32> = Vec::new();
+                let mut next_id = 300_000 + worker * 10_000;
+                while Instant::now() < deadline {
+                    match rng.gen_range(0..4) {
+                        0 => {
+                            let char_id = next_id;
+                            next_id += 1;
+                            let inserted_ids = inserted_ids.clone();
+                            let inserted_on_loop = server_ref.on_game_thread(move |_, state| {
+                                state.insert_character(character_on_map(char_id, 5_000_000 + char_id, REAL_MAP));
+                                inserted_ids.lock().unwrap().insert(char_id);
+                            });
+                            if inserted_on_loop.is_some() {
+                                owned.push(char_id);
+                            }
+                        }
+                        1 if !owned.is_empty() => {
+                            let char_id = owned.swap_remove(rng.gen_range(0..owned.len()));
+                            let session = session_of(5_000_000 + char_id, char_id);
+                            requested_logouts.lock().unwrap().insert(char_id);
+                            crate::server::request_handler::char::schedule_character_logout(server_ref.as_ref(), &session);
+                        }
+                        2 if !owned.is_empty() => {
+                            let char_id = owned[rng.gen_range(0..owned.len())];
+                            let session = session_of(5_000_000 + char_id, char_id);
+                            handle_warp(server_ref.as_ref(), session, vec![REAL_MAP, "150", "150"]);
+                        }
+                        _ => {
+                            let probe = owned.first().copied().unwrap_or(CHAR_ID);
+                            let _ = server_ref.on_game_thread(move |_, state| state.get_character(probe).map(|c| c.char_id));
+                        }
+                    }
+                }
+            })
+        })
+        .collect();
+    workers.into_iter().for_each(|worker| worker.join().expect("worker panicked"));
+
+    let live_ids = |server: &Server| server.on_game_thread(|_, state| state.characters().keys().copied().collect::<HashSet<u32>>());
+    let settle_deadline = Instant::now() + Duration::from_secs(30);
+    let mut stable_reads = 0;
+    let mut previous: Option<HashSet<u32>> = None;
+    while stable_reads < 5 && Instant::now() < settle_deadline {
+        thread::sleep(Duration::from_millis(100));
+        let current = live_ids(&server.server);
+        stable_reads = if current.is_some() && current == previous {
+            stable_reads + 1
+        } else {
+            0
+        };
+        previous = current;
+    }
+    let live = previous.expect("game thread never answered after the workers stopped");
+    // A job that timed out for its caller still runs later, so only the two safe directions are checked.
+    let inserted = inserted_ids.lock().unwrap().clone();
+    let requested = requested_logouts.lock().unwrap().clone();
+    let must_survive: HashSet<u32> = inserted.difference(&requested).copied().collect();
+    server.server.request_shutdown();
+    let outcome = join_within(game_thread, Duration::from_secs(10));
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    assert_eq!(server.server.game_thread_panics(), 0);
+    let phantom: Vec<_> = live.difference(&inserted).collect();
+    assert!(phantom.is_empty(), "characters that were never inserted: {phantom:?}");
+    let lost: Vec<_> = must_survive.difference(&live).collect();
+    assert!(lost.is_empty(), "characters lost without a logout request: {lost:?}");
+    assert!(
+        live.len() < inserted.len(),
+        "no logout was processed, inserted {}",
+        inserted.len()
+    );
+}

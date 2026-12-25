@@ -17,8 +17,12 @@ mod tests {
         server.state();
         println!("test1");
         let char_id = character_join_game().await;
-        let character = server.state().get_character_unsafe(char_id);
-        let map_instance = server.state().get_map_instance_from_character(character).clone().unwrap();
+        let map_instance = server
+            .on_game_thread(move |_, state| {
+                let character = state.get_character_unsafe(char_id);
+                state.get_map_instance_from_character(character).clone().unwrap()
+            })
+            .unwrap();
         for _ in 0..60 {
             map_instance.add_to_delayed_tick(MapEvent::AdminKillAllMobs(char_id), 26);
             // Then
@@ -44,8 +48,6 @@ mod tests {
         let server = before_all().await;
         // When
         let char_id = character_join_game().await;
-        let mut server_mut = server.state_mut();
-        let mut character = server_mut.characters_mut().get_mut(&char_id).unwrap();
         for _ in 0..60 {
             server.add_to_next_tick(GameEvent::CharacterChangeMap(CharacterChangeMap {
                 char_id,
