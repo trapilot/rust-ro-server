@@ -76,6 +76,23 @@ fn start(repository: MockedRepository) -> (TestServer, SyncSender<PersistenceEve
     (server, sender, handle)
 }
 
+#[test]
+fn persistence_retries_transient_error_without_losing_writes() {
+    let (server, sender, handle) = start(MockedRepository::with_transient_write_failures(2));
+
+    let sent = [
+        sender.send(status(CHAR_ID, "base_exp", 10)).is_ok(),
+        sender.send(status(CHAR_ID, "base_exp", 20)).is_ok(),
+        sender.send(status(CHAR_ID, "zeny", 5)).is_ok(),
+        sender.send(PersistenceEvent::Shutdown).is_ok(),
+    ];
+
+    assert_eq!(join_within(handle, JOIN_LIMIT), HandlerOutcome::Completed);
+    assert!(sent.iter().all(|ok| *ok), "{sent:?}");
+    assert_eq!(server.repository.last_status(CHAR_ID, "base_exp"), Some(20));
+    assert_eq!(server.repository.last_status(CHAR_ID, "zeny"), Some(5));
+}
+
 const COLUMNS: [&str; 3] = ["base_exp", "job_exp", "zeny"];
 
 fn flood(sender: &SyncSender<PersistenceEvent>) -> (HashMap<(u32, &'static str), u32>, bool) {
