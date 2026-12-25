@@ -113,6 +113,19 @@ fn change_map_events(server: &TestServer, char_id: u32) -> Vec<(String, u8)> {
 }
 
 #[test]
+fn select_char_inserts_character_on_game_thread() {
+    let server = server_with_stored_char();
+    let char_connection = server.connection();
+    server.add_session(char_connection_session(&char_connection));
+    let _driver = JobDriver::start(&server.server);
+
+    let outcome = join_within(server.dispatch(&char_connection, ch_select_char), HANDLER_TIME_LIMIT);
+
+    assert_eq!(outcome, HandlerOutcome::Completed);
+    assert!(server.server.state().get_character(CHAR_ID).is_some());
+}
+
+#[test]
 fn warp_paths_run_on_game_thread() {
     let server = server_with_stored_char();
     server
