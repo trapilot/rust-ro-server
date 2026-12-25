@@ -593,11 +593,15 @@ impl MapInstanceService {
                 )))
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_item_disappear to client"));
         }
-        self.server_task_queue
-            .add_to_first_index(GameEvent::MapNotifyItemRemoved(dropped_item_id));
+        map_instance_state.push_removed_item_notification(dropped_item_id);
     }
 
-    pub fn flush_removed_item_notifications(&self, _map_instance_state: &mut MapInstanceState) {}
+    pub fn flush_removed_item_notifications(&self, map_instance_state: &mut MapInstanceState) {
+        for dropped_item_id in map_instance_state.take_removed_item_notifications() {
+            self.server_task_queue
+                .add_to_first_index(GameEvent::MapNotifyItemRemoved(dropped_item_id));
+        }
+    }
 
     fn add_to_delayed_tick(map_instance_tasks_queue: &TasksQueue<MapEvent>, event: MapEvent, delay: u128) {
         map_instance_tasks_queue.add_to_index(event, delayed_tick(delay, MAP_LOOP_TICK_RATE));

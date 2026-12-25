@@ -60,6 +60,9 @@ impl MapInstanceLoop {
                         }
                     }
                     Self::isolate(&map_instance, "publish_view", tick, || map_instance.publish_view());
+                    Self::isolate(&map_instance, "flush_removed_item_notifications", tick, || {
+                        map_instance_service.flush_removed_item_notifications(map_instance.state_mut().as_mut());
+                    });
                     let time_spent = get_tick() - tick;
                     let sleep_duration = (MOVEMENT_TICK_RATE as i128 - time_spent as i128).max(0) as u64;
                     if sleep_duration < 5 {
