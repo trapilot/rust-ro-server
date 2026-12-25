@@ -1741,4 +1741,27 @@ mod tests {
         assert!(repository.remove_calls.lock().unwrap().is_empty());
         assert_task_queue_is_empty!(task_queue);
     }
+
+    #[test]
+    fn test_character_drop_items_should_reject_equipped_item() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each(repository.clone());
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let index = equip_item_from_name(&mut character, "Knife");
+        let task_queue = Arc::new(TasksQueue::new());
+        let map_instance = create_empty_map_instance(context.test_context.client_notification_sender(), task_queue.clone());
+        // When
+        context.inventory_service.character_drop_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, false, vec![(index, 1, 0)]),
+            &map_instance,
+        );
+        // Then
+        assert!(repository.remove_calls.lock().unwrap().is_empty());
+        assert_task_queue_is_empty!(task_queue);
+        assert_ne!(character.get_item_from_inventory(index).unwrap().equip, 0);
+    }
 }
