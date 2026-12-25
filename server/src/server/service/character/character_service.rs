@@ -741,6 +741,15 @@ impl CharacterService {
         if !self.skill_tree_service.skill_tree(character).iter().any(|s| s.value == skill) {
             return false;
         }
+        let current_level = character
+            .status
+            .known_skills
+            .iter()
+            .find(|s| s.value == skill)
+            .map_or(0, |s| s.level);
+        if skills::skill_enums::to_object(skill, current_level.saturating_add(1)).is_none() {
+            return false;
+        }
         character.status.skill_point -= 1;
         let increased_skill;
         if let Some(skill) = character.status.known_skills.iter_mut().find(|s| s.value == skill) {
