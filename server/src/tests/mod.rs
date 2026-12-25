@@ -11,6 +11,8 @@ mod character_action_tests;
 #[cfg(test)]
 mod character_service_tests;
 #[cfg(test)]
+mod chat_handler_test;
+#[cfg(test)]
 pub mod common;
 #[cfg(test)]
 mod connection_test;
