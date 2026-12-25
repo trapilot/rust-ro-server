@@ -80,8 +80,8 @@ mod tests {
     use models::status::KnownSkill;
     use movement::position::Position;
     use packets::packets::{
-        PacketZcCameraView, PacketZcLongparChange, PacketZcNotifyEffect, PacketZcNotifyStandentry7, PacketZcParChange,
-        PacketZcSkillinfoList, PacketZcSpriteChange2, PacketZcStatusChangeAck,
+        PacketZcCameraView, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyStandEntry, PacketZcParChange,
+        PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck,
     };
     use sqlx::Error;
 
@@ -312,7 +312,7 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)]
+                vec![SentPacket::with_id(PacketZcSpriteChange::PACKET_ID)]
             )
         );
     }
@@ -334,7 +334,7 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)]
+                vec![SentPacket::with_id(PacketZcSpriteChange::PACKET_ID)]
             )
         );
     }
@@ -368,7 +368,7 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcLongparChange::PACKET_ID)])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcLongParChange::PACKET_ID)])
         );
     }
     #[test]
@@ -1204,7 +1204,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcSkillinfoList::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcSkillInfoList::PACKET_ID, 1)]
             )
         );
     }
@@ -1317,7 +1317,7 @@ mod tests {
                 context,
                 NotificationExpectation::of_char(
                     character.char_id,
-                    vec![SentPacket::with_count(PacketZcSkillinfoList::PACKET_ID, 1)]
+                    vec![SentPacket::with_count(PacketZcSkillInfoList::PACKET_ID, 1)]
                 )
             );
         }
@@ -1362,7 +1362,7 @@ mod tests {
             NotificationExpectation::of_fov(
                 character.x,
                 character.y,
-                vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)]
+                vec![SentPacket::with_id(PacketZcSpriteChange::PACKET_ID)]
             )
         );
     }
@@ -1442,7 +1442,7 @@ mod tests {
         assert_eq!(context.test_context.received_notification().lock().unwrap().len(), 1);
     }
 
-    fn only_stand_entry_sent(context: &super::CharacterServiceTestContext) -> PacketZcNotifyStandentry7 {
+    fn only_stand_entry_sent(context: &super::CharacterServiceTestContext) -> PacketZcNotifyStandEntry {
         context
             .test_context
             .increment_latch()
@@ -1451,8 +1451,8 @@ mod tests {
         let notifications = notifications.lock().unwrap();
         assert_eq!(notifications.len(), 1);
         let packet = notifications[0].packet().unwrap();
-        assert_eq!(packet.id(), PacketZcNotifyStandentry7::PACKET_ID);
-        packet.as_any().downcast_ref::<PacketZcNotifyStandentry7>().unwrap().clone()
+        assert_eq!(packet.id(), PacketZcNotifyStandEntry::PACKET_ID);
+        packet.as_any().downcast_ref::<PacketZcNotifyStandEntry>().unwrap().clone()
     }
 
     fn character_with_looks() -> crate::server::state::character::Character {
@@ -2362,7 +2362,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcSkillinfoList::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcSkillInfoList::PACKET_ID, 1)]
             )
         );
     }
@@ -2645,7 +2645,7 @@ mod tests {
             context,
             NotificationExpectation::of_char(
                 character.char_id,
-                vec![SentPacket::with_count(PacketZcSkillinfoList::PACKET_ID, 1)]
+                vec![SentPacket::with_count(PacketZcSkillInfoList::PACKET_ID, 1)]
             )
         );
     }
@@ -3385,7 +3385,7 @@ mod flinch_and_attack_order_tests {
     use models::enums::EnumWithNumberValue;
     use models::enums::action::ActionType;
     use models::enums::client_effect_icon::ClientEffectIcon;
-    use packets::packets::{Packet, PacketZcMsgStateChange, PacketZcNotifyAct, PacketZcStopmove};
+    use packets::packets::{Packet, PacketZcMsgStateChange, PacketZcNotifyAct, PacketZcStopMove};
     use packets::parse_server_packet;
 
     use crate::server::model::action::Damage;
@@ -3401,10 +3401,10 @@ mod flinch_and_attack_order_tests {
     fn sent_stop_moves(context: &crate::tests::character_service_tests::CharacterServiceTestContext) -> Vec<(i16, i16)> {
         context
             .test_context
-            .get_sent_packet(vec![PacketZcStopmove::PACKET_ID])
+            .get_sent_packet(vec![PacketZcStopMove::PACKET_ID])
             .iter()
             .map(|packet| {
-                let stop = packet.as_any().downcast_ref::<PacketZcStopmove>().unwrap();
+                let stop = packet.as_any().downcast_ref::<PacketZcStopMove>().unwrap();
                 (stop.x_pos, stop.y_pos)
             })
             .collect()

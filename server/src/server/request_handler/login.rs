@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use packets::framing::{FrameLen, frame_len};
-use packets::packets::{Packet, PacketAcAcceptLogin, PacketAcRefuseLoginR2, PacketCaLogin, ServerAddr};
+use packets::packets::{Packet, PacketAcAcceptLogin, PacketAcRefuseLogin, PacketCaLogin, ServerAddr};
 use packets::{Direction, parse_server_packet};
 use rand::Rng;
 
@@ -81,7 +81,7 @@ pub async fn authenticate(server: &Server, packet: &PacketCaLogin) -> Box<dyn Pa
 }
 
 pub(crate) fn refuse_login_packet() -> Box<dyn Packet> {
-    let mut refuse = PacketAcRefuseLoginR2::new();
+    let mut refuse = PacketAcRefuseLogin::new();
     refuse.set_error_code(1);
     refuse.fill_raw();
     Box::new(refuse)

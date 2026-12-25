@@ -11,25 +11,25 @@ const GOLDEN: &str = include_str!("golden_20120307.tsv");
 const TEMPLATE_CONFIG: &str = include_str!("../../../config.template.json");
 
 const FIXED_WITH_LENGTH_FIELD: [&str; 12] = [
-    "PacketZcNotifyInitchar",
-    "PacketCaAcceptLogin2",
+    "PacketZcNotifyInitChar",
+    "PacketCaAcceptLogin",
     "PacketZcEsList",
-    "PacketCzItemlistwinRes",
-    "PacketChCheckbot",
-    "PacketHcCheckbotResult",
-    "PacketZcNotifyMoveentry7",
-    "PacketZcNotifyNewentry5",
+    "PacketCzItemListWinRes",
+    "PacketChCheckBot",
+    "PacketHcCheckBotResult",
+    "PacketZcNotifyMoveEntry",
+    "PacketZcNotifyNewEntry",
     "PacketZcDefineCheck",
     "PacketAcOtpAuthAck",
     "PacketCzSearchStoreInfo",
-    "PacketZcNotifyStandentry7",
+    "PacketZcNotifyStandEntry",
 ];
 
 const BOOL_OFFSETS: [(&str, usize); 4] = [
-    ("PacketZcNotifyMoveentry7", 57),
-    ("PacketZcNotifyNewentry5", 53),
-    ("PacketZcNotifyStandentry7", 53),
-    ("PacketZcNotifyStandentry7", 73),
+    ("PacketZcNotifyMoveEntry", 57),
+    ("PacketZcNotifyNewEntry", 53),
+    ("PacketZcNotifyStandEntry", 53),
+    ("PacketZcNotifyStandEntry", 73),
 ];
 
 struct Row {

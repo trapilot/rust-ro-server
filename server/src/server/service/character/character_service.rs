@@ -16,10 +16,10 @@ use models::enums::status::StatusTypes;
 use models::status::{KnownSkill, Status, StatusSnapshot};
 use movement::position::Position;
 use packets::packets::{
-    Packet, PacketZcAttackRange, PacketZcCameraView, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongparChange,
-    PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyPlayermove,
-    PacketZcNotifyStandentry7, PacketZcNotifyVanish, PacketZcNpcackMapmove, PacketZcParChange, PacketZcShortcutKeyListV2,
-    PacketZcSpriteChange2, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopmove, ShortCutKey,
+    Packet, PacketZcAttackRange, PacketZcCameraView, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongParChange,
+    PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyPlayerMove,
+    PacketZcNotifyStandEntry, PacketZcNotifyVanish, PacketZcNpcAckMapMove, PacketZcParChange, PacketZcShortcutKeyListV2,
+    PacketZcSpriteChange, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopMove, ShortcutKey,
 };
 use tokio::runtime::Runtime;
 
@@ -157,7 +157,7 @@ impl CharacterService {
     pub fn change_map(&self, new_map_instance_key: &MapInstanceKey, new_position: Position, character: &mut Character) {
         character.set_current_map_with_key(new_map_instance_key.clone());
         character.movements = vec![];
-        let mut packet_zc_npcack_mapmove = PacketZcNpcackMapmove::new();
+        let mut packet_zc_npcack_mapmove = PacketZcNpcAckMapMove::new();
 
         let mut new_current_map: [char; 16] = [0 as char; 16];
         new_map_instance_key.map_name().fill_char_array(new_current_map.as_mut());
@@ -202,7 +202,7 @@ impl CharacterService {
     }
 
     pub fn change_sprite(&self, character: &Character, look_type: LookType, look_value: u16, look_value2: u16) {
-        let mut packet_zc_sprite_change = PacketZcSpriteChange2::new();
+        let mut packet_zc_sprite_change = PacketZcSpriteChange::new();
         packet_zc_sprite_change.set_gid(character.char_id);
         packet_zc_sprite_change.set_atype(look_type.value() as u8);
         packet_zc_sprite_change.set_value(look_value);
@@ -246,7 +246,7 @@ impl CharacterService {
         };
         character.change_zeny(zeny);
 
-        let mut packet_zc_longpar_change = PacketZcLongparChange::new();
+        let mut packet_zc_longpar_change = PacketZcLongParChange::new();
         packet_zc_longpar_change.set_amount(character.get_zeny() as i32);
         packet_zc_longpar_change.set_var_id(StatusTypes::Zeny.value() as u16);
         packet_zc_longpar_change.fill_raw();
@@ -1223,9 +1223,9 @@ impl CharacterService {
 
     pub fn reload_client_side_hotkeys(&self, character: &Character) {
         let mut packet_zc_shortcut_key_list_v2 = PacketZcShortcutKeyListV2::new();
-        let mut shortcuts: Vec<ShortCutKey> = Vec::with_capacity(38);
+        let mut shortcuts: Vec<ShortcutKey> = Vec::with_capacity(38);
         for _ in 0..38 {
-            shortcuts.push(ShortCutKey::new());
+            shortcuts.push(ShortcutKey::new());
         }
         for hotkey in character.hotkeys.iter() {
             let shortcut = &mut shortcuts[hotkey.index as usize];
@@ -1326,9 +1326,9 @@ impl CharacterService {
                     }
                 } else if matches!(map_item.object_type(), MapItemType::Mob) {
                     if let Some(mob) = map_instance_view.get_mob(map_item.id()) {
-                        let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new();
+                        let mut packet_zc_notify_standentry = PacketZcNotifyStandEntry::new();
                         packet_zc_notify_standentry.set_job(map_item.client_item_class());
-                        packet_zc_notify_standentry.set_packet_length(PacketZcNotifyStandentry7::BASE_LEN as i16);
+                        packet_zc_notify_standentry.set_packet_length(PacketZcNotifyStandEntry::BASE_LEN as i16);
                         // packet_zc_notify_standentry.set_name(name);
                         packet_zc_notify_standentry.set_pos_dir(position.to_pos());
                         packet_zc_notify_standentry.set_objecttype(map_item.object_type_value() as u8);
@@ -1388,9 +1388,9 @@ impl CharacterService {
                         // }
                     }
                 } else {
-                    let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new();
+                    let mut packet_zc_notify_standentry = PacketZcNotifyStandEntry::new();
                     packet_zc_notify_standentry.set_job(map_item.client_item_class());
-                    packet_zc_notify_standentry.set_packet_length(PacketZcNotifyStandentry7::BASE_LEN as i16);
+                    packet_zc_notify_standentry.set_packet_length(PacketZcNotifyStandEntry::BASE_LEN as i16);
                     // packet_zc_notify_standentry.set_name(name);
                     packet_zc_notify_standentry.set_pos_dir(position.to_pos());
                     packet_zc_notify_standentry.set_objecttype(map_item.object_type_value() as u8);
@@ -1574,7 +1574,7 @@ impl CharacterService {
     }
 
     fn notify_stop_move(&self, character: &Character) {
-        let mut packet_zc_stop_move = PacketZcStopmove::new();
+        let mut packet_zc_stop_move = PacketZcStopMove::new();
         packet_zc_stop_move.set_x_pos(character.x as i16);
         packet_zc_stop_move.set_y_pos(character.y as i16);
         packet_zc_stop_move.set_aid(character.char_id);
@@ -1584,16 +1584,16 @@ impl CharacterService {
                 character,
                 std::mem::take(packet_zc_stop_move.raw_mut()),
             )))
-            .expect("Failed to send notification event with PacketZcNotifyPlayermove");
+            .expect("Failed to send notification event with PacketZcNotifyPlayerMove");
     }
 }
 
-fn character_stand_entry(character: &Character, position: Position) -> PacketZcNotifyStandentry7 {
+fn character_stand_entry(character: &Character, position: Position) -> PacketZcNotifyStandEntry {
     let config = GlobalConfigService::instance();
     let headgear_view = |item_id: i32| config.get_item(item_id).view.unwrap_or(0) as u16;
     let look = character.status.look();
-    let mut packet = PacketZcNotifyStandentry7::new();
-    packet.set_packet_length(PacketZcNotifyStandentry7::BASE_LEN as i16);
+    let mut packet = PacketZcNotifyStandEntry::new();
+    packet.set_packet_length(PacketZcNotifyStandEntry::BASE_LEN as i16);
     packet.set_job(character.status.job as i16);
     packet.set_pos_dir(position.to_pos());
     packet.set_objecttype(0_u8);

@@ -8,13 +8,13 @@ use std::time::{Duration, Instant};
 use configuration::configuration::{Config, NetLimits};
 use packets::framing::{FrameLen, frame_len};
 use packets::packets::{
-    Packet, PacketCaLogin, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved, PacketChEnter, PacketChMakeChar2,
-    PacketChSelectChar, PacketCzAckSelectDealtype, PacketCzBlockingPlayCancel, PacketCzCameraViewSave, PacketCzCancelLockon,
-    PacketCzChooseMenu, PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg, PacketCzInputEditdlgstr, PacketCzItemPickup,
-    PacketCzItemThrow, PacketCzNotifyActorinit, PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPlayerChat,
-    PacketCzReqDisconnect, PacketCzReqItemcomposition, PacketCzReqItemcompositionList, PacketCzReqMobStatus, PacketCzReqNextScript,
-    PacketCzReqTakeoffEquip, PacketCzReqWearEquip, PacketCzReqname, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime,
-    PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkilllevel, PacketCzUseItem, PacketCzUseSkill,
+    Packet, PacketCaLogin, PacketChDeleteChar, PacketChDeleteCharCancel, PacketChDeleteCharReserved, PacketChEnter, PacketChMakeChar,
+    PacketChSelectChar, PacketCzAckSelectDealType, PacketCzBlockingPlayCancel, PacketCzCameraViewSave, PacketCzCancelLockOn,
+    PacketCzChooseMenu, PacketCzContactNpc, PacketCzEnter, PacketCzInputEditDlg, PacketCzInputEditDlgStr, PacketCzItemPickup,
+    PacketCzItemThrow, PacketCzNotifyActorInit, PacketCzPcPurchaseItemList, PacketCzPcSellItemList, PacketCzPlayerChat,
+    PacketCzReqDisconnect, PacketCzReqItemComposition, PacketCzReqItemCompositionList, PacketCzReqMobStatus, PacketCzReqName,
+    PacketCzReqNextScript, PacketCzReqTakeOffEquip, PacketCzReqWearEquip, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime,
+    PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange, PacketCzUpgradeSkillLevel, PacketCzUseItem, PacketCzUseSkill,
 };
 use packets::{Direction, parse_client_packet};
 
@@ -112,7 +112,7 @@ fn truncated_header_waits_for_more_bytes() {
 
 #[test]
 fn malformed_known_packet_closes_connection() {
-    let mut buf = PacketCzInputEditdlgstr::PACKET_ID.to_le_bytes().to_vec();
+    let mut buf = PacketCzInputEditDlgStr::PACKET_ID.to_le_bytes().to_vec();
     buf.extend_from_slice(&6u16.to_le_bytes());
     buf.extend_from_slice(&[0, 0]);
     let (packets, outcome) = drain_frames(&mut buf, &limits());
@@ -242,17 +242,17 @@ fn check_frames_to_own_length(name: &str, raw: Vec<u8>, fixed_len: Option<usize>
 fn every_handled_packet_frames_to_its_own_length() {
     assert_frames_to_own_length!(
         fixed [
-            PacketCaLogin, PacketChDeleteChar3, PacketChDeleteChar3Cancel, PacketChDeleteChar3Reserved,
-            PacketChEnter, PacketChMakeChar2, PacketChSelectChar, PacketCzAckSelectDealtype,
-            PacketCzBlockingPlayCancel, PacketCzCameraViewSave, PacketCzCancelLockon, PacketCzChooseMenu,
-            PacketCzContactnpc, PacketCzEnter2, PacketCzInputEditdlg, PacketCzItemPickup, PacketCzItemThrow,
-            PacketCzNotifyActorinit, PacketCzReqDisconnect, PacketCzReqItemcomposition,
-            PacketCzReqItemcompositionList, PacketCzReqMobStatus, PacketCzReqname, PacketCzReqNextScript,
-            PacketCzReqTakeoffEquip, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime,
+            PacketCaLogin, PacketChDeleteChar, PacketChDeleteCharCancel, PacketChDeleteCharReserved,
+            PacketChEnter, PacketChMakeChar, PacketChSelectChar, PacketCzAckSelectDealType,
+            PacketCzBlockingPlayCancel, PacketCzCameraViewSave, PacketCzCancelLockOn, PacketCzChooseMenu,
+            PacketCzContactNpc, PacketCzEnter, PacketCzInputEditDlg, PacketCzItemPickup, PacketCzItemThrow,
+            PacketCzNotifyActorInit, PacketCzReqDisconnect, PacketCzReqItemComposition,
+            PacketCzReqItemCompositionList, PacketCzReqMobStatus, PacketCzReqName, PacketCzReqNextScript,
+            PacketCzReqTakeOffEquip, PacketCzRequestAct, PacketCzRequestMove, PacketCzRequestTime,
             PacketCzReqWearEquip, PacketCzRestart, PacketCzShortcutKeyChange, PacketCzStatusChange,
-            PacketCzUpgradeSkilllevel, PacketCzUseItem, PacketCzUseSkill,
+            PacketCzUpgradeSkillLevel, PacketCzUseItem, PacketCzUseSkill,
         ],
-        variable [PacketCzInputEditdlgstr, PacketCzPcPurchaseItemlist, PacketCzPcSellItemlist, PacketCzPlayerChat]
+        variable [PacketCzInputEditDlgStr, PacketCzPcPurchaseItemList, PacketCzPcSellItemList, PacketCzPlayerChat]
     );
 }
 

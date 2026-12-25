@@ -5,7 +5,7 @@ use std::time::Instant;
 use configuration::configuration::CityConfig;
 use models::enums::class::JobName;
 use models::enums::{EnumWithNumberValue, EnumWithStringValue};
-use packets::packets::{Packet, PacketCzPlayerChat, PacketZcNotifyPlayerchat};
+use packets::packets::{Packet, PacketCzPlayerChat, PacketZcNotifyPlayerChat};
 
 use crate::load_scripts;
 use crate::server::Server;
@@ -39,7 +39,7 @@ pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlay
     debug!("Received atcommand: {} {:?}", command, args);
     let command = command.as_str();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerchat::new();
+    let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerChat::new();
     // let mut packets = vec![];
     match command {
         "go" => {
