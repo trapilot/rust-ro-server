@@ -215,6 +215,28 @@ impl InventoryRepository for PgRepository {
             Some(row) => {
                 let slot_index: i32 = row.get("slot_index");
                 debug!("Card slotted in slot {}", slot_index);
+                let stack_decremented = tx
+                    .execute(
+                        sqlx::query("UPDATE inventory SET amount = amount - 1 WHERE id = $1 AND char_id = $2 AND amount > 1")
+                            .bind(card_inventory_item.id)
+                            .bind(char_id),
+                    )
+                    .await?
+                    .rows_affected();
+                if stack_decremented == 0 {
+                    let card_deleted = tx
+                        .execute(
+                            sqlx::query("DELETE FROM inventory WHERE id = $1 AND char_id = $2 AND amount = 1 AND equip = 0")
+                                .bind(card_inventory_item.id)
+                                .bind(char_id),
+                        )
+                        .await?
+                        .rows_affected();
+                    if card_deleted == 0 {
+                        tx.rollback().await?;
+                        return Err(Error::RowNotFound);
+                    }
+                }
                 tx.commit().await?;
                 Ok(slot_index)
             }

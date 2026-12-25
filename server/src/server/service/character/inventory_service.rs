@@ -826,7 +826,7 @@ impl InventoryService {
         let indexes = Some((slot_card_args.card_index, slot_card_args.equip_index));
         match result {
             Ok(slot_index) => {
-                self.remove_single_item_from_inventory(runtime, slot_card_args.card_index, character, false);
+                character.del_item_from_inventory(slot_card_args.card_index, 1);
                 if let Some(Some(equipment)) = character.inventory.get_mut(slot_card_args.equip_index) {
                     equipment.set_card_at(slot_index as usize, card.item_id as i16);
                 }
