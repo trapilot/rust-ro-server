@@ -208,6 +208,32 @@ fn persistence_send_does_not_wait_for_slow_db() {
 }
 
 #[test]
+fn persistence_send_does_not_wait_while_db_is_down() {
+    let repository = MockedRepository {
+        write_delay_millis: 300,
+        transient_write_failures: 5.into(),
+        ..Default::default()
+    };
+    let (server, sender, handle) = start(repository);
+
+    let started = Instant::now();
+    let (expected, all_sent) = flood(&sender);
+    let sending_took = started.elapsed();
+    let _ = sender.send(PersistenceEvent::Shutdown);
+
+    assert!(all_sent);
+    assert!(sending_took < Duration::from_millis(500), "sending took {sending_took:?}");
+    assert_eq!(join_within(handle, Duration::from_secs(20)), HandlerOutcome::Completed);
+    for ((char_id, column), value) in expected {
+        assert_eq!(
+            server.repository.last_status(char_id, column),
+            Some(value),
+            "{char_id} {column}"
+        );
+    }
+}
+
+#[test]
 fn status_update_survives_dead_persistence_channel() {
     let context = before_each(Arc::new(MockedRepository::default()));
     let (dead_sender, dead_receiver) = sync_channel::<PersistenceEvent>(1);
