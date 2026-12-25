@@ -1517,4 +1517,57 @@ mod fov_game_loop_tests {
         println!("average tick: {average_ms:.2} ms");
         assert!(average_ms < 15.0, "average tick {average_ms:.2} ms is over the 15 ms budget");
     }
+
+    #[test]
+    #[cfg_attr(debug_assertions, ignore = "timing budget is only meaningful in release")]
+    fn idle_crowd_fov_tick_under_budget() {
+        const SIZE: u16 = 100;
+        const BOX: u16 = 15;
+        let context = before_each();
+        let cells = vec![CellType::Walkable.as_flag(); SIZE as usize * SIZE as usize + 1];
+        let instance = Arc::new(create_named_map_instance_with_cells(
+            "fovidle",
+            SIZE,
+            SIZE,
+            cells,
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        ));
+        {
+            let mut server_state = context.server.state_mut();
+            for i in 0..1000u32 {
+                let mut character = create_character();
+                character.char_id = 150_000 + i;
+                character.set_current_map("fovidle".to_string(), 0);
+                character.update_position(40 + (i % BOX as u32) as u16, 40 + ((i / BOX as u32) % BOX as u32) as u16);
+                character.loaded_from_client_side = true;
+                instance.state_mut().insert_item(character.to_map_item());
+                server_state.insert_character(character);
+            }
+            server_state
+                .map_instances_mut()
+                .entry("fovidle".to_string())
+                .or_default()
+                .push(instance.clone());
+        }
+        instance.publish_view();
+        let mut tick = START_TICK;
+        for _ in 0..2 {
+            tick += 40;
+            Server::game_loop_iteration(&context.server, tick);
+        }
+
+        let started = std::time::Instant::now();
+        for _ in 0..10 {
+            tick += 40;
+            Server::game_loop_iteration(&context.server, tick);
+        }
+        let average_ms = started.elapsed().as_secs_f64() * 100.0;
+
+        println!("average idle tick: {average_ms:.2} ms");
+        assert!(
+            average_ms <= 8.0,
+            "average idle tick {average_ms:.2} ms is over the 8 ms budget"
+        );
+    }
 }

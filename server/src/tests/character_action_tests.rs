@@ -9,7 +9,7 @@ use movement::path::in_attack_range;
 use movement::position::Position;
 use packets::packets::{
     Packet, PacketCzRequestAct, PacketCzRequestMove, PacketZcAttackFailureForDistance, PacketZcMsgStateChange, PacketZcMsgStateChange2,
-    PacketZcNotifyAct, PacketZcStopMove,
+    PacketZcNotifyAct, PacketZcNotifyMove, PacketZcNotifyStandEntry, PacketZcStopMove,
 };
 
 use crate::server::model::action::Damage;
@@ -570,4 +570,113 @@ fn catch_up_stops_at_warp() {
 fn diagonal_delay_is_fourteen_tenths_of_speed() {
     assert_eq!(movement::Movement::delay(150, true), 210);
     assert_eq!(movement::Movement::delay(150, false), 150);
+}
+
+fn stand_entries_for(world: &World, viewer: u32, gid: u32) -> usize {
+    sent_packets::<PacketZcNotifyStandEntry>(world, PacketZcNotifyStandEntry::PACKET_ID)
+        .iter()
+        .filter(|(delivery, entry)| *delivery == Delivery::Char(viewer) && entry.gid == gid)
+        .count()
+}
+
+fn notify_moves_for(world: &World, viewer: u32, gid: u32) -> Vec<PacketZcNotifyMove> {
+    sent_packets::<PacketZcNotifyMove>(world, PacketZcNotifyMove::PACKET_ID)
+        .into_iter()
+        .filter(|(delivery, packet)| *delivery == Delivery::Char(viewer) && packet.gid == gid)
+        .map(|(_, packet)| packet)
+        .collect()
+}
+
+fn run_until_in_view(world: &World, viewer: u32, target: u32, from: u128) -> u128 {
+    for i in 1..600u128 {
+        let tick = from + i * 20;
+        if i % 2 == 0 {
+            game_tick(world, tick);
+        }
+        move_tick(world, tick);
+        if with(world, viewer, |c| c.is_map_item_in_fov(target)) {
+            return tick;
+        }
+    }
+    panic!("character {target} never entered the view of {viewer}");
+}
+
+#[test]
+fn moving_character_entering_fov_sends_move() {
+    let world = world(&[], None);
+    let walker = add_viewer(&world, 150_001, 50, 30);
+    let observer = add_viewer(&world, 150_002, 50, 68);
+    request_walk(&world, walker, T0, 50, 50);
+    move_tick(&world, T0);
+
+    run_until_in_view(&world, observer, walker, T0);
+
+    let walker_position = position(&world, walker);
+    assert_eq!(stand_entries_for(&world, observer, walker), 1);
+    let moves = notify_moves_for(&world, observer, walker);
+    assert_eq!(moves.len(), 1);
+    assert_eq!(moves[0].move_data, move_data(walker_position, (50, 50)));
+}
+
+#[test]
+fn idle_character_entering_fov_sends_only_stand_entry() {
+    let world = world(&[], None);
+    let idle = add_viewer(&world, 150_001, 50, 48);
+    let walker = add_viewer(&world, 150_002, 50, 69);
+    request_walk(&world, walker, T0, 50, 60);
+    move_tick(&world, T0);
+
+    run_until_in_view(&world, walker, idle, T0);
+
+    assert_eq!(stand_entries_for(&world, walker, idle), 1);
+    assert!(notify_moves_for(&world, walker, idle).is_empty());
+}
+
+#[test]
+fn move_start_time_is_send_tick() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+    start_walk(&world, id, T0 + 10, T0 + 20, (10, 20));
+    request_walk(&world, id, T0 + 100, 20, 10);
+    move_tick(&world, T0 + 120);
+
+    let player_start_times: Vec<u32> = player_moves(&world).iter().map(|packet| packet.move_start_time).collect();
+    let notify_start_times: Vec<u32> = sent_packets::<PacketZcNotifyMove>(&world, PacketZcNotifyMove::PACKET_ID)
+        .iter()
+        .map(|(_, packet)| packet.move_start_time)
+        .collect();
+    let expected = vec![(T0 + 20) as u32, (T0 + 120) as u32];
+    assert_eq!(player_start_times, expected);
+    assert_eq!(notify_start_times, expected);
+}
+
+#[test]
+fn clear_fov_forces_recompute() {
+    let world = world(&[], Some((52, 50)));
+    let viewer = add_viewer(&world, 150_001, 50, 50);
+    let neighbour = add_viewer(&world, 150_002, 55, 50);
+    game_tick(&world, T0);
+    assert_eq!(stand_entries_for(&world, viewer, neighbour), 1);
+    assert_eq!(stand_entries_for(&world, viewer, MOB_ID), 1);
+    game_tick(&world, T0 + 40);
+    assert_eq!(stand_entries_for(&world, viewer, neighbour), 1);
+
+    world.ctx.server.add_to_next_tick(GameEvent::CharacterClearFov(viewer));
+    game_tick(&world, T0 + 80);
+
+    assert_eq!(stand_entries_for(&world, viewer, neighbour), 2);
+    assert_eq!(stand_entries_for(&world, viewer, MOB_ID), 2);
+}
+
+#[test]
+fn warp_flag_without_warp_does_not_panic() {
+    let world = world_with_warp_flag_only(&[(13, 10)]);
+    let id = add_char(&world, 10, 10);
+    start_walk(&world, id, T0, T0, (16, 10));
+
+    for i in 1..200u128 {
+        move_tick(&world, T0 + i * 20);
+    }
+
+    assert_eq!(position(&world, id), (16, 10));
 }

@@ -19,14 +19,14 @@ const X_SIZE: u16 = 100;
 const Y_SIZE: u16 = 100;
 const OBSERVER_ID: u32 = 150_000;
 
-fn player_fov() -> u16 {
+pub(crate) fn player_fov() -> u16 {
     GlobalConfigService::instance().config().game.player_fov
 }
 
-struct Lcg(u64);
+pub(crate) struct Lcg(pub(crate) u64);
 
 impl Lcg {
-    fn next(&mut self, bound: u32) -> u32 {
+    pub(crate) fn next(&mut self, bound: u32) -> u32 {
         self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         ((self.0 >> 33) as u32) % bound
     }
@@ -66,7 +66,7 @@ fn random_items(rng: &mut Lcg, count: u32) -> Vec<(MapItem, Position)> {
 
 fn grid_of(items: &[(MapItem, Position)], cell: u16) -> FovGrid {
     let mut grid = FovGrid::default();
-    grid.rebuild(X_SIZE, Y_SIZE, cell, items.iter().copied());
+    grid.rebuild(X_SIZE, Y_SIZE, cell, items.iter().copied(), 0);
     grid
 }
 
@@ -292,10 +292,250 @@ fn fov_grid_reuses_buckets() {
     let mut grid = grid_of(&items, 20);
     let first = grid.bucket_capacities();
 
-    grid.rebuild(X_SIZE, Y_SIZE, 20, items.iter().copied());
+    grid.rebuild(X_SIZE, Y_SIZE, 20, items.iter().copied(), 0);
 
     let second = grid.bucket_capacities();
     assert_eq!(first.len(), second.len());
     assert!(first.iter().zip(second.iter()).all(|(before, after)| after >= before));
     assert_eq!(first.iter().sum::<usize>(), second.iter().sum::<usize>());
+}
+
+mod incremental_fov {
+    use std::collections::{HashMap, HashSet};
+    use std::sync::Arc;
+
+    use models::enums::EnumWithMaskValueU16;
+    use models::enums::cell::CellType;
+    use models::item::DroppedItem;
+    use movement::Movable;
+    use movement::position::Position;
+    use packets::packets::{PacketZcItemDisappear, PacketZcItemEntry, PacketZcNotifyStandEntry, PacketZcNotifyVanish};
+
+    use crate::server::model::events::game_event::GameEvent;
+    use crate::server::model::map_item::ToMapItem;
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::tests::action_harness::*;
+    use crate::tests::common::map_instance_helper::create_named_map_instance_with_cells;
+    use crate::tests::common::mob_helper::create_mob_at_position;
+    use crate::tests::fov_grid_test::{Lcg, player_fov};
+
+    const OTHER_MAP: &str = "Geffen";
+    const CHARS: u32 = 50;
+    const TICKS: u128 = 200;
+
+    struct Static {
+        id: u32,
+        map: &'static str,
+        x: u16,
+        y: u16,
+    }
+
+    fn dropped(id: u32, x: u16, y: u16) -> DroppedItem {
+        DroppedItem {
+            map_item_id: id,
+            item_id: 512,
+            location: Position { x, y, dir: 0 },
+            sub_location: Position { x: 1, y: 2, dir: 0 },
+            owner_id: None,
+            dropped_at: 1000,
+            amount: 1,
+            is_identified: true,
+        }
+    }
+
+    fn events_by_viewer(world: &World) -> HashMap<(u32, u32), Vec<bool>> {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let notifications = world.ctx.test_context.received_notification();
+        let guard = notifications.lock().unwrap();
+        let mut events: HashMap<(u32, u32), Vec<bool>> = HashMap::new();
+        for notification in guard.iter() {
+            let crate::server::model::events::client_notification::Notification::Char(char_notification) = notification else {
+                continue;
+            };
+            let viewer = char_notification.char_id();
+            for packet in split_packets(notification) {
+                let any = packet.as_any();
+                let seen = if let Some(p) = any.downcast_ref::<PacketZcNotifyStandEntry>() {
+                    Some((p.gid, true))
+                } else if let Some(p) = any.downcast_ref::<PacketZcItemEntry>() {
+                    Some((p.itaid, true))
+                } else if let Some(p) = any.downcast_ref::<PacketZcNotifyVanish>() {
+                    Some((p.gid, false))
+                } else {
+                    any.downcast_ref::<PacketZcItemDisappear>().map(|p| (p.itaid, false))
+                };
+                if let Some((gid, appeared)) = seen {
+                    events.entry((viewer, gid)).or_default().push(appeared);
+                }
+            }
+        }
+        events
+    }
+
+    #[test]
+    fn fov_incremental_matches_brute_force() {
+        let world = world(&[], None);
+        let other = Arc::new(create_named_map_instance_with_cells(
+            OTHER_MAP,
+            SIZE as u16,
+            SIZE as u16,
+            vec![CellType::Walkable.as_flag(); SIZE * SIZE + 1],
+            world.ctx.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        ));
+        world
+            .ctx
+            .server
+            .state_mut()
+            .map_instances_mut()
+            .entry(OTHER_MAP.to_string())
+            .or_default()
+            .push(other.clone());
+        let fov = player_fov() as i32;
+        let mut rng = Lcg(7);
+        let coord = |rng: &mut Lcg| 20 + rng.next(60) as u16;
+
+        let mut statics: Vec<Static> = vec![];
+        for i in 0..8u32 {
+            let (x, y) = (coord(&mut rng), coord(&mut rng));
+            world
+                .instance
+                .state_mut()
+                .insert_mob(create_mob_at_position(80_000 + i, "PORING", x, y));
+            statics.push(Static {
+                id: 80_000 + i,
+                map: "Prontera",
+                x,
+                y,
+            });
+        }
+        for i in 0..4u32 {
+            let (x, y) = (coord(&mut rng), coord(&mut rng));
+            world.instance.state_mut().insert_dropped_item(dropped(81_000 + i, x, y));
+            statics.push(Static {
+                id: 81_000 + i,
+                map: "Prontera",
+                x,
+                y,
+            });
+        }
+        let (x, y) = (coord(&mut rng), coord(&mut rng));
+        other.state_mut().insert_mob(create_mob_at_position(82_000, "PORING", x, y));
+        statics.push(Static {
+            id: 82_000,
+            map: OTHER_MAP,
+            x,
+            y,
+        });
+        other.publish_view();
+
+        let ids: Vec<u32> = (0..CHARS).map(|i| 150_000 + i).collect();
+        for id in &ids {
+            let (x, y) = (coord(&mut rng), coord(&mut rng));
+            add_viewer(&world, *id, x, y);
+        }
+
+        let mut previous: HashMap<u32, HashSet<u32>> = ids.iter().map(|id| (*id, HashSet::new())).collect();
+        let mut expected_events: HashMap<(u32, u32), Vec<bool>> = HashMap::new();
+        for step in 0..TICKS {
+            let tick = T0 + step * 40;
+            let mut reset: HashSet<u32> = HashSet::new();
+            for _ in 0..4 {
+                let id = ids[rng.next(CHARS) as usize];
+                let (x, y) = (coord(&mut rng), coord(&mut rng));
+                request_walk(&world, id, tick, x, y);
+            }
+            if rng.next(10) < 3 {
+                let id = ids[rng.next(CHARS) as usize];
+                world.ctx.server.add_to_next_tick(GameEvent::CharacterClearFov(id));
+                reset.insert(id);
+            }
+            if rng.next(100) < 6 {
+                let id = ids[rng.next(CHARS) as usize];
+                let (x, y) = (coord(&mut rng), coord(&mut rng));
+                let (item, from_other) = with(&world, id, |c| (c.to_map_item(), c.current_map_name() == OTHER_MAP));
+                let (from, to, to_name) = if from_other {
+                    (&other, &world.instance, "Prontera")
+                } else {
+                    (&world.instance, &other, OTHER_MAP)
+                };
+                from.state_mut().remove_item(item);
+                to.state_mut().insert_item(item);
+                with(&world, id, |c| {
+                    c.clear_movement();
+                    c.set_current_map(to_name.to_string(), 0);
+                    c.update_position(x, y);
+                    c.clear_map_view();
+                });
+                from.publish_view();
+                to.publish_view();
+                reset.insert(id);
+            }
+            if step == TICKS / 2 {
+                world.instance.state_mut().remove_dropped_item(81_000);
+                world.instance.publish_view();
+                statics.retain(|s| s.id != 81_000);
+            }
+            for half in 0..2 {
+                let sub_tick = tick + half * 20;
+                if half == 0 {
+                    game_tick(&world, sub_tick);
+                    check_tick(&world, &ids, &statics, fov, &reset, &mut previous, &mut expected_events);
+                }
+                move_tick(&world, sub_tick);
+            }
+        }
+
+        let actual = events_by_viewer(&world);
+        let keys: HashSet<_> = actual.keys().chain(expected_events.keys()).collect();
+        for key in keys {
+            assert_eq!(actual.get(key), expected_events.get(key), "viewer {} item {}", key.0, key.1);
+        }
+    }
+
+    fn check_tick(
+        world: &World,
+        ids: &[u32],
+        statics: &[Static],
+        fov: i32,
+        reset: &HashSet<u32>,
+        previous: &mut HashMap<u32, HashSet<u32>>,
+        expected_events: &mut HashMap<(u32, u32), Vec<bool>>,
+    ) {
+        let mut placed: Vec<(u32, String, u16, u16)> = statics.iter().map(|s| (s.id, s.map.to_string(), s.x, s.y)).collect();
+        for id in ids {
+            with(world, *id, |c| {
+                placed.push((*id, c.current_map_name().trim_end_matches(".gat").to_string(), c.x(), c.y()))
+            });
+        }
+        for id in ids {
+            let (map, x, y) = with(world, *id, |c| {
+                (c.current_map_name().trim_end_matches(".gat").to_string(), c.x(), c.y())
+            });
+            let now: HashSet<u32> = placed
+                .iter()
+                .filter(|(other_id, other_map, ox, oy)| {
+                    other_id != id && *other_map == map && (*ox as i32 - x as i32).abs() + (*oy as i32 - y as i32).abs() <= fov
+                })
+                .map(|(other_id, ..)| *other_id)
+                .collect();
+            let actual: HashSet<u32> = with(world, *id, |c| c.map_view.iter().map(|item| item.id()).collect());
+            assert_eq!(actual, now, "map_view of {id} diverged from brute force");
+            let before = if reset.contains(id) {
+                HashSet::new()
+            } else {
+                previous.get(id).cloned().unwrap_or_default()
+            };
+            for gid in now.difference(&before) {
+                expected_events.entry((*id, *gid)).or_default().push(true);
+            }
+            for gid in before.difference(&now) {
+                let still_resolvable = ids.contains(gid) || statics.iter().any(|s| s.id == *gid && s.map == map);
+                if still_resolvable {
+                    expected_events.entry((*id, *gid)).or_default().push(false);
+                }
+            }
+            previous.insert(*id, now);
+        }
+    }
 }

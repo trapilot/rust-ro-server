@@ -232,6 +232,7 @@ pub async fn character_join_game() -> u32 {
                 pending_skill: None,
                 inventory: vec![],
                 map_view: HashSet::new(),
+                fov_stamp: None,
                 script_variable_store: Mutex::new(ScriptGlobalVariableStore::default()),
                 account_id: char_model.account_id as u32,
                 map_instance_key: MapInstanceKey::new("prt_fild09".to_string(), 0),

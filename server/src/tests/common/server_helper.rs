@@ -278,6 +278,7 @@ pub fn fov_grid_for(
         100,
         fov.max(1),
         crate::server::state::server::fov_items(server_state.characters(), instance, view),
+        0,
     );
     grid
 }
