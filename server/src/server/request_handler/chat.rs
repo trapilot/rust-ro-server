@@ -3,6 +3,7 @@ use packets::packets::PacketCzPlayerChat;
 use crate::server::Server;
 use crate::server::model::request::Request;
 use crate::server::request_handler::atcommand::handle_atcommand;
+use crate::util::tick::get_tick;
 
 pub(crate) fn is_atcommand(msg: &str, char_name: &str, symbol: char) -> bool {
     msg.starts_with(&format!("{char_name} : {symbol}"))
@@ -22,15 +23,31 @@ pub(crate) fn validate_public_chat(msg: &str, char_name: &str) -> Option<String>
 pub fn handle_chat(server: &Server, context: Request) {
     let packet_player_chat = cast!(context.packet(), PacketCzPlayerChat);
     let char_id = context.session().char_id();
-    let Some(char_name) = server
-        .on_game_thread(move |_, state| state.get_character(char_id).map(|character| character.name.clone()))
+    let msg = packet_player_chat.msg.clone();
+    let symbol = server.configuration.game.atcommand_symbol;
+    let Some(is_atcommand) = server
+        .on_game_thread(move |server, state| {
+            let character = state.characters_mut().get_mut(&char_id)?;
+            if is_atcommand(&msg, &character.name, symbol) {
+                return Some(true);
+            }
+            let Some(line) = validate_public_chat(&msg, &character.name) else {
+                debug!("Dropped invalid public chat from char {char_id}");
+                return Some(false);
+            };
+            if !character.chat_flood.allow(get_tick()) {
+                debug!("Dropped flooding public chat from char {char_id}");
+                return Some(false);
+            }
+            server.character_service().send_public_chat(character, &line);
+            Some(false)
+        })
         .flatten()
     else {
         warn!("Chat received from char {char_id} who is not in game");
         return;
     };
-    debug!("Received chat from {}: {:?}", char_name, packet_player_chat.msg);
-    if is_atcommand(&packet_player_chat.msg, &char_name, server.configuration.game.atcommand_symbol) {
+    if is_atcommand {
         handle_atcommand(server, context, packet_player_chat);
     }
 }

@@ -17,9 +17,10 @@ use models::status::{KnownSkill, Status, StatusSnapshot};
 use movement::position::Position;
 use packets::packets::{
     Packet, PacketZcAttackRange, PacketZcCameraView, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongParChange,
-    PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyPlayerMove,
-    PacketZcNotifyStandEntry, PacketZcNotifyVanish, PacketZcNpcAckMapMove, PacketZcParChange, PacketZcShortcutKeyListV2,
-    PacketZcSpriteChange, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopMove, ShortcutKey,
+    PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyChat, PacketZcNotifyEffect, PacketZcNotifyMove,
+    PacketZcNotifyPlayerChat, PacketZcNotifyPlayerMove, PacketZcNotifyStandEntry, PacketZcNotifyVanish, PacketZcNpcAckMapMove,
+    PacketZcParChange, PacketZcShortcutKeyListV2, PacketZcSpriteChange, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopMove,
+    ShortcutKey,
 };
 use tokio::runtime::Runtime;
 
@@ -226,6 +227,37 @@ impl CharacterService {
                 packet: packets,
             }))
             .unwrap_or_else(|_| error!("Failed to send notification send_area_notification_around_characters to client"));
+    }
+
+    pub fn send_public_chat(&self, character: &Character, line: &str) {
+        let msg = format!("{line}\0");
+        let mut notify_chat = PacketZcNotifyChat::new();
+        notify_chat.set_gid(character.char_id);
+        notify_chat.set_packet_length((8 + msg.len()) as i16);
+        notify_chat.set_msg(msg.clone());
+        notify_chat.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Area(AreaNotification {
+                map_name: character.current_map_name().clone(),
+                map_instance_id: character.current_map_instance(),
+                range_type: AreaNotificationRangeType::Fov {
+                    x: character.x(),
+                    y: character.y(),
+                    exclude_id: Some(character.char_id),
+                },
+                packet: notify_chat.raw,
+            }))
+            .unwrap_or_else(|_| error!("Failed to send ZC_NOTIFY_CHAT to area"));
+        let mut notify_player_chat = PacketZcNotifyPlayerChat::new();
+        notify_player_chat.set_packet_length((4 + msg.len()) as i16);
+        notify_player_chat.set_msg(msg);
+        notify_player_chat.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(
+                character.char_id,
+                notify_player_chat.raw,
+            )))
+            .unwrap_or_else(|_| error!("Failed to send ZC_NOTIFY_PLAYERCHAT to sender"));
     }
 
     pub fn update_zeny(&self, runtime: &Runtime, zeny_update: CharacterZeny, character: &mut Character) {
