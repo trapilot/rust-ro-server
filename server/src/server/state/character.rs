@@ -30,7 +30,15 @@ pub struct ChatFloodGuard {
 
 impl ChatFloodGuard {
     pub fn allow(&mut self, now_ms: u128) -> bool {
-        todo!()
+        if now_ms.saturating_sub(self.window_start_ms) >= CHAT_FLOOD_WINDOW_MS {
+            self.window_start_ms = now_ms;
+            self.count = 0;
+        }
+        if self.count >= CHAT_FLOOD_MAX_MESSAGES {
+            return false;
+        }
+        self.count += 1;
+        true
     }
 }
 

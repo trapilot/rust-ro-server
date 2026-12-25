@@ -11,7 +11,12 @@ pub(crate) fn is_atcommand(msg: &str, char_name: &str, symbol: char) -> bool {
 pub(crate) const CHAT_TEXT_MAX_BYTES: usize = 255;
 
 pub(crate) fn validate_public_chat(msg: &str, char_name: &str) -> Option<String> {
-    todo!()
+    let msg = msg.trim_end_matches('\0');
+    let text = msg.strip_prefix(char_name)?.strip_prefix(" : ")?;
+    if text.trim().is_empty() || text.len() > CHAT_TEXT_MAX_BYTES || text.chars().any(char::is_control) {
+        return None;
+    }
+    Some(format!("{char_name} : {text}"))
 }
 
 pub fn handle_chat(server: &Server, context: Request) {
