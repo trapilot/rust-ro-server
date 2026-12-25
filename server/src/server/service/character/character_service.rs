@@ -38,7 +38,7 @@ use crate::server::model::events::persistence_event::{
 };
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::{MapInstance, MapInstanceKey};
-use crate::server::model::map_item::{MapItem, MapItemType};
+use crate::server::model::map_item::MapItemType;
 use crate::server::model::movement::Movable;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::character::skill_tree_service::SkillTreeService;

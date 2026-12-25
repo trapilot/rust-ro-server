@@ -309,7 +309,7 @@ mod incremental_fov {
     use models::item::DroppedItem;
     use movement::Movable;
     use movement::position::Position;
-    use packets::packets::{Packet, PacketZcItemDisappear, PacketZcItemEntry, PacketZcNotifyStandEntry, PacketZcNotifyVanish};
+    use packets::packets::{PacketZcItemDisappear, PacketZcItemEntry, PacketZcNotifyStandEntry, PacketZcNotifyVanish};
 
     use crate::server::model::events::game_event::GameEvent;
     use crate::server::model::map_item::ToMapItem;
