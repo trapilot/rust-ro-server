@@ -1915,4 +1915,29 @@ mod tests {
         assert_eq!(sell_result_codes(&context), vec![1]);
         assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 10);
     }
+
+    #[test]
+    fn test_slot_card_should_reject_non_card_item() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each_with_latch(repository.clone(), 1);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let card_index = add_items_in_inventory(&mut character, "Jellopy", 1);
+        let equip_index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
+        // When
+        context.inventory_service.slot_card(
+            context.runtime(),
+            &mut character,
+            CharacterSlotCard {
+                char_id,
+                card_index,
+                equip_index,
+            },
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        assert_eq!(repository.slot_card_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(slot_card_result_codes(&context), vec![1]);
+    }
 }
