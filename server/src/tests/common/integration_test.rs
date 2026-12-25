@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, Once, OnceLock};
+use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
 use configuration::configuration::DatabaseConfig;
@@ -106,7 +107,7 @@ pub async fn before_all() -> Arc<Server> {
                 password: Some("ragnarok".to_string()),
             }
         };
-        let repository: PgRepository = PgRepository::new_pg_lazy(&database_config, runtime.clone());
+        let repository = connect_when_ready(&database_config, &runtime);
         let repository_arc = Arc::new(repository);
         let mut map_item_ids = MapItems::default();
 
@@ -158,6 +159,52 @@ pub async fn before_all() -> Arc<Server> {
             .unwrap();
     });
     server()
+}
+
+const DB_READY_DEADLINE: Duration = Duration::from_secs(60);
+
+fn connect_when_ready(database_config: &DatabaseConfig, runtime: &Arc<Runtime>) -> PgRepository {
+    // The pool must live on the server runtime, not on the first #[tokio::test] runtime that gets dropped.
+    thread::scope(|scope| {
+        scope
+            .spawn(|| {
+                runtime.block_on(async {
+                    let repository = PgRepository::new_pg_lazy(database_config, runtime.clone());
+                    let started = Instant::now();
+                    loop {
+                        let seeded = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM ragnarok.skill")
+                            .fetch_one(&repository.pool)
+                            .await;
+                        match seeded {
+                            Ok(count) if count > 0 => {
+                                open_all_pool_connections(&repository).await;
+                                return repository;
+                            }
+                            other if started.elapsed() > DB_READY_DEADLINE => {
+                                panic!("test database not ready after {DB_READY_DEADLINE:?}, last result: {other:?}")
+                            }
+                            _ => tokio::time::sleep(Duration::from_millis(250)).await,
+                        }
+                    }
+                })
+            })
+            .join()
+            .unwrap()
+    })
+}
+
+async fn open_all_pool_connections(repository: &PgRepository) {
+    let pool = &repository.pool;
+    let mut connections = Vec::new();
+    for _ in 0..pool.options().get_max_connections() {
+        connections.push(pool.acquire().await.unwrap());
+    }
+    drop(connections);
+    let started = Instant::now();
+    while pool.num_idle() < pool.options().get_max_connections() as usize {
+        assert!(started.elapsed() < DB_READY_DEADLINE, "pool connections not returned");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
 }
 
 pub fn server() -> Arc<Server> {

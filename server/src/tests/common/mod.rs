@@ -15,7 +15,8 @@ pub mod sync_helper;
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, Mutex, Once, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, Once, OnceLock};
+use std::time::Duration;
 use std::{fs, thread};
 
 use configuration::configuration::Config;
@@ -46,6 +47,7 @@ pub struct TestContext {
     persistence_event_sender: SyncSender<PersistenceEvent>,
     received_notification: Arc<Mutex<Vec<Notification>>>,
     received_persistence_events: Arc<Mutex<Vec<PersistenceEvent>>>,
+    persistence_event_received: Arc<Condvar>,
     countdown_latch: CountDownLatch,
     increment_latch: IncrementLatch,
 }
@@ -62,6 +64,8 @@ impl TestContext {
         let received_persistence_events = Arc::new(Mutex::new(vec![]));
         let received_notification_cloned = received_notification.clone();
         let received_persistence_events_cloned = received_persistence_events.clone();
+        let persistence_event_received = Arc::new(Condvar::new());
+        let persistence_event_received_cloned = persistence_event_received.clone();
         let count_down_latch_clone = countdown_latch.clone();
         let increment_latch = IncrementLatch::new();
         let increment_latch_clone = increment_latch.clone();
@@ -84,6 +88,7 @@ impl TestContext {
                 for notification in persistence_event_receiver.iter() {
                     // println!("Sent persistence event {:?}", notification);
                     received_persistence_events_cloned.lock().unwrap().push(notification);
+                    persistence_event_received_cloned.notify_all();
                     count_down_latch_clone.countdown();
                     increment_latch_clone.increment();
                 }
@@ -94,6 +99,7 @@ impl TestContext {
             persistence_event_sender,
             received_notification,
             received_persistence_events,
+            persistence_event_received,
             countdown_latch,
             increment_latch,
         }
@@ -113,6 +119,21 @@ impl TestContext {
 
     pub fn received_persistence_events(&self) -> Arc<Mutex<Vec<PersistenceEvent>>> {
         self.received_persistence_events.clone()
+    }
+
+    pub fn wait_for_persistence_event(&self, expected: &PersistenceEvent) {
+        let (events, wait_result) = self
+            .persistence_event_received
+            .wait_timeout_while(
+                self.received_persistence_events.lock().unwrap(),
+                Duration::from_secs(5),
+                |events| !events.contains(expected),
+            )
+            .unwrap();
+        assert!(
+            !wait_result.timed_out(),
+            "persistence event {expected:?} never received, got {events:?}"
+        );
     }
 
     pub fn countdown_latch(&self) -> &CountDownLatch {
