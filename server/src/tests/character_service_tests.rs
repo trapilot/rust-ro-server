@@ -3422,7 +3422,6 @@ mod flinch_and_attack_order_tests {
             .rev()
             .map(|x| Movement::new(x, 10, next_step_at + (x as u128 - 11) * step_duration))
             .collect();
-        character.action = CharacterAction::Moving;
         character
     }
 
@@ -3596,7 +3595,7 @@ mod flinch_and_attack_order_tests {
         character.cancel_lockon();
         // Then
         assert!(character.is_moving());
-        assert!(matches!(character.action, CharacterAction::Moving));
+        assert!(character.is_idle());
     }
 
     fn sitting_character(hp: u32) -> crate::server::state::character::Character {
@@ -3735,7 +3734,7 @@ mod flinch_and_attack_order_tests {
     fn active_character_accepts_move_request() {
         let idle = create_character();
         let mut moving = create_character();
-        moving.action = CharacterAction::Moving;
+        moving.movements = vec![Movement::new(11, 10, 100)];
         let mut attacking = create_character();
         attacking.request_attack(3000, true, 0);
         assert!(attacking.is_attacking());

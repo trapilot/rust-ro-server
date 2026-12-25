@@ -78,8 +78,6 @@ pub enum CharacterAction {
     /// Character is idle
     #[default]
     Idle,
-    /// Character is moving
-    Moving,
     /// Character is attacking a target
     Attacking { target_id: u32, repeat: bool },
     /// Character is casting/using a skill
@@ -232,8 +230,11 @@ impl Character {
         matches!(self.action, CharacterAction::UsingSkill { .. })
     }
 
-    /// Can attack from: Idle, Moving (not from Dead, Sitting, UsingSkill)
+    /// Can attack from: Idle, Attacking (not from Dead, Sitting, UsingSkill)
     pub fn set_attack(&mut self, target_id: u32, repeat: bool, tick: u128) {
+        if !matches!(self.action, CharacterAction::Idle | CharacterAction::Attacking { .. }) {
+            return;
+        }
         self.attack = Some(Attack {
             target: target_id,
             repeat,
@@ -242,13 +243,7 @@ impl Character {
             requested_at: 0,
             chase_goal: None,
         });
-        // Sync state machine - only if in valid state
-        match self.action {
-            CharacterAction::Idle | CharacterAction::Moving => {
-                self.action = CharacterAction::Attacking { target_id, repeat };
-            }
-            _ => {}
-        }
+        self.action = CharacterAction::Attacking { target_id, repeat };
     }
 
     /// A new click while attacking retargets without resetting attack timing, so ASPD still limits the next hit.
@@ -271,7 +266,7 @@ impl Character {
         self.action = CharacterAction::Attacking { target_id, repeat };
     }
 
-    /// Can use skill from: Idle, Moving (not from Dead, Sitting, Attacking)
+    /// Can use skill from: Idle (not from Dead, Sitting, Attacking)
     pub fn set_skill_in_use(&mut self, target_id: Option<u32>, start_skill_tick: u128, skill: Box<dyn Skill>) {
         let skill_id = skill.id();
         self.skill_in_use = Some(SkillInUse {
@@ -282,7 +277,7 @@ impl Character {
         });
         // Sync state machine - only if in valid state
         match self.action {
-            CharacterAction::Idle | CharacterAction::Moving => {
+            CharacterAction::Idle => {
                 self.action = CharacterAction::UsingSkill { target_id, skill_id };
             }
             _ => {}
@@ -375,36 +370,10 @@ impl Character {
 
     // --- State machine transitions ---
 
-    /// Can transition to Moving from: Idle, Attacking (cancel attack to move)
-    pub fn transition_to_moving(&mut self) -> bool {
-        match self.action {
-            CharacterAction::Idle | CharacterAction::Attacking { .. } => {
-                self.action = CharacterAction::Moving;
-                true
-            }
-            _ => false, // Cannot move while Dead, Sitting, UsingSkill, or already Moving
-        }
-    }
-
-    /// Can transition to Idle from: Moving, Attacking, UsingSkill
-    pub fn transition_to_idle(&mut self) -> bool {
-        match self.action {
-            CharacterAction::Moving | CharacterAction::Attacking { .. } | CharacterAction::UsingSkill { .. } => {
-                self.action = CharacterAction::Idle;
-                self.attack = None;
-                self.skill_in_use = None;
-                true
-            }
-            _ => false, // Cannot go Idle from Dead or Sitting (use transition_to_standing)
-        }
-    }
-
-    /// Can transition to Sitting from: Idle only
+    /// Can transition to Sitting from: Idle only, and only once the character stands still
     pub fn transition_to_sitting(&mut self) -> bool {
-        if matches!(self.action, CharacterAction::Idle) {
+        if matches!(self.action, CharacterAction::Idle) && !self.is_moving() {
             self.action = CharacterAction::Sitting;
-            self.clear_attack();
-            self.movements.clear();
             true
         } else {
             false
@@ -427,13 +396,6 @@ impl Character {
         self.clear_attack();
         self.movements.clear();
         true
-    }
-
-    /// Update movement state - call when movement completes
-    pub fn update_movement_complete(&mut self) {
-        if matches!(self.action, CharacterAction::Moving) && !self.is_moving() {
-            self.action = CharacterAction::Idle;
-        }
     }
 
     pub fn update_skill_used_at_tick(&mut self, tick: u128) {
