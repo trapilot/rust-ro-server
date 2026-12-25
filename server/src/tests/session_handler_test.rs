@@ -452,7 +452,10 @@ fn session_keeps_group_id_across_recreate() {
         session.recreate_with_char_connection(char_connection.clone()),
         session.recreate_with_map_connection(map_connection.clone()),
         session.recreate_with_character(CHAR_ID),
-        session_in_game(&char_connection, &map_connection).recreate_without_character(),
+        session
+            .recreate_with_character(CHAR_ID)
+            .recreate_with_map_connection(map_connection.clone())
+            .recreate_without_character(),
         session.snapshot(),
     ];
 
