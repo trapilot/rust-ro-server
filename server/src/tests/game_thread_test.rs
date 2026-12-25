@@ -17,7 +17,7 @@ use crate::server::model::session::Session;
 use crate::server::request_handler::atcommand::{handle_go, handle_warp};
 use crate::server::request_handler::movement::handle_char_move;
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::state::character::Character;
+use crate::server::state::character::{Character, CharacterAction};
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::server_helper::{HandlerOutcome, JobDriver, TestServer, create_test_server, join_within};
@@ -276,6 +276,7 @@ fn panic_in_step_does_not_stop_game_thread() {
     );
 }
 
+const OTHER_CHAR_ID: u32 = CHAR_ID + 1;
 const STEP_TICK: u128 = 100_000;
 
 fn panicking_kill_event() -> GameEvent {
@@ -332,6 +333,44 @@ fn panicking_event_does_not_drop_rest_of_batch() {
     assert!(
         notified_char_ids(&server).contains(&CHAR_ID),
         "CharacterJoinGame queued after the panicking event in the same batch was dropped"
+    );
+}
+
+#[test]
+fn panicking_character_does_not_skip_others() {
+    let server = server_with_stored_char();
+    {
+        let mut state = server.server.state_mut();
+        let mut first = character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map");
+        let mut second = character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map");
+        first.status.hp = 1;
+        second.status.hp = 1;
+        state.insert_character(first);
+        state.insert_character(second);
+    }
+    let (panicking_id, healthy_id) = {
+        let state = server.server.state();
+        let mut ids = state.characters().keys().copied();
+        (ids.next().unwrap(), ids.next().unwrap())
+    };
+    {
+        let mut state = server.server.state_mut();
+        let panicking = state.characters_mut().get_mut(&panicking_id).unwrap();
+        panicking.action = CharacterAction::UsingSkill {
+            target_id: None,
+            skill_id: 5,
+        };
+        panicking.skill_in_use = None;
+    }
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 1);
+    let healthy_hp = server.server.state().characters().get(&healthy_id).unwrap().status.hp;
+    assert!(
+        healthy_hp > 1,
+        "character after the panicking one did not regen, hp {}",
+        healthy_hp
     );
 }
 
