@@ -604,7 +604,10 @@ impl Server {
                     goal.0,
                     goal.1,
                 );
-                if let MovementKind::Chase { target_x, target_y, range, .. } = &request.kind {
+                if let MovementKind::Chase {
+                    target_x, target_y, range, ..
+                } = &request.kind
+                {
                     path = truncate_path_to_range(path, *target_x, *target_y, *range);
                 }
                 path_search_time += search_started_at.elapsed();
@@ -617,8 +620,7 @@ impl Server {
                         purpose,
                     } = &request.kind
                     {
-                        let origin_in_range =
-                            in_attack_range(origin.0 as i32, origin.1 as i32, *target_x as i32, *target_y as i32, *range);
+                        let origin_in_range = in_attack_range(origin.0 as i32, origin.1 as i32, *target_x as i32, *target_y as i32, *range);
                         if !origin_in_range {
                             match purpose {
                                 ChasePurpose::Attack => {

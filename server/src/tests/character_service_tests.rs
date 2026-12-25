@@ -3340,17 +3340,14 @@ mod act_start_time_tests {
     use crate::util::tick::get_tick_client;
 
     fn trailing_notify_act(context: &crate::tests::character_service_tests::CharacterServiceTestContext) -> PacketZcNotifyAct {
-        let mut template = PacketZcNotifyAct::new();
-        template.fill_raw();
-        let act_len = template.raw.len();
         let received = context.test_context.received_notification();
         let guard = received.lock().unwrap();
-        let raw = match guard.last().expect("no notification sent") {
-            Notification::Char(notification) => notification.serialized_packet().clone(),
-            Notification::Area(_) => panic!("expected a char notification"),
-        };
-        let packet = parse_server_packet(&raw[raw.len() - act_len..]).unwrap();
-        cast!(packet, PacketZcNotifyAct).clone()
+        let notification = guard
+            .iter()
+            .rev()
+            .find(|notification| notification.packet().unwrap().id() == PacketZcNotifyAct::PACKET_ID)
+            .expect("no notify act sent");
+        cast!(notification.packet().unwrap(), PacketZcNotifyAct).clone()
     }
 
     #[test]
@@ -3365,7 +3362,7 @@ mod act_start_time_tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         let packet = trailing_notify_act(&context);
         assert_eq!(packet.gid, character.char_id);
         assert!(
@@ -3608,24 +3605,17 @@ mod flinch_and_attack_order_tests {
     fn stand_notifications(
         context: &crate::tests::character_service_tests::CharacterServiceTestContext,
     ) -> Vec<(PacketZcMsgStateChange, PacketZcNotifyAct)> {
-        let mut act_template = PacketZcNotifyAct::new();
-        act_template.fill_raw();
-        let act_len = act_template.raw.len();
         let received = context.test_context.received_notification();
         let guard = received.lock().unwrap();
-        guard
+        let state_changes = guard
             .iter()
             .filter(|notification| notification.packet().unwrap().id() == PacketZcMsgStateChange::PACKET_ID)
-            .map(|notification| {
-                let state_change = cast!(notification.packet().unwrap(), PacketZcMsgStateChange).clone();
-                let raw = match notification {
-                    Notification::Char(char_notification) => char_notification.serialized_packet(),
-                    Notification::Area(_) => panic!("expected a char notification"),
-                };
-                let act = cast!(parse_server_packet(&raw[raw.len() - act_len..]).unwrap(), PacketZcNotifyAct).clone();
-                (state_change, act)
-            })
-            .collect()
+            .map(|notification| cast!(notification.packet().unwrap(), PacketZcMsgStateChange).clone());
+        let acts = guard
+            .iter()
+            .filter(|notification| notification.packet().unwrap().id() == PacketZcNotifyAct::PACKET_ID)
+            .map(|notification| cast!(notification.packet().unwrap(), PacketZcNotifyAct).clone());
+        state_changes.zip(acts).collect()
     }
 
     #[test]
@@ -3641,7 +3631,7 @@ mod flinch_and_attack_order_tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
+            .wait_expected_count_with_timeout(3, Duration::from_millis(200));
         assert!(character.is_idle());
         assert_eq!(character.status.hp(), 90);
         let stands = stand_notifications(&context);
@@ -3697,7 +3687,7 @@ mod flinch_and_attack_order_tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
+            .wait_expected_count_with_timeout(3, Duration::from_millis(200));
         assert!(died);
         assert_eq!(character.status.hp(), 0);
         let stands = stand_notifications(&context);
