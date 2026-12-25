@@ -81,19 +81,22 @@ const fn spot(map: &'static str, instance: u8, x: u16, y: u16) -> Spot {
 }
 
 fn enter_game(test_server: &TestServer, char_id: u32, at: Spot) -> Receiver<Vec<u8>> {
+    enter_game_on(&test_server.server, char_id, at)
+}
+
+fn enter_game_on(server: &Server, char_id: u32, at: Spot) -> Receiver<Vec<u8>> {
     let account_id = account_of(char_id);
     let (connection, outbound) = Connection::detached(
         char_id as u64,
         SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 30000 + (char_id % 30000) as u16),
         4096,
     );
-    test_server.server.add_session(Arc::new(
+    server.add_session(Arc::new(
         Session::create_empty(account_id, AUTH_CODE, USER_LEVEL)
             .recreate_with_map_connection(connection)
             .recreate_with_character(char_id),
     ));
-    test_server
-        .server
+    server
         .on_game_thread(move |_, state| {
             state.insert_character(character_at(char_id, account_id, at.map, at.instance, at.x, at.y));
         })
@@ -366,4 +369,193 @@ fn recording_sessions_are_thread_safe() {
         reader.join().expect("reader must not panic");
     }
     assert!(server.server.get_recording_session(account_id).is_none());
+}
+
+struct Lcg(u64);
+
+impl Lcg {
+    fn next(&mut self, bound: u64) -> u64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (self.0 >> 33) % bound
+    }
+}
+
+const STRESS_MAPS: [&str; 10] = [
+    "prontera",
+    "geffen",
+    "payon",
+    "morocc",
+    "alberta",
+    "aldebaran",
+    "izlude",
+    "comodo",
+    "yuno",
+    "amatsu",
+];
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "timing comparison needs --release")]
+fn area_fanout_scales_with_map_population() {
+    const CHARS: u32 = 1000;
+    const NOTIFICATIONS: usize = 10_000;
+    const ATTEMPTS: usize = 5;
+    let mut rng = Lcg(0xDEC0DE);
+    let placements: Vec<(u32, &'static str, u16, u16)> = (0..CHARS)
+        .map(|index| {
+            (
+                index + 1,
+                STRESS_MAPS[(index % 10) as usize],
+                rng.next(400) as u16,
+                rng.next(400) as u16,
+            )
+        })
+        .collect();
+    let population = populate(
+        &placements
+            .iter()
+            .map(|(char_id, map, x, y)| resident(*char_id, spot(map, 0, *x, *y)))
+            .collect::<Vec<_>>(),
+    );
+    let queries: Vec<(&'static str, u16, u16)> = (0..NOTIFICATIONS)
+        .map(|_| (STRESS_MAPS[rng.next(10) as usize], rng.next(400) as u16, rng.next(400) as u16))
+        .collect();
+    let fov = player_fov();
+    let packet = vec![1u8; 32];
+
+    let routed = (0..ATTEMPTS)
+        .map(|_| {
+            let mut router = NotificationRouter::new(false);
+            let started = Instant::now();
+            for (map, x, y) in &queries {
+                router.route(
+                    &population.directory,
+                    fov_notification(map, 0, *x, *y, None, packet.clone()),
+                    fov,
+                    START,
+                );
+            }
+            std::hint::black_box(router.pending_chars());
+            started.elapsed()
+        })
+        .min()
+        .unwrap();
+
+    let full_scan = (0..ATTEMPTS)
+        .map(|_| {
+            let mut buffers: HashMap<u32, Vec<u8>> = HashMap::new();
+            let started = Instant::now();
+            for (map, x, y) in &queries {
+                for (char_id, char_map, char_x, char_y) in &placements {
+                    if char_map == map && crate::server::model::path::manhattan_distance(*char_x, *char_y, *x, *y) <= fov {
+                        buffers.entry(*char_id).or_default().extend_from_slice(&packet);
+                    }
+                }
+            }
+            std::hint::black_box(buffers.len());
+            started.elapsed()
+        })
+        .min()
+        .unwrap();
+
+    assert!(
+        routed * 5 <= full_scan,
+        "directory fan-out {routed:?} must be at least 5x faster than a full scan {full_scan:?}"
+    );
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "stress run needs --release")]
+fn notification_thread_stress_no_race() {
+    const MUTATORS: u32 = 8;
+    const IDS_PER_MUTATOR: u32 = 100;
+    let server = test_server();
+    let _driver = JobDriver::start(&server.server);
+    let notifications = NotificationThread::start(&server.server);
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let id_of = |mutator: u32, slot: u32| 170_000 + mutator * IDS_PER_MUTATOR + slot;
+
+    let mutators: Vec<JoinHandle<()>> = (0..MUTATORS)
+        .map(|mutator| {
+            let server = server.server.clone();
+            thread::spawn(move || {
+                let mut rng = Lcg(0x5EED + mutator as u64);
+                while Instant::now() < deadline {
+                    let char_id = id_of(mutator, rng.next(IDS_PER_MUTATOR as u64) as u32);
+                    let map = STRESS_MAPS[rng.next(10) as usize];
+                    let (x, y) = (rng.next(300) as u16, rng.next(300) as u16);
+                    match rng.next(3) {
+                        0 => {
+                            let _ = enter_game_on(&server, char_id, spot(map, 0, x, y));
+                        }
+                        1 => {
+                            server
+                                .on_game_thread(move |_, state| {
+                                    state.remove_character(char_id);
+                                })
+                                .expect("game thread answers");
+                        }
+                        _ => {
+                            server
+                                .on_game_thread(move |server, state| {
+                                    if let Some(character) = state.characters_mut().get_mut(&char_id) {
+                                        character.set_current_map(map.to_string(), 0);
+                                        character.x = x;
+                                        character.y = y;
+                                        server.publish_directory();
+                                    }
+                                })
+                                .expect("game thread answers");
+                        }
+                    }
+                }
+            })
+        })
+        .collect();
+
+    let sender = {
+        let sender = notifications.sender.clone();
+        thread::spawn(move || {
+            let mut rng = Lcg(0xFEED);
+            while Instant::now() < deadline {
+                let map = STRESS_MAPS[rng.next(10) as usize];
+                let char_id = id_of(rng.next(MUTATORS as u64) as u32, rng.next(IDS_PER_MUTATOR as u64) as u32);
+                let packet = vec![2u8; 16];
+                let notification = if rng.next(2) == 0 {
+                    fov_notification(map, 0, rng.next(300) as u16, rng.next(300) as u16, None, packet)
+                } else {
+                    char_notification(char_id, packet)
+                };
+                if sender.send(notification).is_err() {
+                    break;
+                }
+            }
+        })
+    };
+
+    for mutator in mutators {
+        mutator.join().expect("mutator must not panic");
+    }
+    sender.join().expect("sender must not panic");
+
+    let present: Vec<(u32, bool)> = server
+        .server
+        .on_game_thread(|server, state| {
+            server.publish_directory();
+            (0..MUTATORS * IDS_PER_MUTATOR)
+                .map(|offset| {
+                    let char_id = 170_000 + offset;
+                    (char_id, state.get_character(char_id).is_some())
+                })
+                .collect()
+        })
+        .expect("game thread answers");
+    let directory = server.server.directory();
+    for (char_id, in_state) in present {
+        assert_eq!(
+            directory.entry(char_id).is_some(),
+            in_state,
+            "directory out of sync for char {char_id}"
+        );
+    }
+    notifications.stop();
 }
