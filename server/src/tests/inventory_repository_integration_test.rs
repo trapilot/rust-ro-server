@@ -115,7 +115,13 @@ mod tests {
         assert!(row(&repository, CARD_ROW_ID).await.is_none());
 
         // Given equipment without free slot
-        reset_inventory(&repository, 1, [CARD_ID as i16, 0]).await;
+        reset_inventory(&repository, 1, [0, 0]).await;
+        sqlx::query("UPDATE inventory SET card0 = $2, card1 = $2, card2 = $2, card3 = $2 WHERE id = $1")
+            .bind(SUNGLASSES_ROW_IDS[0])
+            .bind(CARD_ID as i16)
+            .execute(&repository.pool)
+            .await
+            .unwrap();
         let card = row(&repository, CARD_ROW_ID).await.unwrap();
         let full_sunglasses = row(&repository, SUNGLASSES_ROW_IDS[0]).await.unwrap();
 
