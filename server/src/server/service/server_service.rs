@@ -29,7 +29,9 @@ use crate::server::model::events::game_event::{
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::map::{Map, RANDOM_CELL};
 use crate::server::model::map_instance::MapInstance;
-use crate::server::model::map_item::{CHARACTER_MAX_MAP_ITEM_ID, MAP_INSTANCE_MAX_MAP_ITEM_ID, MapItemSnapshot, MapItemType, MapItems};
+use crate::server::model::map_item::{
+    CHARACTER_MAX_MAP_ITEM_ID, MAP_INSTANCE_MAX_MAP_ITEM_ID, MapItemSnapshot, MapItemType, MapItems, ToMapItem, ToMapItemSnapshot,
+};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::model::path::{in_attack_range, path_search_client_side_algorithm, truncate_path_to_range};
 use crate::server::model::tasks_queue::TasksQueue;
@@ -247,82 +249,78 @@ impl ServerService {
             return;
         }
 
-        let map_item = server_state.map_item(
-            character.attack().target,
-            character.current_map_name(),
-            character.current_map_instance(),
+        let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) else {
+            character.clear_attack();
+            return;
+        };
+        let view = map_instance.view();
+        let target_mob = view.get_mob(character.attack().target);
+        let target = match target_mob {
+            Some(mob) => Some((mob.to_map_item(), mob.position())),
+            None => server_state
+                .map_item(
+                    character.attack().target,
+                    character.current_map_name(),
+                    character.current_map_instance(),
+                )
+                .and_then(|map_item| {
+                    server_state
+                        .map_item_x_y(&map_item, character.current_map_name(), character.current_map_instance())
+                        .map(|position| (map_item, position))
+                }),
+        };
+        let Some((map_item, target_position)) = target else {
+            character.clear_attack();
+            return;
+        };
+
+        let range = character.status.attack_range();
+        let mut is_in_range = in_attack_range(
+            character.x as i32,
+            character.y as i32,
+            target_position.x as i32,
+            target_position.y as i32,
+            range as i32,
         );
-        if let Some(map_item) = map_item {
-            let range = character.status.attack_range();
-            let Some(target_position) =
-                server_state.map_item_x_y(&map_item, character.current_map_name(), character.current_map_instance())
-            else {
-                character.clear_attack();
-                return;
-            };
-            let mut is_in_range = in_attack_range(
+        if is_in_range && character.is_moving() {
+            self.character_service.stop_at_nearest_cell(character, tick);
+            is_in_range = in_attack_range(
                 character.x as i32,
                 character.y as i32,
                 target_position.x as i32,
                 target_position.y as i32,
                 range as i32,
             );
-            let maybe_map_instance = server_state.get_map_instance(character.current_map_name(), character.current_map_instance());
-            let Some(map_instance) = maybe_map_instance.as_ref() else {
-                character.clear_attack();
-                return;
-            };
-            if is_in_range && character.is_moving() {
-                self.character_service.stop_at_nearest_cell(character, tick);
-                is_in_range = in_attack_range(
-                    character.x as i32,
-                    character.y as i32,
-                    target_position.x as i32,
-                    target_position.y as i32,
-                    range as i32,
-                );
+        }
+        if !is_in_range {
+            let target_cell = (target_position.x, target_position.y);
+            let already_chasing_target_cell = character.is_moving() && character.attack().chase_goal == Some(target_cell);
+            if !already_chasing_target_cell {
+                character.attack.as_mut().unwrap().chase_goal = Some(target_cell);
+                self.movement_task_queue
+                    .add_to_first_index(GameEvent::CharacterMove(CharacterMovement {
+                        char_id: character.char_id,
+                        requested_at: character.attack().requested_at,
+                        kind: MovementKind::Chase {
+                            target_id: map_item.id(),
+                            target_x: target_position.x,
+                            target_y: target_position.y,
+                            range: range as i32,
+                            purpose: ChasePurpose::Attack,
+                        },
+                    }));
             }
-            if !is_in_range {
-                let target_cell = (target_position.x, target_position.y);
-                let already_chasing_target_cell = character.is_moving() && character.attack().chase_goal == Some(target_cell);
-                if !already_chasing_target_cell {
-                    character.attack.as_mut().unwrap().chase_goal = Some(target_cell);
-                    self.movement_task_queue
-                        .add_to_first_index(GameEvent::CharacterMove(CharacterMovement {
-                            char_id: character.char_id,
-                            requested_at: character.attack().requested_at,
-                            kind: MovementKind::Chase {
-                                target_id: map_item.id(),
-                                target_x: target_position.x,
-                                target_y: target_position.y,
-                                range: range as i32,
-                                purpose: ChasePurpose::Attack,
-                            },
-                        }));
-                }
-            } else {
-                let snapshot = server_state
-                    .map_item_snapshot(map_item.id(), character.current_map_name(), character.current_map_instance())
-                    .unwrap();
-                let mut maybe_damage = None;
-                if matches!(*map_item.object_type(), MapItemType::Mob) {
-                    let mob_status = server_state
-                        .map_item_mob_status(&map_item, character.current_map_name(), character.current_map_instance())
-                        .unwrap();
-                    maybe_damage = self.battle_service.basic_attack(
-                        character,
-                        snapshot,
-                        &self.get_status_snapshot(&character.status, tick),
-                        &mob_status,
-                        tick,
-                    );
-                }
-                if let Some(damage) = maybe_damage {
-                    self.apply_damage(*map_item.object_type(), map_instance, damage);
-                }
+        } else if let Some(mob) = target_mob {
+            let maybe_damage = self.battle_service.basic_attack(
+                character,
+                mob.to_map_item_snapshot(),
+                &self.get_status_snapshot(&character.status, tick),
+                &mob.status,
+                tick,
+            );
+            if let Some(damage) = maybe_damage {
+                self.apply_damage(*map_item.object_type(), &map_instance, damage);
             }
-        } else {
-            character.clear_attack();
         }
     }
 

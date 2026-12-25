@@ -1095,6 +1095,8 @@ mod act_start_time_tests {
 
     use models::enums::EnumWithNumberValue;
     use models::enums::action::ActionType;
+    use models::enums::bonus::BonusType;
+    use models::status_bonus::StatusBonus;
     use packets::packets::PacketZcNotifyAct;
 
     use crate::server::model::map_item::ToMapItemSnapshot;
@@ -1139,5 +1141,42 @@ mod act_start_time_tests {
             packet.start_time,
             tick_before_call
         );
+    }
+
+    #[test]
+    fn basic_attack_damage_is_not_truncated() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        character.status.str = 2500;
+        let mob_item_id = 82322;
+        let mob = create_mob(mob_item_id, "PORING");
+        character.set_attack(mob_item_id, false, 0);
+        let mut character_status = context.status_service.to_snapshot(&character.status);
+        character_status
+            .bonuses_mut()
+            .push(StatusBonus::new(BonusType::PhysicalDamageAgainstElementPercentage(
+                *mob.status.element(),
+                100,
+            )));
+        let character_status = &character_status;
+        let expected = context.battle_max_service.calculate_damage(character_status, &mob.status, None);
+        assert!(expected > u16::MAX as i32, "expected {expected}");
+        // When
+        let attack = context.battle_max_service.basic_attack(
+            &mut character,
+            mob.to_map_item_snapshot(),
+            character_status,
+            &mob.status,
+            get_tick(),
+        );
+        // Then
+        assert_eq!(attack.unwrap().damage, expected as u32);
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let packets = context.test_context.get_sent_packet(vec![PacketZcNotifyAct::PACKET_ID]);
+        assert_eq!(cast!(packets[0], PacketZcNotifyAct).damage, i16::MAX);
     }
 }
