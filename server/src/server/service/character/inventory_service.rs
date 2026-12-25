@@ -121,7 +121,7 @@ impl InventoryService {
     pub fn add_items_in_inventory(
         &self,
         runtime: &Runtime,
-        add_items: CharacterAddItems,
+        mut add_items: CharacterAddItems,
         character: &mut Character,
     ) -> Result<(), AddItemFailure> {
         if add_items.should_perform_check {
@@ -131,29 +131,23 @@ impl InventoryService {
             }
         }
         let mut rng = rand::thread_rng();
+        for item in add_items.items.iter_mut() {
+            item.unique_id = if item.item_type().is_stackable() {
+                0
+            } else {
+                rng.next_u32() as i64
+            };
+        }
         let inventory_item_updates: Vec<InventoryItemUpdate> = add_items
             .items
             .iter()
-            .map(|item| {
-                if item.item_type().is_stackable() {
-                    InventoryItemUpdate {
-                        char_id: add_items.char_id as i32,
-                        item_id: item.item_id,
-                        amount: item.amount,
-                        stackable: true,
-                        identified: item.is_identified,
-                        unique_id: 0,
-                    }
-                } else {
-                    InventoryItemUpdate {
-                        char_id: add_items.char_id as i32,
-                        item_id: item.item_id,
-                        amount: item.amount,
-                        stackable: false,
-                        identified: item.is_identified,
-                        unique_id: rng.next_u32() as i64,
-                    }
-                }
+            .map(|item| InventoryItemUpdate {
+                char_id: add_items.char_id as i32,
+                item_id: item.item_id,
+                amount: item.amount,
+                stackable: item.item_type().is_stackable(),
+                identified: item.is_identified,
+                unique_id: item.unique_id,
             })
             .collect();
 
@@ -162,6 +156,38 @@ impl InventoryService {
                 .character_inventory_update_add(&inventory_item_updates, add_items.buy)
                 .await
         });
+        if let Ok(inserted_rows) = &result {
+            let mut needs_reload = false;
+            for item in add_items.items.iter_mut() {
+                let Some(row) = inserted_rows
+                    .iter()
+                    .find(|row| row.item_id == item.item_id && row.unique_id == item.unique_id)
+                else {
+                    error!(
+                        "No inventory row returned for item {} of char {}",
+                        item.item_id, character.char_id
+                    );
+                    needs_reload = true;
+                    continue;
+                };
+                item.id = row.id;
+                let stack_id_differs = item.item_type().is_stackable()
+                    && character
+                        .find_stackable_item(item.item_id)
+                        .is_some_and(|in_memory| in_memory.id != row.id);
+                if stack_id_differs {
+                    warn!(
+                        "Inventory stack of item {} for char {} differs from database row {}",
+                        item.item_id, character.char_id, row.id
+                    );
+                    needs_reload = true;
+                }
+            }
+            if needs_reload {
+                self.server_task_queue
+                    .add_to_first_index(GameEvent::CharacterInitInventory(character.char_id));
+            }
+        }
         if result.is_ok() {
             let mut packets = vec![];
             character.add_items(add_items.items).iter().for_each(|(index, item)| {

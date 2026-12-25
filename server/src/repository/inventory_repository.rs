@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use sqlx::postgres::PgQueryResult;
 use sqlx::{Error, Executor, Row};
 
-use crate::repository::model::item_model::InventoryItemModel;
+use crate::repository::model::item_model::{InsertedInventoryRow, InventoryItemModel};
 use crate::repository::persistence_error::PersistenceError;
 use crate::repository::{InventoryRepository, PgRepository};
 use crate::server::model::events::game_event::CharacterRemoveItem;
@@ -10,9 +10,13 @@ use crate::server::model::events::persistence_event::{DeleteItems, InventoryItem
 
 #[async_trait]
 impl InventoryRepository for PgRepository {
-    async fn character_inventory_update_add(&self, inventory_update_items: &[InventoryItemUpdate], buy: bool) -> Result<(), Error> {
+    async fn character_inventory_update_add(
+        &self,
+        inventory_update_items: &[InventoryItemUpdate],
+        buy: bool,
+    ) -> Result<Vec<InsertedInventoryRow>, Error> {
         if inventory_update_items.is_empty() {
-            return Ok(());
+            return Ok(vec![]);
         }
         let stackable_items = inventory_update_items
             .iter()
@@ -24,29 +28,41 @@ impl InventoryRepository for PgRepository {
             .collect::<Vec<&InventoryItemUpdate>>();
         let mut tx = self.pool.begin().await?;
         let updated_item_ids_amounts: Vec<(i32, i16)> = inventory_update_items.iter().map(|item| (item.item_id, item.amount)).collect();
-        tx.execute(
-            sqlx::query(
-                "INSERT INTO inventory (char_id, nameid, amount, identified) (SELECT * FROM UNNEST($1::int4[], $2::int4[], $3::int2[], \
-                 $4::bool[])) ON CONFLICT (char_id, nameid, unique_id)DO UPDATE set amount = inventory.amount + EXCLUDED.amount",
+        let stackable_rows = tx
+            .fetch_all(
+                sqlx::query(
+                    "INSERT INTO inventory (char_id, nameid, amount, identified) (SELECT * FROM UNNEST($1::int4[], $2::int4[], $3::int2[], \
+                 $4::bool[])) ON CONFLICT (char_id, nameid, unique_id)DO UPDATE set amount = inventory.amount + EXCLUDED.amount \
+                 RETURNING id, nameid, unique_id",
+                )
+                .bind(stackable_items.iter().map(|i| i.char_id).collect::<Vec<i32>>())
+                .bind(stackable_items.iter().map(|i| i.item_id).collect::<Vec<i32>>())
+                .bind(stackable_items.iter().map(|i| i.amount).collect::<Vec<i16>>())
+                .bind(stackable_items.iter().map(|i| i.identified).collect::<Vec<bool>>()),
             )
-            .bind(stackable_items.iter().map(|i| i.char_id).collect::<Vec<i32>>())
-            .bind(stackable_items.iter().map(|i| i.item_id).collect::<Vec<i32>>())
-            .bind(stackable_items.iter().map(|i| i.amount).collect::<Vec<i16>>())
-            .bind(stackable_items.iter().map(|i| i.identified).collect::<Vec<bool>>()),
-        )
-        .await?;
-        tx.execute(
-            sqlx::query(
-                "INSERT INTO inventory (char_id, nameid, amount, identified, unique_id) (SELECT * FROM UNNEST($1::int4[], $2::int4[], \
-                 $3::int2[], $4::bool[], $5::int8[]))",
+            .await?;
+        let not_stackable_rows = tx
+            .fetch_all(
+                sqlx::query(
+                    "INSERT INTO inventory (char_id, nameid, amount, identified, unique_id) (SELECT * FROM UNNEST($1::int4[], $2::int4[], \
+                 $3::int2[], $4::bool[], $5::int8[])) RETURNING id, nameid, unique_id",
+                )
+                .bind(not_stackable_items.iter().map(|i| i.char_id).collect::<Vec<i32>>())
+                .bind(not_stackable_items.iter().map(|i| i.item_id).collect::<Vec<i32>>())
+                .bind(not_stackable_items.iter().map(|i| i.amount).collect::<Vec<i16>>())
+                .bind(not_stackable_items.iter().map(|i| i.identified).collect::<Vec<bool>>())
+                .bind(not_stackable_items.iter().map(|i| i.unique_id).collect::<Vec<i64>>()),
             )
-            .bind(not_stackable_items.iter().map(|i| i.char_id).collect::<Vec<i32>>())
-            .bind(not_stackable_items.iter().map(|i| i.item_id).collect::<Vec<i32>>())
-            .bind(not_stackable_items.iter().map(|i| i.amount).collect::<Vec<i16>>())
-            .bind(not_stackable_items.iter().map(|i| i.identified).collect::<Vec<bool>>())
-            .bind(not_stackable_items.iter().map(|i| i.unique_id).collect::<Vec<i64>>()),
-        )
-        .await?;
+            .await?;
+        let inserted_rows: Vec<InsertedInventoryRow> = stackable_rows
+            .iter()
+            .chain(not_stackable_rows.iter())
+            .map(|row| InsertedInventoryRow {
+                id: row.get(0),
+                item_id: row.get(1),
+                unique_id: row.get(2),
+            })
+            .collect();
         if buy {
             let item_ids_prices = tx
                 .fetch_all(
@@ -71,13 +87,13 @@ impl InventoryRepository for PgRepository {
                 .await?;
             let zeny: i32 = updated_zeny.get(0);
             if zeny >= 0 {
-                tx.commit().await
+                tx.commit().await.map(|_| inserted_rows)
             } else {
                 tx.rollback().await?;
                 Err(PersistenceError::new("Rollbacking buy: not enough zeny".to_string()).into())
             }
         } else {
-            tx.commit().await
+            tx.commit().await.map(|_| inserted_rows)
         }
     }
 
@@ -101,20 +117,33 @@ impl InventoryRepository for PgRepository {
             .collect::<Vec<(i32, i16)>>();
 
         let mut tx = self.pool.begin().await?;
-        tx.execute(
-            sqlx::query(
-                "UPDATE inventory as inv SET amount = new.amount FROM (select unnest($1::int4[]) as id,unnest($2::int2[]) as amount) as \
-                 new WHERE inv.id = new.id ",
+        let updated_rows = tx
+            .execute(
+                sqlx::query(
+                    "UPDATE inventory as inv SET amount = new.amount FROM (select unnest($1::int4[]) as id,unnest($2::int2[]) as amount) \
+                     as new WHERE inv.id = new.id ",
+                )
+                .bind(item_to_update.iter().map(|(id, _)| *id).collect::<Vec<i32>>())
+                .bind(item_to_update.iter().map(|(_, amount)| *amount).collect::<Vec<i16>>()),
             )
-            .bind(item_to_update.iter().map(|(id, _)| *id).collect::<Vec<i32>>())
-            .bind(item_to_update.iter().map(|(_, amount)| *amount).collect::<Vec<i16>>()),
-        )
-        .await?;
-        tx.execute(
-            sqlx::query("DELETE FROM inventory as inv WHERE inv.id IN (SELECT * FROM UNNEST($1::int4[])) and inv.equip = 0")
-                .bind(item_to_delete),
-        )
-        .await?;
+            .await?
+            .rows_affected();
+        let deleted_rows = tx
+            .execute(
+                sqlx::query("DELETE FROM inventory as inv WHERE inv.id IN (SELECT * FROM UNNEST($1::int4[])) and inv.equip = 0")
+                    .bind(&item_to_delete),
+            )
+            .await?
+            .rows_affected();
+        if updated_rows != item_to_update.len() as u64 || deleted_rows != item_to_delete.len() as u64 {
+            tx.rollback().await?;
+            return Err(PersistenceError::new(format!(
+                "inventory remove: row mismatch, updated {updated_rows}/{} deleted {deleted_rows}/{}",
+                item_to_update.len(),
+                item_to_delete.len()
+            ))
+            .into());
+        }
         if let Some(zeny) = sell_zeny {
             tx.execute(
                 sqlx::query("UPDATE char set zeny = zeny + $1 WHERE char_id = $2")

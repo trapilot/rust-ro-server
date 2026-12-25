@@ -21,7 +21,7 @@ use tokio::runtime::Runtime;
 
 use crate::repository::login_repository::LoginAccount;
 use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
-use crate::repository::model::item_model::{GetItemModel, InventoryItemModel, ItemBuySellModel, ItemModel};
+use crate::repository::model::item_model::{GetItemModel, InsertedInventoryRow, InventoryItemModel, ItemBuySellModel, ItemModel};
 use crate::repository::model::mob_model::MobModel;
 use crate::server::model::camera_view::CameraView;
 use crate::server::model::events::game_event::CharacterRemoveItem;
@@ -178,7 +178,11 @@ pub trait CharacterRepository {
 
 #[async_trait]
 pub trait InventoryRepository {
-    async fn character_inventory_update_add(&self, _inventory_update_items: &[InventoryItemUpdate], _buy: bool) -> Result<(), Error> {
+    async fn character_inventory_update_add(
+        &self,
+        _inventory_update_items: &[InventoryItemUpdate],
+        _buy: bool,
+    ) -> Result<Vec<InsertedInventoryRow>, Error> {
         todo!()
     }
     async fn character_inventory_update_remove(

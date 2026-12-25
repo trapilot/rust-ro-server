@@ -855,6 +855,13 @@ pub struct InventoryItemModel {
     pub weight: i32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InsertedInventoryRow {
+    pub id: i32,
+    pub item_id: i32,
+    pub unique_id: i64,
+}
+
 impl InventoryItemModel {
     pub fn from_item_model(item: &ItemModel, amount: i16, is_identified: bool) -> Self {
         Self {

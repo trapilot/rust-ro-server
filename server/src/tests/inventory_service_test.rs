@@ -61,7 +61,7 @@ fn before_each_with_latch(inventory_repository: Arc<dyn InventoryRepository + Sy
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -79,7 +79,7 @@ mod tests {
     use sqlx::Error;
 
     use crate::repository::InventoryRepository;
-    use crate::repository::model::item_model::InventoryItemModel;
+    use crate::repository::model::item_model::{InsertedInventoryRow, InventoryItemModel};
     use crate::repository::persistence_error::PersistenceError;
     use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{
@@ -117,10 +117,13 @@ mod tests {
                 &self,
                 inventory_update_items: &[InventoryItemUpdate],
                 _buy: bool,
-            ) -> Result<(), Error> {
+            ) -> Result<Vec<InsertedInventoryRow>, Error> {
                 let mut guard = self.inventory_update_items.lock().unwrap();
                 guard.extend(inventory_update_items.to_vec());
-                Ok(())
+                Ok(mocked_repository::mocked_inserted_rows(
+                    &AtomicI32::new(0),
+                    inventory_update_items,
+                ))
             }
         }
         let inventory_repository = Arc::new(MockedInventoryRepository {
@@ -229,11 +232,14 @@ mod tests {
         impl InventoryRepository for CountingInventoryRepository {
             async fn character_inventory_update_add(
                 &self,
-                _inventory_update_items: &[InventoryItemUpdate],
+                inventory_update_items: &[InventoryItemUpdate],
                 _buy: bool,
-            ) -> Result<(), Error> {
+            ) -> Result<Vec<InsertedInventoryRow>, Error> {
                 self.update_add_calls.fetch_add(1, Ordering::SeqCst);
-                Ok(())
+                Ok(mocked_repository::mocked_inserted_rows(
+                    &AtomicI32::new(0),
+                    inventory_update_items,
+                ))
             }
         }
         let repository = Arc::new(CountingInventoryRepository::default());
@@ -297,10 +303,13 @@ mod tests {
         impl InventoryRepository for MockedInventoryRepository {
             async fn character_inventory_update_add(
                 &self,
-                _inventory_update_items: &[InventoryItemUpdate],
+                inventory_update_items: &[InventoryItemUpdate],
                 _buy: bool,
-            ) -> Result<(), Error> {
-                Ok(())
+            ) -> Result<Vec<InsertedInventoryRow>, Error> {
+                Ok(mocked_repository::mocked_inserted_rows(
+                    &AtomicI32::new(0),
+                    inventory_update_items,
+                ))
             }
 
             async fn character_inventory_fetch(&self, _char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
@@ -2224,5 +2233,95 @@ mod tests {
         let packets = context.test_context.get_sent_packet(vec![PacketZcItemCompositionList::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcItemCompositionList);
         assert_eq!(packet.itidlist, vec![free_index as u16]);
+    }
+
+    fn new_pickup(item_name: &str, amount: i16) -> InventoryItemModel {
+        let mut item = create_inventory_item(item_name, amount);
+        item.id = 0;
+        item.unique_id = 0;
+        item
+    }
+
+    #[derive(Default)]
+    struct RecordingRepository {
+        sent_updates: Mutex<Vec<InventoryItemUpdate>>,
+        reply_with_no_rows: bool,
+    }
+
+    #[async_trait]
+    impl InventoryRepository for RecordingRepository {
+        async fn character_inventory_update_add(
+            &self,
+            inventory_update_items: &[InventoryItemUpdate],
+            _buy: bool,
+        ) -> Result<Vec<InsertedInventoryRow>, Error> {
+            self.sent_updates.lock().unwrap().extend(inventory_update_items.to_vec());
+            if self.reply_with_no_rows {
+                return Ok(vec![]);
+            }
+            let mut rows = mocked_repository::mocked_inserted_rows(&AtomicI32::new(0), inventory_update_items);
+            rows.reverse();
+            Ok(rows)
+        }
+    }
+
+    #[test]
+    fn add_items_assigns_repository_ids() {
+        // Given
+        let repository = Arc::new(RecordingRepository::default());
+        let context = before_each(repository.clone());
+        let mut character = create_character();
+        let add_items = CharacterAddItems {
+            char_id: character.char_id,
+            should_perform_check: false,
+            buy: false,
+            items: vec![new_pickup("Knife", 1), new_pickup("Red_Potion", 3)],
+        };
+        // When
+        context
+            .inventory_service
+            .add_items_in_inventory(context.runtime(), add_items, &mut character)
+            .unwrap();
+        // Then
+        let sent = repository.sent_updates.lock().unwrap().clone();
+        let sent_knife = sent.iter().find(|update| !update.stackable).unwrap();
+        let knife = character
+            .inventory
+            .iter()
+            .flatten()
+            .find(|item| item.item_id == sent_knife.item_id)
+            .unwrap();
+        let potion = character.inventory.iter().flatten().find(|item| item.item_id == 501).unwrap();
+        assert_eq!(knife.id, mocked_repository::FIRST_MOCKED_INVENTORY_ROW_ID);
+        assert_eq!(knife.unique_id, sent_knife.unique_id);
+        assert_ne!(knife.unique_id, 0);
+        assert_eq!(potion.id, mocked_repository::FIRST_MOCKED_INVENTORY_ROW_ID + 1);
+        assert_eq!(potion.unique_id, 0);
+    }
+
+    #[test]
+    fn add_items_missing_row_schedules_inventory_reload() {
+        // Given
+        let repository = Arc::new(RecordingRepository {
+            reply_with_no_rows: true,
+            ..Default::default()
+        });
+        let context = before_each(repository);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let add_items = CharacterAddItems {
+            char_id,
+            should_perform_check: false,
+            buy: false,
+            items: vec![new_pickup("Knife", 1)],
+        };
+        // When
+        let result = context
+            .inventory_service
+            .add_items_in_inventory(context.runtime(), add_items, &mut character);
+        // Then
+        assert!(result.is_ok());
+        assert_eq!(character.inventory.iter().flatten().count(), 1);
+        assert_task_queue_contains_event!(context.server_task_queue, GameEvent::CharacterInitInventory(char_id));
     }
 }

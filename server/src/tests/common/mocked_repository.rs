@@ -1,5 +1,5 @@
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -8,7 +8,7 @@ use sqlx::Error;
 use sqlx::postgres::PgQueryResult;
 
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel};
-use crate::repository::model::item_model::InventoryItemModel;
+use crate::repository::model::item_model::{InsertedInventoryRow, InventoryItemModel};
 use crate::repository::{
     CameraViewRepository, CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MobRepository,
     Repository, ScriptVariableRepository,
@@ -29,6 +29,20 @@ pub struct MockedRepository {
     pub slow_save_millis: u64,
     pub saves_completed: AtomicUsize,
     pub fail_inventory_add: bool,
+    pub next_inventory_row_id: AtomicI32,
+}
+
+pub const FIRST_MOCKED_INVENTORY_ROW_ID: i32 = 1000;
+
+pub fn mocked_inserted_rows(next_row_id: &AtomicI32, items: &[InventoryItemUpdate]) -> Vec<InsertedInventoryRow> {
+    items
+        .iter()
+        .map(|item| InsertedInventoryRow {
+            id: FIRST_MOCKED_INVENTORY_ROW_ID + next_row_id.fetch_add(1, Ordering::SeqCst),
+            item_id: item.item_id,
+            unique_id: item.unique_id,
+        })
+        .collect()
 }
 
 impl MockedRepository {
@@ -113,11 +127,15 @@ impl LoginRepository for MockedRepository {}
 
 #[async_trait]
 impl InventoryRepository for MockedRepository {
-    async fn character_inventory_update_add(&self, _inventory_update_items: &[InventoryItemUpdate], _buy: bool) -> Result<(), Error> {
+    async fn character_inventory_update_add(
+        &self,
+        inventory_update_items: &[InventoryItemUpdate],
+        _buy: bool,
+    ) -> Result<Vec<InsertedInventoryRow>, Error> {
         if self.fail_inventory_add {
             return Err(Error::RowNotFound);
         }
-        Ok(())
+        Ok(mocked_inserted_rows(&self.next_inventory_row_id, inventory_update_items))
     }
 
     async fn character_inventory_update_remove(

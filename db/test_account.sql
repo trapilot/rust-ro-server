@@ -79,3 +79,4 @@ values  (150000, 91, 5, 0),
         (150000, 15, 5, 0),
         (150000, 11, 5, 0)
 ON CONFLICT DO NOTHING;
+SELECT setval('ragnarok.inventory_id_seq', (SELECT max(id) FROM ragnarok.inventory));
