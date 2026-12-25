@@ -5,6 +5,8 @@ mod tests {
     use std::sync::mpsc::sync_channel;
     use std::thread;
 
+    use tokio::runtime::Runtime;
+
     use crate::repository::model::item_model::InventoryItemModel;
     use crate::repository::{CharacterRepository, InventoryRepository, PgRepository};
     use crate::server::model::events::client_notification::Notification;
@@ -154,6 +156,12 @@ mod tests {
     const YELLOW_POTION: i32 = 503;
     const KNIFE_SELL_PRICE: i32 = 50;
 
+    // Pool connections must only be driven by the server runtime: a #[tokio::test] runtime is dropped after each test.
+    fn on_server_runtime<R: Send + 'static>(body: impl FnOnce(&Runtime) -> R + Send + 'static) -> R {
+        let server = server();
+        thread::spawn(move || body(server.runtime())).join().unwrap()
+    }
+
     fn service_with_repository(repository: Arc<PgRepository>) -> (InventoryService, Vec<Box<dyn std::any::Any>>) {
         let (notification_sender, notification_receiver) = sync_channel::<Notification>(1024);
         let (persistence_sender, persistence_receiver) = sync_channel::<PersistenceEvent>(1024);
@@ -206,96 +214,99 @@ mod tests {
         }
     }
 
-    async fn pick_up_then_remove(repository: &Arc<PgRepository>, sell: bool) {
-        let server = server();
-        let repository = repository.clone();
-        thread::spawn(move || {
-            let (service, _receivers) = service_with_repository(repository);
-            let mut character = create_character();
-            service
-                .add_items_in_inventory(
-                    server.runtime(),
-                    CharacterAddItems {
-                        char_id: character.char_id,
-                        should_perform_check: false,
-                        buy: false,
-                        items: vec![new_pickup("Knife", 1)],
-                    },
-                    &mut character,
-                )
-                .unwrap();
-            let index = character.inventory.iter().position(|item| item.is_some()).unwrap();
-            let _ = service.remove_item_from_inventory(server.runtime(), remove_items(index, sell), &mut character);
-        })
-        .join()
-        .unwrap();
+    fn pick_up_knife_then_remove(repository: Arc<PgRepository>, runtime: &Runtime, sell: bool) {
+        let (service, _receivers) = service_with_repository(repository);
+        let mut character = create_character();
+        service
+            .add_items_in_inventory(
+                runtime,
+                CharacterAddItems {
+                    char_id: character.char_id,
+                    should_perform_check: false,
+                    buy: false,
+                    items: vec![new_pickup("Knife", 1)],
+                },
+                &mut character,
+            )
+            .unwrap();
+        let index = character.inventory.iter().position(|item| item.is_some()).unwrap();
+        let _ = service.remove_item_from_inventory(runtime, remove_items(index, sell), &mut character);
     }
 
     #[tokio::test]
     async fn sell_item_added_this_session_removes_db_row() {
         // Given
         let repository = before_all_with_pg_repository().await;
-        delete_char_rows(&repository, &[KNIFE]).await;
-        let zeny_before = repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap();
-        // When
-        pick_up_then_remove(&repository, true).await;
-        // Then
-        assert_eq!(count_char_rows(&repository, KNIFE).await, 0, "sold knife must leave no DB row");
-        let zeny_after = repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap();
-        assert_eq!(zeny_after, zeny_before + KNIFE_SELL_PRICE);
+        on_server_runtime(move |runtime| {
+            runtime.block_on(delete_char_rows(&repository, &[KNIFE]));
+            let zeny_before = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
+            // When
+            pick_up_knife_then_remove(repository.clone(), runtime, true);
+            // Then
+            assert_eq!(
+                runtime.block_on(count_char_rows(&repository, KNIFE)),
+                0,
+                "sold knife must leave no DB row"
+            );
+            let zeny_after = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
+            assert_eq!(zeny_after, zeny_before + KNIFE_SELL_PRICE);
+        });
     }
 
     #[tokio::test]
     async fn drop_item_added_this_session_removes_db_row() {
         // Given
         let repository = before_all_with_pg_repository().await;
-        delete_char_rows(&repository, &[KNIFE]).await;
-        // When
-        pick_up_then_remove(&repository, false).await;
-        // Then
-        assert_eq!(
-            count_char_rows(&repository, KNIFE).await,
-            0,
-            "dropped knife must leave no DB row"
-        );
+        on_server_runtime(move |runtime| {
+            runtime.block_on(delete_char_rows(&repository, &[KNIFE]));
+            // When
+            pick_up_knife_then_remove(repository.clone(), runtime, false);
+            // Then
+            assert_eq!(
+                runtime.block_on(count_char_rows(&repository, KNIFE)),
+                0,
+                "dropped knife must leave no DB row"
+            );
+        });
     }
 
     #[tokio::test]
     async fn update_remove_with_unknown_row_rolls_back_zeny() {
         // Given
         let repository = before_all_with_pg_repository().await;
-        let zeny_before = repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap();
-        let mut unknown = create_inventory_item("Knife", 0);
-        unknown.id = 2_000_000_000;
-        let remove = CharacterRemoveItem {
-            char_id: CHAR_ID as u32,
-            index: 0,
-            amount: 1,
-            price: KNIFE_SELL_PRICE,
-        };
-        // When
-        let result = repository
-            .character_inventory_update_remove(&vec![(unknown, remove)], Some(KNIFE_SELL_PRICE))
-            .await;
-        // Then
-        assert!(result.is_err(), "removing an unknown row must fail");
-        assert_eq!(repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap(), zeny_before);
+        on_server_runtime(move |runtime| {
+            let zeny_before = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
+            let mut unknown = create_inventory_item("Knife", 0);
+            unknown.id = 2_000_000_000;
+            let remove = CharacterRemoveItem {
+                char_id: CHAR_ID as u32,
+                index: 0,
+                amount: 1,
+                price: KNIFE_SELL_PRICE,
+            };
+            // When
+            let result = runtime.block_on(repository.character_inventory_update_remove(&vec![(unknown, remove)], Some(KNIFE_SELL_PRICE)));
+            // Then
+            assert!(result.is_err(), "removing an unknown row must fail");
+            assert_eq!(
+                runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap(),
+                zeny_before
+            );
+        });
     }
 
     #[tokio::test]
     async fn added_items_carry_db_id_in_memory() {
         // Given
         let repository = before_all_with_pg_repository().await;
-        delete_char_rows(&repository, &[KNIFE, RED_POTION]).await;
-        let server = server();
-        let service_repository = repository.clone();
-        // When
-        let in_memory_items = thread::spawn(move || {
-            let (service, _receivers) = service_with_repository(service_repository);
+        on_server_runtime(move |runtime| {
+            runtime.block_on(delete_char_rows(&repository, &[KNIFE, RED_POTION]));
+            let (service, _receivers) = service_with_repository(repository.clone());
             let mut character = create_character();
+            // When
             service
                 .add_items_in_inventory(
-                    server.runtime(),
+                    runtime,
                     CharacterAddItems {
                         char_id: character.char_id,
                         should_perform_check: false,
@@ -305,24 +316,16 @@ mod tests {
                     &mut character,
                 )
                 .unwrap();
-            character
-                .inventory
-                .iter()
-                .flatten()
-                .map(|item| (item.item_id, item.id, item.unique_id))
-                .collect::<Vec<(i32, i32, i64)>>()
-        })
-        .join()
-        .unwrap();
-        // Then
-        let db_rows = repository.character_inventory_fetch(CHAR_ID).await.unwrap();
-        for item_id in [KNIFE, RED_POTION] {
-            let (_, memory_id, memory_unique_id) = in_memory_items.iter().find(|item| item.0 == item_id).unwrap();
-            let in_db = db_rows.iter().find(|row| row.item_id == item_id).unwrap();
-            assert_ne!(*memory_id, 0);
-            assert_eq!(*memory_id, in_db.id);
-            assert_eq!(*memory_unique_id, in_db.unique_id);
-        }
+            // Then
+            let db_rows = runtime.block_on(repository.character_inventory_fetch(CHAR_ID)).unwrap();
+            for item_id in [KNIFE, RED_POTION] {
+                let in_memory = character.inventory.iter().flatten().find(|item| item.item_id == item_id).unwrap();
+                let in_db = db_rows.iter().find(|row| row.item_id == item_id).unwrap();
+                assert_ne!(in_memory.id, 0);
+                assert_eq!(in_memory.id, in_db.id);
+                assert_eq!(in_memory.unique_id, in_db.unique_id);
+            }
+        });
     }
 
     fn stackable_update(item_id: i32, amount: i16) -> InventoryItemUpdate {
@@ -340,46 +343,50 @@ mod tests {
     async fn update_add_returns_ids_for_insert_and_conflict() {
         // Given
         let repository = before_all_with_pg_repository().await;
-        delete_char_rows(&repository, &[RED_POTION, YELLOW_POTION, KNIFE]).await;
-        let existing = repository
-            .character_inventory_update_add(&[stackable_update(RED_POTION, 2)], false)
-            .await
-            .unwrap();
-        let knife = InventoryItemUpdate {
-            item_id: KNIFE,
-            char_id: CHAR_ID,
-            unique_id: 777_001,
-            amount: 1,
-            identified: true,
-            stackable: false,
-        };
-        // When
-        let rows = repository
-            .character_inventory_update_add(
-                &[stackable_update(RED_POTION, 3), stackable_update(YELLOW_POTION, 4), knife],
-                false,
-            )
-            .await
-            .unwrap();
-        // Then
-        assert_eq!(rows.len(), 3);
-        assert_eq!(existing.len(), 1);
-        let potion = rows.iter().find(|row| row.item_id == RED_POTION).unwrap();
-        assert_eq!(potion.id, existing[0].id, "conflict must return the existing row id");
-        for row in &rows {
-            let (item_id, unique_id): (i32, i64) = sqlx::query_as("SELECT nameid, unique_id FROM inventory WHERE id = $1")
-                .bind(row.id)
-                .fetch_one(&repository.pool)
-                .await
+        on_server_runtime(move |runtime| {
+            runtime.block_on(delete_char_rows(&repository, &[RED_POTION, YELLOW_POTION, KNIFE]));
+            let existing = runtime
+                .block_on(repository.character_inventory_update_add(&[stackable_update(RED_POTION, 2)], false))
                 .unwrap();
-            assert_eq!((item_id, unique_id), (row.item_id, row.unique_id));
-        }
-        assert_eq!(rows.iter().find(|row| row.item_id == KNIFE).unwrap().unique_id, 777_001);
-        let amount: i16 = sqlx::query_scalar("SELECT amount FROM inventory WHERE id = $1")
-            .bind(potion.id)
-            .fetch_one(&repository.pool)
-            .await
-            .unwrap();
-        assert_eq!(amount, 5);
+            let knife = InventoryItemUpdate {
+                item_id: KNIFE,
+                char_id: CHAR_ID,
+                unique_id: 777_001,
+                amount: 1,
+                identified: true,
+                stackable: false,
+            };
+            // When
+            let rows = runtime
+                .block_on(repository.character_inventory_update_add(
+                    &[stackable_update(RED_POTION, 3), stackable_update(YELLOW_POTION, 4), knife],
+                    false,
+                ))
+                .unwrap();
+            // Then
+            assert_eq!(rows.len(), 3);
+            assert_eq!(existing.len(), 1);
+            let potion = rows.iter().find(|row| row.item_id == RED_POTION).unwrap();
+            assert_eq!(potion.id, existing[0].id, "conflict must return the existing row id");
+            for row in &rows {
+                let (item_id, unique_id): (i32, i64) = runtime
+                    .block_on(
+                        sqlx::query_as("SELECT nameid, unique_id FROM inventory WHERE id = $1")
+                            .bind(row.id)
+                            .fetch_one(&repository.pool),
+                    )
+                    .unwrap();
+                assert_eq!((item_id, unique_id), (row.item_id, row.unique_id));
+            }
+            assert_eq!(rows.iter().find(|row| row.item_id == KNIFE).unwrap().unique_id, 777_001);
+            let amount: i16 = runtime
+                .block_on(
+                    sqlx::query_scalar("SELECT amount FROM inventory WHERE id = $1")
+                        .bind(potion.id)
+                        .fetch_one(&repository.pool),
+                )
+                .unwrap();
+            assert_eq!(amount, 5);
+        });
     }
 }
