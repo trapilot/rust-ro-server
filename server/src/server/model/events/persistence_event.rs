@@ -5,7 +5,7 @@ use models::enums::skill_enums::SkillEnum;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::camera_view::CameraView;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PersistenceEvent {
     SaveCharacterPosition(SavePositionUpdate),
     UpdateCharacterStatusU32(StatusUpdate<u32>),
@@ -16,7 +16,7 @@ pub enum PersistenceEvent {
     SaveCameraView { char_id: u32, view: CameraView },
     Shutdown,
 }
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SavePositionUpdate {
     pub char_id: u32,
     pub account_id: u32,
@@ -24,7 +24,7 @@ pub struct SavePositionUpdate {
     pub x: u16,
     pub y: u16,
 }
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct StatusUpdate<T: Debug + Sized + PartialEq> {
     pub char_id: u32,
     pub(crate) db_column: String,
@@ -41,7 +41,7 @@ pub struct InventoryItemUpdate {
     pub stackable: bool,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DeleteItems {
     pub char_id: i32,
     pub item_inventory_id: i32,
@@ -49,12 +49,12 @@ pub struct DeleteItems {
     pub amount: i16,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResetSkills {
     pub char_id: i32,
     pub skills: Vec<i32>,
 }
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct IncreaseSkillLevel {
     pub char_id: i32,
     pub skill: SkillEnum,

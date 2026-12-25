@@ -25,7 +25,7 @@ use crate::repository::model::item_model::{GetItemModel, InsertedInventoryRow, I
 use crate::repository::model::mob_model::MobModel;
 use crate::server::model::camera_view::CameraView;
 use crate::server::model::events::game_event::CharacterRemoveItem;
-use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
+use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate, SavePositionUpdate, StatusUpdate};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::script::Value;
 
@@ -125,6 +125,9 @@ pub trait CharacterRepository {
         todo!()
     }
     async fn character_update_status(&self, _char_id: u32, _db_column: String, _value: u32) -> Result<(), Error> {
+        todo!()
+    }
+    async fn characters_apply_updates(&self, _positions: &[SavePositionUpdate], _statuses: &[StatusUpdate<u32>]) -> Result<(), Error> {
         todo!()
     }
     async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {

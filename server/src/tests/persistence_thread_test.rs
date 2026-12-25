@@ -1,0 +1,167 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use models::enums::skill_enums::SkillEnum;
+use packets::packets::{Packet, PacketZcParChange};
+use sqlx::postgres::PgPoolOptions;
+use tokio::runtime::Runtime;
+
+use crate::THREAD_CHANNEL_CAPACITY;
+use crate::repository::{CharacterRepository, PgRepository};
+use crate::server::Server;
+use crate::server::model::events::persistence_event::{DeleteItems, IncreaseSkillLevel, PersistenceEvent, ResetSkills, StatusUpdate};
+use crate::server::service::character::character_service::CharacterService;
+use crate::server::service::character::skill_tree_service::SkillTreeService;
+use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::status_service::StatusService;
+use crate::tests::character_service_tests::before_each;
+use crate::tests::common::character_helper::create_character;
+use crate::tests::common::mocked_repository::MockedRepository;
+use crate::tests::common::server_helper::{HandlerOutcome, TestServer, create_test_server, join_within};
+
+const CHAR_ID: u32 = 1;
+const JOIN_LIMIT: Duration = Duration::from_secs(5);
+
+fn status(char_id: u32, column: &str, value: u32) -> PersistenceEvent {
+    PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
+        char_id,
+        db_column: column.to_string(),
+        value,
+    })
+}
+
+fn reset_skills() -> PersistenceEvent {
+    PersistenceEvent::ResetSkills(ResetSkills {
+        char_id: CHAR_ID as i32,
+        skills: vec![1],
+    })
+}
+
+fn increase_skill() -> PersistenceEvent {
+    PersistenceEvent::IncreaseSkillLevel(IncreaseSkillLevel {
+        char_id: CHAR_ID as i32,
+        skill: SkillEnum::NvBasic,
+        increment: 1,
+    })
+}
+
+fn delete_items() -> PersistenceEvent {
+    PersistenceEvent::DeleteItemsFromInventory(DeleteItems {
+        char_id: CHAR_ID as i32,
+        item_inventory_id: 1,
+        unique_id: 0,
+        amount: 1,
+    })
+}
+
+fn prepare(repository: MockedRepository, capacity: usize) -> (TestServer, SyncSender<PersistenceEvent>, Receiver<PersistenceEvent>) {
+    let server = create_test_server(repository);
+    let (sender, receiver) = sync_channel(capacity);
+    (server, sender, receiver)
+}
+
+fn spawn_persistence(server: &TestServer, receiver: Receiver<PersistenceEvent>) -> JoinHandle<()> {
+    let server_ref = server.server.clone();
+    let repository = server.server.repository.clone();
+    thread::spawn(move || Server::persistence_thread(server_ref, receiver, repository))
+}
+
+fn start(repository: MockedRepository) -> (TestServer, SyncSender<PersistenceEvent>, JoinHandle<()>) {
+    let (server, sender, receiver) = prepare(repository, THREAD_CHANNEL_CAPACITY);
+    let handle = spawn_persistence(&server, receiver);
+    (server, sender, handle)
+}
+
+const COLUMNS: [&str; 3] = ["base_exp", "job_exp", "zeny"];
+
+fn flood(sender: &SyncSender<PersistenceEvent>) -> (HashMap<(u32, &'static str), u32>, bool) {
+    let mut expected = HashMap::new();
+    let mut all_sent = true;
+    for index in 0..3000u32 {
+        let char_id = index % 10 + 1;
+        let column = COLUMNS[(index / 10 % 3) as usize];
+        expected.insert((char_id, column), index);
+        all_sent &= sender.send(status(char_id, column, index)).is_ok();
+    }
+    (expected, all_sent)
+}
+
+#[test]
+fn status_update_survives_dead_persistence_channel() {
+    let context = before_each(Arc::new(MockedRepository::default()));
+    let (dead_sender, dead_receiver) = sync_channel::<PersistenceEvent>(1);
+    drop(dead_receiver);
+    let character_service = CharacterService::new(
+        context.test_context.client_notification_sender(),
+        dead_sender,
+        Arc::new(MockedRepository::default()),
+        GlobalConfigService::instance(),
+        SkillTreeService::new(
+            context.test_context.client_notification_sender(),
+            GlobalConfigService::instance(),
+        ),
+        StatusService::instance(),
+        Arc::new(Default::default()),
+    );
+    let mut character = create_character();
+    character.status.base_exp = 10;
+    character.status.base_level = 10;
+
+    character_service.gain_base_exp(&mut character, 10);
+
+    context
+        .test_context
+        .increment_latch()
+        .wait_expected_count_with_timeout(1, Duration::from_millis(500));
+    assert_eq!(character.status.base_exp, 20);
+    assert_eq!(
+        context.test_context.get_sent_packet(vec![PacketZcParChange::PACKET_ID]).len(),
+        1
+    );
+}
+
+#[test]
+fn repository_returns_pool_error_without_panic() {
+    let runtime = Arc::new(Runtime::new().unwrap());
+    let pool = runtime.block_on(async {
+        PgPoolOptions::new()
+            .acquire_timeout(Duration::from_millis(300))
+            .connect_lazy("postgresql://user:password@127.0.0.1:1/db")
+            .unwrap()
+    });
+    let repository = PgRepository {
+        pool,
+        runtime: runtime.clone(),
+    };
+
+    let reset = runtime.block_on(repository.character_reset_skills(CHAR_ID as i32, vec![1]));
+    let allocate = runtime.block_on(repository.character_allocate_skill_point(CHAR_ID as i32, 1, 1));
+
+    assert!(reset.is_err());
+    assert!(allocate.is_err());
+}
+
+#[test]
+fn disconnect_removes_character_when_hotkey_save_fails() {
+    let repository = MockedRepository {
+        fail_hotkeys_save: true,
+        ..Default::default()
+    };
+    let server = create_test_server(repository);
+    {
+        let mut state = server.server.state_mut();
+        let mut character = create_character();
+        character.char_id = CHAR_ID;
+        character.account_id = CHAR_ID;
+        character.set_current_map("unmapped_test_map".to_string(), 0);
+        state.insert_character(character);
+    }
+
+    server.server.disconnect_character(CHAR_ID);
+
+    assert!(server.server.state().get_character(CHAR_ID).is_none());
+}
