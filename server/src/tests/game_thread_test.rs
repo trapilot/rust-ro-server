@@ -9,14 +9,15 @@ use packets::packets::{Packet, PacketChSelectChar, PacketCzEnter, PacketCzReques
 use crate::server::Server;
 use crate::server::game_loop::{Step, StepSchedule};
 use crate::server::model::connection::Connection;
-use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
+use crate::server::model::events::client_notification::Notification;
+use crate::server::model::events::game_event::{CharacterKillMonster, CharacterSkillUpgrade, GameEvent};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::session::Session;
 use crate::server::request_handler::atcommand::{handle_go, handle_warp};
 use crate::server::request_handler::movement::handle_char_move;
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::state::character::Character;
+use crate::server::state::character::{Character, CharacterAction};
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::server_helper::{HandlerOutcome, JobDriver, TestServer, create_test_server, join_within};
@@ -273,6 +274,144 @@ fn panic_in_step_does_not_stop_game_thread() {
         !notifications.lock().unwrap().is_empty(),
         "CharacterJoinGame after the panic was not processed"
     );
+}
+
+const OTHER_CHAR_ID: u32 = CHAR_ID + 1;
+const STEP_TICK: u128 = 100_000;
+
+fn panicking_kill_event() -> GameEvent {
+    GameEvent::CharacterKillMonster(CharacterKillMonster {
+        char_id: CHAR_ID,
+        mob_id: 1002,
+        mob_x: 10,
+        mob_y: 10,
+        map_instance_key: MapInstanceKey::new("no_such_map".to_string(), 0),
+        mob_base_exp: 1,
+        mob_job_exp: 1,
+    })
+}
+
+fn run_one_game_step(server: &TestServer) {
+    let mut schedule = StepSchedule::starting_at(STEP_TICK);
+    let notification_sender = server.test_context.client_notification_sender();
+    let persistence_sender = server.test_context.persistence_event_sender();
+    server
+        .server
+        .run_due_steps(STEP_TICK, &mut schedule, &notification_sender, &persistence_sender);
+}
+
+fn notified_char_ids(server: &TestServer) -> Vec<u32> {
+    let notifications = server.test_context.received_notification();
+    let deadline = Instant::now() + Duration::from_millis(500);
+    while notifications.lock().unwrap().is_empty() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+    notifications
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|notification| match notification {
+            Notification::Char(char_notification) => Some(char_notification.char_id()),
+            Notification::Area(_) => None,
+        })
+        .collect()
+}
+
+#[test]
+fn panicking_event_does_not_drop_rest_of_batch() {
+    let server = server_with_stored_char();
+    server
+        .server
+        .state_mut()
+        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"));
+    server.tasks_queue.add_to_first_index(panicking_kill_event());
+    server.tasks_queue.add_to_first_index(GameEvent::CharacterJoinGame(CHAR_ID));
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 1);
+    assert!(
+        notified_char_ids(&server).contains(&CHAR_ID),
+        "CharacterJoinGame queued after the panicking event in the same batch was dropped"
+    );
+}
+
+#[test]
+fn two_panicking_events_are_counted_and_isolated() {
+    let server = server_with_stored_char();
+    {
+        let mut state = server.server.state_mut();
+        state.insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"));
+        state.insert_character(character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map"));
+    }
+    server.tasks_queue.add_to_first_index(panicking_kill_event());
+    server.tasks_queue.add_to_first_index(GameEvent::CharacterJoinGame(CHAR_ID));
+    server.tasks_queue.add_to_first_index(panicking_kill_event());
+    server.tasks_queue.add_to_first_index(GameEvent::CharacterJoinGame(OTHER_CHAR_ID));
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 2);
+    let notified = notified_char_ids(&server);
+    assert!(notified.contains(&CHAR_ID), "first normal event did not run");
+    assert!(notified.contains(&OTHER_CHAR_ID), "second normal event did not run");
+}
+
+#[test]
+fn panicking_character_does_not_skip_others() {
+    let server = server_with_stored_char();
+    {
+        let mut state = server.server.state_mut();
+        let mut first = character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map");
+        let mut second = character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map");
+        first.status.hp = 1;
+        second.status.hp = 1;
+        state.insert_character(first);
+        state.insert_character(second);
+    }
+    let (panicking_id, healthy_id) = {
+        let state = server.server.state();
+        let mut ids = state.characters().keys().copied();
+        (ids.next().unwrap(), ids.next().unwrap())
+    };
+    {
+        let mut state = server.server.state_mut();
+        let panicking = state.characters_mut().get_mut(&panicking_id).unwrap();
+        panicking.action = CharacterAction::UsingSkill {
+            target_id: None,
+            skill_id: 5,
+        };
+        panicking.skill_in_use = None;
+    }
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 1);
+    let healthy_hp = server.server.state().characters().get(&healthy_id).unwrap().status.hp;
+    assert!(
+        healthy_hp > 1,
+        "character after the panicking one did not regen, hp {}",
+        healthy_hp
+    );
+}
+
+#[test]
+fn skill_upgrade_with_unknown_id_is_ignored() {
+    let server = server_with_stored_char();
+    let mut character = character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map");
+    character.status.skill_point = 5;
+    server.server.state_mut().insert_character(character);
+    server
+        .tasks_queue
+        .add_to_first_index(GameEvent::CharacterSkillUpgrade(CharacterSkillUpgrade {
+            char_id: CHAR_ID,
+            skill_id: 60000,
+        }));
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 0);
+    assert_eq!(server.server.state().characters().get(&CHAR_ID).unwrap().status.skill_point, 5);
 }
 
 #[test]
