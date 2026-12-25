@@ -807,6 +807,7 @@ impl Server {
 const READ_CHUNK_LEN: usize = 4096;
 const PACKETS_BUFFER_CAPACITY: usize = 2048;
 const MIN_FLUSH_INTERVAL_MS: u128 = 2;
+const UNPUBLISHED_CHAR_GRACE_MS: u128 = 100;
 
 pub(crate) struct NotificationRouter {
     buffers: HashMap<u32, VecDeque<PacketsBuffer>, NoopHasherU32>,
@@ -856,11 +857,17 @@ impl NotificationRouter {
         }
         self.last_flush = now;
         self.buffers.retain(|char_id, queue| {
-            while queue.front().is_some_and(|buffer| buffer.should_flush(now)) {
-                let buffer = queue.pop_front().expect("front checked above");
-                if let Some(connection) = directory.entry(*char_id).and_then(|entry| entry.connection.as_ref()) {
-                    connection.send(buffer.data().to_vec());
+            while let Some(buffer) = queue.front().filter(|buffer| buffer.should_flush(now)) {
+                match directory.entry(*char_id) {
+                    Some(entry) => {
+                        if let Some(connection) = &entry.connection {
+                            connection.send(buffer.data().to_vec());
+                        }
+                    }
+                    None if now < buffer.created_at() + UNPUBLISHED_CHAR_GRACE_MS => break,
+                    None => debug!("Drop packets for character {char_id} absent from the directory"),
                 }
+                queue.pop_front();
             }
             !queue.is_empty()
         });
