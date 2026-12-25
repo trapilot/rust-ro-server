@@ -520,8 +520,10 @@ impl InventoryService {
             if !item_to_equip_model.item_type.is_wearable() {
                 return None;
             }
+            let usable = inventory_item.is_identified && !inventory_item.is_damaged;
             // TODO check if can carry (< 90% weight)
-            if self.check_base_level_requirement(character, item_to_equip_model)
+            if usable
+                && self.check_base_level_requirement(character, item_to_equip_model)
                 && self.check_job_requirement(character, item_to_equip_model)
             {
                 if location & EquipmentLocation::AccessoryLeft.as_flag() as i32 != 0
