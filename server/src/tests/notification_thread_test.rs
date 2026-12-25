@@ -157,3 +157,18 @@ fn state_read_off_game_thread_is_rejected_in_debug() {
 
     let _ = server.server.state().characters().len();
 }
+
+#[test]
+fn notification_flush_uses_directory() {
+    let server = test_server();
+    let _driver = JobDriver::start(&server.server);
+    let char_id = 150_002;
+    let outbound = enter_game(&server, char_id, spot(CITY_MAP, 0, 100, 100));
+    let notifications = NotificationThread::start(&server.server);
+    let packet = vec![7u8; 64];
+
+    notifications.send(char_notification(char_id, packet.clone()));
+
+    assert_eq!(received_bytes(&outbound, packet.len()), packet);
+    notifications.stop();
+}
