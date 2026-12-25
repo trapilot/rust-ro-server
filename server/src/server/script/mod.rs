@@ -27,9 +27,9 @@ use crate::server::service::global_config_service::GlobalConfigService;
 pub(crate) mod bonus;
 pub mod constant;
 mod global_variable_handler;
-mod interaction;
+pub(crate) mod interaction;
 pub mod item_script_handler;
-mod shop;
+pub(crate) mod shop;
 pub mod skill;
 
 pub const VM_THREAD_CONSTANT_INDEX_NPC_ID: usize = 0;
