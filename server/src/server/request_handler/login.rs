@@ -30,7 +30,7 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
             return;
         }
         let new_user_session = Session::create_empty(account_id, auth_code, user_level);
-        server.state().add_session(Arc::new(new_user_session));
+        server.add_session(Arc::new(new_user_session));
     }
     socket_send!(context, res);
 }

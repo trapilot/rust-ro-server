@@ -91,7 +91,6 @@ impl ItemService {
                     let script = maybe_script_ref.as_ref().unwrap();
                     let (tx, _rx) = mpsc::channel(1);
                     let session = server_ref
-                        .state()
                         .get_session(character.account_id)
                         .expect("character in game must have a session");
                     session.set_script_handler_channel_sender(tx);

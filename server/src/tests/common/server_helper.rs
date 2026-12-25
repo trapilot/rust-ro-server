@@ -125,12 +125,11 @@ impl TestServer {
     }
 
     pub fn add_session(&self, session: Session) {
-        self.server.state().sessions().write().unwrap().insert(Arc::new(session));
+        self.server.add_session(Arc::new(session));
     }
 
     pub fn add_pending_simulated(&self, client_addr: SocketAddr, account_id: u32) {
         self.server
-            .state()
             .sessions()
             .write()
             .unwrap()
@@ -139,7 +138,6 @@ impl TestServer {
 
     pub fn session(&self, account_id: u32) -> Option<Arc<Session>> {
         self.server
-            .state()
             .sessions()
             .try_read()
             .expect("sessions lock must be free")

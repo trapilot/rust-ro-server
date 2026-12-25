@@ -97,7 +97,7 @@ pub fn handle(server: Arc<Server>, mut context: Request) {
     let Some((session_id, socket_role)) = server.ensure_session_exists(context.connection()) else {
         return;
     };
-    let Some(session) = server.state().get_session(session_id) else {
+    let Some(session) = server.get_session(session_id) else {
         return;
     };
     if let Some(session_record) = server.get_recording_session(session_id) {

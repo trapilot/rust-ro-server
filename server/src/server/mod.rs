@@ -4,7 +4,7 @@ use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, RwLock, mpsc};
 use std::thread;
 use std::thread::{Scope, ThreadId};
 use std::time::{Duration, Instant};
@@ -23,7 +23,7 @@ use crate::server::model::connection::{Connection, ConnectionLimiter, Connection
 use crate::server::model::map_item::MapItems;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
-use crate::server::model::session::{SessionRecord, SocketRole};
+use crate::server::model::session::{Session, SessionRecord, Sessions, SocketRole};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
@@ -64,6 +64,7 @@ pub struct Server {
     pub configuration: &'static Config,
     pub repository: Arc<dyn Repository>,
     state: MyUnsafeCell<ServerState>,
+    sessions: Arc<RwLock<Sessions>>,
     tasks_queue: Arc<TasksQueue<GameEvent>>,
     movement_tasks_queue: Arc<TasksQueue<GameEvent>>,
     server_service: ServerService,
@@ -88,6 +89,22 @@ impl Server {
     pub fn state_mut(&self) -> MyRefMut<ServerState> {
         debug_assert!(self.is_game_thread_or_unbound(), "server state mutated outside the game thread");
         self.state.borrow_mut()
+    }
+
+    pub fn sessions(&self) -> &Arc<RwLock<Sessions>> {
+        &self.sessions
+    }
+
+    pub fn add_session(&self, session: Arc<Session>) {
+        write_lock!(self.sessions).insert(session);
+    }
+
+    pub fn get_session(&self, session_id: u32) -> Option<Arc<Session>> {
+        read_lock!(self.sessions).get(session_id)
+    }
+
+    pub fn remove_session(&self, session_id: u32) {
+        write_lock!(self.sessions).remove(session_id);
     }
 
     pub fn bind_game_thread(&self) {
@@ -277,11 +294,13 @@ impl Server {
             ),
         );
         let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
+        let state = ServerState::new(map_items);
         Server {
             configuration,
             repository,
             tasks_queue,
-            state: MyUnsafeCell::new(ServerState::new(map_items)),
+            sessions: state.sessions().clone(),
+            state: MyUnsafeCell::new(state),
             movement_tasks_queue,
             server_service,
             shutdown: AtomicBool::new(false),
@@ -303,10 +322,12 @@ impl Server {
         runtime: Arc<Runtime>,
     ) -> Server {
         let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
+        let state = ServerState::new(map_items);
         Server {
             configuration,
             repository,
-            state: MyUnsafeCell::new(ServerState::new(map_items)),
+            sessions: state.sessions().clone(),
+            state: MyUnsafeCell::new(state),
             tasks_queue,
             movement_tasks_queue: Arc::new(Default::default()),
             server_service,
@@ -776,7 +797,7 @@ impl Server {
 
     pub fn on_connection_closed(&self, connection: &Connection) {
         let closed = {
-            let mut sessions = write_lock!(self.state().sessions());
+            let mut sessions = write_lock!(self.sessions);
             match sessions.find_by_connection(connection) {
                 Some((account_id, SocketRole::Map)) => sessions.remove(account_id).map(|session| (session, true)),
                 Some((account_id, SocketRole::Char)) => match sessions.get(account_id) {
@@ -799,11 +820,11 @@ impl Server {
     }
 
     pub fn ensure_session_exists(&self, connection: &Arc<Connection>) -> Option<(u32, SocketRole)> {
-        let found = read_lock!(self.state().sessions()).find_by_connection(connection);
+        let found = read_lock!(self.sessions).find_by_connection(connection);
         if found.is_some() {
             return found;
         }
-        let bound = write_lock!(self.state().sessions()).bind_pending_simulated(connection);
+        let bound = write_lock!(self.sessions).bind_pending_simulated(connection);
         if bound.is_none() {
             debug!(
                 "Session does not exist for connection {} from {}",

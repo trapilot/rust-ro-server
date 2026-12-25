@@ -75,21 +75,6 @@ impl ServerState {
         );
     }
 
-    pub fn remove_session(&self, session_id: u32) {
-        let mut sessions = self.sessions.write().unwrap();
-        sessions.remove(session_id);
-    }
-
-    pub fn add_session(&self, session: Arc<Session>) {
-        let mut sessions = self.sessions.write().unwrap();
-        sessions.insert(session);
-    }
-
-    pub fn get_session(&self, session_id: u32) -> Option<Arc<Session>> {
-        let sessions = self.sessions.read().unwrap();
-        sessions.get(session_id)
-    }
-
     pub fn get_character_unsafe(&self, char_id: u32) -> &Character {
         self.characters.get(&char_id).unwrap()
     }
