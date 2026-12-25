@@ -130,34 +130,36 @@ fn client_map_name(city_name: &str) -> &str {
     }
 }
 
+pub(crate) fn city_index(arg: &str, cities_len: usize) -> Option<usize> {
+    let index = arg.parse::<i8>().ok()?;
+    (index < cities_len as i8).then_some(index as usize)
+}
+
+pub(crate) fn find_city<'a>(cities: &'a [CityConfig], arg: &str) -> Option<&'a CityConfig> {
+    if let Some(city) = city_index(arg, cities.len()).and_then(|index| cities.get(index)) {
+        return Some(city);
+    }
+    let name = match arg {
+        "old_moc" => "morroc".to_string(),
+        "morocc" => "morroc".to_string(),
+        "lutie" => "xmas".to_string(),
+        "juno" => "yuno".to_string(),
+        "kunlun" => "gornyun".to_string(),
+        "luoyang" => "louyang".to_string(),
+        "new1-1" => "novice".to_string(),
+        "startpoint" => "novice".to_string(),
+        "beginning" => "novice".to_string(),
+        "prison" => "jail".to_string(),
+        "sec_pri" => "jail".to_string(),
+        "rael" => "rachel".to_string(),
+        _ => arg.to_string(),
+    };
+    cities.iter().find(|city| city.name == name)
+}
+
 pub fn handle_go(server: &Server, session: Arc<Session>, args: Vec<&str>) -> String {
-    let cities_len = server.configuration.maps.cities.len();
     let cleaned_arg = args[0].trim();
-    let mut maybe_city: Option<&CityConfig> = None;
-    if let Ok(index) = cleaned_arg.parse::<i8>() {
-        if index < cities_len as i8 {
-            maybe_city = unsafe { Some(server.configuration.maps.cities.get_unchecked(index as usize)) } // it safe, bounds are checked
-        }
-    }
-    if maybe_city.is_none() {
-        // aliases
-        let name = match cleaned_arg {
-            "old_moc" => "morroc".to_string(),
-            "morocc" => "morroc".to_string(),
-            "lutie" => "xmas".to_string(),
-            "juno" => "yuno".to_string(),
-            "kunlun" => "gornyun".to_string(),
-            "luoyang" => "louyang".to_string(),
-            "new1-1" => "novice".to_string(),
-            "startpoint" => "novice".to_string(),
-            "beginning" => "novice".to_string(),
-            "prison" => "jail".to_string(),
-            "sec_pri" => "jail".to_string(),
-            "rael" => "rachel".to_string(),
-            _ => cleaned_arg.to_string(),
-        };
-        maybe_city = server.configuration.maps.cities.iter().find(|city| city.name == name);
-    }
+    let maybe_city = find_city(&server.configuration.maps.cities, cleaned_arg);
     if maybe_city.is_none() {
         return format!("Can't find map by index or name with given argument: {cleaned_arg}");
     }
