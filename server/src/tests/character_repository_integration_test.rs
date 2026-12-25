@@ -3,38 +3,49 @@
 mod tests {
     use crate::repository::model::char_model::CharInsertModel;
     use crate::server::model::events::persistence_event::{SavePositionUpdate, StatusUpdate};
-    use crate::tests::common::integration_test::{before_all, character_join_game};
+    use crate::tests::common::integration_test::{before_all, character_from_model, on_server_runtime, server};
     use crate::util::tick::get_tick;
 
     #[tokio::test]
     async fn characters_update_saves_base_exp() {
         // Given
-        let server = before_all().await;
-        let char_id = character_join_game().await;
+        before_all().await;
         // When
-        server
-            .on_game_thread(move |server, state| {
-                let character = state.characters_mut().get_mut(&char_id).unwrap();
+        let saved = on_server_runtime(move |runtime| {
+            runtime.block_on(async {
+                let server = server();
+                let repository = &server.repository;
+                let _ = repository.character_insert(&test_char(SAVE_EXP_CHAR_NUM, SAVE_EXP_CHAR_NAME)).await;
+                let char_model = repository
+                    .character_fetch(TEST_ACCOUNT_ID as u32, SAVE_EXP_CHAR_NUM as u8)
+                    .await
+                    .unwrap();
+                let char_id = char_model.char_id as u32;
+                let skills = repository.character_skills(char_id).await.unwrap();
+                let mut character = character_from_model(&server, &char_model, skills);
                 character.status.base_exp = 4321;
                 character.status.job_exp = 17;
-                server
-                    .runtime()
-                    .block_on(server.character_service().save_characters_state(vec![&*character], get_tick()));
+                server.character_service().save_characters_state(vec![&character], get_tick()).await;
+                let saved = repository.character_with_id_fetch(char_id).await.unwrap();
+                repository.character_delete(char_id).await.unwrap();
+                saved
             })
-            .expect("game thread did not run the save");
+        });
         // Then
-        let saved = server.repository.character_with_id_fetch(char_id).await.unwrap();
         assert_eq!((saved.base_exp, saved.job_exp), (4321, 17));
     }
 
-    const BATCH_ACCOUNT_ID: i32 = 2_000_000;
+    const TEST_ACCOUNT_ID: i32 = 2_000_000;
+    const SAVE_EXP_CHAR_NUM: i16 = 8;
+    const SAVE_EXP_CHAR_NAME: &str = "SaveExp";
+    const BATCH_CHAR_NUM: i16 = 9;
     const BATCH_CHAR_NAME: &str = "BatchUpdate";
 
-    fn batch_char() -> CharInsertModel {
+    fn test_char(char_num: i16, name: &str) -> CharInsertModel {
         CharInsertModel {
-            account_id: BATCH_ACCOUNT_ID,
-            char_num: 9,
-            name: BATCH_CHAR_NAME.to_string(),
+            account_id: TEST_ACCOUNT_ID,
+            char_num,
+            name: name.to_string(),
             class: 0,
             zeny: 0,
             status_point: 0,
@@ -64,37 +75,46 @@ mod tests {
     #[tokio::test]
     async fn characters_apply_updates_commits_all_or_nothing() {
         // Given
-        let server = before_all().await;
-        let repository = &server.repository;
-        let _ = repository.character_insert(&batch_char()).await;
-        let char_id = repository.character_fetch(BATCH_ACCOUNT_ID as u32, 9).await.unwrap().char_id as u32;
-        let position = |x: u16| SavePositionUpdate {
-            char_id,
-            account_id: BATCH_ACCOUNT_ID as u32,
-            map_name: "prt_fild08.gat".to_string(),
-            x,
-            y: 34,
-        };
-        let status = |column: &str, value: u32| StatusUpdate {
-            char_id,
-            db_column: column.to_string(),
-            value,
-        };
-        // When
-        repository
-            .characters_apply_updates(&[position(12)], &[status("zeny", 777)])
-            .await
-            .unwrap();
-        let rejected = repository
-            .characters_apply_updates(&[position(99)], &[status("no_such_column", 1)])
-            .await;
+        before_all().await;
+        let (saved, rejected_is_err) = on_server_runtime(move |runtime| {
+            runtime.block_on(async {
+                let repository = &server().repository;
+                let _ = repository.character_insert(&test_char(BATCH_CHAR_NUM, BATCH_CHAR_NAME)).await;
+                let char_id = repository
+                    .character_fetch(TEST_ACCOUNT_ID as u32, BATCH_CHAR_NUM as u8)
+                    .await
+                    .unwrap()
+                    .char_id as u32;
+                let position = |x: u16| SavePositionUpdate {
+                    char_id,
+                    account_id: TEST_ACCOUNT_ID as u32,
+                    map_name: "prt_fild08.gat".to_string(),
+                    x,
+                    y: 34,
+                };
+                let status = |column: &str, value: u32| StatusUpdate {
+                    char_id,
+                    db_column: column.to_string(),
+                    value,
+                };
+                // When
+                repository
+                    .characters_apply_updates(&[position(12)], &[status("zeny", 777)])
+                    .await
+                    .unwrap();
+                let rejected = repository
+                    .characters_apply_updates(&[position(99)], &[status("no_such_column", 1)])
+                    .await;
+                let saved = repository.character_with_id_fetch(char_id).await.unwrap();
+                repository.character_delete(char_id).await.unwrap();
+                (saved, rejected.is_err())
+            })
+        });
         // Then
-        let saved = repository.character_with_id_fetch(char_id).await.unwrap();
-        assert!(rejected.is_err());
+        assert!(rejected_is_err);
         assert_eq!(
             (saved.last_map.as_str(), saved.last_x, saved.last_y, saved.zeny),
             ("prt_fild08", 12, 34, 777)
         );
-        repository.character_delete(char_id).await.unwrap();
     }
 }
