@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -324,4 +325,45 @@ fn fresh_character_packets_wait_for_directory() {
 
     assert_eq!(delivered(&published, 1), packet);
     assert_eq!(router.pending_chars(), 0);
+}
+
+#[test]
+fn recording_sessions_are_thread_safe() {
+    const ROUNDS: usize = 200;
+    let server = test_server();
+    let _driver = JobDriver::start(&server.server);
+    let char_id = 150_010;
+    let account_id = account_of(char_id);
+    let _outbound = enter_game(&server, char_id, spot(CITY_MAP, 0, 100, 100));
+    let finished = Arc::new(AtomicBool::new(false));
+
+    let readers: Vec<JoinHandle<usize>> = (0..2)
+        .map(|_| {
+            let server = server.server.clone();
+            let finished = finished.clone();
+            thread::spawn(move || {
+                let mut seen = 0;
+                while !finished.load(Ordering::Acquire) {
+                    if let Some(record) = server.get_recording_session(account_id) {
+                        assert_eq!(record.session_id, account_id);
+                        seen += 1;
+                    }
+                }
+                seen
+            })
+        })
+        .collect();
+
+    for _ in 0..ROUNDS {
+        server.server.start_recording_session(char_id);
+        assert!(server.server.is_recording_session(char_id));
+        server.server.stop_recording_session(char_id);
+        assert!(!server.server.is_recording_session(char_id));
+    }
+    finished.store(true, Ordering::Release);
+
+    for reader in readers {
+        reader.join().expect("reader must not panic");
+    }
+    assert!(server.server.get_recording_session(account_id).is_none());
 }
