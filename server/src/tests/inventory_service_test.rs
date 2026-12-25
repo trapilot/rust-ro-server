@@ -1894,4 +1894,25 @@ mod tests {
         assert_eq!(sell_result_codes(&context), vec![1]);
         assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 11);
     }
+
+    #[test]
+    fn test_character_sell_items_should_not_panic_when_repository_fails() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        repository.fail_remove.store(true, Ordering::SeqCst);
+        let context = before_each_with_latch(repository, 1);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        // When
+        context.inventory_service.character_sell_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, true, vec![(index, 4, 3)]),
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        assert_eq!(sell_result_codes(&context), vec![1]);
+        assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 10);
+    }
 }
