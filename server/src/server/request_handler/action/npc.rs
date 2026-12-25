@@ -10,6 +10,7 @@ use tokio::sync::mpsc;
 
 use crate::server::Server;
 use crate::server::model::request::Request;
+use crate::server::model::session::Session;
 use crate::server::script::{
     PlayerInteractionScriptHandler, VM_THREAD_CONSTANT_INDEX_ACCOUNT_ID, VM_THREAD_CONSTANT_INDEX_CHAR_ID, VM_THREAD_CONSTANT_INDEX_NPC_ID,
 };
@@ -73,98 +74,66 @@ pub fn handle_contact_npc(server: Arc<Server>, context: Request) {
 }
 
 pub fn handle_player_next(context: Request) {
-    context
-        .session()
-        .script_handler_channel_sender
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .blocking_send(vec![0])
-        .unwrap();
+    send_to_script(&context.session(), vec![0]);
 }
 
 pub fn handle_player_choose_menu(context: Request) {
     let packet_cz_choose_menu = cast!(context.packet(), PacketCzChooseMenu);
-    context
-        .session()
-        .script_handler_channel_sender
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .blocking_send(packet_cz_choose_menu.num.to_le_bytes().to_vec())
-        .unwrap();
+    send_to_script(&context.session(), packet_cz_choose_menu.num.to_le_bytes().to_vec());
 }
 pub fn handle_player_input_number(context: Request) {
     let packet_cz_input_editlg = cast!(context.packet(), PacketCzInputEditDlg);
-    context
-        .session()
-        .script_handler_channel_sender
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .blocking_send(packet_cz_input_editlg.value.to_le_bytes().to_vec())
-        .unwrap();
+    send_to_script(&context.session(), packet_cz_input_editlg.value.to_le_bytes().to_vec());
 }
 pub fn handle_player_input_string(context: Request) {
     let packet_cz_input_editlgstr = cast!(context.packet(), PacketCzInputEditDlgStr);
-    context
-        .session()
-        .script_handler_channel_sender
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .blocking_send(packet_cz_input_editlgstr.raw[PacketCzInputEditDlgStr::BASE_LEN..].to_vec())
-        .unwrap();
+    send_to_script(
+        &context.session(),
+        packet_cz_input_editlgstr.raw[PacketCzInputEditDlgStr::BASE_LEN..].to_vec(),
+    );
 }
 
 pub fn handle_player_select_deal_type(context: Request) {
     let packet_cz_ack_select_deal_type = cast!(context.packet(), PacketCzAckSelectDealType);
-    context
-        .session()
-        .script_handler_channel_sender
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .blocking_send(vec![packet_cz_ack_select_deal_type.atype])
-        .unwrap();
+    send_to_script(&context.session(), vec![packet_cz_ack_select_deal_type.atype]);
 }
 
 pub fn handle_player_purchase_items(context: Request) {
     let packet_cz_pc_purchase_item_list = cast!(context.packet(), PacketCzPcPurchaseItemList);
-    let mut bytes = Vec::<u8>::new();
-    bytes.push(packet_cz_pc_purchase_item_list.item_list.len() as u8);
-    for item in packet_cz_pc_purchase_item_list.item_list.iter() {
-        bytes.extend(item.raw.iter());
-    }
-    context
-        .session()
-        .script_handler_channel_sender
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .blocking_send(bytes)
-        .unwrap();
+    let items = &packet_cz_pc_purchase_item_list.item_list;
+    send_item_list_to_script(&context.session(), items.len(), items.iter().map(|item| item.raw.clone()));
 }
+
 pub fn handle_player_sell_items(context: Request) {
     let packet_cz_pc_sell_item_list = cast!(context.packet(), PacketCzPcSellItemList);
-    let mut bytes = Vec::<u8>::new();
-    bytes.push(packet_cz_pc_sell_item_list.item_list.len() as u8);
-    for item in packet_cz_pc_sell_item_list.item_list.iter() {
-        bytes.extend(item.raw.iter());
-    }
-    context
-        .session()
+    let items = &packet_cz_pc_sell_item_list.item_list;
+    send_item_list_to_script(&context.session(), items.len(), items.iter().map(|item| item.raw.clone()));
+}
+
+pub(crate) fn send_to_script(session: &Session, bytes: Vec<u8>) -> bool {
+    let sender_guard = session
         .script_handler_channel_sender
         .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .blocking_send(bytes)
-        .unwrap();
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let Some(sender) = sender_guard.as_ref() else {
+        warn!("Account {} sent a script answer without a running script", session.account_id);
+        return false;
+    };
+    match sender.try_send(bytes) {
+        Ok(()) => true,
+        Err(err) => {
+            warn!("Account {} script answer not delivered: {err}", session.account_id);
+            false
+        }
+    }
+}
+
+fn send_item_list_to_script(session: &Session, count: usize, raws: impl Iterator<Item = Vec<u8>>) -> bool {
+    let Ok(count) = u8::try_from(count) else {
+        warn!("Account {} sent an item list of {count} entries, ignored", session.account_id);
+        return false;
+    };
+    let mut bytes = vec![count];
+    raws.for_each(|raw| bytes.extend(raw));
+    send_to_script(session, bytes)
 }

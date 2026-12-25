@@ -88,7 +88,10 @@ impl CharacterService {
     }
 
     pub fn can_carry_weight(&self, character: &Character, additional_weight: u32) -> bool {
-        (self.max_weight(character) as f32 * 0.9) as u32 > (character.weight() + additional_weight)
+        character
+            .weight()
+            .checked_add(additional_weight)
+            .is_some_and(|total| (self.max_weight(character) as f32 * 0.9) as u32 > total)
     }
 
     pub fn print(&self, character: &Character) {

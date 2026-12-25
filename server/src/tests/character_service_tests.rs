@@ -194,6 +194,23 @@ mod tests {
     }
 
     #[test]
+    fn test_can_carry_weight_should_not_wrap() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.str = 1;
+        character.status.job = JobName::from_string("Novice").value() as u32;
+        add_items_in_inventory(&mut character, "Phracon", 1);
+        let current_weight = character.weight();
+        // When
+        let can_carry = context
+            .character_service
+            .can_carry_weight(&character, u32::MAX - current_weight + 50);
+        // Then
+        assert!(!can_carry);
+    }
+
+    #[test]
     fn test_change_map_should_clear_movement() {
         // Given
         let context = before_each(mocked_repository());

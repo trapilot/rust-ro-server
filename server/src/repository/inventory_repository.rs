@@ -22,7 +22,7 @@ impl InventoryRepository for PgRepository {
             .iter()
             .filter(|item| !item.stackable)
             .collect::<Vec<&InventoryItemUpdate>>();
-        let mut tx = self.pool.begin().await.unwrap();
+        let mut tx = self.pool.begin().await?;
         let updated_item_ids_amounts: Vec<(i32, i16)> = inventory_update_items.iter().map(|item| (item.item_id, item.amount)).collect();
         tx.execute(
             sqlx::query(
@@ -54,22 +54,22 @@ impl InventoryRepository for PgRepository {
                         .bind(updated_item_ids_amounts.iter().map(|(id, _amount)| *id).collect::<Vec<i32>>()),
                 )
                 .await?;
-            let cost = updated_item_ids_amounts.iter().fold(0, |mut acc, (id, amount)| {
-                let price = item_ids_prices
-                    .iter()
-                    .find(|item_price| item_price.get::<i32, _>(0) == *id)
-                    .map_or(0, |item_price| item_price.get::<i32, _>(1));
-                acc += (*amount as i32) * price;
-                acc
-            });
+            let prices: Vec<(i32, i32)> = item_ids_prices
+                .iter()
+                .filter_map(|item_price| Some((item_price.get::<i32, _>(0), item_price.try_get::<Option<i32>, _>(1).ok()??)))
+                .collect();
+            let Some(cost) = buy_cost(&updated_item_ids_amounts, &prices) else {
+                tx.rollback().await?;
+                return Err(PersistenceError::new("Rollbacking buy: invalid amount or cost".to_string()).into());
+            };
             let updated_zeny = tx
-                .fetch_all(
+                .fetch_one(
                     sqlx::query("UPDATE char set zeny = zeny - $1 WHERE char_id = $2 RETURNING zeny;")
                         .bind(cost)
                         .bind(inventory_update_items[0].char_id),
                 )
                 .await?;
-            let zeny: i32 = updated_zeny[0].get(0);
+            let zeny: i32 = updated_zeny.get(0);
             if zeny >= 0 {
                 tx.commit().await
             } else {
@@ -230,4 +230,16 @@ impl InventoryRepository for PgRepository {
             }
         }
     }
+}
+
+pub(crate) fn buy_cost(items: &[(i32, i16)], prices: &[(i32, i32)]) -> Option<i32> {
+    let mut total: i64 = 0;
+    for (id, amount) in items {
+        if *amount < 1 {
+            return None;
+        }
+        let price = prices.iter().find(|(price_id, _)| price_id == id).map(|(_, price)| *price)?;
+        total += *amount as i64 * price as i64;
+    }
+    i32::try_from(total).ok()
 }

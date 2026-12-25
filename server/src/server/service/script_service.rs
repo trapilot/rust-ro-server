@@ -39,32 +39,52 @@ impl ScriptService {
     }
 
     pub fn schedule_get_items(&self, char_id: u32, runtime: &Runtime, item_ids_amounts: Vec<(Value, i16)>, buy: bool) {
-        let mut items = runtime
-            .block_on(async {
-                self.repository
-                    .get_items(item_ids_amounts.iter().map(|(v, _)| v.clone()).collect())
-                    .await
+        let items = match runtime.block_on(async {
+            self.repository
+                .get_items(item_ids_amounts.iter().map(|(v, _)| v.clone()).collect())
+                .await
+        }) {
+            Ok(items) => items,
+            Err(err) => {
+                error!("Failed to fetch items for char {char_id}: {err}");
+                return;
+            }
+        };
+        let inventory_items: Vec<InventoryItemModel> = items
+            .iter()
+            .filter_map(|item| {
+                let amount = item_ids_amounts
+                    .iter()
+                    .find(|(id, _amount)| match id {
+                        Value::Number(v) => *v == item.id,
+                        Value::String(v) => v.to_lowercase() == item.name_aegis.to_lowercase(),
+                    })
+                    .map(|(_, amount)| *amount);
+                if amount.is_none() {
+                    warn!("Item {} was returned without a matching requested amount, ignored", item.id);
+                }
+                amount.map(|amount| InventoryItemModel::from_item_model(self.configuration_service.get_item(item.id), amount, true))
             })
-            .unwrap();
-        items.iter_mut().for_each(|item| {
-            item.amount = item_ids_amounts
-                .iter()
-                .find(|(id, _amount)| match id {
-                    Value::Number(v) => *v == item.id,
-                    Value::String(v) => v.to_lowercase() == item.name_aegis.to_lowercase(),
-                })
-                .unwrap()
-                .1
-        });
+            .collect();
         self.server_task_queue
             .add_to_first_index(GameEvent::CharacterAddItems(CharacterAddItems {
                 char_id,
                 should_perform_check: true,
                 buy,
-                items: items
-                    .iter()
-                    .map(|item| InventoryItemModel::from_item_model(self.configuration_service.get_item(item.id), item.amount, true))
-                    .collect(),
+                items: expand_non_stackable(inventory_items),
             }));
     }
+}
+
+pub(crate) fn expand_non_stackable(items: Vec<InventoryItemModel>) -> Vec<InventoryItemModel> {
+    items
+        .into_iter()
+        .flat_map(|item| {
+            if item.item_type().is_stackable() || item.amount <= 1 {
+                vec![item]
+            } else {
+                (0..item.amount).map(|_| InventoryItemModel { amount: 1, ..item.clone() }).collect()
+            }
+        })
+        .collect()
 }
