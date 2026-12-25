@@ -173,6 +173,8 @@ mod tests {
     use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::map_instance_service::MapInstanceService;
+    use crate::server::service::mob_service::MobService;
     use crate::server::state::character::{Character, CharacterAction};
     use crate::server::state::server::ServerState;
     use crate::tests::common::assert_helper::{
@@ -673,6 +675,52 @@ mod tests {
         assert_eq!(fixture.character.get_item_from_inventory(potion_index).unwrap().amount, 29995);
         assert_eq!(pickup_ack_results(&fixture.context), vec![5]);
         fixture.assert_item_left_on_ground();
+    }
+
+    #[test]
+    fn character_pickup_item_should_not_double_pickup_before_view_publish() {
+        // Given
+        let context = before_each();
+        let map_task_queue = Arc::new(TasksQueue::new());
+        let map_instance = create_empty_map_instance(context.client_notification_sender.clone(), map_task_queue.clone());
+        let mob_service = MobService::new(context.client_notification_sender.clone(), GlobalConfigService::instance());
+        let map_instance_service = MapInstanceService::new(
+            context.client_notification_sender.clone(),
+            GlobalConfigService::instance(),
+            mob_service,
+            context.server_task_queue.clone(),
+        );
+        let mut server_state = create_empty_server_state();
+        let mut character_a = create_character_at(PICKUP_X, PICKUP_Y);
+        let mut character_b = create_character_at(PICKUP_X, PICKUP_Y);
+        drop_in_fov_and_publish(
+            &map_instance,
+            &mut [&mut character_a, &mut character_b],
+            dropped_item(DROPPED_ITEM_ID, "Red_Potion", 2),
+        );
+        let pickup = |server_state: &mut ServerState, character: &mut Character| {
+            context.server.server_service().character_pickup_item(
+                server_state,
+                character,
+                DROPPED_ITEM_ID,
+                &map_instance,
+                context.runtime(),
+            );
+        };
+        // When
+        pickup(&mut server_state, &mut character_a);
+        map_instance_service.remove_dropped_item_from_map(map_instance.state_mut().as_mut(), DROPPED_ITEM_ID);
+        while let Some(events) = context.server_task_queue.pop() {
+            for event in events {
+                if let GameEvent::MapNotifyItemRemoved(map_item_id) = event {
+                    server_state.remove_locked_map_item(map_item_id);
+                }
+            }
+        }
+        pickup(&mut server_state, &mut character_b);
+        // Then
+        assert_eq!(character_a.get_item_from_inventory(0).unwrap().amount, 2);
+        assert!(character_b.get_item_from_inventory(0).is_none());
     }
 
     #[test]
