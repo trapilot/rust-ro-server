@@ -242,6 +242,9 @@ impl CharacterRepository for MockedRepository {
     }
 
     async fn characters_apply_updates(&self, positions: &[SavePositionUpdate], statuses: &[StatusUpdate<u32>]) -> Result<(), Error> {
+        if positions.is_empty() && statuses.is_empty() {
+            return Ok(());
+        }
         self.begin_write().await?;
         for status in statuses {
             self.reject_permanent_column(&status.db_column)?;
