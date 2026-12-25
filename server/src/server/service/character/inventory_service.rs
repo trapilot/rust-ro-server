@@ -232,6 +232,18 @@ impl InventoryService {
         })
     }
 
+    fn sell_total(character: &Character, items: &[(InventoryItemModel, CharacterRemoveItem)]) -> Option<i32> {
+        let total = items.iter().try_fold(0i64, |acc, (_, remove_item)| {
+            let line = (remove_item.amount as i64).checked_mul(remove_item.price as i64)?;
+            acc.checked_add(line)
+        })?;
+        let zeny_after_sell = (character.get_zeny() as i64).checked_add(total)?;
+        if total < 0 || zeny_after_sell > i32::MAX as i64 {
+            return None;
+        }
+        Some(total as i32)
+    }
+
     pub fn remove_item_from_inventory(
         &self,
         runtime: &Runtime,
@@ -253,11 +265,21 @@ impl InventoryService {
                 items.push((item, *remove_item));
             }
         }
-        let result = runtime.block_on(async {
-            self.repository
-                .character_inventory_update_remove(&items, remove_items.sell.then_some(0))
-                .await
-        });
+        let sell_zeny = if remove_items.sell {
+            let Some(total) = Self::sell_total(character, &items) else {
+                warn!("Rejected sell of char {}: zeny total out of bounds", character.char_id);
+                self.send_sell_result(character.char_id, 1);
+                return Err("Sell total out of bounds".to_string());
+            };
+            Some(total)
+        } else {
+            None
+        };
+        let result = if items.is_empty() {
+            Ok(())
+        } else {
+            runtime.block_on(async { self.repository.character_inventory_update_remove(&items, sell_zeny).await })
+        };
 
         if result.is_ok() {
             let mut packets = vec![];
@@ -271,20 +293,12 @@ impl InventoryService {
                     packets.push(packet_zc_item_throw_ack.raw);
                 }
             }
-            if remove_items.notify_client {
-                for (item, remove_item) in items.iter() {
-                    let mut packet_zc_item_fall_entry = PacketZcItemFallEntry::new();
-                    packet_zc_item_fall_entry.set_itid(item.item_id as u16);
-                    packet_zc_item_fall_entry.set_itaid(item.id as u32);
-                    packet_zc_item_fall_entry.set_count(remove_item.amount);
-                }
-            }
             self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
             if remove_items.sell {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
-                packet_zc_pc_purchase_result.set_result(0);
-                packet_zc_pc_purchase_result.fill_raw();
-                packets.push(packet_zc_pc_purchase_result.raw);
+                let mut packet_zc_pc_sell_result = PacketZcPcSellResult::new();
+                packet_zc_pc_sell_result.set_result(0);
+                packet_zc_pc_sell_result.fill_raw();
+                packets.push(packet_zc_pc_sell_result.raw);
                 self.server_task_queue.add_to_first_index(CharacterUpdateZeny(CharacterZeny {
                     char_id: character.char_id,
                     zeny: None,
@@ -295,18 +309,10 @@ impl InventoryService {
                     character.char_id,
                     chain_packets_raws_by_value(packets),
                 )))
-                .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
+                .unwrap_or_else(|_| error!("Failed to send notification of removed items to client"));
             Ok(items)
         } else if remove_items.sell {
-            let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
-            packet_zc_pc_purchase_result.set_result(1);
-            packet_zc_pc_purchase_result.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packet_zc_pc_purchase_result.raw,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
+            self.send_sell_result(character.char_id, 1);
             Err("Cannot sell items".to_string())
         } else {
             Err("Cannot drop item".to_string())

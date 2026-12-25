@@ -86,7 +86,6 @@ impl InventoryRepository for PgRepository {
         inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
         sell_zeny: Option<i32>,
     ) -> Result<(), Error> {
-        let sell = sell_zeny.is_some();
         if inventory_update_items.is_empty() {
             return Ok(());
         }
@@ -101,7 +100,7 @@ impl InventoryRepository for PgRepository {
             .map(|(item, _)| (item.id, item.amount))
             .collect::<Vec<(i32, i16)>>();
 
-        let mut tx = self.pool.begin().await.unwrap();
+        let mut tx = self.pool.begin().await?;
         tx.execute(
             sqlx::query(
                 "UPDATE inventory as inv SET amount = new.amount FROM (select unnest($1::int4[]) as id,unnest($2::int2[]) as amount) as \
@@ -116,18 +115,13 @@ impl InventoryRepository for PgRepository {
                 .bind(item_to_delete),
         )
         .await?;
-        if sell {
-            let mut zeny = 0;
-            inventory_update_items
-                .iter()
-                .for_each(|(_, item)| zeny += item.amount as i32 * item.price);
-            let _updated_zeny = tx
-                .fetch_all(
-                    sqlx::query("UPDATE char set zeny = zeny + $1 WHERE char_id = $2 RETURNING zeny;")
-                        .bind(zeny)
-                        .bind(inventory_update_items[0].1.char_id as i32),
-                )
-                .await?;
+        if let Some(zeny) = sell_zeny {
+            tx.execute(
+                sqlx::query("UPDATE char set zeny = zeny + $1 WHERE char_id = $2")
+                    .bind(zeny)
+                    .bind(inventory_update_items[0].1.char_id as i32),
+            )
+            .await?;
         }
         tx.commit().await
     }
