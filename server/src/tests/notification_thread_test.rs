@@ -304,3 +304,24 @@ fn departed_character_packets_are_dropped() {
 
     assert_eq!(router.pending_chars(), 0);
 }
+
+#[test]
+fn fresh_character_packets_wait_for_directory() {
+    let mut router = NotificationRouter::new(false);
+    let packet = vec![3u8; 12];
+    router.route(
+        &populate(&[]).directory,
+        char_notification(1, packet.clone()),
+        player_fov(),
+        START,
+    );
+
+    router.flush(&populate(&[]).directory, AFTER_BUFFER_AGE, false);
+    assert_eq!(router.pending_chars(), 1, "packet for a char not yet published must be held");
+
+    let published = populate(&[resident(1, spot(CITY_MAP, 0, 100, 100))]);
+    router.flush(&published.directory, START + 50, false);
+
+    assert_eq!(delivered(&published, 1), packet);
+    assert_eq!(router.pending_chars(), 0);
+}
