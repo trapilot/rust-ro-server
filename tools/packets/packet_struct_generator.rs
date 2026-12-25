@@ -30,6 +30,9 @@ pub fn write_packets_struct(packets: Vec<PacketStructDefinition<'static>>, neste
         })
         .collect();
     check_unique_ids(&resolved);
+    let names: Vec<&str> = resolved.iter().map(|p| p.def.name.as_str()).chain(nested.iter().map(|n| n.name.as_str())).collect();
+    check_unique_names(&names);
+    check_revision_suffix(&names);
     for packet in &resolved {
         check_sizes(&packet.def, &nested_by_name);
     }
@@ -513,9 +516,38 @@ fn len_expr(p: &Resolved) -> String {
     }
 }
 
-fn check_unique_names(_names: &[&str]) {}
+fn check_unique_names(names: &[&str]) {
+    let mut by_lowercase: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for name in names {
+        by_lowercase.entry(name.to_ascii_lowercase()).or_default().push(name);
+    }
+    let clashes: Vec<String> = by_lowercase.values().filter(|group| group.len() > 1).map(|group| group.join(" / ")).collect();
+    if !clashes.is_empty() {
+        panic!("names equal ignoring case: {}", clashes.join(", "));
+    }
+}
 
-fn check_revision_suffix(_names: &[&str]) {}
+fn revision_base(name: &str) -> Option<&str> {
+    let without_digits = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    if without_digits.len() == name.len() {
+        return None;
+    }
+    Some(without_digits.strip_suffix(['V', 'R']).unwrap_or(without_digits))
+}
+
+fn check_revision_suffix(names: &[&str]) {
+    let lone: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|name| {
+            let Some(base) = revision_base(name) else { return false };
+            !names.iter().any(|other| other != name && (*other == base || revision_base(other) == Some(base)))
+        })
+        .collect();
+    if !lone.is_empty() {
+        panic!("revision suffix without a sibling revision: {}", lone.join(", "));
+    }
+}
 
 #[cfg(test)]
 mod tests {
