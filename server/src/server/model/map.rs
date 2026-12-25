@@ -1,3 +1,4 @@
+use log::warn;
 use models::enums::EnumWithMaskValueU16;
 use models::enums::cell::CellType;
 
@@ -189,16 +190,20 @@ impl Map {
 
     pub fn set_warp_cells(&self, cells: &mut [u16], map_items: &mut MapItems) {
         for warp in self.warps.iter() {
+            let Some((x_range, y_range)) = warp.area(self.x_size, self.y_size) else {
+                warn!(
+                    "warp {} on {} has its center ({}, {}) outside of the map, ignored",
+                    warp.name, self.name, warp.x, warp.y
+                );
+                continue;
+            };
             map_items.insert(warp.id, warp.to_map_item());
-            let start_x = warp.x - warp.x_size;
-            let to_x = warp.x + warp.x_size;
-            let start_y = warp.y - warp.y_size;
-            let to_y = warp.y + warp.y_size;
-            for x in start_x..to_x {
-                for y in start_y..to_y {
+            for y in y_range {
+                for x in x_range.clone() {
                     let index = coordinate::get_cell_index_of(x, y, self.x_size);
-                    let cell = cells.get_mut(index).unwrap();
-                    *cell |= CellType::Warp.as_flag();
+                    if let Some(cell) = cells.get_mut(index) {
+                        *cell |= CellType::Warp.as_flag();
+                    }
                 }
             }
         }

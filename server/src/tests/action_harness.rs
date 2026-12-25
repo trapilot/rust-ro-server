@@ -12,8 +12,9 @@ use crate::server::Server;
 use crate::server::model::action::{Attack, PendingSkill};
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{CharacterAttack, CharacterMovement, GameEvent, MovementKind};
+use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstance;
-use crate::server::model::map_item::ToMapItem;
+use crate::server::model::map_item::{MapItems, ToMapItem};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::model::warp::Warp;
 use crate::server::state::character::{Character, CharacterAction};
@@ -56,7 +57,6 @@ fn build_world(blocked: &[(u16, u16)], mob: Option<(u16, u16)>, warps: Vec<Warp>
     }
     let mut map_warps = vec![];
     for warp in warps {
-        cells[warp.x as usize + warp.y as usize * SIZE] |= CellType::Warp.as_flag();
         let destination = create_named_map_instance_with_cells(
             &warp.dest_map_name,
             SIZE as u16,
@@ -74,6 +74,17 @@ fn build_world(blocked: &[(u16, u16)], mob: Option<(u16, u16)>, warps: Vec<Warp>
             .push(Arc::new(destination));
         map_warps.push(warp);
     }
+    Map::new(
+        SIZE as u16,
+        SIZE as u16,
+        (SIZE * SIZE) as i32,
+        MAP.to_string(),
+        format!("{MAP}.gat"),
+        map_warps.clone(),
+        Default::default(),
+        Default::default(),
+    )
+    .set_warp_cells(&mut cells, &mut MapItems::new(0));
     let instance = create_named_map_instance_with_warps(
         MAP,
         SIZE as u16,
