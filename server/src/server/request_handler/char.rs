@@ -394,9 +394,9 @@ fn close_caller_socket(context: &Request) {
     context.connection().close();
 }
 
-fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) {
+fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) -> bool {
     let Some(char_id) = session.char_id else {
-        return;
+        return false;
     };
     let leaving = server.on_game_thread(move |_, state| {
         state
@@ -404,7 +404,7 @@ fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) {
             .map(|character| (character.current_map_name().clone(), character.current_map_instance()))
     });
     let Some(Some((map_name, instance_id))) = leaving else {
-        return;
+        return false;
     };
     server.add_to_tick(
         GameEvent::CharacterRemoveFromMap(CharacterRemoveFromMap {
@@ -415,10 +415,11 @@ fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) {
         1,
     );
     server.add_to_tick(GameEvent::CharacterLeaveGame((char_id, leave_type)), 2);
+    true
 }
 
-pub(crate) fn schedule_character_logout(server: &Server, session: &Session) {
-    schedule_leave_game(server, session, 0);
+pub(crate) fn schedule_character_logout(server: &Server, session: &Session) -> bool {
+    schedule_leave_game(server, session, 0)
 }
 
 pub fn handle_restart(server: &Server, context: Request) {

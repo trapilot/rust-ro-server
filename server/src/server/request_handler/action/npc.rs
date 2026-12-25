@@ -43,10 +43,13 @@ pub fn handle_contact_npc(server: Arc<Server>, context: Request) {
     thread::Builder::new()
         .name(format!("script-player-{}-thread", session.account_id))
         .spawn(move || {
-            let script = server_clone
+            let Some(script) = server_clone
                 .on_game_thread(move |_, state| state.map_item_script(&map_item, &map_name, map_instance))
                 .flatten()
-                .expect("Expect to retrieve script from map instance");
+            else {
+                error!("Can't retrieve script of npc {} from its map instance", npc_id);
+                return;
+            };
             let mut thread_constants = vec![];
             thread_constants.insert(VM_THREAD_CONSTANT_INDEX_NPC_ID, npc_id);
             thread_constants.insert(VM_THREAD_CONSTANT_INDEX_CHAR_ID, session.char_id.unwrap());
