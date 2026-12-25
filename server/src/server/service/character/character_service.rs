@@ -1541,7 +1541,7 @@ impl CharacterService {
     }
 
     pub fn handle_attack_request(&self, character: &mut Character, attack: CharacterAttack) {
-        if attack.requested_at < character.timing.get_last_move_request_tick() {
+        if attack.requested_at <= character.timing.get_last_move_request_tick() {
             return;
         }
         character.request_attack(attack.target_id, attack.repeat, attack.requested_at);
