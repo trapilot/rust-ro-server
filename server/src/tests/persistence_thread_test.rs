@@ -150,6 +150,23 @@ fn persistence_keeps_order_of_ordered_writes() {
     );
 }
 
+#[test]
+fn persistence_flushes_queued_writes_after_shutdown_request() {
+    let (server, sender, receiver) = prepare(MockedRepository::default(), 16);
+    for (column, value) in [("base_exp", 1), ("job_exp", 2), ("zeny", 3)] {
+        sender.send(status(CHAR_ID, column, value)).unwrap();
+    }
+    sender.send(PersistenceEvent::Shutdown).unwrap();
+    server.server.request_shutdown();
+
+    let handle = spawn_persistence(&server, receiver);
+
+    assert_eq!(join_within(handle, JOIN_LIMIT), HandlerOutcome::Completed);
+    assert_eq!(server.repository.last_status(CHAR_ID, "base_exp"), Some(1));
+    assert_eq!(server.repository.last_status(CHAR_ID, "job_exp"), Some(2));
+    assert_eq!(server.repository.last_status(CHAR_ID, "zeny"), Some(3));
+}
+
 const COLUMNS: [&str; 3] = ["base_exp", "job_exp", "zeny"];
 
 fn flood(sender: &SyncSender<PersistenceEvent>) -> (HashMap<(u32, &'static str), u32>, bool) {
