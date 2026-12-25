@@ -1,20 +1,19 @@
 #[cfg(test)]
 #[cfg(feature = "integration_tests")]
 mod tests {
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use movement::position::Position;
 
     use crate::server::model::events::game_event::{CharacterChangeMap, GameEvent};
     use crate::server::model::events::map_event::MapEvent;
-    use crate::tests::common::integration_test::{before_all, character_join_game};
+    use crate::tests::common::integration_test::{before_all, before_all_with_pg_repository, character_join_game, server};
 
     #[tokio::test]
     async fn concurrency_testKillMonsterWhileMoving() {
         // Given
         let server = before_all().await;
         // When
-        server.state();
         println!("test1");
         let char_id = character_join_game().await;
         let map_instance = server
@@ -34,9 +33,8 @@ mod tests {
     #[tokio::test]
     async fn test_server2() {
         // Given
-        let server = before_all().await;
+        before_all().await;
         // When
-        server.state();
         character_join_game().await;
         println!("test2");
         // Then
@@ -58,6 +56,50 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(30)).await;
         }
         // Then
+    }
+
+    #[tokio::test]
+    async fn before_all_returns_after_game_thread_bound() {
+        let server = before_all().await;
+        assert!(
+            !server.is_game_thread_or_unbound(),
+            "before_all returned before the game thread was bound"
+        );
+    }
+
+    #[tokio::test]
+    async fn game_thread_does_not_wait_for_a_locked_persistence_write() {
+        // Given
+        let repository = before_all_with_pg_repository().await;
+        let char_id = character_join_game().await;
+        let mut row_lock = repository.pool.begin().await.unwrap();
+        sqlx::query("SELECT char_id FROM ragnarok.char WHERE char_id = $1 FOR UPDATE")
+            .bind(char_id as i32)
+            .execute(&mut *row_lock)
+            .await
+            .unwrap();
+        // When
+        // Once a job has started, on_game_thread waits for it without limit, so call it off the test thread.
+        let (answered_sender, answered) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let reply = server().on_game_thread(move |server, state| {
+                let character = state.characters_mut().get_mut(&char_id).unwrap();
+                for _ in 0..3 {
+                    server.character_service().gain_base_exp(character, 0);
+                }
+            });
+            let _ = answered_sender.send(reply.is_some());
+        });
+        let started = Instant::now();
+        let answered_in_time = answered.recv_timeout(Duration::from_secs(5));
+        let waited = started.elapsed();
+        row_lock.rollback().await.unwrap();
+        // Then
+        assert_eq!(
+            answered_in_time,
+            Ok(true),
+            "game thread waited on a persistence write held by a row lock ({waited:?})"
+        );
     }
 }
 

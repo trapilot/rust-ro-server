@@ -57,6 +57,7 @@ use crate::server::script::PlayerScriptHandler;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::item_service::ItemService;
 
+pub const THREAD_CHANNEL_CAPACITY: usize = 2048;
 pub static CONFIGS: OnceLock<Config> = OnceLock::new();
 pub static mut MAPS: Option<HashMap<String, &Map>> = None;
 pub static mut MOB_ROOT_PATH: &str = file_paths::script::NPC_DIR;
@@ -129,8 +130,9 @@ pub async fn main() {
         maps,
     );
     // Init channel for inter-thread communication
-    let (client_notification_sender, single_client_notification_receiver) = std::sync::mpsc::sync_channel::<Notification>(2048);
-    let (persistence_event_sender, persistence_event_receiver) = std::sync::mpsc::sync_channel::<PersistenceEvent>(2048);
+    let (client_notification_sender, single_client_notification_receiver) =
+        std::sync::mpsc::sync_channel::<Notification>(THREAD_CHANNEL_CAPACITY);
+    let (persistence_event_sender, persistence_event_receiver) = std::sync::mpsc::sync_channel::<PersistenceEvent>(THREAD_CHANNEL_CAPACITY);
     // Create server
     let item_script_vm = create_script_vm(file_paths::script::NATIVE_FUNCTIONS);
     let server = Server::new(
