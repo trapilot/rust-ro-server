@@ -18,7 +18,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::packet::chain_packets;
 
 pub(crate) fn parse_atcommand(text: &str, symbol: char) -> Option<(String, Vec<String>)> {
-    let (_, after_colon) = text.split_once(':')?;
+    let (_, after_colon) = text.trim_end_matches('\0').split_once(':')?;
     let body = after_colon.trim().strip_prefix(symbol)?;
     let command_end = body.find(char::is_whitespace).unwrap_or(body.len());
     let command = &body[..command_end];
