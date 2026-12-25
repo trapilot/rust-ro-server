@@ -320,7 +320,7 @@ impl Server {
                     debug!("Skipping event for character {} who is no longer in game", add_items.char_id);
                     return;
                 };
-                server_ref
+                let _ = server_ref
                     .inventory_service()
                     .add_items_in_inventory(server_ref.runtime.as_ref(), add_items, character);
             }
