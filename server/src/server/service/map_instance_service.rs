@@ -35,8 +35,8 @@ pub fn clamp_mob_level(level: i32) -> i16 {
     level.clamp(0, i16::MAX as i32) as i16
 }
 
-pub fn mob_status_packet(mob: &Mob, level: i16, packetver: u32) -> PacketZcMobStatus {
-    let mut packet = PacketZcMobStatus::new(packetver);
+pub fn mob_status_packet(mob: &Mob, level: i16) -> PacketZcMobStatus {
+    let mut packet = PacketZcMobStatus::new();
     packet.set_gid(mob.id);
     packet.set_level(level);
     packet.set_hp(mob.status.hp());
@@ -149,7 +149,7 @@ impl MapInstanceService {
         }
 
         for mob_movement in mob_movements {
-            let mut packet_zc_notify_move = PacketZcNotifyMove::new(self.configuration_service.packetver());
+            let mut packet_zc_notify_move = PacketZcNotifyMove::new();
             packet_zc_notify_move.set_gid(mob_movement.id);
             packet_zc_notify_move.move_data = mob_movement.from.to_move_data(&mob_movement.to);
             packet_zc_notify_move.set_move_start_time(start_time);
@@ -181,7 +181,7 @@ impl MapInstanceService {
     }
 
     pub fn mob_attack_character(&self, map_instance_state: &MapInstanceState, attack: MobAttackCharacter, tick: u128) {
-        let mut packet = PacketZcNotifyAct::new(self.configuration_service.packetver());
+        let mut packet = PacketZcNotifyAct::new();
         packet.set_gid(attack.mob_id);
         packet.set_target_gid(attack.target_char_id);
         packet.set_action(ActionType::Attack.value() as u8);
@@ -221,7 +221,7 @@ impl MapInstanceService {
 
     fn notify_mob_status(&self, map_instance_key: &MapInstanceKey, mob: &Mob) {
         let level = clamp_mob_level(self.configuration_service.get_mob(mob.mob_id as i32).level);
-        let packet = mob_status_packet(mob, level, self.configuration_service.packetver());
+        let packet = mob_status_packet(mob, level);
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::new(
                 map_instance_key.map_name().clone(),
@@ -337,7 +337,7 @@ impl MapInstanceService {
             return;
         };
         let level = clamp_mob_level(self.configuration_service.get_mob(mob.mob_id as i32).level);
-        let packet = mob_status_packet(mob, level, self.configuration_service.packetver());
+        let packet = mob_status_packet(mob, level);
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(request.char_id, packet.raw)))
             .unwrap_or_else(|_| error!("Failed to send mob status notification"));
@@ -400,7 +400,7 @@ impl MapInstanceService {
     }
 
     pub fn mob_die_client_notification(&self, map_instance_state: &MapInstanceState, mob_location: MobLocation) {
-        let mut packet_zc_notify_vanish = PacketZcNotifyVanish::new(self.configuration_service.packetver());
+        let mut packet_zc_notify_vanish = PacketZcNotifyVanish::new();
         packet_zc_notify_vanish.set_gid(mob_location.mob_id);
         packet_zc_notify_vanish.set_atype(VanishType::Die.value() as u8);
         packet_zc_notify_vanish.fill_raw();
@@ -444,7 +444,7 @@ impl MapInstanceService {
     pub fn notify_drop_items(&self, map_instance_state: &mut MapInstanceState, x: u16, y: u16, item_to_drop: Vec<DroppedItem>) {
         let mut packets = vec![];
         for item in item_to_drop.iter() {
-            let mut packet_zc_item_fall_entry = PacketZcItemFallEntry::new(self.configuration_service.packetver());
+            let mut packet_zc_item_fall_entry = PacketZcItemFallEntry::new();
             packet_zc_item_fall_entry.set_itid(item.item_id as u16);
             packet_zc_item_fall_entry.set_itaid(item.map_item_id);
             packet_zc_item_fall_entry.set_x_pos(item.location.x as i16);
@@ -530,7 +530,7 @@ impl MapInstanceService {
 
     pub fn remove_dropped_item_from_map(&self, map_instance_state: &mut MapInstanceState, dropped_item_id: u32) {
         if let Some(dropped_item) = map_instance_state.remove_dropped_item(dropped_item_id) {
-            let mut packet_zc_item_disappear = PacketZcItemDisappear::new(self.configuration_service.packetver());
+            let mut packet_zc_item_disappear = PacketZcItemDisappear::new();
             packet_zc_item_disappear.set_itaid(dropped_item_id);
             packet_zc_item_disappear.fill_raw();
             self.client_notification_sender

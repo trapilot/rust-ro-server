@@ -1,11 +1,10 @@
 use std::fmt::{Display, Formatter};
 use std::net::SocketAddr;
-use std::panic;
 
-use packets::packets::{Packet, PacketCzRequestTime, PacketCzRequestTime2};
-use packets::packets_parser::parse;
+use packets::framing::{FrameLen, frame_len};
+use packets::packets::{Packet, PacketCzPing, PacketCzRequestTime, PacketZcNotifyTime};
+use packets::{Direction, parse_client_packet, parse_server_packet};
 
-use crate::server::service::global_config_service::GlobalConfigService;
 use crate::util::tick::get_tick;
 
 pub fn chain_packets(packets: Vec<&dyn Packet>) -> Vec<u8> {
@@ -45,13 +44,7 @@ impl Display for PacketDirection {
     }
 }
 
-pub fn debug_packets_from_vec(
-    outgoing: Option<&SocketAddr>,
-    direction: PacketDirection,
-    packetver: u32,
-    bytes: &Vec<u8>,
-    name: &Option<String>,
-) {
+pub fn debug_packets_from_vec(outgoing: Option<&SocketAddr>, direction: PacketDirection, bytes: &Vec<u8>, name: &Option<String>) {
     let mut buffer = [0_u8; 20048];
     if bytes.len() < 2 {
         return;
@@ -72,40 +65,41 @@ pub fn debug_packets_from_vec(
             bytes.as_slice()
         )
     }
-    debug_packets(outgoing, direction, packetver, &buffer, bytes.len(), name);
+    debug_packets(outgoing, direction, &buffer, bytes.len(), name);
 }
-pub fn debug_packets(
-    outgoing: Option<&SocketAddr>,
-    direction: PacketDirection,
-    packetver: u32,
-    buffer: &[u8],
-    bytes_read: usize,
-    name: &Option<String>,
-) {
-    let packet = parse(&buffer[..bytes_read], packetver);
-    if packet.raw().len() < bytes_read {
-        let mut offset = 0;
-        while offset < bytes_read {
-            let result = panic::catch_unwind(|| parse(&buffer[offset..bytes_read], packetver));
-            if let Ok(packet) = result {
-                offset += packet.raw().len();
-                print_packet(name, outgoing, direction, &packet);
-            } else {
-                break;
-            }
+pub fn debug_packets(outgoing: Option<&SocketAddr>, direction: PacketDirection, buffer: &[u8], bytes_read: usize, name: &Option<String>) {
+    let wire_direction = match direction {
+        PacketDirection::Forward => Direction::ClientToServer,
+        PacketDirection::Backward => Direction::ServerToClient,
+    };
+    let mut offset = 0;
+    while offset < bytes_read {
+        let pending = &buffer[offset..bytes_read];
+        let FrameLen::Known(len) = frame_len(pending, wire_direction) else {
+            break;
+        };
+        if pending.len() < len {
+            break;
         }
-    } else {
+        let parsed = match wire_direction {
+            Direction::ClientToServer => parse_client_packet(&pending[..len]),
+            Direction::ServerToClient => parse_server_packet(&pending[..len]),
+        };
+        let Ok(packet) = parsed else {
+            break;
+        };
         print_packet(name, outgoing, direction, &packet);
+        offset += len;
     }
 }
 
 pub fn print_packet(name: &Option<String>, outgoing: Option<&SocketAddr>, direction: PacketDirection, packet: &Box<dyn Packet>) {
-    if packet.id(GlobalConfigService::instance().packetver()) != PacketCzRequestTime2::packet_id(GlobalConfigService::instance().packetver())
-        && packet.id(GlobalConfigService::instance().packetver()) != "0x7f00"
-        && packet.id(GlobalConfigService::instance().packetver()) != PacketCzRequestTime::packet_id(GlobalConfigService::instance().packetver())
-        && packet.id(GlobalConfigService::instance().packetver()) != "0x7e00"
-    {
-        // PACKET_CZ_REQUEST_TIME2
+    let quiet = [
+        PacketCzRequestTime::PACKET_ID,
+        PacketZcNotifyTime::PACKET_ID,
+        PacketCzPing::PACKET_ID,
+    ];
+    if !quiet.contains(&packet.id()) {
         println!("\n----------------------------Start Packet----------------------------");
         if let Some(outgoing) = outgoing {
             info!(

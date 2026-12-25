@@ -2,17 +2,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use packets::packets::{
-    Packet, PacketChEnter, PacketChMakeChar2, PacketChSelectChar, PacketCzEnter2, PacketCzPing, PacketCzReqDisconnect2, PacketCzReqname,
+    Packet, PacketChEnter, PacketChMakeChar2, PacketChSelectChar, PacketCzEnter2, PacketCzPing, PacketCzReqDisconnect, PacketCzReqname,
     PacketCzRequestMove, PacketCzRequestTime, PacketCzRestart,
 };
-use packets::packets_parser::parse;
+use packets::parse_client_packet;
 
+use crate::server::boot::check_packetver;
 use crate::server::model::connection::Connection;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::session::Session;
 use crate::server::model::tasks_queue::TasksQueue;
-use crate::server::boot::check_packetver;
-use crate::server::service::global_config_service::GlobalConfigService;
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::map_instance_helper::create_named_map_instance;
 use crate::tests::common::mob_helper::create_mob;
@@ -28,16 +27,12 @@ const USER_LEVEL: u32 = 7;
 const HANDLER_TIME_LIMIT: Duration = Duration::from_secs(1);
 const HC_REFUSE_ENTER: [u8; 2] = [0x6C, 0x00];
 
-fn packetver() -> u32 {
-    GlobalConfigService::instance().packetver()
-}
-
 fn server() -> TestServer {
     create_test_server(MockedRepository::default())
 }
 
 fn char_session() -> Session {
-    Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL, packetver())
+    Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL)
 }
 
 fn session_with_char_connection(char_connection: &Arc<Connection>) -> Session {
@@ -55,7 +50,7 @@ fn put_character_in_game(server: &TestServer) {
 }
 
 fn ch_enter(aid: u32, auth_code: i32) -> Box<dyn Packet> {
-    let mut packet = PacketChEnter::new(packetver());
+    let mut packet = PacketChEnter::new();
     packet.set_aid(aid);
     packet.set_auth_code(auth_code);
     packet.set_user_level(USER_LEVEL);
@@ -63,7 +58,7 @@ fn ch_enter(aid: u32, auth_code: i32) -> Box<dyn Packet> {
 }
 
 fn cz_enter2(aid: u32, gid: u32, auth_code: i32) -> Box<dyn Packet> {
-    let mut packet = PacketCzEnter2::new(packetver());
+    let mut packet = PacketCzEnter2::new();
     packet.set_aid(aid);
     packet.set_gid(gid);
     packet.set_auth_code(auth_code);
@@ -71,13 +66,13 @@ fn cz_enter2(aid: u32, gid: u32, auth_code: i32) -> Box<dyn Packet> {
 }
 
 fn ch_select_char(char_num: u8) -> Box<dyn Packet> {
-    let mut packet = PacketChSelectChar::new(packetver());
+    let mut packet = PacketChSelectChar::new();
     packet.set_char_num(char_num);
     Box::new(packet)
 }
 
 fn ch_make_char2() -> Box<dyn Packet> {
-    let mut packet = PacketChMakeChar2::new(packetver());
+    let mut packet = PacketChMakeChar2::new();
     let mut name = ['\0'; 24];
     "Bob".chars().enumerate().for_each(|(i, c)| name[i] = c);
     packet.set_name(name);
@@ -85,11 +80,7 @@ fn ch_make_char2() -> Box<dyn Packet> {
     Box::new(packet)
 }
 
-fn run(
-    server: &TestServer,
-    socket: &Arc<Connection>,
-    make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static,
-) -> HandlerOutcome {
+fn run(server: &TestServer, socket: &Arc<Connection>, make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static) -> HandlerOutcome {
     join_within(server.dispatch(socket, make_packet), HANDLER_TIME_LIMIT)
 }
 
@@ -150,16 +141,16 @@ fn enter2_before_char_select_is_rejected_without_poisoning() {
     server
         .server
         .state()
-        .add_session(Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1, packetver())));
+        .add_session(Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1)));
     assert!(peer_sees_closed_connection(&mut map_peer));
 }
 
 fn cz_restart() -> Box<dyn Packet> {
-    Box::new(PacketCzRestart::new(packetver()))
+    Box::new(PacketCzRestart::new())
 }
 
-fn cz_req_disconnect2() -> Box<dyn Packet> {
-    Box::new(PacketCzReqDisconnect2::new(packetver()))
+fn cz_req_disconnect() -> Box<dyn Packet> {
+    Box::new(PacketCzReqDisconnect::new())
 }
 
 fn assert_nothing_happened(server: &TestServer) {
@@ -183,7 +174,10 @@ fn enter2_with_foreign_gid_is_rejected() {
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     let session = server.session(ACCOUNT_ID).expect("session must survive");
-    assert!(session.map_server_socket.is_none(), "foreign gid must not attach a map connection");
+    assert!(
+        session.map_server_socket.is_none(),
+        "foreign gid must not attach a map connection"
+    );
     assert!(peer_sees_closed_connection(&mut map_peer));
 }
 
@@ -206,7 +200,7 @@ fn disconnect_before_char_select_is_dropped() {
     let char_connection = server.connection();
     server.add_session(session_with_char_connection(&char_connection));
 
-    let outcome = run(&server, &char_connection, cz_req_disconnect2);
+    let outcome = run(&server, &char_connection, cz_req_disconnect);
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert_nothing_happened(&server);
@@ -220,7 +214,7 @@ fn map_packet_without_character_in_game_is_dropped() {
     let map_connection = server.connection();
     server.add_session(session_in_game(&char_connection, &map_connection));
 
-    let outcome = run(&server, &map_connection, || Box::new(PacketCzRequestMove::new(packetver())));
+    let outcome = run(&server, &map_connection, || Box::new(PacketCzRequestMove::new()));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert_nothing_happened(&server);
@@ -280,7 +274,7 @@ fn disconnect_in_game_schedules_leave_game() {
     let map_connection = server.connection();
     server.add_session(session_in_game(&char_connection, &map_connection));
 
-    let outcome = run(&server, &map_connection, cz_req_disconnect2);
+    let outcome = run(&server, &map_connection, cz_req_disconnect);
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     let ticks = server.queued_events();
@@ -303,7 +297,7 @@ fn disconnect_in_game_schedules_leave_game() {
 fn simulated_session_still_selects_and_enters() {
     let server = create_test_server(MockedRepository::with_stored_char(CHAR_ID as i32, "unmapped_test_map"));
     let (server_side_connection, simulator_socket) = socket_pair();
-    server.add_session(Session::create_simulated(ACCOUNT_ID, CHAR_ID, packetver()));
+    server.add_session(Session::create_simulated(ACCOUNT_ID, CHAR_ID));
     server.add_pending_simulated(simulator_socket.local_addr().unwrap(), ACCOUNT_ID);
 
     let select = run(&server, &server_side_connection, || ch_select_char(0));
@@ -342,13 +336,13 @@ fn time_request_is_answered_and_ping_is_ignored() {
     let map_connection = server.connection();
     server.add_session(session_in_game(&char_connection, &map_connection));
 
-    let outcome = run(&server, &map_connection, || Box::new(PacketCzRequestTime::new(packetver())));
+    let outcome = run(&server, &map_connection, || Box::new(PacketCzRequestTime::new()));
     assert_eq!(outcome, HandlerOutcome::Completed);
     let answered = server.drain_responses();
     assert_eq!(answered.len(), 1);
-    assert_eq!(answered[0][..2], [0x7f, 0x00]);
+    assert_eq!(answered[0][..2], [0x7F, 0x00]);
 
-    let outcome = run(&server, &map_connection, || Box::new(PacketCzPing::new(packetver())));
+    let outcome = run(&server, &map_connection, || Box::new(PacketCzPing::new()));
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert!(server.drain_responses().is_empty());
 }
@@ -361,10 +355,12 @@ fn cz_req_disconnect_is_handled_and_acked() {
     let map_connection = server.connection();
     server.add_session(session_in_game(&char_connection, &map_connection));
 
-    let outcome = run(&server, &map_connection, || parse(&[0x8a, 0x01, 0x00, 0x00], packetver()));
+    let outcome = run(&server, &map_connection, || {
+        parse_client_packet(&[0x8A, 0x01, 0x00, 0x00]).unwrap()
+    });
 
     assert_eq!(outcome, HandlerOutcome::Completed);
-    assert_eq!(server.drain_responses(), vec![vec![0x8b, 0x01, 0x00, 0x00]]);
+    assert_eq!(server.drain_responses(), vec![vec![0x8B, 0x01, 0x00, 0x00]]);
     assert!(server.session(ACCOUNT_ID).is_none(), "session must be removed on disconnect");
     assert!(
         server
@@ -381,7 +377,11 @@ fn reqname_reply_is_zc_ack_reqnameall() {
     let server = server();
     let mob = create_mob(MOB_ID, "PORING");
     let mob_name = mob.name_english.clone();
-    let instance = create_named_map_instance(MOB_MAP, server.test_context.client_notification_sender(), Arc::new(TasksQueue::new()));
+    let instance = create_named_map_instance(
+        MOB_MAP,
+        server.test_context.client_notification_sender(),
+        Arc::new(TasksQueue::new()),
+    );
     instance.state_mut().insert_mob(mob);
     instance.publish_view();
     server
@@ -399,7 +399,7 @@ fn reqname_reply_is_zc_ack_reqnameall() {
     server.add_session(session_in_game(&char_connection, &map_connection));
 
     let outcome = run(&server, &map_connection, || {
-        let mut packet = PacketCzReqname::new(packetver());
+        let mut packet = PacketCzReqname::new();
         packet.set_aid(MOB_ID);
         Box::new(packet)
     });

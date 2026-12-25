@@ -629,7 +629,10 @@ mod tests {
             &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
             rathena_script_lang_interpreter::lang::compiler::DebugFlag::None.value(),
         );
-        let vm = Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value()));
+        let vm = Arc::new(Vm::new(
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+            DebugFlag::None.value(),
+        ));
         // When
         let script_handler = BonusScriptHandler {
             bonuses: RwLock::new(vec![]),
@@ -654,7 +657,10 @@ mod tests {
             &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
             rathena_script_lang_interpreter::lang::compiler::DebugFlag::All.value(),
         );
-        let vm = Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::All.value()));
+        let vm = Arc::new(Vm::new(
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+            DebugFlag::All.value(),
+        ));
         // When
         let script_handler = BonusScriptHandler {
             bonuses: RwLock::new(vec![]),
@@ -679,7 +685,10 @@ mod tests {
             &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
             rathena_script_lang_interpreter::lang::compiler::DebugFlag::None.value(),
         );
-        let vm = Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value()));
+        let vm = Arc::new(Vm::new(
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+            DebugFlag::None.value(),
+        ));
         // When
         let script_handler = BonusScriptHandler {
             bonuses: RwLock::new(vec![]),

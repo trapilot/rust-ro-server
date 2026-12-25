@@ -94,7 +94,7 @@ impl InventoryService {
             let mut packets = vec![];
             character.add_items(add_items.items).iter().for_each(|(index, item)| {
                 let item_info = self.configuration_service.get_item(item.item_id);
-                let mut packet_zc_item_pickup_ack3 = PacketZcItemPickupAck3::new(self.configuration_service.packetver());
+                let mut packet_zc_item_pickup_ack3 = PacketZcItemPickupAck3::new();
                 packet_zc_item_pickup_ack3.set_itid(item.item_id as u16);
                 packet_zc_item_pickup_ack3.set_count(item.amount as u16);
                 packet_zc_item_pickup_ack3.set_index(*index as u16);
@@ -106,7 +106,7 @@ impl InventoryService {
             });
             let mut packets_raws_by_value = chain_packets_raws_by_value(packets.iter().map(|packet| packet.raw.clone()).collect());
             if add_items.buy {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new(self.configuration_service.packetver());
+                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
                 packet_zc_pc_purchase_result.set_result(0);
                 packet_zc_pc_purchase_result.fill_raw();
                 packets_raws_by_value.extend(packet_zc_pc_purchase_result.raw);
@@ -127,7 +127,7 @@ impl InventoryService {
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
         } else {
             if add_items.buy {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new(self.configuration_service.packetver());
+                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
                 packet_zc_pc_purchase_result.set_result(1);
                 packet_zc_pc_purchase_result.fill_raw();
                 self.client_notification_sender
@@ -208,7 +208,7 @@ impl InventoryService {
             for remove_item in remove_items.items.iter() {
                 character.del_item_from_inventory(remove_item.index, remove_item.amount);
                 if remove_items.notify_client {
-                    let mut packet_zc_item_throw_ack = PacketZcItemThrowAck::new(self.configuration_service.packetver());
+                    let mut packet_zc_item_throw_ack = PacketZcItemThrowAck::new();
                     packet_zc_item_throw_ack.set_index(remove_item.index as u16);
                     packet_zc_item_throw_ack.set_count(remove_item.amount);
                     packet_zc_item_throw_ack.fill_raw();
@@ -217,7 +217,7 @@ impl InventoryService {
             }
             if remove_items.notify_client {
                 for (item, remove_item) in items.iter() {
-                    let mut packet_zc_item_fall_entry = PacketZcItemFallEntry::new(self.configuration_service.packetver());
+                    let mut packet_zc_item_fall_entry = PacketZcItemFallEntry::new();
                     packet_zc_item_fall_entry.set_itid(item.item_id as u16);
                     packet_zc_item_fall_entry.set_itaid(item.id as u32);
                     packet_zc_item_fall_entry.set_count(remove_item.amount);
@@ -225,7 +225,7 @@ impl InventoryService {
             }
             self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
             if remove_items.sell {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new(self.configuration_service.packetver());
+                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
                 packet_zc_pc_purchase_result.set_result(0);
                 packet_zc_pc_purchase_result.fill_raw();
                 packets.push(packet_zc_pc_purchase_result.raw);
@@ -242,7 +242,7 @@ impl InventoryService {
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
             Ok(items)
         } else if remove_items.sell {
-            let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new(self.configuration_service.packetver());
+            let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
             packet_zc_pc_purchase_result.set_result(1);
             packet_zc_pc_purchase_result.fill_raw();
             self.client_notification_sender
@@ -265,11 +265,11 @@ impl InventoryService {
             character.add_items(items);
         });
         //PacketZcNormalItemlist3
-        let mut packet_zc_equipment_itemlist3 = PacketZcEquipmentItemlist3::new(self.configuration_service.packetver());
+        let mut packet_zc_equipment_itemlist3 = PacketZcEquipmentItemlist3::new();
         let mut equipments = vec![];
         for (index, item) in character.inventory_equip().iter() {
             let item_info = self.configuration_service.get_item(item.item_id);
-            let mut equipmentitem_extrainfo301 = EquipmentitemExtrainfo301::new(self.configuration_service.packetver());
+            let mut equipmentitem_extrainfo301 = EquipmentitemExtrainfo301::new();
             equipmentitem_extrainfo301.set_itid(item.item_id as u16);
             equipmentitem_extrainfo301.set_atype(item.item_type().value() as u8);
             equipmentitem_extrainfo301.set_index(*index as i16);
@@ -278,7 +278,7 @@ impl InventoryService {
             equipmentitem_extrainfo301.set_location(item_info.location as u16);
             equipmentitem_extrainfo301.set_wear_state(item.equip as u16);
             equipmentitem_extrainfo301.set_refining_level(item.refine as u8);
-            let mut equipslotinfo = EQUIPSLOTINFO::new(self.configuration_service.packetver());
+            let mut equipslotinfo = EQUIPSLOTINFO::new();
             equipslotinfo.set_card1(item.card0 as u16);
             equipslotinfo.set_card2(item.card1 as u16);
             equipslotinfo.set_card3(item.card2 as u16);
@@ -296,7 +296,7 @@ impl InventoryService {
         }
         let mut maybe_packet_zc_equip_arrow = None;
         if let Some((index, ammo)) = ammo {
-            let mut packet_zc_equip_arrow = PacketZcEquipArrow::new(self.configuration_service.packetver());
+            let mut packet_zc_equip_arrow = PacketZcEquipArrow::new();
             let item_info = self.configuration_service.get_item(ammo.item_id);
             character.wear_equip_item(index, ammo.equip as u64, item_info);
             packet_zc_equip_arrow.set_index(index as i16);
@@ -307,23 +307,21 @@ impl InventoryService {
             let item_info = self.configuration_service.get_item(item.itid as i32);
             character.wear_equip_item(item.index as usize, item.wear_state as u64, item_info);
         }
-        packet_zc_equipment_itemlist3.set_packet_length(
-            (PacketZcEquipmentItemlist3::base_len(self.configuration_service.packetver())
-                + equipments.len() * EquipmentitemExtrainfo301::base_len(self.configuration_service.packetver())) as i16,
-        );
+        packet_zc_equipment_itemlist3
+            .set_packet_length((PacketZcEquipmentItemlist3::BASE_LEN + equipments.len() * EquipmentitemExtrainfo301::BASE_LEN) as i16);
         packet_zc_equipment_itemlist3.set_item_info(equipments);
         packet_zc_equipment_itemlist3.fill_raw();
-        let mut packet_zc_normal_itemlist3 = PacketZcNormalItemlist3::new(self.configuration_service.packetver());
+        let mut packet_zc_normal_itemlist3 = PacketZcNormalItemlist3::new();
         let mut normal_items = vec![];
         character.inventory_normal().iter().for_each(|(index, item)| {
-            let mut extrainfo3 = NormalitemExtrainfo3::new(self.configuration_service.packetver());
+            let mut extrainfo3 = NormalitemExtrainfo3::new();
             extrainfo3.set_itid(item.item_id as u16);
             extrainfo3.set_atype(item.item_type().to_client_type() as u8);
             extrainfo3.set_index(*index as i16);
             extrainfo3.set_count(item.amount);
             extrainfo3.set_is_identified(item.is_identified);
             extrainfo3.set_wear_state(item.equip as u16);
-            let mut equipslotinfo = EQUIPSLOTINFO::new(self.configuration_service.packetver());
+            let mut equipslotinfo = EQUIPSLOTINFO::new();
             equipslotinfo.set_card1(item.card0 as u16);
             equipslotinfo.set_card2(item.card1 as u16);
             equipslotinfo.set_card3(item.card2 as u16);
@@ -332,10 +330,8 @@ impl InventoryService {
             extrainfo3.fill_raw();
             normal_items.push(extrainfo3);
         });
-        packet_zc_normal_itemlist3.set_packet_length(
-            (PacketZcNormalItemlist3::base_len(self.configuration_service.packetver())
-                + normal_items.len() * NormalitemExtrainfo3::base_len(self.configuration_service.packetver())) as i16,
-        );
+        packet_zc_normal_itemlist3
+            .set_packet_length((PacketZcNormalItemlist3::BASE_LEN + normal_items.len() * NormalitemExtrainfo3::BASE_LEN) as i16);
         packet_zc_normal_itemlist3.set_item_info(normal_items);
         packet_zc_normal_itemlist3.fill_raw();
         let packet_zc_attack_range = self.packet_attack_range(character);
@@ -358,7 +354,7 @@ impl InventoryService {
     }
 
     fn packet_attack_range(&self, character: &mut Character) -> PacketZcAttackRange {
-        let mut packet_zc_attack_range = PacketZcAttackRange::new(self.configuration_service.packetver());
+        let mut packet_zc_attack_range = PacketZcAttackRange::new();
         packet_zc_attack_range.set_current_att_range(character.status.attack_range() as i16);
         packet_zc_attack_range.fill_raw();
         packet_zc_attack_range
@@ -411,7 +407,7 @@ impl InventoryService {
     }
 
     pub fn sprite_change_packet_for_item(&self, character: &Character, item: &dyn Wearable, is_takeoff: bool) -> Option<Vec<u8>> {
-        let mut packet_zc_sprite_change = PacketZcSpriteChange2::new(self.configuration_service.packetver());
+        let mut packet_zc_sprite_change = PacketZcSpriteChange2::new();
         packet_zc_sprite_change.set_gid(character.char_id);
         let item_info = self.configuration_service.get_item(item.item_id());
         if item.location() & EquipmentLocation::HandRight.as_flag() > 0 {
@@ -442,8 +438,8 @@ impl InventoryService {
     }
 
     pub fn equip_item(&self, character: &mut Character, character_equip_item: CharacterEquipItem) -> Option<EquippedItem> {
-        let mut packet_zc_req_wear_equip_ack = PacketZcReqWearEquipAck2::new(self.configuration_service.packetver());
-        let mut packet_zc_equip_arrow = PacketZcEquipArrow::new(self.configuration_service.packetver());
+        let mut packet_zc_req_wear_equip_ack = PacketZcReqWearEquipAck2::new();
+        let mut packet_zc_equip_arrow = PacketZcEquipArrow::new();
         let index = character_equip_item.index;
         packet_zc_req_wear_equip_ack.set_index(index as u16);
         packet_zc_req_wear_equip_ack.set_result(1);
@@ -572,7 +568,7 @@ impl InventoryService {
                 let mut take_off_items_packets = vec![];
                 if !equipped_take_off_items.is_empty() {
                     for i in 1..equipped_take_off_items.len() {
-                        let mut packet_zc_req_takeoff_equip_ack2 = PacketZcReqTakeoffEquipAck2::new(self.configuration_service.packetver());
+                        let mut packet_zc_req_takeoff_equip_ack2 = PacketZcReqTakeoffEquipAck2::new();
                         packet_zc_req_takeoff_equip_ack2.set_index(equipped_take_off_items[i].index as u16);
                         packet_zc_req_takeoff_equip_ack2.set_wear_location(equipped_take_off_items[i].location as u16);
                         packet_zc_req_takeoff_equip_ack2.set_result(0);
@@ -634,7 +630,7 @@ impl InventoryService {
     }
 
     pub fn takeoff_equip_item(&self, character: &mut Character, index: usize) -> Option<EquippedItem> {
-        let mut packet_zc_req_takeoff_equip_ack2 = PacketZcReqTakeoffEquipAck2::new(self.configuration_service.packetver());
+        let mut packet_zc_req_takeoff_equip_ack2 = PacketZcReqTakeoffEquipAck2::new();
         packet_zc_req_takeoff_equip_ack2.set_index(index as u16);
         let takeoff_equipement = character.takeoff_equip_item(index);
         let mut packets_raws_by_value = vec![];
@@ -678,7 +674,7 @@ impl InventoryService {
     }
 
     pub fn send_card_composition_list(&self, character: &mut Character, char_equip_item: CharacterEquipItem) {
-        let mut packet_zc_item_composition_list = PacketZcItemcompositionList::new(self.configuration_service.packetver());
+        let mut packet_zc_item_composition_list = PacketZcItemcompositionList::new();
 
         let mut slotable_items: Vec<u16> = vec![];
 
@@ -700,9 +696,7 @@ impl InventoryService {
             }
         }
 
-        packet_zc_item_composition_list.set_packet_length(
-            (PacketZcItemcompositionList::base_len(self.configuration_service.packetver()) + (slotable_items.len() * 2)) as i16,
-        );
+        packet_zc_item_composition_list.set_packet_length((PacketZcItemcompositionList::BASE_LEN + (slotable_items.len() * 2)) as i16);
         packet_zc_item_composition_list.set_itidlist(slotable_items);
         packet_zc_item_composition_list.fill_raw();
 
@@ -726,7 +720,7 @@ impl InventoryService {
         if card_inventory_item.is_none() {
             error!("Card item not found at index {}", slot_card_args.card_index);
             // Send negative ACK to client
-            let mut packet_zc_ack_item_composition = PacketZcAckItemcomposition::new(self.configuration_service.packetver());
+            let mut packet_zc_ack_item_composition = PacketZcAckItemcomposition::new();
             packet_zc_ack_item_composition.set_result(1);
             packet_zc_ack_item_composition.fill_raw();
             self.client_notification_sender
@@ -745,7 +739,7 @@ impl InventoryService {
         }
         if equipment_inventory_item.is_none() {
             error!("Equipment item not found at index {}", slot_card_args.equip_index);
-            let mut packet_zc_ack_item_composition = PacketZcAckItemcomposition::new(self.configuration_service.packetver());
+            let mut packet_zc_ack_item_composition = PacketZcAckItemcomposition::new();
             packet_zc_ack_item_composition.set_result(1);
             packet_zc_ack_item_composition.fill_raw();
             self.client_notification_sender
@@ -761,7 +755,7 @@ impl InventoryService {
         let item_info = self.configuration_service.get_item(equipment_inventory_item.item_id);
         if !equipment_inventory_item.has_free_slot(item_info) {
             error!("Equipment item has no free slot {}", slot_card_args.equip_index);
-            let mut packet_zc_ack_item_composition = PacketZcAckItemcomposition::new(self.configuration_service.packetver());
+            let mut packet_zc_ack_item_composition = PacketZcAckItemcomposition::new();
             packet_zc_ack_item_composition.set_result(1);
             packet_zc_ack_item_composition.fill_raw();
             self.client_notification_sender
@@ -780,7 +774,7 @@ impl InventoryService {
                 .await
         });
 
-        let mut packet_zc_ack_item_composition = PacketZcAckItemcomposition::new(self.configuration_service.packetver());
+        let mut packet_zc_ack_item_composition = PacketZcAckItemcomposition::new();
         packet_zc_ack_item_composition.set_card_index(slot_card_args.card_index as i16);
         packet_zc_ack_item_composition.set_equip_index(slot_card_args.equip_index as i16);
         match result {

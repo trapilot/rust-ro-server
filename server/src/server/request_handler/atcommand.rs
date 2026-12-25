@@ -39,7 +39,7 @@ pub fn handle_atcommand(server: &Server, context: Request, packet: &PacketCzPlay
     debug!("Received atcommand: {} {:?}", command, args);
     let command = command.as_str();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerchat::new(GlobalConfigService::instance().packetver());
+    let mut packet_zc_notify_playerchat = PacketZcNotifyPlayerchat::new();
     // let mut packets = vec![];
     match command {
         "go" => {

@@ -101,7 +101,7 @@ impl ItemService {
                         Box::new(PlayerScriptHandler::instance()),
                         vec![0, character.char_id, character.account_id],
                     );
-                    let mut packet_zc_use_item_ack = PacketZcUseItemAck2::new(self.configuration_service.packetver());
+                    let mut packet_zc_use_item_ack = PacketZcUseItemAck2::new();
                     packet_zc_use_item_ack.set_aid(character_user_item.char_id);
                     packet_zc_use_item_ack.set_index(character_user_item.index as u16);
                     let item_inventory_id = item.id;
@@ -229,11 +229,15 @@ mod tests {
     #[test]
     fn test_initialize_items_with_static_bonus() {
         // Given
-        let mut item_models = serde_json::from_str::<ItemModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::ITEMS)).unwrap())
-            .unwrap()
-            .items;
+        let mut item_models =
+            serde_json::from_str::<ItemModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::ITEMS)).unwrap())
+                .unwrap()
+                .items;
         // When
-        ItemService::convert_script_into_bonuses(&mut item_models, &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS));
+        ItemService::convert_script_into_bonuses(
+            &mut item_models,
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+        );
         // Then
         let mantis_card = item_models.iter().find(|i| i.name_aegis == "Mantis_Card").unwrap();
         assert!(matches!(mantis_card.bonuses[0], BonusType::Str(3)));

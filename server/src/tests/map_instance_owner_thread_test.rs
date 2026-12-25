@@ -319,7 +319,7 @@ mod stress {
             replies.len()
         );
         for raw in replies.iter() {
-            let packet = packets::packets_parser::parse(raw, GlobalConfigService::instance().packetver());
+            let packet = packets::parse_server_packet(raw).unwrap();
             let status = packet
                 .as_any()
                 .downcast_ref::<PacketZcMobStatus>()

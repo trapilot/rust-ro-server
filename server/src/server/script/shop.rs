@@ -14,12 +14,11 @@ use crate::server::script::{
     GlobalVariableEntry, GlobalVariableScope, PlayerInteractionScriptHandler, VM_THREAD_CONSTANT_INDEX_CHAR_ID,
     VM_THREAD_CONSTANT_INDEX_NPC_ID,
 };
-use crate::server::service::global_config_service::GlobalConfigService;
 
 impl PlayerInteractionScriptHandler {
     pub fn handle_shop(&self, native: &Native, params: &Vec<Value>, execution_thread: &Thread, _call_frame: &CallFrame) -> bool {
         if native.name.eq("callshop") {
-            let mut packet_zc_select_deal_type = PacketZcSelectDealtype::new(GlobalConfigService::instance().packetver());
+            let mut packet_zc_select_deal_type = PacketZcSelectDealtype::new();
             packet_zc_select_deal_type.naid = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_NPC_ID);
             packet_zc_select_deal_type.fill_raw();
             self.send_packet_to_char(
@@ -33,7 +32,7 @@ impl PlayerInteractionScriptHandler {
         } else if native.name.eq("sendcharinventory") {
             let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
             let character = self.server.state().get_character_unsafe(char_id);
-            let mut packet_zc_pc_sell_itemlist = PacketZcPcSellItemlist::new(self.configuration_service.packetver());
+            let mut packet_zc_pc_sell_itemlist = PacketZcPcSellItemlist::new();
             let mut packets_sell_items = vec![];
             character
                 .inventory
@@ -43,7 +42,7 @@ impl PlayerInteractionScriptHandler {
                 .map(|(index, item)| (index, item.as_ref().unwrap()))
                 .filter(|(_, item)| item.equip == 0)
                 .for_each(|(index, item)| {
-                    let mut sell_item = SellItem::new(self.configuration_service.packetver());
+                    let mut sell_item = SellItem::new();
                     sell_item.set_index(index as i16);
                     let item = self.configuration_service.get_item(item.item_id);
                     let mut price = item.price_sell.unwrap_or(0);
@@ -54,10 +53,8 @@ impl PlayerInteractionScriptHandler {
                     sell_item.set_overchargeprice(price); // TODO take into account overcharge skill
                     packets_sell_items.push(sell_item);
                 });
-            packet_zc_pc_sell_itemlist.set_packet_length(
-                (PacketZcPcSellItemlist::base_len(self.configuration_service.packetver())
-                    + packets_sell_items.len() * SellItem::base_len(self.configuration_service.packetver())) as i16,
-            );
+            packet_zc_pc_sell_itemlist
+                .set_packet_length((PacketZcPcSellItemlist::BASE_LEN + packets_sell_items.len() * SellItem::BASE_LEN) as i16);
             packet_zc_pc_sell_itemlist.set_item_list(packets_sell_items.clone());
             packet_zc_pc_sell_itemlist.fill_raw();
             self.client_notification_channel
@@ -79,7 +76,7 @@ impl PlayerInteractionScriptHandler {
                 .map_err(|err| execution_thread.new_runtime_from_temporary(err, "senditemlist second argument should be array name"))
                 .unwrap();
             let array_prices = execution_thread.vm.array_from_heap_reference(owner_reference, reference).unwrap();
-            let mut packet_zc_pc_purchase_itemlist = PacketZcPcPurchaseItemlist::new(self.configuration_service.packetver());
+            let mut packet_zc_pc_purchase_itemlist = PacketZcPcPurchaseItemlist::new();
             // Retrieve items id and price from VM array
             let mut item_ids: Vec<i32> = vec![];
             let mut price_overrides: Vec<i32> = vec![];
@@ -100,7 +97,7 @@ impl PlayerInteractionScriptHandler {
                 .collect::<Vec<&ItemModel>>();
             let mut items_list: Vec<PurchaseItem> = vec![];
             for (i, _) in price_overrides.iter().enumerate().take(array_items.len()) {
-                let mut purchase_item = PurchaseItem::new(self.configuration_service.packetver());
+                let mut purchase_item = PurchaseItem::new();
                 let item = items.get(i).unwrap();
                 purchase_item.set_itid(item.id as u16);
                 purchase_item.set_atype(ItemType::from_string(item.item_type.as_str()).value() as u8);
@@ -115,10 +112,8 @@ impl PlayerInteractionScriptHandler {
                 items_list.push(purchase_item);
             }
             packet_zc_pc_purchase_itemlist.set_item_list(items_list.clone());
-            packet_zc_pc_purchase_itemlist.set_packet_length(
-                (PacketZcPcPurchaseItemlist::base_len(self.server.packetver())
-                    + PurchaseItem::base_len(self.server.packetver()) * array_items.len()) as i16,
-            );
+            packet_zc_pc_purchase_itemlist
+                .set_packet_length((PacketZcPcPurchaseItemlist::BASE_LEN + PurchaseItem::BASE_LEN * array_items.len()) as i16);
             packet_zc_pc_purchase_itemlist.fill_raw();
             self.send_packet_to_char(
                 execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
@@ -133,7 +128,7 @@ impl PlayerInteractionScriptHandler {
             } else {
                 0
             };
-            let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new(GlobalConfigService::instance().packetver());
+            let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
             packet_zc_pc_purchase_result.set_result(result as u8);
             packet_zc_pc_purchase_result.fill_raw();
             self.send_packet_to_char(
@@ -156,8 +151,11 @@ impl PlayerInteractionScriptHandler {
             let character = self.server.state().get_character_unsafe(char_id);
             let mut script_variable_store = character.script_variable_store.lock().unwrap();
             for i in 0..items_count {
-                let purchase_item_bytes = items.drain(0..CzPurchaseItem::base_len(self.server.packetver()));
-                let purchased_item = CzPurchaseItem::from(purchase_item_bytes.as_slice(), self.server.packetver());
+                let purchase_item_bytes = items.drain(0..CzPurchaseItem::BASE_LEN);
+                let Ok(purchased_item) = CzPurchaseItem::from(purchase_item_bytes.as_slice()) else {
+                    warn!("Player {} sent a malformed purchase entry", char_id);
+                    continue;
+                };
                 // Ensure that packet with purchased item contains item from the list of
                 // available items, ignore otherwise
                 if let Some(valid_purchased_item) = items_list.iter().find(|item| item.itid == purchased_item.itid) {
@@ -202,8 +200,11 @@ impl PlayerInteractionScriptHandler {
             let character = self.server.state().get_character_unsafe(char_id);
             let mut script_variable_store = character.script_variable_store.lock().unwrap();
             for i in 0..items_count {
-                let sell_item_bytes = items.drain(0..CzSellItem::base_len(self.server.packetver()));
-                let sold_item = CzSellItem::from(sell_item_bytes.as_slice(), self.server.packetver());
+                let sell_item_bytes = items.drain(0..CzSellItem::BASE_LEN);
+                let Ok(sold_item) = CzSellItem::from(sell_item_bytes.as_slice()) else {
+                    warn!("Player {} sent a malformed sell entry", char_id);
+                    continue;
+                };
                 if let Some(valid_purchased_item) = items_list.iter().find(|item| item.index == sold_item.index) {
                     let item_price = valid_purchased_item.overchargeprice;
                     script_variable_store.push(GlobalVariableEntry {

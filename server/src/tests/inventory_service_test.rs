@@ -71,7 +71,7 @@ mod tests {
     use models::enums::look::LookType;
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use packets::packets::{
-        Packet, PacketZcAckItemcomposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemThrowAck, PacketZcItemcompositionList,
+        PacketZcAckItemcomposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemThrowAck, PacketZcItemcompositionList,
         PacketZcReqTakeoffEquipAck2, PacketZcReqWearEquipAck2, PacketZcSpriteChange2,
     };
     use sqlx::Error;
@@ -329,9 +329,7 @@ mod tests {
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcAttackRange::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcAttackRange::PACKET_ID)])
         );
     }
 
@@ -348,9 +346,11 @@ mod tests {
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(character.x, character.y, vec![SentPacket::with_id(
-                PacketZcSpriteChange2::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)]
+            )
         );
     }
 
@@ -369,9 +369,10 @@ mod tests {
         assert!(character.inventory.is_empty());
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
-                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
+            )
         );
         assert_sent_persistence_event!(context, PersistenceEvent::UpdateEquippedItems(vec![]));
     }
@@ -385,10 +386,13 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Knife");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: inventory_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: inventory_index,
+            },
+        );
         // Then
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(
@@ -398,15 +402,14 @@ mod tests {
         assert_ne!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
-                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
+            )
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)])
         );
         assert_sent_persistence_event!(
             context,
@@ -424,18 +427,22 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Knife");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: inventory_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: inventory_index,
+            },
+        );
         // Then
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
-                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
+            )
         );
         assert_sent_persistence_event!(
             context,
@@ -523,10 +530,13 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Bow");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: inventory_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: inventory_index,
+            },
+        );
         // Then
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(
@@ -536,21 +546,18 @@ mod tests {
         assert_ne!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)])
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
-                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
+            )
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcAttackRange::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcAttackRange::PACKET_ID)])
         );
         assert_sent_persistence_event!(
             context,
@@ -568,18 +575,22 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Bow");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: inventory_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: inventory_index,
+            },
+        );
         // Then
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(character.inventory[inventory_index].as_ref().unwrap().equip, 0);
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
-                PacketZcReqWearEquipAck2::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcReqWearEquipAck2::PACKET_ID)]
+            )
         );
         assert_sent_persistence_event!(
             context,
@@ -597,10 +608,13 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Arrow");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: inventory_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: inventory_index,
+            },
+        );
         // Then
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(
@@ -624,9 +638,7 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcEquipArrow::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcEquipArrow::PACKET_ID)])
         );
         assert_sent_persistence_event!(
             context,
@@ -647,10 +659,13 @@ mod tests {
         let guard_index = add_item_in_inventory(&mut character, "Guard");
         let two_h_sword_index = add_item_in_inventory(&mut character, "Two_Hand_Sword");
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: knife_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: knife_index,
+            },
+        );
         // Then
         assert_eq!(character.status.all_equipped_items().len(), 1);
         assert!(
@@ -673,17 +688,21 @@ mod tests {
             .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         assert_not_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
-                PacketZcReqTakeoffEquipAck2::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcReqTakeoffEquipAck2::PACKET_ID)]
+            )
         );
         context.test_context.clear_sent_packet();
 
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: sword_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: sword_index,
+            },
+        );
         // Then
         assert_eq!(character.status.all_equipped_items().len(), 1);
         assert!(
@@ -706,18 +725,21 @@ mod tests {
             .wait_expected_count_with_timeout(4, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcReqTakeoffEquipAck2::packet_id(GlobalConfigService::instance().packetver()),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcReqTakeoffEquipAck2::PACKET_ID, 1)]
+            )
         );
         context.test_context.clear_sent_packet();
 
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: guard_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: guard_index,
+            },
+        );
         // Then
         assert_eq!(character.status.all_equipped_items().len(), 2);
         assert!(
@@ -750,17 +772,21 @@ mod tests {
             .wait_expected_count_with_timeout(6, Duration::from_millis(200));
         assert_not_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(
-                PacketZcReqTakeoffEquipAck2::packet_id(GlobalConfigService::instance().packetver())
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcReqTakeoffEquipAck2::PACKET_ID)]
+            )
         );
         context.test_context.clear_sent_packet();
 
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: two_h_sword_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: two_h_sword_index,
+            },
+        );
         // Then
         assert_eq!(character.status.all_equipped_items().len(), 1);
         assert!(
@@ -783,10 +809,10 @@ mod tests {
             .wait_expected_count_with_timeout(8, Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcReqTakeoffEquipAck2::packet_id(GlobalConfigService::instance().packetver()),
-                2
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcReqTakeoffEquipAck2::PACKET_ID, 2)]
+            )
         );
         context.test_context.clear_sent_packet();
     }
@@ -802,14 +828,20 @@ mod tests {
         let glove_index = add_item_in_inventory(&mut character, "Glove");
         let rosary_index = add_item_in_inventory(&mut character, "Rosary");
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: glove_index,
-        });
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: rosary_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: glove_index,
+            },
+        );
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: rosary_index,
+            },
+        );
         // Then
         let equipped_items = character.status.all_equipped_items();
         assert_eq!(equipped_items.len(), 2);
@@ -845,18 +877,27 @@ mod tests {
         let rosary_index = add_item_in_inventory(&mut character, "Rosary");
         let belt_index = add_item_in_inventory(&mut character, "Belt");
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: glove_index,
-        });
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: rosary_index,
-        });
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: belt_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: glove_index,
+            },
+        );
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: rosary_index,
+            },
+        );
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: belt_index,
+            },
+        );
         // Then
         let equipped_items = character.status.all_equipped_items();
         assert_eq!(equipped_items.len(), 2);
@@ -889,10 +930,13 @@ mod tests {
         let inventory_index = add_item_in_inventory(&mut character, "Knife");
         let char_id = character.char_id;
         // When
-        context.inventory_service.equip_item(&mut character, CharacterEquipItem {
-            char_id,
-            index: inventory_index,
-        });
+        context.inventory_service.equip_item(
+            &mut character,
+            CharacterEquipItem {
+                char_id,
+                index: inventory_index,
+            },
+        );
         // Then
         assert_task_queue_contains_event_at_tick!(context.server_task_queue, GameEvent::CharacterUpdateClientSideStats(char_id), 0);
     }
@@ -912,9 +956,7 @@ mod tests {
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcSpriteChange2::PACKET_ID)])
         );
     }
 
@@ -946,9 +988,7 @@ mod tests {
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcAttackRange::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcAttackRange::PACKET_ID)])
         );
     }
 
@@ -1068,9 +1108,7 @@ mod tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcItemThrowAck::packet_id(
-                GlobalConfigService::instance().packetver()
-            ))])
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcItemThrowAck::PACKET_ID)])
         );
     }
 
@@ -1173,18 +1211,24 @@ mod tests {
             char_x: character.x,
             char_y: character.y,
             item_removal_info: vec![
-                (jellopy_item_model, CharacterRemoveItem {
-                    char_id,
-                    index: 0,
-                    amount: 7,
-                    price: 0,
-                }),
-                (knife_item_model, CharacterRemoveItem {
-                    char_id,
-                    index: 1,
-                    amount: 1,
-                    price: 0,
-                }),
+                (
+                    jellopy_item_model,
+                    CharacterRemoveItem {
+                        char_id,
+                        index: 0,
+                        amount: 7,
+                        price: 0,
+                    },
+                ),
+                (
+                    knife_item_model,
+                    CharacterRemoveItem {
+                        char_id,
+                        index: 1,
+                        amount: 1,
+                        price: 0,
+                    },
+                ),
             ],
         };
         assert_task_queue_contains_event!(task_queue, MapEvent::CharDropItems(drop_items));
@@ -1246,7 +1290,6 @@ mod tests {
     fn test_send_card_composition_list_should_send_list_of_slotable_items() {
         // Given
         let mut context = before_each_with_latch(mocked_repository(), 1);
-        let packetver = GlobalConfigService::instance().packetver();
         let mut character = create_character();
         add_items_in_inventory(&mut character, "Wilow_Card", 1);
         add_items_in_inventory(&mut character, "Sunglasses_", 1);
@@ -1264,14 +1307,12 @@ mod tests {
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcItemcompositionList::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcItemcompositionList::PACKET_ID, 1)]
+            )
         );
-        let packets = context
-            .test_context
-            .get_sent_packet(vec![PacketZcItemcompositionList::packet_id(packetver)], packetver);
+        let packets = context.test_context.get_sent_packet(vec![PacketZcItemcompositionList::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcItemcompositionList);
 
         assert!(packet.itidlist.contains(&1));
@@ -1352,13 +1393,12 @@ mod tests {
         assert!(inventory_database.len() == 1);
 
         // Verify success response packet was sent
-        let packetver = GlobalConfigService::instance().packetver();
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckItemcomposition::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckItemcomposition::PACKET_ID, 1)]
+            )
         );
     }
 
@@ -1415,13 +1455,12 @@ mod tests {
         assert!(character.inventory.get(0).is_some() && character.inventory.get(0).unwrap().is_some());
 
         // Verify failure response packet was sent
-        let packetver = GlobalConfigService::instance().packetver();
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckItemcomposition::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckItemcomposition::PACKET_ID, 1)]
+            )
         );
     }
 
@@ -1465,13 +1504,12 @@ mod tests {
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
 
         // Verify failure response packet was sent
-        let packetver = GlobalConfigService::instance().packetver();
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(
-                PacketZcAckItemcomposition::packet_id(packetver),
-                1
-            )])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_count(PacketZcAckItemcomposition::PACKET_ID, 1)]
+            )
         );
     }
 
@@ -1492,7 +1530,7 @@ mod tests {
             .inventory_service
             .sprite_change_packet_for_item(character, item, is_takeoff)
             .expect("sprite change packet");
-        let packet = packets::packets_parser::parse(&raw, GlobalConfigService::instance().packetver());
+        let packet = packets::parse_server_packet(&raw).unwrap();
         cast!(packet, PacketZcSpriteChange2).clone()
     }
 

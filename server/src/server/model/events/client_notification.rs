@@ -1,7 +1,7 @@
 use std::fmt::{Debug, Formatter};
 
 use packets::packets::Packet;
-use packets::packets_parser;
+use packets::parse_server_packet;
 
 use crate::server::state::character::Character;
 
@@ -39,10 +39,10 @@ impl Debug for Notification {
 }
 
 impl Notification {
-    pub fn packet(&self, packetver: u32) -> Box<dyn Packet> {
+    pub fn packet(&self) -> Result<Box<dyn Packet>, packets::DecodeError> {
         match self {
-            Notification::Char(notification) => packets_parser::parse(&notification.packet[..], packetver),
-            Notification::Area(notification) => packets_parser::parse(&notification.packet[..], packetver),
+            Notification::Char(notification) => parse_server_packet(&notification.packet[..]),
+            Notification::Area(notification) => parse_server_packet(&notification.packet[..]),
         }
     }
 }

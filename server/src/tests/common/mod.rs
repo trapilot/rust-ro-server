@@ -131,12 +131,14 @@ impl TestContext {
         *self.received_notification.lock().unwrap() = vec![];
     }
 
-    pub fn get_sent_packet(&self, packet_ids: Vec<&str>, packetver: u32) -> Vec<Box<dyn Packet>> {
+    pub fn get_sent_packet(&self, packet_ids: Vec<u16>) -> Vec<Box<dyn Packet>> {
         let notification_guard = self.received_notification.lock().unwrap();
         let mut packets_found = vec![];
         for notification in notification_guard.iter() {
-            let packet_sent = notification.packet(packetver);
-            if packet_ids.contains(&packet_sent.id(packetver)) {
+            let Ok(packet_sent) = notification.packet() else {
+                continue;
+            };
+            if packet_ids.contains(&packet_sent.id()) {
                 packets_found.push(packet_sent);
             }
         }
@@ -150,7 +152,8 @@ pub fn create_mpsc<T>() -> (SyncSender<T>, Receiver<T>) {
 
 pub fn before_all() {
     INIT.call_once(|| {
-        let mut config: Config = serde_json::from_str(&fs::read_to_string(file_paths::at_str("..", file_paths::config::CONFIG_TEMPLATE)).unwrap()).unwrap();
+        let mut config: Config =
+            serde_json::from_str(&fs::read_to_string(file_paths::at_str("..", file_paths::config::CONFIG_TEMPLATE)).unwrap()).unwrap();
         let file_path = file_paths::at_str("..", file_paths::config::STATUS_POINT_REWARD);
         Config::set_config_status_point_rewards(&mut config, &file_path).unwrap();
         let file_path = file_paths::at_str("..", file_paths::config::STATUS_POINT_RAISING_COST);
@@ -164,11 +167,13 @@ pub fn before_all() {
         setup_logger(CONFIGS.get().unwrap());
         let skills_config = Config::load_skills_config("..").unwrap();
 
-        let item_models = serde_json::from_str::<ItemModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::ITEMS)).unwrap());
+        let item_models =
+            serde_json::from_str::<ItemModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::ITEMS)).unwrap());
         let mut items: Vec<ItemModel> = item_models.unwrap().into();
         ItemService::convert_script_into_bonuses(&mut items, &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS));
 
-        let mob_models = serde_json::from_str::<MobModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::MOBS)).unwrap());
+        let mob_models =
+            serde_json::from_str::<MobModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::MOBS)).unwrap());
         let mobs: Vec<MobModel> = mob_models.unwrap().into();
 
         let job_configs = Config::load_jobs_config("..").unwrap();
@@ -205,7 +210,10 @@ pub fn mocked_repository() -> Arc<MockedRepository> {
 }
 
 pub fn test_script_vm() -> Arc<Vm> {
-    Arc::new(Vm::new(&file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS), DebugFlag::None.value()))
+    Arc::new(Vm::new(
+        &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+        DebugFlag::None.value(),
+    ))
 }
 
 pub struct ServerBuilder {

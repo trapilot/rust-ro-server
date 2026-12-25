@@ -1,13 +1,13 @@
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use accessor::Setters;
 use models::enums::item::ItemType;
 use models::enums::look::LookType;
 use models::item::EquippedItem;
-use movement::position::Position;
 use models::status::Status;
+use movement::position::Position;
 use skills::Skill;
 
 use crate::repository::model::item_model::{InventoryItemModel, ItemModel};
@@ -81,15 +81,9 @@ pub enum CharacterAction {
     /// Character is moving
     Moving,
     /// Character is attacking a target
-    Attacking {
-        target_id: u32,
-        repeat: bool,
-    },
+    Attacking { target_id: u32, repeat: bool },
     /// Character is casting/using a skill
-    UsingSkill {
-        target_id: Option<u32>,
-        skill_id: u32,
-    },
+    UsingSkill { target_id: Option<u32>, skill_id: u32 },
     /// Character is sitting
     Sitting,
     /// Character is dead
@@ -748,10 +742,13 @@ impl ToMapItem for Character {
 
 impl ToMapItemSnapshot for Character {
     fn to_map_item_snapshot(&self) -> MapItemSnapshot {
-        MapItemSnapshot::new(self.to_map_item(), Position {
-            x: self.x,
-            y: self.y,
-            dir: self.dir,
-        })
+        MapItemSnapshot::new(
+            self.to_map_item(),
+            Position {
+                x: self.x,
+                y: self.y,
+                dir: self.dir,
+            },
+        )
     }
 }

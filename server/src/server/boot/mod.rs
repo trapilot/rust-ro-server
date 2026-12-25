@@ -16,8 +16,15 @@ pub mod mob_spawn_loader;
 pub mod script_loader;
 pub mod warps_loader;
 
-pub fn check_packetver(_configured: u32) -> Result<(), String> {
-    Ok(())
+pub fn check_packetver(configured: u32) -> Result<(), String> {
+    if configured == packets::PACKETVER {
+        Ok(())
+    } else {
+        Err(format!(
+            "config packetver {configured} does not match the packet tables built into this server ({})",
+            packets::PACKETVER
+        ))
+    }
 }
 
 pub struct NpcLoader {

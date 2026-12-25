@@ -9,11 +9,11 @@ use packets::packets::Packet;
 use tokio::runtime::Runtime;
 
 use crate::server::Server;
+use crate::server::model::connection::Connection;
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_item::MapItems;
-use crate::server::model::connection::Connection;
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -83,21 +83,15 @@ pub fn join_within(handle: JoinHandle<()>, limit: Duration) -> HandlerOutcome {
 }
 
 impl TestServer {
-    pub fn dispatch(
-        &self,
-        connection: &Arc<Connection>,
-        make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static,
-    ) -> JoinHandle<()> {
+    pub fn dispatch(&self, connection: &Arc<Connection>, make_packet: impl FnOnce() -> Box<dyn Packet> + Send + 'static) -> JoinHandle<()> {
         let server = self.server.clone();
         let connection = connection.clone();
         let notification_sender = self.test_context.client_notification_sender();
         thread::spawn(move || {
             let packet = make_packet();
-            let packetver = GlobalConfigService::instance().packetver();
             let request = Request::new(
                 GlobalConfigService::instance().config(),
                 None,
-                packetver,
                 connection,
                 packet.as_ref(),
                 notification_sender,
@@ -115,7 +109,6 @@ impl TestServer {
         let mut request = Request::new(
             GlobalConfigService::instance().config(),
             None,
-            GlobalConfigService::instance().packetver(),
             connection.clone(),
             packet,
             self.test_context.client_notification_sender(),
@@ -173,7 +166,10 @@ pub fn create_test_server(repository: MockedRepository) -> TestServer {
     create_test_server_with_config(repository, GlobalConfigService::instance().config())
 }
 
-pub fn create_test_server_with_config(repository: MockedRepository, configuration: &'static configuration::configuration::Config) -> TestServer {
+pub fn create_test_server_with_config(
+    repository: MockedRepository,
+    configuration: &'static configuration::configuration::Config,
+) -> TestServer {
     common::before_all();
     let repository = Arc::new(repository);
     let (client_notification_sender, client_notification_receiver) = create_mpsc::<Notification>();
