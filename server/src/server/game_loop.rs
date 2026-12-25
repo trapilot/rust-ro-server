@@ -51,8 +51,20 @@ impl StepSchedule {
         self.next_movement.min(self.next_game)
     }
 
-    pub(crate) fn run_due(&mut self, _now: u128, _run: impl FnMut(Step)) {
-        todo!()
+    pub(crate) fn run_due(&mut self, now: u128, mut run: impl FnMut(Step)) {
+        if now >= self.next_movement {
+            run(Step::Movement);
+            self.next_movement = Self::advance(self.next_movement, MOVEMENT_TICK_RATE, now);
+        }
+        if now >= self.next_game {
+            run(Step::Game);
+            self.next_game = Self::advance(self.next_game, GAME_TICK_RATE, now);
+        }
+    }
+
+    fn advance(next: u128, rate: u128, now: u128) -> u128 {
+        let following = next + rate;
+        if following <= now { now + rate } else { following }
     }
 }
 
