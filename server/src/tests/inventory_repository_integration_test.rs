@@ -11,7 +11,7 @@ mod tests {
     use crate::repository::{CharacterRepository, InventoryRepository, PgRepository};
     use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{CharacterAddItems, CharacterRemoveItem, CharacterRemoveItems};
-    use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
+    use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate, PersistenceEvent};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::character::inventory_service::InventoryService;
     use crate::server::service::global_config_service::GlobalConfigService;
@@ -388,5 +388,49 @@ mod tests {
                 .unwrap();
             assert_eq!(amount, 5);
         });
+    }
+
+    const DELETE_CHAR_ID: i32 = 910_003;
+    const DELETE_ROW_ID: i32 = 910_301;
+
+    async fn clear_delete_rows(repository: &PgRepository) {
+        sqlx::query("DELETE FROM inventory WHERE char_id = $1")
+            .bind(DELETE_CHAR_ID)
+            .execute(&repository.pool)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn inventory_delete_last_item_and_missing_row_are_ok() {
+        // Given
+        let repository = before_all_with_pg_repository().await;
+        clear_delete_rows(&repository).await;
+        sqlx::query("INSERT INTO inventory (id, char_id, nameid, amount, identified) VALUES ($1, $2, $3, 1, true)")
+            .bind(DELETE_ROW_ID)
+            .bind(DELETE_CHAR_ID)
+            .bind(RED_POTION)
+            .execute(&repository.pool)
+            .await
+            .unwrap();
+        let delete = || DeleteItems {
+            char_id: DELETE_CHAR_ID,
+            item_inventory_id: DELETE_ROW_ID,
+            unique_id: 0,
+            amount: 0,
+        };
+        // When
+        let first = repository.character_inventory_delete(delete()).await;
+        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM inventory WHERE id = $1")
+            .bind(DELETE_ROW_ID)
+            .fetch_one(&repository.pool)
+            .await
+            .unwrap();
+        let second = repository.character_inventory_delete(delete()).await;
+        // Then
+        clear_delete_rows(&repository).await;
+        assert_eq!(first.unwrap().rows_affected(), 1);
+        assert_eq!(remaining, 0);
+        assert_eq!(second.unwrap().rows_affected(), 0);
     }
 }

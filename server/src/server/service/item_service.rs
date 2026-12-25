@@ -24,6 +24,10 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 use crate::util::cell::{MyRef, MyUnsafeCell};
 
+pub fn decode_item_script(_script_compilation: &str) -> Option<ClassFile> {
+    todo!()
+}
+
 #[allow(dead_code)]
 pub struct ItemService {
     client_notification_sender: SyncSender<Notification>,
