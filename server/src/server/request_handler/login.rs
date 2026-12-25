@@ -1,7 +1,9 @@
 use std::io::{Read, Write};
 use std::net::{IpAddr, TcpStream, ToSocketAddrs};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+use configuration::configuration::NetLimits;
 
 use packets::framing::{FrameLen, frame_len};
 use packets::packets::{Packet, PacketAcAcceptLogin, PacketAcRefuseLogin, PacketCaLogin, ServerAddr};
@@ -86,6 +88,34 @@ pub(crate) fn refuse_login_packet() -> Box<dyn Packet> {
     refuse.set_error_code(1);
     refuse.fill_raw();
     Box::new(refuse)
+}
+
+pub(crate) fn throttled_login_packet() -> Box<dyn Packet> {
+    todo!()
+}
+
+pub(crate) struct LoginThrottle;
+
+impl LoginThrottle {
+    pub(crate) fn new(_limits: &NetLimits) -> Self {
+        todo!()
+    }
+
+    pub(crate) fn check(&self, _username: &str, _ip: IpAddr, _now: Instant) -> bool {
+        todo!()
+    }
+
+    pub(crate) fn record_failure(&mut self, _username: &str, _ip: IpAddr, _now: Instant) {
+        todo!()
+    }
+
+    pub(crate) fn record_success(&mut self, _username: &str) {
+        todo!()
+    }
+
+    pub(crate) fn account_entries(&self) -> usize {
+        todo!()
+    }
 }
 
 pub(crate) fn proxy_login_to(server: &Server, packet: &dyn Packet, connection: &Arc<Connection>) {

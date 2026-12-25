@@ -59,6 +59,9 @@ pub struct NetLimits {
     pub outbound_queue_len: usize,
     pub max_packet_len: usize,
     pub max_packets_per_second: u32,
+    pub login_max_failures_per_account: u32,
+    pub login_max_failures_per_ip: u32,
+    pub login_failure_window_ms: u64,
 }
 
 impl Default for NetLimits {
@@ -71,6 +74,9 @@ impl Default for NetLimits {
             outbound_queue_len: 1024,
             max_packet_len: 8192,
             max_packets_per_second: 300,
+            login_max_failures_per_account: 5,
+            login_max_failures_per_ip: 20,
+            login_failure_window_ms: 60_000,
         }
     }
 }

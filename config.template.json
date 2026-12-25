@@ -17,7 +17,10 @@
       "write_timeout_ms": 10000,
       "outbound_queue_len": 1024,
       "max_packet_len": 8192,
-      "max_packets_per_second": 300
+      "max_packets_per_second": 300,
+      "login_max_failures_per_account": 5,
+      "login_max_failures_per_ip": 20,
+      "login_failure_window_ms": 60000
     }
   },
   "database": {

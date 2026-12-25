@@ -9,6 +9,14 @@ pub struct LoginAccount {
     pub group_id: i16,
 }
 
+pub(crate) fn hash_password(_password: &str) -> String {
+    todo!()
+}
+
+pub(crate) fn password_matches(_stored: &str, _candidate: &str) -> bool {
+    todo!()
+}
+
 #[async_trait]
 impl LoginRepository for PgRepository {
     async fn login(&self, username: String, password: String) -> Result<LoginAccount, Error> {

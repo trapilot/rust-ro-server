@@ -105,6 +105,14 @@ pub async fn before_all() -> Arc<Server> {
                 .with_volume((
                     env::current_dir()
                         .unwrap()
+                        .join(file_paths::at_str("..", "db/alter_login_user_pass_length.sql"))
+                        .to_str()
+                        .unwrap(),
+                    "/db/alter_login_user_pass_length.sql",
+                ))
+                .with_volume((
+                    env::current_dir()
+                        .unwrap()
                         .join(file_paths::at_str("..", file_paths::db::TEST_ACCOUNT))
                         .to_str()
                         .unwrap(),
