@@ -34,7 +34,12 @@ pub fn handle_action(server: &Server, context: Request) {
     // }
     let action_type = ActionType::from_value(packet_cz_request_act.action as usize);
     match action_type {
-        ActionType::Attack => {}
+        ActionType::Attack => server.add_to_next_tick(GameEvent::CharacterAttack(CharacterAttack {
+            char_id,
+            target_id: packet_cz_request_act.target_gid,
+            repeat: false,
+            requested_at: get_tick(),
+        })),
         ActionType::Itempickup => {}
         ActionType::Sit => server.add_to_next_tick(GameEvent::CharacterSit(char_id)),
         ActionType::Stand => server.add_to_next_tick(GameEvent::CharacterStand(char_id)),
