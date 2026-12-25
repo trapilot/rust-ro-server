@@ -226,6 +226,34 @@ fn warp_paths_run_on_game_thread() {
 }
 
 #[test]
+fn steps_run_on_one_thread_in_fixed_order() {
+    let start = 1_000_000u128;
+    let mut schedule = StepSchedule::starting_at(start);
+    let mut log: Vec<(u128, Step, ThreadId)> = Vec::new();
+    let mut in_step = false;
+
+    for now in start..start + 400 {
+        schedule.run_due(now, |step| {
+            assert!(!in_step, "a step started while another one was running");
+            in_step = true;
+            log.push((now, step, thread::current().id()));
+            in_step = false;
+        });
+    }
+
+    let movement = log.iter().filter(|(_, step, _)| *step == Step::Movement).count();
+    let game = log.iter().filter(|(_, step, _)| *step == Step::Game).count();
+    assert_eq!((movement, game), (20, 10));
+    for (index, (now, step, _)) in log.iter().enumerate() {
+        if *step == Step::Game && (now - start) % 20 == 0 {
+            assert_eq!(log[index - 1].0, *now);
+            assert_eq!(log[index - 1].1, Step::Movement, "movement must run before game at {now}");
+        }
+    }
+    assert!(log.iter().all(|(_, _, thread_id)| *thread_id == thread::current().id()));
+}
+
+#[test]
 fn late_schedule_does_not_burst() {
     let start = 1_000_000u128;
     let mut schedule = StepSchedule::starting_at(start);
