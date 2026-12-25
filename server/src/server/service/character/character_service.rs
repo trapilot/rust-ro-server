@@ -523,7 +523,7 @@ impl CharacterService {
         let new_base_level = if let Some(new_base_level) = maybe_new_base_level {
             new_base_level.min(self.configuration_service.config().game.max_base_level).max(1)
         } else if let Some(add_level) = maybe_level_delta {
-            ((old_base_level as i32 + add_level)
+            ((old_base_level as i32).saturating_add(add_level)
                 .min(self.configuration_service.config().game.max_base_level as i32)
                 .max(1)) as u32
         } else {
@@ -558,7 +558,7 @@ impl CharacterService {
         let new_job_level = if let Some(new_job_level) = maybe_new_base_level {
             new_job_level.min(self.get_job_level_max(character)).max(1)
         } else if let Some(add_level) = maybe_level_delta {
-            ((old_job_level as i32 + add_level)
+            ((old_job_level as i32).saturating_add(add_level)
                 .min(self.get_job_level_max(character) as i32)
                 .max(1)) as u32
         } else {
