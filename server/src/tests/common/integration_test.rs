@@ -164,8 +164,23 @@ pub async fn before_all() -> Arc<Server> {
                 }
             })
             .unwrap();
+        wait_for_game_thread(SERVER.get().unwrap());
     });
     server()
+}
+
+const GAME_THREAD_BIND_DEADLINE: Duration = Duration::from_secs(30);
+
+// Until the game thread binds, on_game_thread runs jobs inline on the caller and races the starting loop.
+fn wait_for_game_thread(server: &Server) {
+    let started = Instant::now();
+    while server.is_game_thread_or_unbound() {
+        assert!(
+            started.elapsed() < GAME_THREAD_BIND_DEADLINE,
+            "game thread not bound after {GAME_THREAD_BIND_DEADLINE:?}"
+        );
+        thread::sleep(Duration::from_millis(1));
+    }
 }
 
 const DB_READY_DEADLINE: Duration = Duration::from_secs(60);
