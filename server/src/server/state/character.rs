@@ -239,6 +239,8 @@ impl Character {
             repeat,
             last_attack_tick: tick,
             last_attack_motion: 0,
+            requested_at: 0,
+            chase_goal: None,
         });
         // Sync state machine - only if in valid state
         match self.action {
@@ -250,16 +252,21 @@ impl Character {
     }
 
     /// A new click while attacking retargets without resetting attack timing, so ASPD still limits the next hit.
-    pub fn request_attack(&mut self, target_id: u32, repeat: bool) {
+    pub fn request_attack(&mut self, target_id: u32, repeat: bool, requested_at: u128) {
         if !self.is_attacking() {
             // last_attack_tick = 0 allows first attack to happen immediately
             // canmove_tick is set in basic_attack() when attack animation starts
             self.set_attack(target_id, repeat, 0);
+            if let Some(attack) = self.attack.as_mut() {
+                attack.requested_at = requested_at;
+            }
             return;
         }
         if let Some(attack) = self.attack.as_mut() {
             attack.target = target_id;
             attack.repeat = repeat;
+            attack.requested_at = requested_at;
+            attack.chase_goal = None;
         }
         self.action = CharacterAction::Attacking { target_id, repeat };
     }
@@ -308,11 +315,12 @@ impl Character {
         }
     }
 
-    pub fn set_pending_skill(&mut self, target_id: u32, skill_id: u32, skill_level: u8) {
+    pub fn set_pending_skill(&mut self, target_id: u32, skill_id: u32, skill_level: u8, requested_at: u128) {
         self.pending_skill = Some(PendingSkill {
             target_id,
             skill_id,
             skill_level,
+            requested_at,
         });
     }
 

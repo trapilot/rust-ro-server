@@ -3,6 +3,7 @@ use packets::packets::PacketCzUseSkill;
 use crate::Server;
 use crate::server::model::events::game_event::{CharacterUseSkill, GameEvent};
 use crate::server::model::request::Request;
+use crate::util::tick::get_tick;
 
 pub fn handle_use_skill(server: &Server, context: Request) {
     let packet_cz_use_skill = cast!(context.packet(), PacketCzUseSkill);
@@ -12,5 +13,6 @@ pub fn handle_use_skill(server: &Server, context: Request) {
         target_id: packet_cz_use_skill.target_id,
         skill_id: packet_cz_use_skill.skid as u32,
         skill_level: packet_cz_use_skill.selected_level as u8,
+        requested_at: get_tick(),
     }));
 }

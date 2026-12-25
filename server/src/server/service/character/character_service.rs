@@ -299,7 +299,7 @@ impl CharacterService {
         new_hp == 0
     }
 
-    pub fn sit(&self, character: &mut Character) {
+    pub fn sit(&self, character: &mut Character, _tick: u128) {
         if !character.transition_to_sitting() {
             return;
         }
@@ -1544,10 +1544,14 @@ impl CharacterService {
         if attack.requested_at < character.timing.get_last_move_request_tick() {
             return;
         }
-        character.request_attack(attack.target_id, attack.repeat);
+        character.request_attack(attack.target_id, attack.repeat, attack.requested_at);
     }
 
     pub fn cancel_movement(&self, character: &mut Character, tick: u128) {
+        self.stop_at_nearest_cell(character, tick);
+    }
+
+    pub fn stop_at_nearest_cell(&self, character: &mut Character, tick: u128) {
         // Calculate position based on movement progress to avoid visual teleport
         // Client interpolates position smoothly, so if we're > 50% to next cell,
         // snap forward instead of backward
@@ -1584,7 +1588,7 @@ impl CharacterService {
                 character,
                 std::mem::take(packet_zc_stop_move.raw_mut()),
             )))
-            .expect("Failed to send notification event with PacketZcNotifyPlayerMove");
+            .unwrap_or_else(|_| error!("Failed to send notification event with PacketZcStopMove"));
     }
 }
 

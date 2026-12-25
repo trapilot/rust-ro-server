@@ -1,7 +1,11 @@
 #[cfg(test)]
+mod action_harness;
+#[cfg(test)]
 mod battle_service_test;
 #[cfg(test)]
 mod camera_view_repository_integration_test;
+#[cfg(test)]
+mod character_action_tests;
 #[cfg(test)]
 mod character_service_tests;
 #[cfg(test)]

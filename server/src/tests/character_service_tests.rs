@@ -3360,7 +3360,7 @@ mod act_start_time_tests {
         let mut character = create_character();
         let tick_before_call = get_tick_client();
         // When
-        context.character_service.sit(&mut character);
+        context.character_service.sit(&mut character, 0);
         // Then
         context
             .test_context
@@ -3456,7 +3456,7 @@ mod flinch_and_attack_order_tests {
     }
 
     #[test]
-    fn flinch_hit_stops_on_next_cell() {
+    fn flinch_hit_stops_at_nearest_cell() {
         // Given
         let context = before_each(mocked_repository());
         let tick = get_tick();
@@ -3469,9 +3469,9 @@ mod flinch_and_attack_order_tests {
             .test_context
             .increment_latch()
             .wait_expected_count_with_timeout(2, Duration::from_millis(200));
-        assert_eq!((character.x(), character.y()), (11, 10));
+        assert_eq!((character.x(), character.y()), (10, 10));
         assert!(!character.is_moving());
-        assert_eq!(sent_stop_moves(&context), vec![(11, 10)]);
+        assert_eq!(sent_stop_moves(&context), vec![(10, 10)]);
     }
 
     #[test]
@@ -3579,7 +3579,7 @@ mod flinch_and_attack_order_tests {
     fn cancel_lockon_clears_repeat_attack() {
         // Given
         let mut character = create_character();
-        character.request_attack(3000, true);
+        character.request_attack(3000, true, 0);
         assert!(character.is_attacking());
         // When
         character.cancel_lockon();
@@ -3680,7 +3680,7 @@ mod flinch_and_attack_order_tests {
         let damage = damage_on(&character, 10, tick);
         context.character_service.flinch_on_damage(&mut character, &damage, tick);
         // When
-        character.request_attack(3000, true);
+        character.request_attack(3000, true, 0);
         // Then
         assert!(character.is_attacking());
     }
@@ -3737,7 +3737,7 @@ mod flinch_and_attack_order_tests {
         let mut moving = create_character();
         moving.action = CharacterAction::Moving;
         let mut attacking = create_character();
-        attacking.request_attack(3000, true);
+        attacking.request_attack(3000, true, 0);
         assert!(attacking.is_attacking());
         assert!(idle.accepts_move_request());
         assert!(moving.accepts_move_request());
