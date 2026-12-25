@@ -1716,4 +1716,29 @@ mod tests {
         assert_task_queue_is_empty!(task_queue);
         assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 1);
     }
+
+    #[test]
+    fn test_character_drop_items_should_reject_non_positive_amount() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each(repository.clone());
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        let task_queue = Arc::new(TasksQueue::new());
+        let map_instance = create_empty_map_instance(context.test_context.client_notification_sender(), task_queue.clone());
+        for amount in [-5, 0] {
+            // When
+            context.inventory_service.character_drop_items(
+                context.runtime(),
+                &mut character,
+                remove_request(char_id, false, vec![(index, amount, 0)]),
+                &map_instance,
+            );
+            // Then
+            assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 10);
+        }
+        assert!(repository.remove_calls.lock().unwrap().is_empty());
+        assert_task_queue_is_empty!(task_queue);
+    }
 }
