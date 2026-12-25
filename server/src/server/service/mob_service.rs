@@ -97,16 +97,12 @@ impl MobService {
         // Update flinch first - may transition to Idle if flinch duration ended
         mob.update_flinch(tick);
 
-        if !mob.can_act() {
-            return None;
-        }
-
         match &mob.action {
             MobAction::Idle => self.ai_idle(mob, characters, cells, x_size, y_size, tick),
             MobAction::Moving => self.ai_moving(mob, characters, tick),
             MobAction::Chasing { target_id } => self.ai_chasing(mob, *target_id, characters, cells, x_size, y_size, tick),
-            MobAction::Attacking { target_id, last_attack_at } => self.ai_attacking(mob, *target_id, *last_attack_at, characters, tick),
-            MobAction::Flinching { .. } => None,
+            MobAction::Attacking { target_id, .. } => self.ai_attacking(mob, *target_id, characters, tick),
+            MobAction::Flinching { .. } => self.ai_flinching(mob, characters, tick),
             MobAction::Returning => None,
         }
     }
@@ -121,6 +117,9 @@ impl MobService {
         tick: u128,
     ) -> Option<MobAIAction> {
         // Check if passive mob was attacked and has a target
+        if !MobMode::can_attack(mob.mode) {
+            mob.target_id = None;
+        }
         if let Some(target_id) = mob.target_id {
             if let Some(target) = self.find_character_by_id(characters, target_id) {
                 let distance = manhattan_distance(mob.x, mob.y, target.position.x, target.position.y);
@@ -224,14 +223,7 @@ impl MobService {
         None
     }
 
-    fn ai_attacking(
-        &self,
-        mob: &mut Mob,
-        target_id: u32,
-        last_attack_at: u128,
-        characters: &[MapItemSnapshot],
-        tick: u128,
-    ) -> Option<MobAIAction> {
+    fn ai_attacking(&self, mob: &mut Mob, target_id: u32, characters: &[MapItemSnapshot], tick: u128) -> Option<MobAIAction> {
         let target = self.find_character_by_id(characters, target_id);
 
         if let Some(target) = target {
@@ -243,11 +235,6 @@ impl MobService {
                 return None;
             }
 
-            // Check attack cooldown
-            if !mob.can_attack_at(tick) || tick < last_attack_at + mob.atk_delay as u128 {
-                return None;
-            }
-
             return self.execute_attack(mob, target_id, target.position.x, target.position.y, tick);
         } else {
             mob.lose_target();
@@ -256,7 +243,20 @@ impl MobService {
         None
     }
 
+    fn ai_flinching(&self, mob: &mut Mob, characters: &[MapItemSnapshot], tick: u128) -> Option<MobAIAction> {
+        let target_id = mob.get_target_id()?;
+        let target = self.find_character_by_id(characters, target_id)?;
+        let distance = manhattan_distance(mob.x, mob.y, target.position.x, target.position.y);
+        if distance > mob.attack_range {
+            return None;
+        }
+        self.execute_attack(mob, target_id, target.position.x, target.position.y, tick)
+    }
+
     fn execute_attack(&self, mob: &mut Mob, target_id: u32, _target_x: u16, _target_y: u16, tick: u128) -> Option<MobAIAction> {
+        if !MobMode::can_attack(mob.mode) || !mob.can_attack_at(tick) {
+            return None;
+        }
         mob.update_last_attack(tick);
         mob.timing.set_canattack_tick(tick + mob.atk_delay as u128);
 
