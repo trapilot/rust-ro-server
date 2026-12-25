@@ -32,7 +32,10 @@ pub fn handle_action(server: &Server, context: Request) {
     // if mob_found.is_some() {
     //     info!("Hit {}!", mob_found.unwrap().name);
     // }
-    let action_type = ActionType::from_value(packet_cz_request_act.action as usize);
+    let Ok(action_type) = ActionType::try_from_value(packet_cz_request_act.action as usize) else {
+        debug!("Ignoring unknown action {} from char {}", packet_cz_request_act.action, char_id);
+        return;
+    };
     match action_type {
         ActionType::Attack => server.add_to_next_tick(GameEvent::CharacterAttack(CharacterAttack {
             char_id,

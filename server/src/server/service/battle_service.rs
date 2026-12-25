@@ -343,6 +343,9 @@ impl BattleService {
         tick: u128,
     ) -> Option<Damage> {
         character.attack?;
+        if !character.can_act(tick) {
+            return None;
+        }
         let attack = character.attack();
 
         let attack_motion = self.status_service.attack_motion(source_status);
@@ -380,7 +383,7 @@ impl BattleService {
             packet_zc_notify_act3.set_attacked_mt(PLAYER_DAMAGE_MOTION as i32);
             (0, PLAYER_DAMAGE_MOTION)
         };
-        packet_zc_notify_act3.set_damage(damage as i16);
+        packet_zc_notify_act3.set_damage(damage.min(i16::MAX as i32) as i16);
         packet_zc_notify_act3.set_count(1);
         packet_zc_notify_act3.set_start_time(get_tick_client());
         packet_zc_notify_act3.fill_raw();
@@ -400,7 +403,7 @@ impl BattleService {
             Some(Damage {
                 target_id: attack.target,
                 attacker_id: character.char_id,
-                damage: damage as u16 as u32,
+                damage: damage as u32,
                 attacked_at: tick + attack_motion as u128,
                 damage_motion: target_damage_motion,
             })
