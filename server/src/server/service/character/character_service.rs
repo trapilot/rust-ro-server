@@ -18,8 +18,8 @@ use movement::position::Position;
 use packets::packets::{
     Packet, PacketZcAttackRange, PacketZcCameraView, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongparChange,
     PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyPlayermove,
-    PacketZcNotifyStandentry5, PacketZcNotifyStandentry7, PacketZcNotifyVanish, PacketZcNpcackMapmove, PacketZcParChange,
-    PacketZcShortcutKeyListV2, PacketZcSpriteChange2, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopmove, ShortCutKey,
+    PacketZcNotifyStandentry7, PacketZcNotifyVanish, PacketZcNpcackMapmove, PacketZcParChange, PacketZcShortcutKeyListV2,
+    PacketZcSpriteChange2, PacketZcStatusChangeAck, PacketZcStatusValues, PacketZcStopmove, ShortCutKey,
 };
 use tokio::runtime::Runtime;
 
@@ -1361,37 +1361,7 @@ impl CharacterService {
                     }
                 } else if matches!(map_item.object_type(), MapItemType::Character) {
                     if let Some(other_character) = server_state.get_character(map_item.id()) {
-                        let mut packet_zc_notify_standentry = PacketZcNotifyStandentry7::new();
-                        packet_zc_notify_standentry.set_job(map_item.client_item_class());
-                        packet_zc_notify_standentry.set_packet_length(PacketZcNotifyStandentry7::BASE_LEN as i16);
-                        packet_zc_notify_standentry.set_pos_dir(position.to_pos());
-                        packet_zc_notify_standentry.set_objecttype(0_u8);
-                        packet_zc_notify_standentry.set_gid(map_item.id());
-                        packet_zc_notify_standentry.set_clevel(other_character.status.base_level() as i16);
-                        packet_zc_notify_standentry.set_speed(other_character.status.speed() as i16);
-                        // If in group
-                        // packet_zc_notify_standentry.set_hp(other_character.status.hp());
-                        // packet_zc_notify_standentry.set_max_hp(other_character.status.max_hp());
-                        packet_zc_notify_standentry.set_bodypalette(other_character.status.look().unwrap().clothes_color as u16);
-                        packet_zc_notify_standentry.set_head(other_character.status.look().unwrap().hair as i16);
-                        packet_zc_notify_standentry.set_headpalette(other_character.status.look().unwrap().hair_color as u16);
-                        if let Some(i) = other_character.status.head_low() {
-                            packet_zc_notify_standentry
-                                .set_accessory(GlobalConfigService::instance().get_item(i.item_id).view.unwrap() as u16)
-                        }
-                        if let Some(i) = other_character.status.head_mid() {
-                            packet_zc_notify_standentry
-                                .set_accessory3(GlobalConfigService::instance().get_item(i.item_id).view.unwrap() as u16)
-                        }
-                        if let Some(i) = other_character.status.head_top() {
-                            packet_zc_notify_standentry
-                                .set_accessory2(GlobalConfigService::instance().get_item(i.item_id).view.unwrap() as u16)
-                        }
-                        packet_zc_notify_standentry.set_x_size(5);
-                        packet_zc_notify_standentry.set_y_size(5);
-                        packet_zc_notify_standentry.set_sex(other_character.sex);
-                        packet_zc_notify_standentry.fill_raw();
-                        packets.extend(packet_zc_notify_standentry.raw);
+                        packets.extend(character_stand_entry(other_character, position).raw);
                         // if other_character.is_moving() {
                         //     let mut packet_zc_notify_move =
                         // PacketZcNotifyMove::new(self.configuration_service.
@@ -1538,43 +1508,18 @@ impl CharacterService {
     }
 
     pub fn character_join_map_effect(&self, character: &Character) {
-        let mut packet_zc_notify_newentry3 = PacketZcNotifyStandentry5::new();
-        packet_zc_notify_newentry3.set_packet_length(PacketZcNotifyStandentry5::BASE_LEN as i16);
-        packet_zc_notify_newentry3.set_job(character.status.job as i16);
-        packet_zc_notify_newentry3.set_sex(character.sex);
-        packet_zc_notify_newentry3.set_pos_dir(
+        let stand_entry = character_stand_entry(
+            character,
             Position {
                 x: character.x,
                 y: character.y,
                 dir: character.dir,
-            }
-            .to_pos(),
+            },
         );
-        packet_zc_notify_newentry3.set_gid(character.char_id);
-        packet_zc_notify_newentry3.set_clevel(character.status.base_level() as i16);
-        packet_zc_notify_newentry3.set_speed(character.status.speed() as i16);
-        // If in group
-        // packet_zc_notify_standentry.set_hp(other_character.status.hp());
-        // packet_zc_notify_standentry.set_max_hp(other_character.status.max_hp());
-        packet_zc_notify_newentry3.set_bodypalette(character.status.look().unwrap().clothes_color as i16);
-        packet_zc_notify_newentry3.set_head(character.status.look().unwrap().hair as i16);
-        packet_zc_notify_newentry3.set_headpalette(character.status.look().unwrap().hair_color as i16);
-        if let Some(i) = character.status.head_low() {
-            packet_zc_notify_newentry3.set_accessory(GlobalConfigService::instance().get_item(i.item_id).view.unwrap() as i16)
-        }
-        if let Some(i) = character.status.head_mid() {
-            packet_zc_notify_newentry3.set_accessory3(GlobalConfigService::instance().get_item(i.item_id).view.unwrap() as i16)
-        }
-        if let Some(i) = character.status.head_top() {
-            packet_zc_notify_newentry3.set_accessory2(GlobalConfigService::instance().get_item(i.item_id).view.unwrap() as i16)
-        }
-        packet_zc_notify_newentry3.set_x_size(5);
-        packet_zc_notify_newentry3.set_y_size(5);
-        packet_zc_notify_newentry3.fill_raw();
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::from_character_exclude_self(
                 character,
-                packet_zc_notify_newentry3.raw,
+                stand_entry.raw,
             )))
             .unwrap_or_else(|_| error!("Failed to send area notification for character notify new entry to client"));
     }
@@ -1641,4 +1586,35 @@ impl CharacterService {
             )))
             .expect("Failed to send notification event with PacketZcNotifyPlayermove");
     }
+}
+
+fn character_stand_entry(character: &Character, position: Position) -> PacketZcNotifyStandentry7 {
+    let config = GlobalConfigService::instance();
+    let headgear_view = |item_id: i32| config.get_item(item_id).view.unwrap_or(0) as u16;
+    let look = character.status.look();
+    let mut packet = PacketZcNotifyStandentry7::new();
+    packet.set_packet_length(PacketZcNotifyStandentry7::BASE_LEN as i16);
+    packet.set_job(character.status.job as i16);
+    packet.set_pos_dir(position.to_pos());
+    packet.set_objecttype(0_u8);
+    packet.set_gid(character.char_id);
+    packet.set_clevel(character.status.base_level() as i16);
+    packet.set_speed(character.status.speed() as i16);
+    packet.set_bodypalette(look.map_or(0, |look| look.clothes_color as u16));
+    packet.set_head(look.map_or(0, |look| look.hair as i16));
+    packet.set_headpalette(look.map_or(0, |look| look.hair_color as u16));
+    if let Some(item) = character.status.head_low() {
+        packet.set_accessory(headgear_view(item.item_id));
+    }
+    if let Some(item) = character.status.head_mid() {
+        packet.set_accessory3(headgear_view(item.item_id));
+    }
+    if let Some(item) = character.status.head_top() {
+        packet.set_accessory2(headgear_view(item.item_id));
+    }
+    packet.set_x_size(5);
+    packet.set_y_size(5);
+    packet.set_sex(character.sex);
+    packet.fill_raw();
+    packet
 }
