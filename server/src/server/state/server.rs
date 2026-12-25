@@ -13,6 +13,7 @@ use crate::server::model::request::Request;
 use crate::server::model::script::Script;
 use crate::server::model::session::{Session, Sessions};
 use crate::server::state::character::Character;
+use crate::server::state::map_instance_view::{FovGrid, MapInstanceView};
 use crate::util::hasher::NoopHasherU32;
 
 pub struct ServerState {
@@ -21,6 +22,8 @@ pub struct ServerState {
     map_instances_count: AtomicI8,
     sessions: Arc<RwLock<Sessions>>,
     characters: HashMap<u32, Character, NoopHasherU32>,
+    fov_grids: HashMap<String, Vec<FovGrid>>,
+    mobs_fov_groups: HashMap<String, Vec<Vec<MapItemSnapshot>>>,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
                                                    * meanwhile. */
 }
@@ -36,8 +39,40 @@ impl ServerState {
             map_instances_count: Default::default(),
             sessions: Arc::new(RwLock::new(Sessions::default())),
             characters: Default::default(),
+            fov_grids: Default::default(),
+            mobs_fov_groups: Default::default(),
             locked_map_item: Default::default(),
         }
+    }
+
+    pub fn fov_grid(&self, map_name: &str, map_instance_id: u8) -> Option<&FovGrid> {
+        self.fov_grids.get(map_name).and_then(|grids| grids.get(map_instance_id as usize))
+    }
+
+    pub fn take_mobs_fov_groups(&mut self) -> HashMap<String, Vec<Vec<MapItemSnapshot>>> {
+        std::mem::take(&mut self.mobs_fov_groups)
+    }
+
+    pub fn set_mobs_fov_groups(&mut self, groups: HashMap<String, Vec<Vec<MapItemSnapshot>>>) {
+        self.mobs_fov_groups = groups;
+    }
+
+    pub fn rebuild_fov_grid(&mut self, instance: &MapInstance, view: &MapInstanceView, cell: u16) {
+        let map_name = instance.name();
+        if !self.fov_grids.contains_key(map_name) {
+            self.fov_grids.insert(map_name.to_string(), Vec::new());
+        }
+        let grids = self.fov_grids.get_mut(map_name).unwrap();
+        let instance_index = instance.id() as usize;
+        if grids.len() <= instance_index {
+            grids.resize_with(instance_index + 1, Default::default);
+        }
+        grids[instance_index].rebuild(
+            instance.x_size(),
+            instance.y_size(),
+            cell,
+            fov_items(&self.characters, Some(instance), view),
+        );
     }
 
     pub fn remove_session(&self, session_id: u32) {
@@ -332,4 +367,46 @@ impl ServerState {
         }
         None
     }
+}
+
+pub(crate) fn fov_items<'a>(
+    characters: &'a HashMap<u32, Character, NoopHasherU32>,
+    instance: Option<&'a MapInstance>,
+    view: &'a MapInstanceView,
+) -> impl Iterator<Item = (MapItem, Position)> + 'a {
+    view.map_items().values().filter_map(move |item| {
+        let position = match item.object_type() {
+            MapItemType::Character => characters.get(&item.id()).map(|character| Position {
+                x: character.x(),
+                y: character.y(),
+                dir: 3,
+            }),
+            MapItemType::Mob => view.get_mob(item.id()).map(|mob| Position {
+                x: mob.x(),
+                y: mob.y(),
+                dir: 3,
+            }),
+            MapItemType::Warp => instance?.get_warp(item.id()).map(|warp| Position {
+                x: warp.x(),
+                y: warp.y(),
+                dir: 0,
+            }),
+            MapItemType::Npc => instance?.get_script(item.id()).map(|script| Position {
+                x: script.x(),
+                y: script.y(),
+                dir: script.dir(),
+            }),
+            MapItemType::DroppedItem => view.get_dropped_item(item.id()).map(|dropped_item| Position {
+                x: dropped_item.x(),
+                y: dropped_item.y(),
+                dir: 0,
+            }),
+            MapItemType::Unknown => None,
+        }?;
+        Some((*item, position))
+    })
+}
+
+pub(crate) fn map_name_without_ext(map_name: &str) -> &str {
+    map_name.strip_suffix(MAP_EXT).unwrap_or(map_name)
 }

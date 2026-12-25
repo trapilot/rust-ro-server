@@ -1,0 +1,301 @@
+use std::collections::HashSet;
+use std::time::Duration;
+
+use models::item::DroppedItem;
+use movement::position::Position;
+use packets::packets::{Packet, PacketZcItemEntry, PacketZcNotifyStandEntry, PacketZcNotifyVanish};
+
+use crate::server::model::map_item::{MapItem, MapItemType, ToMapItem};
+use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::state::map_instance_view::FovGrid;
+use crate::tests::character_service_tests::{CharacterServiceTestContext, before_each, before_each_with_latch};
+use crate::tests::common::character_helper::create_character;
+use crate::tests::common::map_instance_helper::create_empty_map_instance_state;
+use crate::tests::common::mob_helper::create_mob_at_position;
+use crate::tests::common::mocked_repository;
+use crate::tests::common::server_helper::create_empty_server_state;
+
+const X_SIZE: u16 = 100;
+const Y_SIZE: u16 = 100;
+const OBSERVER_ID: u32 = 150_000;
+
+fn player_fov() -> u16 {
+    GlobalConfigService::instance().config().game.player_fov
+}
+
+struct Lcg(u64);
+
+impl Lcg {
+    fn next(&mut self, bound: u32) -> u32 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((self.0 >> 33) as u32) % bound
+    }
+}
+
+fn item_type(index: u32) -> MapItemType {
+    match index % 5 {
+        0 => MapItemType::Mob,
+        1 => MapItemType::Npc,
+        2 => MapItemType::Warp,
+        3 => MapItemType::DroppedItem,
+        _ => MapItemType::Character,
+    }
+}
+
+fn random_items(rng: &mut Lcg, count: u32) -> Vec<(MapItem, Position)> {
+    let edge = [0, 1, X_SIZE - 2, X_SIZE - 1];
+    (0..count)
+        .map(|i| {
+            let x = if rng.next(4) == 0 {
+                edge[rng.next(4) as usize]
+            } else {
+                rng.next(X_SIZE as u32) as u16
+            };
+            let y = if rng.next(4) == 0 {
+                edge[rng.next(4) as usize]
+            } else {
+                rng.next(Y_SIZE as u32) as u16
+            };
+            (
+                MapItem::new(1000 + i, 1002, item_type(i)),
+                Position { x, y, dir: (i % 8) as u16 },
+            )
+        })
+        .collect()
+}
+
+fn grid_of(items: &[(MapItem, Position)], cell: u16) -> FovGrid {
+    let mut grid = FovGrid::default();
+    grid.rebuild(X_SIZE, Y_SIZE, cell, items.iter().copied());
+    grid
+}
+
+fn brute_force_ids(items: &[(MapItem, Position)], x: u16, y: u16, fov: u16, excluded_id: u32) -> HashSet<u32> {
+    items
+        .iter()
+        .filter(|(item, position)| {
+            item.id() != excluded_id && (position.x as i32 - x as i32).abs() + (position.y as i32 - y as i32).abs() <= fov as i32
+        })
+        .map(|(item, _)| item.id())
+        .collect()
+}
+
+fn grid_ids(grid: &FovGrid, x: u16, y: u16, range: u16) -> HashSet<u32> {
+    let mut ids = HashSet::new();
+    grid.for_each_in_range(x, y, range, |item, _| {
+        ids.insert(item.id());
+    });
+    ids
+}
+
+fn observer_at(x: u16, y: u16) -> crate::server::state::character::Character {
+    let mut observer = create_character();
+    observer.char_id = OBSERVER_ID;
+    observer.update_position(x, y);
+    observer
+}
+
+fn only_notification_packet(context: &CharacterServiceTestContext) -> Box<dyn Packet> {
+    context
+        .test_context
+        .increment_latch()
+        .wait_expected_count_with_timeout(1, Duration::from_millis(500));
+    let notifications = context.test_context.received_notification();
+    let notifications = notifications.lock().unwrap();
+    assert_eq!(notifications.len(), 1);
+    notifications[0].packet().unwrap()
+}
+
+#[test]
+fn fov_grid_matches_brute_force() {
+    let context = before_each(mocked_repository());
+    let fov = player_fov();
+    let server_state = create_empty_server_state();
+    let view = create_empty_map_instance_state().to_view();
+    for seed in 0..50u64 {
+        let mut rng = Lcg(seed + 1);
+        let items = random_items(&mut rng, 150);
+        let grid = grid_of(&items, fov.max(1));
+        let mut observer = observer_at(rng.next(X_SIZE as u32) as u16, rng.next(Y_SIZE as u32) as u16);
+        let expected = brute_force_ids(&items, observer.x(), observer.y(), fov, OBSERVER_ID);
+
+        context
+            .character_service
+            .load_units_in_fov(&server_state, &mut observer, &view, &grid);
+
+        let seen: HashSet<u32> = observer.map_view.iter().map(|item| item.id()).collect();
+        assert_eq!(seen, expected, "seed {seed}");
+    }
+}
+
+#[test]
+fn fov_grid_excludes_the_observer_itself() {
+    let context = before_each(mocked_repository());
+    let observer_item = MapItem::new(OBSERVER_ID, 0, MapItemType::Character);
+    let items = [(observer_item, Position { x: 10, y: 10, dir: 0 })];
+    let mut observer = observer_at(10, 10);
+
+    context.character_service.load_units_in_fov(
+        &create_empty_server_state(),
+        &mut observer,
+        &create_empty_map_instance_state().to_view(),
+        &grid_of(&items, 20),
+    );
+
+    assert!(observer.map_view.is_empty());
+}
+
+#[test]
+fn fov_spawn_packets_unchanged() {
+    let context = before_each_with_latch(mocked_repository(), 1);
+    let mob = create_mob_at_position(82_322, "PORING", 52, 50);
+    let mob_item = mob.to_map_item();
+    let mut state = create_empty_map_instance_state();
+    state.insert_mob(mob.clone());
+    let dropped = DroppedItem {
+        map_item_id: 82_400,
+        item_id: 512,
+        location: Position { x: 53, y: 50, dir: 0 },
+        sub_location: Position { x: 1, y: 2, dir: 0 },
+        owner_id: None,
+        dropped_at: 1000,
+        amount: 3,
+        is_identified: true,
+    };
+    state.insert_dropped_item(dropped.clone());
+    let view = state.to_view();
+    let npc_item = MapItem::new(82_500, 111, MapItemType::Npc);
+    let npc_position = Position { x: 54, y: 50, dir: 6 };
+    let dropped_item = MapItem::new(dropped.map_item_id, 0, MapItemType::DroppedItem);
+
+    let mut observer = observer_at(50, 50);
+    context.character_service.load_units_in_fov(
+        &create_empty_server_state(),
+        &mut observer,
+        &view,
+        &grid_of(&[(mob_item, Position { x: 52, y: 50, dir: 3 })], 20),
+    );
+    let packet = only_notification_packet(&context);
+    let entry = packet.as_any().downcast_ref::<PacketZcNotifyStandEntry>().unwrap();
+    assert_eq!(entry.gid, mob.id);
+    assert_eq!(entry.job, mob_item.client_item_class());
+    assert_eq!(entry.objecttype, MapItemType::Mob.value() as u8);
+    assert_eq!(entry.pos_dir, Position { x: 52, y: 50, dir: 3 }.to_pos());
+    assert_eq!(entry.clevel, 3);
+    assert_eq!(entry.speed, mob.status.speed() as i16);
+    assert_eq!(entry.hp, mob.status.hp());
+    assert_eq!(entry.max_hp, mob.status.max_hp());
+
+    let context = before_each_with_latch(mocked_repository(), 1);
+    let mut observer = observer_at(50, 50);
+    context.character_service.load_units_in_fov(
+        &create_empty_server_state(),
+        &mut observer,
+        &view,
+        &grid_of(&[(npc_item, npc_position)], 20),
+    );
+    let packet = only_notification_packet(&context);
+    let entry = packet.as_any().downcast_ref::<PacketZcNotifyStandEntry>().unwrap();
+    assert_eq!(entry.gid, npc_item.id());
+    assert_eq!(entry.job, 111);
+    assert_eq!(entry.objecttype, MapItemType::Npc.value() as u8);
+    assert_eq!(entry.pos_dir, npc_position.to_pos());
+
+    let context = before_each_with_latch(mocked_repository(), 1);
+    let mut observer = observer_at(50, 50);
+    context.character_service.load_units_in_fov(
+        &create_empty_server_state(),
+        &mut observer,
+        &view,
+        &grid_of(&[(dropped_item, Position { x: 53, y: 50, dir: 0 })], 20),
+    );
+    let packet = only_notification_packet(&context);
+    let entry = packet.as_any().downcast_ref::<PacketZcItemEntry>().unwrap();
+    assert_eq!(entry.itaid, dropped.map_item_id);
+    assert_eq!(entry.itid, dropped.item_id as u16);
+    assert_eq!((entry.x_pos, entry.y_pos), (53, 50));
+    assert_eq!((entry.sub_x, entry.sub_y), (1, 2));
+    assert_eq!(entry.count, 3);
+}
+
+#[test]
+fn fov_vanish_behaviour_unchanged() {
+    let context = before_each_with_latch(mocked_repository(), 1);
+    let mut observer = observer_at(50, 50);
+    let mut left_fov = create_character();
+    left_fov.char_id = OBSERVER_ID + 1;
+    left_fov.update_position(90, 50);
+    let mut removed = create_character();
+    removed.char_id = OBSERVER_ID + 2;
+    let left_fov_item = left_fov.to_map_item();
+    let removed_item = removed.to_map_item();
+    observer.map_view.insert(left_fov_item);
+    observer.map_view.insert(removed_item);
+    let mut server_state = create_empty_server_state();
+    server_state.insert_character(left_fov);
+
+    context.character_service.load_units_in_fov(
+        &server_state,
+        &mut observer,
+        &create_empty_map_instance_state().to_view(),
+        &grid_of(&[], 20),
+    );
+
+    let packet = only_notification_packet(&context);
+    let vanish = packet.as_any().downcast_ref::<PacketZcNotifyVanish>().unwrap();
+    assert_eq!(vanish.gid, left_fov_item.id());
+    assert!(observer.map_view.is_empty());
+}
+
+#[test]
+fn fov_grid_edges_and_zero_range() {
+    let mut rng = Lcg(7);
+    let items = random_items(&mut rng, 400);
+    for range in [0u16, 20] {
+        let grid = grid_of(&items, range.max(1));
+        for (x, y) in [
+            (0, 0),
+            (X_SIZE - 1, Y_SIZE - 1),
+            (0, Y_SIZE - 1),
+            (X_SIZE - 1, 0),
+            (X_SIZE + 5, Y_SIZE + 5),
+        ] {
+            assert_eq!(
+                grid_ids(&grid, x, y, range),
+                brute_force_ids(&items, x, y, range, u32::MAX),
+                "range {range} at {x},{y}"
+            );
+        }
+    }
+}
+
+#[test]
+fn fov_grid_keeps_item_outside_map_in_boundary_bucket() {
+    let outside = (
+        MapItem::new(1, 0, MapItemType::Npc),
+        Position {
+            x: X_SIZE + 3,
+            y: Y_SIZE + 3,
+            dir: 0,
+        },
+    );
+    let grid = grid_of(&[outside], 20);
+
+    assert_eq!(grid_ids(&grid, X_SIZE - 1, Y_SIZE - 1, 20), HashSet::from([1]));
+    assert!(grid_ids(&grid, 0, 0, 20).is_empty());
+}
+
+#[test]
+fn fov_grid_reuses_buckets() {
+    let mut rng = Lcg(3);
+    let items = random_items(&mut rng, 300);
+    let mut grid = grid_of(&items, 20);
+    let first = grid.bucket_capacities();
+
+    grid.rebuild(X_SIZE, Y_SIZE, 20, items.iter().copied());
+
+    let second = grid.bucket_capacities();
+    assert_eq!(first.len(), second.len());
+    assert!(first.iter().zip(second.iter()).all(|(before, after)| after >= before));
+    assert_eq!(first.iter().sum::<usize>(), second.iter().sum::<usize>());
+}

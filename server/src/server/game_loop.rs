@@ -17,11 +17,13 @@ use crate::server::model::events::client_notification::{AreaNotification, CharNo
 use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, ChasePurpose, GameEvent, MovementKind};
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::events::persistence_event::SavePositionUpdate;
+use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
+use crate::server::state::server::{ServerState, map_name_without_ext};
 use crate::server::{Server, StateJob};
 use crate::util::tick::get_tick;
 
@@ -632,6 +634,7 @@ impl Server {
                 }
             }
         }
+        Self::rebuild_fov_grids(&mut server_state_mut);
         for (_, character) in server_state_mut
             .characters_mut()
             .iter_mut()
@@ -642,9 +645,14 @@ impl Server {
                 .get_map_instance(character.current_map_name(), character.current_map_instance());
             if let Some(map_instance) = map_instance {
                 let map_instance_view = map_instance.view();
-                server_ref
-                    .character_service()
-                    .load_units_in_fov(server_ref.state(), character, &map_instance_view);
+                if let Some(grid) = server_ref.state().fov_grid(
+                    map_name_without_ext(character.current_map_name()),
+                    character.current_map_instance(),
+                ) {
+                    server_ref
+                        .character_service()
+                        .load_units_in_fov(server_ref.state(), character, &map_instance_view, grid);
+                }
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
             server_ref
@@ -654,22 +662,58 @@ impl Server {
             server_ref.character_service().regen_hp(character, tick);
             server_ref.character_service().regen_sp(character, tick);
         }
-        for (_, map) in server_ref.state().map_instances().iter() {
-            for instance in map.iter() {
-                let map_name = instance.key().map_name();
-                let instance_id = instance.key().map_instance();
-                instance.add_to_next_tick(MapEvent::UpdateMobsFov(
-                    server_state_mut
-                        .characters_mut()
-                        .iter()
-                        .filter(|(_, character)| {
-                            character.current_map_name() == map_name && character.current_map_instance() == instance_id
-                        })
-                        .map(|(_, character)| character.to_map_item_snapshot())
-                        .collect(),
-                ));
+        Self::send_mobs_fov_to_instances(server_ref, &mut server_state_mut);
+    }
+
+    fn rebuild_fov_grids(server_state: &mut ServerState) {
+        let mut instances: Vec<Arc<MapInstance>> = server_state
+            .characters()
+            .values()
+            .filter(|character| character.loaded_from_client_side)
+            .filter_map(|character| server_state.get_map_instance_from_character(character))
+            .collect();
+        instances.sort_unstable_by_key(|instance| Arc::as_ptr(instance) as usize);
+        instances.dedup_by(|a, b| Arc::ptr_eq(a, b));
+        let cell = GlobalConfigService::instance().config().game.player_fov.max(1);
+        for instance in instances {
+            let view = instance.view();
+            server_state.rebuild_fov_grid(&instance, &view, cell);
+        }
+    }
+
+    fn send_mobs_fov_to_instances(server_ref: &Server, server_state: &mut ServerState) {
+        let mut groups = server_state.take_mobs_fov_groups();
+        for (map_name, instances) in server_ref.state().map_instances().iter() {
+            if !groups.contains_key(map_name) {
+                groups.insert(map_name.clone(), Vec::new());
+            }
+            let per_instance = groups.get_mut(map_name).unwrap();
+            if per_instance.len() < instances.len() {
+                per_instance.resize_with(instances.len(), Vec::new);
+            }
+            for slot in per_instance.iter_mut() {
+                slot.clear();
             }
         }
+        for character in server_state.characters().values() {
+            if let Some(slot) = groups
+                .get_mut(map_name_without_ext(character.current_map_name()))
+                .and_then(|per_instance| per_instance.get_mut(character.current_map_instance() as usize))
+            {
+                slot.push(character.to_map_item_snapshot());
+            }
+        }
+        for (map_name, instances) in server_ref.state().map_instances().iter() {
+            for instance in instances.iter() {
+                let snapshots = groups
+                    .get_mut(map_name.as_str())
+                    .and_then(|per_instance| per_instance.get_mut(instance.key().map_instance() as usize))
+                    .map(std::mem::take)
+                    .unwrap_or_default();
+                instance.add_to_next_tick(MapEvent::UpdateMobsFov(snapshots));
+            }
+        }
+        server_state.set_mobs_fov_groups(groups);
     }
 
     pub(crate) fn movement_loop_iteration(
