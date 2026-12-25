@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
@@ -37,6 +38,7 @@ pub enum RemovalError {
     UnknownItem(usize),
     InvalidAmount(usize),
     Equipped(usize),
+    DuplicateIndex(usize),
 }
 
 pub struct InventoryService {
@@ -173,7 +175,11 @@ impl InventoryService {
     }
 
     pub fn validate_removal(character: &Character, remove_items: &CharacterRemoveItems) -> Result<(), RemovalError> {
+        let mut seen_indexes = HashSet::new();
         for remove_item in remove_items.items.iter() {
+            if !seen_indexes.insert(remove_item.index) {
+                return Err(RemovalError::DuplicateIndex(remove_item.index));
+            }
             let Some(item) = character.get_item_from_inventory(remove_item.index) else {
                 return Err(RemovalError::UnknownItem(remove_item.index));
             };
