@@ -3340,17 +3340,14 @@ mod act_start_time_tests {
     use crate::util::tick::get_tick_client;
 
     fn trailing_notify_act(context: &crate::tests::character_service_tests::CharacterServiceTestContext) -> PacketZcNotifyAct {
-        let mut template = PacketZcNotifyAct::new();
-        template.fill_raw();
-        let act_len = template.raw.len();
         let received = context.test_context.received_notification();
         let guard = received.lock().unwrap();
-        let raw = match guard.last().expect("no notification sent") {
-            Notification::Char(notification) => notification.serialized_packet().clone(),
-            Notification::Area(_) => panic!("expected a char notification"),
-        };
-        let packet = parse_server_packet(&raw[raw.len() - act_len..]).unwrap();
-        cast!(packet, PacketZcNotifyAct).clone()
+        let notification = guard
+            .iter()
+            .rev()
+            .find(|notification| notification.packet().unwrap().id() == PacketZcNotifyAct::PACKET_ID)
+            .expect("no notify act sent");
+        cast!(notification.packet().unwrap(), PacketZcNotifyAct).clone()
     }
 
     #[test]
@@ -3360,12 +3357,12 @@ mod act_start_time_tests {
         let mut character = create_character();
         let tick_before_call = get_tick_client();
         // When
-        context.character_service.sit(&mut character);
+        context.character_service.sit(&mut character, 0);
         // Then
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
         let packet = trailing_notify_act(&context);
         assert_eq!(packet.gid, character.char_id);
         assert!(
@@ -3422,7 +3419,6 @@ mod flinch_and_attack_order_tests {
             .rev()
             .map(|x| Movement::new(x, 10, next_step_at + (x as u128 - 11) * step_duration))
             .collect();
-        character.action = CharacterAction::Moving;
         character
     }
 
@@ -3456,7 +3452,7 @@ mod flinch_and_attack_order_tests {
     }
 
     #[test]
-    fn flinch_hit_stops_on_next_cell() {
+    fn flinch_hit_stops_at_nearest_cell() {
         // Given
         let context = before_each(mocked_repository());
         let tick = get_tick();
@@ -3469,9 +3465,9 @@ mod flinch_and_attack_order_tests {
             .test_context
             .increment_latch()
             .wait_expected_count_with_timeout(2, Duration::from_millis(200));
-        assert_eq!((character.x(), character.y()), (11, 10));
+        assert_eq!((character.x(), character.y()), (10, 10));
         assert!(!character.is_moving());
-        assert_eq!(sent_stop_moves(&context), vec![(11, 10)]);
+        assert_eq!(sent_stop_moves(&context), vec![(10, 10)]);
     }
 
     #[test]
@@ -3550,7 +3546,7 @@ mod flinch_and_attack_order_tests {
     }
 
     #[test]
-    fn attack_request_same_tick_as_move_is_applied() {
+    fn attack_request_same_tick_as_move_is_dropped() {
         // Given
         let context = before_each(mocked_repository());
         let mut character = create_character();
@@ -3560,7 +3556,7 @@ mod flinch_and_attack_order_tests {
             .character_service
             .handle_attack_request(&mut character, attack_request(1000));
         // Then
-        assert!(character.is_attacking());
+        assert!(!character.is_attacking());
     }
 
     #[test]
@@ -3579,7 +3575,7 @@ mod flinch_and_attack_order_tests {
     fn cancel_lockon_clears_repeat_attack() {
         // Given
         let mut character = create_character();
-        character.request_attack(3000, true);
+        character.request_attack(3000, true, 0);
         assert!(character.is_attacking());
         // When
         character.cancel_lockon();
@@ -3596,7 +3592,7 @@ mod flinch_and_attack_order_tests {
         character.cancel_lockon();
         // Then
         assert!(character.is_moving());
-        assert!(matches!(character.action, CharacterAction::Moving));
+        assert!(character.is_idle());
     }
 
     fn sitting_character(hp: u32) -> crate::server::state::character::Character {
@@ -3609,24 +3605,17 @@ mod flinch_and_attack_order_tests {
     fn stand_notifications(
         context: &crate::tests::character_service_tests::CharacterServiceTestContext,
     ) -> Vec<(PacketZcMsgStateChange, PacketZcNotifyAct)> {
-        let mut act_template = PacketZcNotifyAct::new();
-        act_template.fill_raw();
-        let act_len = act_template.raw.len();
         let received = context.test_context.received_notification();
         let guard = received.lock().unwrap();
-        guard
+        let state_changes = guard
             .iter()
             .filter(|notification| notification.packet().unwrap().id() == PacketZcMsgStateChange::PACKET_ID)
-            .map(|notification| {
-                let state_change = cast!(notification.packet().unwrap(), PacketZcMsgStateChange).clone();
-                let raw = match notification {
-                    Notification::Char(char_notification) => char_notification.serialized_packet(),
-                    Notification::Area(_) => panic!("expected a char notification"),
-                };
-                let act = cast!(parse_server_packet(&raw[raw.len() - act_len..]).unwrap(), PacketZcNotifyAct).clone();
-                (state_change, act)
-            })
-            .collect()
+            .map(|notification| cast!(notification.packet().unwrap(), PacketZcMsgStateChange).clone());
+        let acts = guard
+            .iter()
+            .filter(|notification| notification.packet().unwrap().id() == PacketZcNotifyAct::PACKET_ID)
+            .map(|notification| cast!(notification.packet().unwrap(), PacketZcNotifyAct).clone());
+        state_changes.zip(acts).collect()
     }
 
     #[test]
@@ -3642,7 +3631,7 @@ mod flinch_and_attack_order_tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
+            .wait_expected_count_with_timeout(3, Duration::from_millis(200));
         assert!(character.is_idle());
         assert_eq!(character.status.hp(), 90);
         let stands = stand_notifications(&context);
@@ -3680,7 +3669,7 @@ mod flinch_and_attack_order_tests {
         let damage = damage_on(&character, 10, tick);
         context.character_service.flinch_on_damage(&mut character, &damage, tick);
         // When
-        character.request_attack(3000, true);
+        character.request_attack(3000, true, 0);
         // Then
         assert!(character.is_attacking());
     }
@@ -3698,7 +3687,7 @@ mod flinch_and_attack_order_tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
+            .wait_expected_count_with_timeout(3, Duration::from_millis(200));
         assert!(died);
         assert_eq!(character.status.hp(), 0);
         let stands = stand_notifications(&context);
@@ -3735,9 +3724,9 @@ mod flinch_and_attack_order_tests {
     fn active_character_accepts_move_request() {
         let idle = create_character();
         let mut moving = create_character();
-        moving.action = CharacterAction::Moving;
+        moving.movements = vec![Movement::new(11, 10, 100)];
         let mut attacking = create_character();
-        attacking.request_attack(3000, true);
+        attacking.request_attack(3000, true, 0);
         assert!(attacking.is_attacking());
         assert!(idle.accepts_move_request());
         assert!(moving.accepts_move_request());

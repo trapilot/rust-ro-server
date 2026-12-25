@@ -7,7 +7,6 @@ use crate::server::model::action::Damage;
 use crate::server::model::camera_view::CameraView;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
-use crate::server::model::movement::Movement;
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum GameEvent {
@@ -73,11 +72,28 @@ pub struct CharacterRemoveFromMap {
 #[derive(Debug, PartialEq, Clone)]
 pub struct CharacterMovement {
     pub char_id: u32,
-    pub start_at: u128,
-    pub destination: Position,
-    pub current_position: Position,
-    pub path: Vec<Movement>,
-    pub cancel_attack: bool,
+    pub requested_at: u128,
+    pub kind: MovementKind,
+}
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum ChasePurpose {
+    Attack,
+    Skill,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum MovementKind {
+    Walk {
+        destination: Position,
+    },
+    Chase {
+        target_id: u32,
+        target_x: u16,
+        target_y: u16,
+        range: i32,
+        purpose: ChasePurpose,
+    },
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -147,6 +163,7 @@ pub struct CharacterUseSkill {
     pub target_id: u32,
     pub skill_id: u32,
     pub skill_level: u8,
+    pub requested_at: u128,
 }
 
 #[derive(Debug, PartialEq, Clone)]

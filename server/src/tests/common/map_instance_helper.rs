@@ -99,13 +99,33 @@ pub fn create_named_map_instance_with_cells(
     client_notification_channel: SyncSender<Notification>,
     task_queue: Arc<TasksQueue<MapEvent>>,
 ) -> MapInstance {
+    create_named_map_instance_with_warps(
+        name,
+        x_size,
+        y_size,
+        cells,
+        Default::default(),
+        client_notification_channel,
+        task_queue,
+    )
+}
+
+pub fn create_named_map_instance_with_warps(
+    name: &str,
+    x_size: u16,
+    y_size: u16,
+    cells: Vec<u16>,
+    warps: Vec<crate::server::model::warp::Warp>,
+    client_notification_channel: SyncSender<Notification>,
+    task_queue: Arc<TasksQueue<MapEvent>>,
+) -> MapInstance {
     let map: &'static Map = Box::leak(Box::new(Map::new(
         x_size,
         y_size,
         x_size as i32 * y_size as i32,
         name.to_string(),
         format!("{name}.gat"),
-        Default::default(),
+        warps,
         Default::default(),
         Default::default(),
     )));

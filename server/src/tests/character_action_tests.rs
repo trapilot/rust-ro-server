@@ -1,0 +1,573 @@
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use models::enums::EnumWithNumberValue;
+use models::enums::action::ActionType;
+use models::enums::skill_enums::SkillEnum;
+use movement::Movable;
+use movement::path::in_attack_range;
+use movement::position::Position;
+use packets::packets::{
+    Packet, PacketCzRequestAct, PacketCzRequestMove, PacketZcAttackFailureForDistance, PacketZcMsgStateChange, PacketZcMsgStateChange2,
+    PacketZcNotifyAct, PacketZcStopMove,
+};
+
+use crate::server::model::action::Damage;
+use crate::server::model::connection::Connection;
+use crate::server::model::events::game_event::{CharacterAttack, CharacterUseSkill, ChasePurpose, GameEvent, MovementKind};
+use crate::server::model::request::Request;
+use crate::server::model::session::Session;
+use crate::server::model::warp::Warp;
+use crate::server::request_handler::action::action::handle_action;
+use crate::server::request_handler::movement::handle_char_move;
+use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::state::character::CharacterAction;
+use crate::tests::action_harness::*;
+use crate::tests::common::create_mpsc;
+
+fn request_for<'a>(char_id: u32, packet: &'a dyn Packet) -> Request<'static, 'a> {
+    let (connection, _outbound) = Connection::detached(1, SocketAddr::from(([127, 0, 0, 1], 40000)), 1);
+    let (notification_sender, _) = create_mpsc();
+    let mut session = Session::create_empty(2000000, 0, 0);
+    session.char_id = Some(char_id);
+    let mut request = Request::new(
+        GlobalConfigService::instance().config(),
+        None,
+        connection,
+        packet,
+        notification_sender,
+    );
+    request.set_session(Arc::new(session));
+    request
+}
+
+fn damage_on(char_id: u32, damage: u32, tick: u128) -> Damage {
+    Damage {
+        target_id: char_id,
+        attacker_id: MOB_ID,
+        damage,
+        attacked_at: tick,
+        damage_motion: 288,
+    }
+}
+
+fn swings(world: &World, char_id: u32) -> usize {
+    sent_packets::<PacketZcNotifyAct>(world, PacketZcNotifyAct::PACKET_ID)
+        .iter()
+        .filter(|(_, act)| act.gid == char_id && act.action == ActionType::Attack.value() as u8)
+        .count()
+}
+
+fn chases(events: &[GameEvent]) -> Vec<&MovementKind> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            GameEvent::CharacterMove(movement) if matches!(movement.kind, MovementKind::Chase { .. }) => Some(&movement.kind),
+            _ => None,
+        })
+        .collect()
+}
+
+fn run_ticks(world: &World, from: u128, count: u128, game_every: u128) -> Vec<GameEvent> {
+    let mut forwarded = vec![];
+    for i in 0..count {
+        let tick = from + i * 20;
+        if i % game_every == 0 {
+            forwarded.extend(game_tick(world, tick));
+        }
+        move_tick(world, tick);
+    }
+    forwarded
+}
+
+fn start_walk(world: &World, id: u32, requested_at: u128, tick: u128, to: (u16, u16)) {
+    request_walk(world, id, requested_at, to.0, to.1);
+    move_tick(world, tick);
+}
+
+#[test]
+fn chase_then_attack_without_resend() {
+    let world = world(&[], Some((20, 10)));
+    let id = add_char(&world, 10, 10);
+    request_attack(&world, id, T0, true);
+
+    let forwarded = run_ticks(&world, T0, 150, 2);
+
+    assert_eq!(chases(&forwarded).len(), 1);
+    assert_eq!(position(&world, id), (18, 10));
+    assert!(with(&world, id, |c| c.is_attacking()));
+    assert!(swings(&world, id) >= 1);
+}
+
+#[test]
+fn attack_during_walk_chases_and_swings() {
+    let world = world(&[], Some((10, 25)));
+    let id = add_char(&world, 10, 10);
+    start_walk(&world, id, T0, T0, (30, 10));
+    for i in 1..=15 {
+        move_tick(&world, T0 + i * 20);
+    }
+    assert!(with(&world, id, |c| c.is_moving()));
+
+    request_attack(&world, id, T0 + 300, true);
+    let forwarded = run_ticks(&world, T0 + 320, 250, 2);
+
+    assert!(with(&world, id, |c| c.is_attacking()));
+    assert!(matches!(
+        chases(&forwarded).first(),
+        Some(MovementKind::Chase {
+            target_id: MOB_ID,
+            target_x: 10,
+            target_y: 25,
+            purpose: ChasePurpose::Attack,
+            ..
+        })
+    ));
+    assert!(swings(&world, id) >= 1);
+}
+
+#[test]
+fn unreachable_walk_is_ignored() {
+    let ring: Vec<(u16, u16)> = (29..=31)
+        .flat_map(|x| (29..=31).map(move |y| (x, y)))
+        .filter(|cell| *cell != (30, 30))
+        .collect();
+    let world = world(&ring, Some((12, 10)));
+    let id = add_char(&world, 10, 10);
+    give_attack(&world, id, T0);
+
+    start_walk(&world, id, T0 + 5, T0 + 10, (30, 30));
+
+    assert!(player_moves(&world).is_empty());
+    assert!(with(&world, id, |c| c.is_attacking() && !c.is_moving()));
+}
+
+#[test]
+fn handle_char_move_drops_invalid_destination() {
+    let world = world(&[(40, 10)], None);
+    let id = add_char(&world, 10, 10);
+
+    for (x, y) in [(40, 10), (120, 10)] {
+        let mut packet = PacketCzRequestMove::new();
+        packet.set_dest(Position { x, y, dir: 0 }.to_pos());
+        packet.fill_raw();
+        handle_char_move(&world.ctx.server, request_for(id, &packet));
+    }
+
+    assert!(world.ctx.server.pop_movement_task().is_none());
+    assert_eq!(with(&world, id, |c| c.timing.get_last_move_request_tick()), 0);
+
+    let mut packet = PacketCzRequestMove::new();
+    packet.set_dest(Position { x: 50, y: 10, dir: 0 }.to_pos());
+    packet.fill_raw();
+    handle_char_move(&world.ctx.server, request_for(id, &packet));
+    assert_eq!(world.ctx.server.pop_movement_task().map(|events| events.len()), Some(1));
+}
+
+#[test]
+fn new_walk_keeps_in_flight_step() {
+    let world = world(&[], None);
+    let id = add_char(&world, 5, 5);
+    with(&world, id, |c| {
+        c.set_last_moved_at(T0);
+        c.movements = vec![
+            movement::Movement::new(8, 5, T0 + 450),
+            movement::Movement::new(7, 5, T0 + 300),
+            movement::Movement::new(6, 5, T0 + 150),
+        ];
+    });
+
+    start_walk(&world, id, T0 + 50, T0 + 60, (6, 9));
+
+    let (x, y, move_at) = next_step(&world, id).unwrap();
+    assert_eq!((x, y, move_at), (6, 5, T0 + 150));
+    let remaining: Vec<(u16, u16)> = with(&world, id, |c| {
+        c.movements.iter().rev().map(|m| (m.position().x, m.position().y)).collect()
+    });
+    assert_eq!(remaining, vec![(6, 5), (6, 6), (6, 7), (6, 8), (6, 9)]);
+    assert_eq!(with(&world, id, |c| c.last_moved_at), T0);
+    let moves = player_moves(&world);
+    assert_eq!(moves.len(), 1);
+    assert_eq!(moves[0].move_data, move_data((6, 5), (6, 9)));
+}
+
+#[test]
+fn walk_requests_coalesce_per_tick() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+    for (requested_at, x, y) in [(3, 20, 10), (9, 10, 20), (1, 30, 10), (7, 10, 30), (5, 40, 10)] {
+        request_walk(&world, id, T0 + requested_at, x, y);
+    }
+
+    move_tick(&world, T0 + 20);
+
+    let moves = player_moves(&world);
+    assert_eq!(moves.len(), 1);
+    assert_eq!(moves[0].move_data, move_data((10, 10), (10, 20)));
+}
+
+fn pop_ticks(world: &World, t0: u128, total: u128, cells: &[(u16, u16)]) -> Vec<Option<u128>> {
+    let mut found = vec![None; cells.len()];
+    for i in 0..total {
+        let tick = t0 + i * 20;
+        move_tick(world, tick);
+        let at = position(world, CHAR_ID);
+        for (index, cell) in cells.iter().enumerate() {
+            if found[index].is_none() && *cell == at {
+                found[index] = Some(tick);
+            }
+        }
+    }
+    found
+}
+
+fn expected_pop_tick(t0: u128, step: u128, delay: u128) -> u128 {
+    t0 + (step * delay).div_ceil(20) * 20
+}
+
+#[test]
+fn step_schedule_does_not_drift() {
+    let t0 = 10_000;
+    let straight = world(&[], None);
+    add_char(&straight, 10, 10);
+    request_walk(&straight, CHAR_ID, t0, 25, 10);
+    let cells: Vec<(u16, u16)> = (1..=15).map(|k| (10 + k, 10)).collect();
+    let found = pop_ticks(&straight, t0, 140, &cells);
+    for (index, tick) in found.iter().enumerate() {
+        assert_eq!(
+            *tick,
+            Some(expected_pop_tick(t0, index as u128 + 1, 150)),
+            "straight step {}",
+            index + 1
+        );
+    }
+
+    let diagonal = world(&[], None);
+    add_char(&diagonal, 10, 10);
+    request_walk(&diagonal, CHAR_ID, t0, 20, 20);
+    let cells: Vec<(u16, u16)> = (1..=10).map(|k| (10 + k, 10 + k)).collect();
+    let found = pop_ticks(&diagonal, t0, 140, &cells);
+    for (index, tick) in found.iter().enumerate() {
+        assert_eq!(
+            *tick,
+            Some(expected_pop_tick(t0, index as u128 + 1, 210)),
+            "diagonal step {}",
+            index + 1
+        );
+    }
+}
+
+#[test]
+fn walk_waits_for_canmove_tick() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+    with(&world, id, |c| c.timing.set_canmove_tick(T0 + 480));
+    request_walk(&world, id, T0, 20, 10);
+
+    for i in 0..24 {
+        move_tick(&world, T0 + i * 20);
+    }
+    assert!(player_moves(&world).is_empty());
+    assert!(with(&world, id, |c| !c.is_moving()));
+
+    move_tick(&world, T0 + 480);
+
+    assert_eq!(player_moves(&world).len(), 1);
+    assert_eq!(next_step(&world, id), Some((11, 10, T0 + 480 + 150)));
+    assert_eq!(with(&world, id, |c| c.last_moved_at), T0 + 480);
+}
+
+fn flinch(world: &World, id: u32, damage: u32, tick: u128) {
+    let damage = damage_on(id, damage, tick);
+    with(world, id, |c| {
+        world.ctx.server.character_service().flinch_on_damage(c, &damage, tick);
+    });
+}
+
+#[test]
+fn flinch_stops_at_nearest_cell() {
+    let world = world(&[], Some((60, 60)));
+    let id = add_char(&world, 10, 10);
+    start_walk(&world, id, T0, T0, (20, 10));
+    give_attack(&world, id, T0 - 10);
+    give_pending_skill(&world, id, T0 - 10);
+
+    flinch(&world, id, 10, T0 + 45);
+
+    assert_eq!(position(&world, id), (10, 10));
+    assert!(with(&world, id, |c| !c.is_moving()
+        && c.is_attacking()
+        && !c.has_pending_skill()));
+    let stops = sent_packets::<PacketZcStopMove>(&world, PacketZcStopMove::PACKET_ID);
+    assert_eq!(stops.len(), 1);
+    assert_eq!((stops[0].1.x_pos, stops[0].1.y_pos), (10, 10));
+
+    let later = T0 + 2_000;
+    start_walk(&world, id, later, later, (20, 10));
+    flinch(&world, id, 10, later + 105);
+    assert_eq!(position(&world, id), (11, 10));
+    assert!(with(&world, id, |c| !c.is_moving()));
+}
+
+#[test]
+fn miss_keeps_pending_skill() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+    start_walk(&world, id, T0, T0, (20, 10));
+    give_pending_skill(&world, id, T0 - 10);
+
+    flinch(&world, id, 0, T0 + 45);
+
+    assert!(with(&world, id, |c| c.has_pending_skill() && c.is_moving()));
+    assert_eq!(with(&world, id, |c| c.get_canmove_tick()), 0);
+}
+
+#[test]
+fn sit_works_after_flinch_stop() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+    start_walk(&world, id, T0, T0, (20, 10));
+    flinch(&world, id, 10, T0 + 45);
+
+    with(&world, id, |c| world.ctx.server.character_service().sit(c, T0 + 60));
+
+    assert!(with(&world, id, |c| c.is_sitting() && !c.is_moving()));
+}
+
+#[test]
+fn sit_while_walking_stops_then_sits() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+    start_walk(&world, id, T0, T0, (20, 10));
+
+    with(&world, id, |c| world.ctx.server.character_service().sit(c, T0 + 45));
+
+    assert_eq!(position(&world, id), (10, 10));
+    assert!(with(&world, id, |c| c.is_sitting() && !c.is_moving()));
+    assert_eq!(sent_packets::<PacketZcStopMove>(&world, PacketZcStopMove::PACKET_ID).len(), 1);
+}
+
+#[test]
+fn sit_and_stand_are_broadcast_to_area() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+    add_char_with_id(&world, CHAR_ID + 1, 11, 10);
+
+    with(&world, id, |c| world.ctx.server.character_service().sit(c, T0));
+
+    let acts = sent_packets::<PacketZcNotifyAct>(&world, PacketZcNotifyAct::PACKET_ID);
+    assert_eq!(acts.len(), 1);
+    assert_eq!(acts[0].0, Delivery::Area);
+    assert_eq!(acts[0].1.action, ActionType::Sit.value() as u8);
+    assert_eq!(acts[0].1.gid, id);
+    let icons = sent_packets::<PacketZcMsgStateChange2>(&world, PacketZcMsgStateChange2::PACKET_ID);
+    assert_eq!(icons.len(), 1);
+    assert_eq!(icons[0].0, Delivery::Char(id));
+
+    clear_packets(&world);
+    with(&world, id, |c| world.ctx.server.character_service().stand(c));
+
+    let acts = sent_packets::<PacketZcNotifyAct>(&world, PacketZcNotifyAct::PACKET_ID);
+    assert_eq!(acts.len(), 1);
+    assert_eq!(acts[0].0, Delivery::Area);
+    assert_eq!(acts[0].1.action, ActionType::Stand.value() as u8);
+    let icons = sent_packets::<PacketZcMsgStateChange>(&world, PacketZcMsgStateChange::PACKET_ID);
+    assert_eq!(icons.len(), 1);
+    assert_eq!(icons[0].0, Delivery::Char(id));
+}
+
+#[test]
+fn single_attack_action_swings_once() {
+    let world = world(&[], Some((11, 10)));
+    let id = add_char(&world, 10, 10);
+    let mut packet = PacketCzRequestAct::new();
+    packet.set_target_gid(MOB_ID);
+    packet.set_action(ActionType::Attack.value() as u8);
+    packet.fill_raw();
+
+    handle_action(&world.ctx.server, request_for(id, &packet));
+
+    let queued = drain_server_events(&world);
+    assert_eq!(queued.len(), 1);
+    assert!(matches!(
+        &queued[0],
+        GameEvent::CharacterAttack(CharacterAttack {
+            target_id: MOB_ID,
+            repeat: false,
+            ..
+        })
+    ));
+    world.ctx.server.add_to_next_tick(queued[0].clone());
+    game_tick(&world, T0);
+    game_tick(&world, T0 + 40);
+    assert_eq!(swings(&world, id), 1);
+    assert!(with(&world, id, |c| !c.is_attacking() && c.is_idle()));
+}
+
+#[test]
+fn unreachable_chase_sends_attack_failure() {
+    let ring: Vec<(u16, u16)> = (19..=21)
+        .flat_map(|x| (9..=11).map(move |y| (x, y)))
+        .filter(|cell| *cell != (20, 10))
+        .collect();
+    let world = world(&ring, Some((20, 10)));
+    let id = add_char(&world, 10, 10);
+    request_attack(&world, id, T0, true);
+
+    game_tick(&world, T0);
+    move_tick(&world, T0);
+
+    let failures = sent_packets::<PacketZcAttackFailureForDistance>(&world, PacketZcAttackFailureForDistance::PACKET_ID);
+    assert_eq!(failures.len(), 1);
+    let (delivery, failure) = &failures[0];
+    assert_eq!(*delivery, Delivery::Char(id));
+    assert_eq!(
+        (
+            failure.target_aid,
+            failure.target_xpos,
+            failure.target_ypos,
+            failure.x_pos,
+            failure.y_pos,
+            failure.current_att_range
+        ),
+        (MOB_ID, 20, 10, 10, 10, 1)
+    );
+    assert!(with(&world, id, |c| !c.is_attacking() && !c.is_moving()));
+    assert!(player_moves(&world).is_empty());
+}
+
+#[test]
+fn chase_replans_only_when_target_cell_changes() {
+    let world = world(&[], Some((20, 10)));
+    let id = add_char(&world, 10, 10);
+    request_attack(&world, id, T0, true);
+
+    assert_eq!(chases(&game_tick(&world, T0)).len(), 1);
+    move_tick(&world, T0);
+    assert!(with(&world, id, |c| c.is_moving()));
+    assert!(chases(&game_tick(&world, T0 + 40)).is_empty());
+    assert!(chases(&game_tick(&world, T0 + 80)).is_empty());
+
+    world
+        .instance
+        .state_mut()
+        .mobs_mut()
+        .get_mut(&MOB_ID)
+        .unwrap()
+        .update_position(20, 12);
+    world.instance.publish_view();
+    let forwarded = game_tick(&world, T0 + 120);
+
+    let replanned = chases(&forwarded);
+    assert_eq!(replanned.len(), 1);
+    assert!(matches!(
+        replanned[0],
+        MovementKind::Chase {
+            target_x: 20,
+            target_y: 12,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn skill_chase_stops_at_skill_range() {
+    let world = world(&[], Some((25, 10)));
+    let id = add_char(&world, 10, 10);
+    let skill_range = skills::skill_enums::to_object(SkillEnum::from_id(19), 1).unwrap().range() as i32;
+    world.ctx.server.add_to_next_tick(GameEvent::CharacterUseSkill(CharacterUseSkill {
+        char_id: id,
+        target_id: MOB_ID,
+        skill_id: 19,
+        skill_level: 1,
+        requested_at: T0,
+    }));
+
+    let forwarded = game_tick(&world, T0);
+    move_tick(&world, T0);
+
+    assert!(matches!(
+        chases(&forwarded).first(),
+        Some(MovementKind::Chase { range, purpose: ChasePurpose::Skill, .. }) if *range == skill_range
+    ));
+    assert!(with(&world, id, |c| c.has_pending_skill()));
+    let path: Vec<(u16, u16)> = with(&world, id, |c| {
+        c.movements.iter().map(|m| (m.position().x, m.position().y)).collect()
+    });
+    let last = path[0];
+    let before_last = path[1];
+    assert!(in_attack_range(last.0 as i32, last.1 as i32, 25, 10, skill_range));
+    assert!(!in_attack_range(
+        before_last.0 as i32,
+        before_last.1 as i32,
+        25,
+        10,
+        skill_range
+    ));
+}
+
+#[test]
+fn arrival_does_not_change_action() {
+    let world = world(&[], Some((60, 60)));
+    let using_skill = add_char(&world, 10, 10);
+    let idle = add_char_with_id(&world, CHAR_ID + 1, 10, 20);
+    with(&world, using_skill, |c| {
+        let skill = skills::skill_enums::to_object(SkillEnum::from_id(19), 1).unwrap();
+        c.set_skill_in_use(Some(MOB_ID), T0, skill);
+    });
+    request_walk(&world, using_skill, T0, 13, 10);
+    request_walk(&world, idle, T0, 13, 20);
+    move_tick(&world, T0);
+
+    assert!(with(&world, idle, |c| c.is_moving() && c.is_idle()));
+    for i in 1..=40 {
+        move_tick(&world, T0 + i * 20);
+    }
+
+    assert_eq!(position(&world, using_skill), (13, 10));
+    assert_eq!(position(&world, idle), (13, 20));
+    assert!(with(&world, using_skill, |c| matches!(
+        c.action,
+        CharacterAction::UsingSkill { .. }
+    ) && c.skill_in_use.is_some()));
+    assert!(with(&world, idle, |c| c.is_idle() && !c.is_moving()));
+}
+
+#[test]
+fn catch_up_stops_at_warp() {
+    let mut warp = Warp::new();
+    warp.id = 777;
+    warp.map_name = MAP.to_string();
+    warp.name = "exit".to_string();
+    warp.x = 13;
+    warp.y = 10;
+    warp.dest_map_name = "prt_fixture".to_string();
+    warp.to_x = 5;
+    warp.to_y = 5;
+    let world = world_with_warps(&[], None, vec![warp]);
+    let id = add_char(&world, 11, 10);
+    with(&world, id, |c| {
+        c.set_last_moved_at(T0);
+        c.movements = vec![
+            movement::Movement::new(14, 10, T0 + 450),
+            movement::Movement::new(13, 10, T0 + 300),
+            movement::Movement::new(12, 10, T0 + 150),
+        ];
+    });
+
+    move_tick(&world, T0 + 320);
+
+    assert_eq!(position(&world, id), (13, 10));
+    assert!(with(&world, id, |c| !c.is_moving()));
+    assert!(
+        drain_server_events(&world)
+            .iter()
+            .any(|event| matches!(event, GameEvent::CharacterRemoveFromMap(_)))
+    );
+}
+
+#[test]
+fn diagonal_delay_is_fourteen_tenths_of_speed() {
+    assert_eq!(movement::Movement::delay(150, true), 210);
+    assert_eq!(movement::Movement::delay(150, false), 150);
+}

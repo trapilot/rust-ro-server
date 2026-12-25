@@ -56,7 +56,7 @@ impl Movement {
     }
 
     pub fn delay(speed: u16, is_diagonal: bool) -> u128 {
-        if is_diagonal { (speed as f64 / 0.7) as u128 } else { speed as u128 }
+        if is_diagonal { speed as u128 * 14 / 10 } else { speed as u128 }
     }
 }
 

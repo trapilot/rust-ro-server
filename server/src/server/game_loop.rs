@@ -1,25 +1,30 @@
 use std::borrow::Borrow;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 use std::thread::sleep;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use models::enums::skill_enums::SkillEnum;
-use packets::packets::{Packet, PacketZcNotifyMove, PacketZcNotifyPlayerMove};
+use movement::path::{in_attack_range, path_search_client_side_algorithm, truncate_path_to_range};
+use movement::position::Position;
+use packets::packets::{Packet, PacketZcAttackFailureForDistance, PacketZcNotifyMove, PacketZcNotifyPlayerMove};
 
 use crate::PersistenceEvent;
 use crate::PersistenceEvent::SaveCharacterPosition;
 use crate::server::Server;
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
-use crate::server::model::events::game_event::{CharacterRemoveItems, GameEvent};
+use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, ChasePurpose, GameEvent, MovementKind};
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::events::persistence_event::SavePositionUpdate;
 use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
+use crate::server::state::character::Character;
 
 const MOVEMENT_TICK_RATE: u128 = 20;
+const PATH_SEARCH_WARN_THRESHOLD: Duration = Duration::from_millis(5);
 pub const GAME_TICK_RATE: u128 = 40;
 
 impl Server {
@@ -471,7 +476,7 @@ impl Server {
                             debug!("Skipping event for character {} who is no longer in game", char_id);
                             continue;
                         };
-                        server_ref.character_service().sit(character);
+                        server_ref.character_service().sit(character, tick);
                     }
                     GameEvent::CharacterStand(char_id) => {
                         let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
@@ -564,196 +569,174 @@ impl Server {
         persistence_event_sender: &SyncSender<PersistenceEvent>,
     ) {
         let mut server_state_mut = server_ref.state_mut();
+        let mut path_search_time = Duration::ZERO;
         if let Some(tasks) = server_ref.pop_movement_task() {
-            for task in tasks {
-                if let GameEvent::CharacterMove(character_movement) = task {
-                    let Some(character) = server_state_mut.characters_mut().get_mut(&character_movement.char_id) else {
-                        debug!(
-                            "Skipping event for character {} who is no longer in game",
-                            character_movement.char_id
-                        );
-                        continue;
-                    };
-                    if !character.accepts_move_request() {
-                        continue;
-                    }
-                    if character_movement.cancel_attack {
-                        character.clear_attack();
-                        character.clear_pending_skill();
-                    }
-                    let status_snapshot = server_ref.server_service.get_status_snapshot(&character.status, tick);
-                    let speed = status_snapshot.speed();
-                    if character_movement.path.last().is_none() {
-                        continue;
-                    }
-                    let new_movement = character_movement.path.last().unwrap();
-                    let mut packet_zc_notify_playermove = PacketZcNotifyPlayerMove::new();
-
-                    let move_at = tick + Movement::delay(speed, new_movement.is_diagonal());
-                    if let Some(previous_movement) = character.peek_movement() {
-                        #[cfg(feature = "debug_movement")]
-                        {
-                            if tick >= previous_movement.move_at() {
-                                info!(
-                                    "change path! was {} will {}, move at {}",
-                                    previous_movement.position(),
-                                    new_movement.position(),
-                                    move_at
-                                );
-                                crate::util::debug::debug_in_game_chat(
-                                    client_notification_sender.clone(),
-                                    character,
-                                    format!(
-                                        "change path! was {} will {}, move at {}",
-                                        previous_movement.position(),
-                                        new_movement.position(),
-                                        move_at
-                                    ),
-                                );
-                            } else {
-                                server_ref.add_to_next_movement_tick(GameEvent::CharacterMove(character_movement));
-                                continue;
-                            }
-                        }
-                        #[cfg(not(feature = "debug_movement"))]
-                        {
-                            if tick < previous_movement.move_at() {
-                                server_ref.add_to_next_movement_tick(GameEvent::CharacterMove(character_movement));
-                                continue;
-                            }
-                        }
-                    }
-                    character.set_movement(character_movement.path);
-                    character.transition_to_moving();
-                    let movement = character.peek_mut_movement().unwrap();
-                    movement.set_move_at(move_at);
-                    let moved_at = movement.move_at() as u32;
-                    packet_zc_notify_playermove.set_move_start_time(moved_at); // todo: time conversion check on client side ???
-                    let movement = character_movement.current_position.to_move_data(&character_movement.destination);
-                    packet_zc_notify_playermove.set_move_data(movement.clone());
-                    packet_zc_notify_playermove.fill_raw();
-                    client_notification_sender
-                        .send(Notification::Char(CharNotification::new(
-                            character.char_id,
-                            std::mem::take(packet_zc_notify_playermove.raw_mut()),
-                        )))
-                        .unwrap_or_else(|_| error!("Failed to send movement notification to client"));
-                    let mut packet_zc_notify_move = PacketZcNotifyMove::new();
-                    packet_zc_notify_move.set_move_data(movement);
-                    packet_zc_notify_move.set_gid(character.char_id);
-                    packet_zc_notify_move.set_move_start_time(moved_at as u32);
-                    packet_zc_notify_move.fill_raw();
-                    client_notification_sender
-                        .send(Notification::Area(AreaNotification::from_character_exclude_self(
-                            character,
-                            std::mem::take(packet_zc_notify_move.raw_mut()),
-                        )))
-                        .unwrap_or_else(|_| error!("Failed to send movement notification to client"));
+            for request in coalesce_movement_requests(tasks) {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&request.char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", request.char_id);
+                    continue;
+                };
+                if !character.accepts_move_request() || is_superseded(character, &request) {
+                    continue;
                 }
+                if !character.can_move(tick) {
+                    server_ref.add_to_next_movement_tick(GameEvent::CharacterMove(request));
+                    continue;
+                }
+                let Some(map_instance) = server_ref.state().get_map_instance_from_character(character) else {
+                    continue;
+                };
+                let in_flight_step = character.peek_movement().copied();
+                let origin = in_flight_step
+                    .map(|step| (step.position().x, step.position().y))
+                    .unwrap_or((character.x(), character.y()));
+                let goal = match &request.kind {
+                    MovementKind::Walk { destination } => (destination.x, destination.y),
+                    MovementKind::Chase { target_x, target_y, .. } => (*target_x, *target_y),
+                };
+                let search_started_at = Instant::now();
+                let mut path = path_search_client_side_algorithm(
+                    map_instance.x_size(),
+                    map_instance.y_size(),
+                    map_instance.cells(),
+                    origin.0,
+                    origin.1,
+                    goal.0,
+                    goal.1,
+                );
+                if let MovementKind::Chase {
+                    target_x, target_y, range, ..
+                } = &request.kind
+                {
+                    path = truncate_path_to_range(path, *target_x, *target_y, *range);
+                }
+                path_search_time += search_started_at.elapsed();
+                let Some(last_node) = path.last() else {
+                    if let MovementKind::Chase {
+                        target_id,
+                        target_x,
+                        target_y,
+                        range,
+                        purpose,
+                    } = &request.kind
+                    {
+                        let origin_in_range = in_attack_range(origin.0 as i32, origin.1 as i32, *target_x as i32, *target_y as i32, *range);
+                        if !origin_in_range {
+                            match purpose {
+                                ChasePurpose::Attack => {
+                                    character.clear_attack();
+                                    send_attack_failure_for_distance(
+                                        client_notification_sender,
+                                        character.char_id,
+                                        (*target_id, *target_x, *target_y),
+                                        origin,
+                                        *range,
+                                    );
+                                }
+                                ChasePurpose::Skill => character.clear_pending_skill(),
+                            }
+                        }
+                    }
+                    continue;
+                };
+                let destination = Position {
+                    x: last_node.x,
+                    y: last_node.y,
+                    dir: 0,
+                };
+                if matches!(request.kind, MovementKind::Walk { .. }) {
+                    character.clear_attack();
+                    character.clear_pending_skill();
+                }
+                let speed = server_ref.server_service.get_status_snapshot(&character.status, tick).speed();
+                let mut steps = Movement::from_path(path, tick);
+                match in_flight_step {
+                    Some(step) => {
+                        if let Some(next) = steps.first_mut() {
+                            next.set_move_at(step.move_at() + Movement::delay(speed, next.is_diagonal()));
+                        }
+                        steps.push(step);
+                    }
+                    None => {
+                        let start = tick.max(character.get_canmove_tick());
+                        character.set_last_moved_at(start);
+                        if let Some(next) = steps.last_mut() {
+                            next.set_move_at(start + Movement::delay(speed, next.is_diagonal()));
+                        }
+                    }
+                }
+                character.set_movement(steps);
+                let move_start_time = character.peek_movement().map(|step| step.move_at()).unwrap_or(tick) as u32;
+                let origin = Position {
+                    x: origin.0,
+                    y: origin.1,
+                    dir: 0,
+                };
+                let move_data = origin.to_move_data(&destination);
+                let mut packet_zc_notify_playermove = PacketZcNotifyPlayerMove::new();
+                packet_zc_notify_playermove.set_move_start_time(move_start_time);
+                packet_zc_notify_playermove.set_move_data(move_data.clone());
+                packet_zc_notify_playermove.fill_raw();
+                client_notification_sender
+                    .send(Notification::Char(CharNotification::new(
+                        character.char_id,
+                        std::mem::take(packet_zc_notify_playermove.raw_mut()),
+                    )))
+                    .unwrap_or_else(|_| error!("Failed to send movement notification to client"));
+                let mut packet_zc_notify_move = PacketZcNotifyMove::new();
+                packet_zc_notify_move.set_move_data(move_data);
+                packet_zc_notify_move.set_gid(character.char_id);
+                packet_zc_notify_move.set_move_start_time(move_start_time);
+                packet_zc_notify_move.fill_raw();
+                client_notification_sender
+                    .send(Notification::Area(AreaNotification::from_character_exclude_self(
+                        character,
+                        std::mem::take(packet_zc_notify_move.raw_mut()),
+                    )))
+                    .unwrap_or_else(|_| error!("Failed to send movement notification to client"));
             }
         }
+        if path_search_time > PATH_SEARCH_WARN_THRESHOLD {
+            warn!("Movement loop: path search took {}ms in one tick", path_search_time.as_millis());
+        }
 
-        // If movement not smooth:
-        // teleport in front -> server movement faster than client movement
-        // teleport back -> server movement slower than client movement
-        let mut character_finished_to_move = vec![];
+        let mut characters_arrived = vec![];
         for (_, character) in server_state_mut
             .characters_mut()
             .iter_mut()
             .filter(|(_, character)| character.is_moving())
         {
-            let status_snapshot = server_ref.server_service.get_status_snapshot(&character.status, tick);
-            let speed = status_snapshot.speed();
-            if let Some(movement) = character.peek_movement() {
-                if tick >= movement.move_at() {
-                    let movement = character.pop_movement().unwrap();
-                    #[cfg(feature = "debug_movement")]
-                    {
-                        let last_move_at = character.last_moved_at;
-                        info!(
-                            "move {} at {} after {}ms since last move",
-                            movement.position(),
-                            tick,
-                            tick - last_move_at
+            let speed = server_ref.server_service.get_status_snapshot(&character.status, tick).speed();
+            while character.peek_movement().is_some_and(|step| step.move_at() <= tick) {
+                let step = character.pop_movement().unwrap();
+                character.set_last_moved_at(step.move_at());
+                character.update_position(step.position().x, step.position().y);
+                if let Some(map_ref) = server_ref.state().get_map_instance_from_character(character) {
+                    if map_ref.is_warp_cell(step.position().x, step.position().y) {
+                        let warp = map_ref.get_warp_at(step.position().x, step.position().y).unwrap();
+                        let scheduled = server_ref.server_service.schedule_warp_to_walkable_cell(
+                            server_ref.state_mut().as_mut(),
+                            warp.dest_map_name.as_str(),
+                            warp.to_x,
+                            warp.to_y,
+                            character.char_id,
                         );
-                        crate::util::debug::debug_in_game_chat(
-                            client_notification_sender.clone(),
-                            character,
-                            format!(
-                                "move {} at {} after {}ms since last move",
-                                movement.position(),
-                                tick,
-                                tick - last_move_at
-                            ),
-                        );
-                    }
-                    character.set_last_moved_at(tick);
-                    character.update_position(movement.position().x, movement.position().y);
-                    let map_ref = server_ref.state().get_map_instance_from_character(character);
-                    if let Some(map_ref) = map_ref {
-                        if map_ref.is_warp_cell(movement.position().x, movement.position().y) {
-                            let warp = map_ref.get_warp_at(movement.position().x, movement.position().y).unwrap();
-                            let scheduled = server_ref.server_service.schedule_warp_to_walkable_cell(
-                                server_ref.state_mut().as_mut(),
-                                warp.dest_map_name.as_str(),
-                                warp.to_x,
-                                warp.to_y,
-                                character.char_id,
-                            );
-                            if scheduled {
-                                character.clear_movement();
-                                continue;
-                            }
+                        if scheduled {
+                            character.clear_movement();
+                            break;
                         }
                     }
-                    #[cfg(feature = "debug_movement")]
-                    {
-                        if let Some(next_movement) = character.peek_movement() {
-                            let next_move_at = tick + Movement::delay(speed, next_movement.is_diagonal());
-                            #[cfg(feature = "debug_movement")]
-                            {
-                                let last_move_at = character.last_moved_at;
-                                info!(
-                                    "move {} at {} after {}ms since last move, next move will be {} at {}",
-                                    movement.position(),
-                                    tick,
-                                    tick - last_move_at,
-                                    next_movement.position(),
-                                    next_move_at
-                                );
-                                crate::util::debug::debug_in_game_chat(
-                                    client_notification_sender.clone(),
-                                    character,
-                                    format!(
-                                        "move {} at {} after {}ms since last move, next move will be {} at {}",
-                                        movement.position(),
-                                        tick,
-                                        tick - last_move_at,
-                                        next_movement.position(),
-                                        next_move_at
-                                    ),
-                                );
-                            }
-                            let next_movement = character.peek_mut_movement().unwrap();
-                            next_movement.set_move_at(next_move_at);
-                        } else {
-                            character_finished_to_move.push(character);
-                        }
-                    }
-                    #[cfg(not(feature = "debug_movement"))]
-                    {
-                        if let Some(next_movement) = character.peek_mut_movement() {
-                            let next_move_at = tick + Movement::delay(speed, next_movement.is_diagonal());
-                            next_movement.set_move_at(next_move_at);
-                        } else {
-                            character_finished_to_move.push(character);
-                        }
+                }
+                match character.peek_mut_movement() {
+                    Some(next) => next.set_move_at(step.move_at() + Movement::delay(speed, next.is_diagonal())),
+                    None => {
+                        characters_arrived.push(character);
+                        break;
                     }
                 }
             }
         }
-        for character in character_finished_to_move {
-            character.transition_to_idle();
+        for character in characters_arrived {
             persistence_event_sender
                 .send(SaveCharacterPosition(SavePositionUpdate {
                     account_id: character.account_id,
@@ -794,4 +777,79 @@ impl Server {
             sleep(Duration::from_millis(sleep_duration));
         }
     }
+}
+
+fn coalesce_movement_requests(tasks: Vec<GameEvent>) -> Vec<CharacterMovement> {
+    let mut requests: Vec<CharacterMovement> = Vec::new();
+    let mut index_by_char: HashMap<u32, usize> = HashMap::new();
+    for task in tasks {
+        let GameEvent::CharacterMove(request) = task else {
+            continue;
+        };
+        match index_by_char.get(&request.char_id) {
+            Some(index) => {
+                if supersedes(&request, &requests[*index]) {
+                    requests[*index] = request;
+                }
+            }
+            None => {
+                index_by_char.insert(request.char_id, requests.len());
+                requests.push(request);
+            }
+        }
+    }
+    requests
+}
+
+fn supersedes(candidate: &CharacterMovement, current: &CharacterMovement) -> bool {
+    let is_walk = |request: &CharacterMovement| matches!(request.kind, MovementKind::Walk { .. });
+    candidate.requested_at > current.requested_at
+        || (candidate.requested_at == current.requested_at && (is_walk(candidate) || !is_walk(current)))
+}
+
+fn is_superseded(character: &Character, request: &CharacterMovement) -> bool {
+    match &request.kind {
+        MovementKind::Walk { .. } => {
+            let attack_is_newer = character
+                .attack
+                .as_ref()
+                .is_some_and(|attack| attack.requested_at > request.requested_at);
+            let skill_is_newer = character
+                .pending_skill
+                .as_ref()
+                .is_some_and(|pending| pending.requested_at > request.requested_at);
+            attack_is_newer || skill_is_newer
+        }
+        MovementKind::Chase {
+            purpose: ChasePurpose::Attack,
+            ..
+        } => character.attack.is_none(),
+        MovementKind::Chase {
+            purpose: ChasePurpose::Skill,
+            ..
+        } => character.pending_skill.is_none(),
+    }
+}
+
+fn send_attack_failure_for_distance(
+    client_notification_sender: &SyncSender<Notification>,
+    char_id: u32,
+    target: (u32, u16, u16),
+    origin: (u16, u16),
+    range: i32,
+) {
+    let mut packet = PacketZcAttackFailureForDistance::new();
+    packet.set_target_aid(target.0);
+    packet.set_target_xpos(target.1 as i16);
+    packet.set_target_ypos(target.2 as i16);
+    packet.set_x_pos(origin.0 as i16);
+    packet.set_y_pos(origin.1 as i16);
+    packet.set_current_att_range(range as i16);
+    packet.fill_raw();
+    client_notification_sender
+        .send(Notification::Char(CharNotification::new(
+            char_id,
+            std::mem::take(packet.raw_mut()),
+        )))
+        .unwrap_or_else(|_| error!("Failed to send attack failure notification to client"));
 }

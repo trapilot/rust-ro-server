@@ -299,7 +299,13 @@ impl CharacterService {
         new_hp == 0
     }
 
-    pub fn sit(&self, character: &mut Character) {
+    pub fn sit(&self, character: &mut Character, tick: u128) {
+        if !character.is_idle() {
+            return;
+        }
+        if character.is_moving() {
+            self.stop_at_nearest_cell(character, tick);
+        }
         if !character.transition_to_sitting() {
             return;
         }
@@ -318,9 +324,15 @@ impl CharacterService {
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
                 character.char_id,
-                chain_packets(vec![&packet_zc_msg_state_change, &packet_zc_notify_act3]),
+                std::mem::take(packet_zc_msg_state_change.raw_mut()),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification PacketZcMsgStateChange2(sit) to client"));
+        self.client_notification_sender
+            .send(Notification::Area(AreaNotification::from_character(
+                character,
+                std::mem::take(packet_zc_notify_act3.raw_mut()),
+            )))
+            .unwrap_or_else(|_| error!("Failed to send notification PacketZcNotifyAct(sit) to area"));
     }
 
     pub fn stand(&self, character: &mut Character) {
@@ -341,9 +353,15 @@ impl CharacterService {
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
                 character.char_id,
-                chain_packets(vec![&packet_zc_msg_state_change, &packet_zc_notify_act3]),
+                std::mem::take(packet_zc_msg_state_change.raw_mut()),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification PacketZcMsgStateChange(stand) to client"));
+        self.client_notification_sender
+            .send(Notification::Area(AreaNotification::from_character(
+                character,
+                std::mem::take(packet_zc_notify_act3.raw_mut()),
+            )))
+            .unwrap_or_else(|_| error!("Failed to send notification PacketZcNotifyAct(stand) to area"));
     }
 
     pub fn regen_hp(&self, character: &mut Character, tick: u128) {
@@ -1525,29 +1543,31 @@ impl CharacterService {
     }
 
     pub fn flinch_on_damage(&self, character: &mut Character, damage: &Damage, tick: u128) -> bool {
-        character.clear_pending_skill();
         if damage.damage > 0 {
             if character.is_sitting() {
                 self.stand(character);
             }
             character.timing.set_canmove_tick(tick + damage.damage_motion as u128);
-            if let Some(next_cell) = character.peek_movement().map(|movement| *movement.position()) {
-                character.update_position(next_cell.x, next_cell.y);
-                character.clear_movement();
-                self.notify_stop_move(character);
+            if character.is_moving() {
+                self.stop_at_nearest_cell(character, tick);
             }
+            character.clear_pending_skill();
         }
         self.take_damage(character, damage.damage)
     }
 
     pub fn handle_attack_request(&self, character: &mut Character, attack: CharacterAttack) {
-        if attack.requested_at < character.timing.get_last_move_request_tick() {
+        if attack.requested_at <= character.timing.get_last_move_request_tick() {
             return;
         }
-        character.request_attack(attack.target_id, attack.repeat);
+        character.request_attack(attack.target_id, attack.repeat, attack.requested_at);
     }
 
     pub fn cancel_movement(&self, character: &mut Character, tick: u128) {
+        self.stop_at_nearest_cell(character, tick);
+    }
+
+    pub fn stop_at_nearest_cell(&self, character: &mut Character, tick: u128) {
         // Calculate position based on movement progress to avoid visual teleport
         // Client interpolates position smoothly, so if we're > 50% to next cell,
         // snap forward instead of backward
@@ -1584,7 +1604,7 @@ impl CharacterService {
                 character,
                 std::mem::take(packet_zc_stop_move.raw_mut()),
             )))
-            .expect("Failed to send notification event with PacketZcNotifyPlayerMove");
+            .unwrap_or_else(|_| error!("Failed to send notification event with PacketZcStopMove"));
     }
 }
 

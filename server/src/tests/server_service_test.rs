@@ -25,14 +25,14 @@ use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{ServerBuilder, TestContext, create_mpsc, test_script_vm};
 
-struct ServerServiceTestContext {
-    test_context: TestContext,
-    client_notification_sender: SyncSender<Notification>,
-    server_task_queue: Arc<TasksQueue<GameEvent>>,
-    movement_task_queue: Arc<TasksQueue<GameEvent>>,
-    status_service: &'static StatusService,
-    server: Server,
-    runtime: Arc<Runtime>,
+pub(crate) struct ServerServiceTestContext {
+    pub(crate) test_context: TestContext,
+    pub(crate) client_notification_sender: SyncSender<Notification>,
+    pub(crate) server_task_queue: Arc<TasksQueue<GameEvent>>,
+    pub(crate) movement_task_queue: Arc<TasksQueue<GameEvent>>,
+    pub(crate) status_service: &'static StatusService,
+    pub(crate) server: Server,
+    pub(crate) runtime: Arc<Runtime>,
 }
 
 impl ServerServiceTestContext {
@@ -41,7 +41,7 @@ impl ServerServiceTestContext {
     }
 }
 
-fn before_each() -> ServerServiceTestContext {
+pub(crate) fn before_each() -> ServerServiceTestContext {
     before_each_with_latch(0)
 }
 
@@ -165,7 +165,7 @@ mod tests {
 
     use crate::server::Server;
     use crate::server::model::events::game_event::{
-        CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, GameEvent,
+        CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, ChasePurpose, GameEvent, MovementKind,
     };
     use crate::server::model::events::map_event::MapEvent;
     use crate::server::model::map::Map;
@@ -561,6 +561,7 @@ mod tests {
                     target_id: char_id,
                     skill_id: scenarii.skill.value.id(),
                     skill_level: scenarii.skill.level,
+                    requested_at: tick,
                 },
                 tick,
             );
@@ -946,7 +947,7 @@ mod tests {
     }
 
     #[test]
-    fn character_attack_should_chase_only_to_first_cell_in_range() {
+    fn character_attack_should_chase_with_attack_range_towards_target_cell() {
         let context = before_each();
         let server_state = state_with_mob(&context, 20, 10, &[]);
         let mut character = attacking_character(10, 10, 1);
@@ -958,9 +959,16 @@ mod tests {
 
         let moves = queued_character_moves(&context);
         assert_eq!(moves.len(), 1);
-        assert_eq!((moves[0].destination.x, moves[0].destination.y), (18, 10));
-        let last_step = moves[0].path.first().unwrap().position();
-        assert_eq!((last_step.x, last_step.y), (18, 10));
+        assert_eq!(
+            moves[0].kind,
+            MovementKind::Chase {
+                target_id: MOB_ID,
+                target_x: 20,
+                target_y: 10,
+                range: 1,
+                purpose: ChasePurpose::Attack,
+            }
+        );
     }
 
     #[test]
@@ -969,6 +977,7 @@ mod tests {
         let server_state = state_with_mob(&context, 20, 10, &[]);
         let mut character = attacking_character(10, 10, 1);
         character.movements = vec![Movement::new(11, 10, 0)];
+        character.attack.as_mut().unwrap().chase_goal = Some((20, 10));
 
         context
             .server
@@ -995,7 +1004,7 @@ mod tests {
     }
 
     #[test]
-    fn character_attack_should_not_enqueue_empty_chase() {
+    fn character_attack_should_enqueue_chase_and_leave_unreachable_report_to_movement_loop() {
         let context = before_each();
         let walls: Vec<(u16, u16)> = (19..=21)
             .flat_map(|x| (9..=11).map(move |y| (x, y)))
@@ -1009,14 +1018,22 @@ mod tests {
             .server_service()
             .character_attack(&server_state, 1000, &mut character);
 
-        assert!(queued_character_moves(&context).is_empty());
+        let moves = queued_character_moves(&context);
+        assert_eq!(moves.len(), 1);
+        assert!(matches!(
+            moves[0].kind,
+            MovementKind::Chase {
+                purpose: ChasePurpose::Attack,
+                ..
+            }
+        ));
     }
 
     #[test]
     fn request_attack_should_start_attack_when_idle() {
         let mut character = create_character();
 
-        character.request_attack(MOB_ID, true);
+        character.request_attack(MOB_ID, true, 0);
 
         assert!(character.is_attacking());
         assert_eq!(character.attack().target, MOB_ID);
@@ -1030,7 +1047,7 @@ mod tests {
         character.update_last_attack_tick(5000);
         character.update_last_attack_motion(400);
 
-        character.request_attack(MOB_ID + 1, true);
+        character.request_attack(MOB_ID + 1, true, 0);
 
         let attack = character.attack();
         assert_eq!(attack.target, MOB_ID + 1);
@@ -1045,7 +1062,7 @@ mod tests {
         character.set_attack(MOB_ID, true, 0);
         character.update_last_attack_tick(5000);
 
-        character.request_attack(MOB_ID, true);
+        character.request_attack(MOB_ID, true, 0);
 
         assert_eq!(character.attack().target, MOB_ID);
         assert_eq!(character.attack().last_attack_tick, 5000);
@@ -1056,7 +1073,7 @@ mod tests {
         let mut character = create_character();
         character.action = CharacterAction::Sitting;
 
-        character.request_attack(MOB_ID, true);
+        character.request_attack(MOB_ID, true, 0);
 
         assert!(!character.is_attacking());
     }
@@ -1068,7 +1085,7 @@ mod tests {
         let mut character = attacking_character(10, 10, 1);
         character.set_attack(MOB_ID + 1, true, 0);
 
-        character.request_attack(MOB_ID, true);
+        character.request_attack(MOB_ID, true, 0);
         context
             .server
             .server_service()
@@ -1076,7 +1093,15 @@ mod tests {
 
         let moves = queued_character_moves(&context);
         assert_eq!(moves.len(), 1);
-        assert_eq!((moves[0].destination.x, moves[0].destination.y), (18, 10));
+        assert!(matches!(
+            moves[0].kind,
+            MovementKind::Chase {
+                target_id: MOB_ID,
+                target_x: 20,
+                target_y: 10,
+                ..
+            }
+        ));
     }
 }
 
@@ -1177,43 +1202,66 @@ mod request_handler_tests {
 
 #[cfg(test)]
 mod departed_character_tests {
+    use std::sync::Arc;
     use std::thread::sleep;
     use std::time::Duration;
 
+    use models::enums::EnumWithMaskValueU16;
+    use models::enums::cell::CellType;
+    use movement::Movable;
     use movement::position::Position;
-    use movement::{Movable, Movement};
     use packets::packets::{Packet, PacketZcNotifyMove, PacketZcNotifyPlayerMove};
 
     use crate::assert_sent_packet_in_current_packetver;
     use crate::server::Server;
-    use crate::server::model::events::game_event::{CharacterAttack, CharacterMovement, CharacterUseSkill, GameEvent};
+    use crate::server::model::events::game_event::{CharacterAttack, CharacterMovement, CharacterUseSkill, GameEvent, MovementKind};
+    use crate::server::model::tasks_queue::TasksQueue;
     use crate::tests::common::assert_helper::{NotificationExpectation, SentPacket, has_sent_notification};
     use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::map_instance_helper::create_named_map_instance_with_cells;
     use crate::tests::common::server_helper::create_empty_server_state;
     use crate::tests::server_service_test::{ServerServiceTestContext, before_each};
 
     const MISSING_CHAR_ID: u32 = 42;
     const START_TICK: u128 = 1_000;
 
-    fn move_request(char_id: u32, from: (u16, u16), steps: &[(u16, u16)]) -> GameEvent {
-        let path: Vec<Movement> = steps.iter().rev().map(|(x, y)| Movement::new(*x, *y, 0)).collect();
-        let destination = steps.last().unwrap();
+    fn move_request(char_id: u32, requested_at: u128, destination: (u16, u16)) -> GameEvent {
         GameEvent::CharacterMove(CharacterMovement {
             char_id,
-            start_at: START_TICK,
-            destination: Position {
-                x: destination.0,
-                y: destination.1,
-                dir: 0,
+            requested_at,
+            kind: MovementKind::Walk {
+                destination: Position {
+                    x: destination.0,
+                    y: destination.1,
+                    dir: 0,
+                },
             },
-            current_position: Position {
-                x: from.0,
-                y: from.1,
-                dir: 0,
-            },
-            path,
-            cancel_attack: false,
         })
+    }
+
+    fn open_map(context: &ServerServiceTestContext) {
+        let instance = create_named_map_instance_with_cells(
+            "Prontera",
+            100,
+            100,
+            vec![CellType::Walkable.as_flag(); 100 * 100 + 1],
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        );
+        context
+            .server
+            .state_mut()
+            .map_instances_mut()
+            .entry("Prontera".to_string())
+            .or_default()
+            .push(Arc::new(instance));
+    }
+
+    fn character_at(x: u16, y: u16) -> crate::server::state::character::Character {
+        let mut character = create_character();
+        character.x = x;
+        character.y = y;
+        character
     }
 
     fn run_movement_iteration(context: &ServerServiceTestContext, tick: u128) {
@@ -1231,7 +1279,7 @@ mod departed_character_tests {
         let context = before_each();
         context
             .server
-            .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, (156, 179), &[(157, 179), (158, 179), (159, 179)]));
+            .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, START_TICK, (13, 10)));
 
         run_movement_iteration(&context, START_TICK);
 
@@ -1241,16 +1289,17 @@ mod departed_character_tests {
     #[test]
     fn requeued_move_after_leave_game_does_not_panic() {
         let context = before_each();
-        let mut character = create_character();
+        open_map(&context);
+        let mut character = character_at(10, 10);
         character.char_id = MISSING_CHAR_ID;
         context.server.state_mut().insert_character(character);
         context
             .server
-            .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, (156, 179), &[(157, 179), (158, 179)]));
+            .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, START_TICK, (12, 10)));
         run_movement_iteration(&context, START_TICK);
         context
             .server
-            .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, (156, 179), &[(156, 180), (156, 181)]));
+            .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, START_TICK + 10, (10, 12)));
         run_movement_iteration(&context, START_TICK + 20);
         context.server.state_mut().characters_mut().remove(&MISSING_CHAR_ID);
 
@@ -1271,6 +1320,7 @@ mod departed_character_tests {
                 target_id: MISSING_CHAR_ID,
                 skill_id: 28,
                 skill_level: 1,
+                requested_at: START_TICK,
             }),
             GameEvent::CharacterAttack(CharacterAttack {
                 char_id: MISSING_CHAR_ID,
@@ -1290,12 +1340,13 @@ mod departed_character_tests {
     #[test]
     fn movement_loop_iteration_keeps_step_behavior() {
         let context = before_each();
-        let character = create_character();
+        open_map(&context);
+        let character = character_at(10, 10);
         let char_id = character.char_id;
         context.server.state_mut().insert_character(character);
         context
             .server
-            .add_to_next_movement_tick(move_request(char_id, (156, 179), &[(157, 179), (158, 179), (159, 179)]));
+            .add_to_next_movement_tick(move_request(char_id, START_TICK, (13, 10)));
 
         run_movement_iteration(&context, START_TICK);
         assert_sent_packet_in_current_packetver!(
@@ -1304,15 +1355,15 @@ mod departed_character_tests {
         );
         assert_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_fov(156, 179, vec![SentPacket::with_count(PacketZcNotifyMove::PACKET_ID, 1)])
+            NotificationExpectation::of_fov(10, 10, vec![SentPacket::with_count(PacketZcNotifyMove::PACKET_ID, 1)])
         );
-        assert_eq!(context.server.state().characters().get(&char_id).unwrap().x(), 156);
+        assert_eq!(context.server.state().characters().get(&char_id).unwrap().x(), 10);
 
         run_movement_iteration(&context, START_TICK + 150);
 
         let state = context.server.state();
         let character = state.characters().get(&char_id).unwrap();
-        assert_eq!((character.x(), character.y()), (157, 179));
+        assert_eq!((character.x(), character.y()), (11, 10));
         assert!(character.is_moving());
     }
 
