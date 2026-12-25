@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use sqlx::postgres::PgQueryResult;
 use sqlx::{Error, Executor, Row};
 
-use crate::repository::model::item_model::InventoryItemModel;
+use crate::repository::model::item_model::{InsertedInventoryRow, InventoryItemModel};
 use crate::repository::persistence_error::PersistenceError;
 use crate::repository::{InventoryRepository, PgRepository};
 use crate::server::model::events::game_event::CharacterRemoveItem;
@@ -10,9 +10,13 @@ use crate::server::model::events::persistence_event::{DeleteItems, InventoryItem
 
 #[async_trait]
 impl InventoryRepository for PgRepository {
-    async fn character_inventory_update_add(&self, inventory_update_items: &[InventoryItemUpdate], buy: bool) -> Result<(), Error> {
+    async fn character_inventory_update_add(
+        &self,
+        inventory_update_items: &[InventoryItemUpdate],
+        buy: bool,
+    ) -> Result<Vec<InsertedInventoryRow>, Error> {
         if inventory_update_items.is_empty() {
-            return Ok(());
+            return Ok(vec![]);
         }
         let stackable_items = inventory_update_items
             .iter()
@@ -71,13 +75,13 @@ impl InventoryRepository for PgRepository {
                 .await?;
             let zeny: i32 = updated_zeny.get(0);
             if zeny >= 0 {
-                tx.commit().await
+                tx.commit().await.map(|_| vec![])
             } else {
                 tx.rollback().await?;
                 Err(PersistenceError::new("Rollbacking buy: not enough zeny".to_string()).into())
             }
         } else {
-            tx.commit().await
+            tx.commit().await.map(|_| vec![])
         }
     }
 
