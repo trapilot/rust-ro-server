@@ -105,20 +105,33 @@ impl InventoryRepository for PgRepository {
             .collect::<Vec<(i32, i16)>>();
 
         let mut tx = self.pool.begin().await?;
-        tx.execute(
-            sqlx::query(
-                "UPDATE inventory as inv SET amount = new.amount FROM (select unnest($1::int4[]) as id,unnest($2::int2[]) as amount) as \
-                 new WHERE inv.id = new.id ",
+        let updated_rows = tx
+            .execute(
+                sqlx::query(
+                    "UPDATE inventory as inv SET amount = new.amount FROM (select unnest($1::int4[]) as id,unnest($2::int2[]) as amount) \
+                     as new WHERE inv.id = new.id ",
+                )
+                .bind(item_to_update.iter().map(|(id, _)| *id).collect::<Vec<i32>>())
+                .bind(item_to_update.iter().map(|(_, amount)| *amount).collect::<Vec<i16>>()),
             )
-            .bind(item_to_update.iter().map(|(id, _)| *id).collect::<Vec<i32>>())
-            .bind(item_to_update.iter().map(|(_, amount)| *amount).collect::<Vec<i16>>()),
-        )
-        .await?;
-        tx.execute(
-            sqlx::query("DELETE FROM inventory as inv WHERE inv.id IN (SELECT * FROM UNNEST($1::int4[])) and inv.equip = 0")
-                .bind(item_to_delete),
-        )
-        .await?;
+            .await?
+            .rows_affected();
+        let deleted_rows = tx
+            .execute(
+                sqlx::query("DELETE FROM inventory as inv WHERE inv.id IN (SELECT * FROM UNNEST($1::int4[])) and inv.equip = 0")
+                    .bind(&item_to_delete),
+            )
+            .await?
+            .rows_affected();
+        if updated_rows != item_to_update.len() as u64 || deleted_rows != item_to_delete.len() as u64 {
+            tx.rollback().await?;
+            return Err(PersistenceError::new(format!(
+                "inventory remove: row mismatch, updated {updated_rows}/{} deleted {deleted_rows}/{}",
+                item_to_update.len(),
+                item_to_delete.len()
+            ))
+            .into());
+        }
         if let Some(zeny) = sell_zeny {
             tx.execute(
                 sqlx::query("UPDATE char set zeny = zeny + $1 WHERE char_id = $2")
