@@ -189,31 +189,36 @@ impl Server {
             .iter_mut()
             .filter(|(_, character)| character.loaded_from_client_side)
         {
-            let map_instance = server_ref
-                .state()
-                .get_map_instance(character.current_map_name(), character.current_map_instance());
-            if let Some(map_instance) = map_instance {
-                let map_instance_view = map_instance.view();
-                if let Some(grid) = server_ref.state().fov_grid(
-                    map_name_without_ext(character.current_map_name()),
-                    character.current_map_instance(),
-                ) {
-                    server_ref.character_service().load_units_in_fov_with(
-                        server_ref.state(),
-                        character,
-                        &map_instance_view,
-                        grid,
-                        &mut fov_scratch,
-                    );
+            let outcome = catch_unwind(AssertUnwindSafe(|| {
+                let map_instance = server_ref
+                    .state()
+                    .get_map_instance(character.current_map_name(), character.current_map_instance());
+                if let Some(map_instance) = map_instance {
+                    let map_instance_view = map_instance.view();
+                    if let Some(grid) = server_ref.state().fov_grid(
+                        map_name_without_ext(character.current_map_name()),
+                        character.current_map_instance(),
+                    ) {
+                        server_ref.character_service().load_units_in_fov_with(
+                            server_ref.state(),
+                            character,
+                            &map_instance_view,
+                            grid,
+                            &mut fov_scratch,
+                        );
+                    }
                 }
+                server_ref.server_service.character_attack(server_ref.state(), tick, character);
+                server_ref
+                    .server_service
+                    .character_pending_skill(server_ref.state(), tick, character);
+                server_ref.server_service.character_use_skill(server_ref.state(), tick, character);
+                server_ref.character_service().regen_hp(character, tick);
+                server_ref.character_service().regen_sp(character, tick);
+            }));
+            if outcome.is_err() {
+                server_ref.record_game_thread_panic("character pass", tick);
             }
-            server_ref.server_service.character_attack(server_ref.state(), tick, character);
-            server_ref
-                .server_service
-                .character_pending_skill(server_ref.state(), tick, character);
-            server_ref.server_service.character_use_skill(server_ref.state(), tick, character);
-            server_ref.character_service().regen_hp(character, tick);
-            server_ref.character_service().regen_sp(character, tick);
         }
         Self::send_mobs_fov_to_instances(server_ref, &mut server_state_mut);
     }
