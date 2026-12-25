@@ -566,69 +566,7 @@ impl Server {
                 thread::Builder::new()
                     .name("client_notification_thread".to_string())
                     .spawn_scoped(server_thread_scope, move || {
-                        let server_ref = server_ref_clone;
-                        let mut packets_by_session: Vec<PacketsBuffer> = Vec::new();
-                        loop {
-                            if !server_ref.is_alive() {
-                                thread::sleep(Duration::from_millis(500));
-                            }
-                            packets_by_session.retain(|buffer| {
-                                if buffer.should_flush() {
-                                    if let Some(connection) = server_ref.state().get_map_connection_for_char_id(buffer.session_id()) {
-                                        connection.send(buffer.data().to_vec());
-                                    }
-                                    return false;
-                                }
-                                true
-                            });
-                            match single_client_notification_receiver.recv_timeout(Duration::from_millis(16)) {
-                                Ok(response) => match response {
-                                    Notification::Char(char_notification) => {
-                                        Self::buffer_packets(
-                                            &mut packets_by_session,
-                                            char_notification.char_id(),
-                                            char_notification.serialized_packet().as_slice(),
-                                        );
-                                    }
-                                    Notification::Area(area_notification) => match area_notification.range_type {
-                                        AreaNotificationRangeType::Map => {}
-                                        AreaNotificationRangeType::Fov { x, y, exclude_id } => {
-                                            server_ref
-                                                .state()
-                                                .characters()
-                                                .iter()
-                                                .filter(|(_, character)| {
-                                                    character.current_map_name() == &area_notification.map_name
-                                                        && character.current_map_instance() == area_notification.map_instance_id
-                                                        && manhattan_distance(character.x(), character.y(), x, y)
-                                                            <= server_ref.configuration.game.player_fov
-                                                        && (exclude_id.is_none() || exclude_id.unwrap() != character.char_id)
-                                                })
-                                                .for_each(|(_, character)| {
-                                                    if GlobalConfigService::instance().config().server.trace_packet {
-                                                        debug_packets_from_vec(
-                                                            None,
-                                                            PacketDirection::Backward,
-                                                            area_notification.serialized_packet(),
-                                                            &Some(String::from("Enqueu in buffer")),
-                                                        );
-                                                    }
-                                                    Self::buffer_packets(
-                                                        &mut packets_by_session,
-                                                        character.char_id,
-                                                        area_notification.serialized_packet().as_slice(),
-                                                    );
-                                                });
-                                        }
-                                    },
-                                },
-                                Err(mpsc::RecvTimeoutError::Timeout) => {}
-                                _ => {}
-                            }
-                            if !server_ref.is_alive() {
-                                break;
-                            }
-                        }
+                        Self::notification_thread_loop(server_ref_clone, single_client_notification_receiver);
                         info!("Shutdown client_notification_thread");
                     })
                     .unwrap();
@@ -683,6 +621,71 @@ impl Server {
                 .unwrap();
         });
         info!("Shutdown server");
+    }
+
+    pub(crate) fn notification_thread_loop(server_ref: Arc<Server>, single_client_notification_receiver: Receiver<Notification>) {
+        let mut packets_by_session: Vec<PacketsBuffer> = Vec::new();
+        loop {
+            if !server_ref.is_alive() {
+                thread::sleep(Duration::from_millis(500));
+            }
+            packets_by_session.retain(|buffer| {
+                if buffer.should_flush() {
+                    if let Some(connection) = server_ref.state().get_map_connection_for_char_id(buffer.session_id()) {
+                        connection.send(buffer.data().to_vec());
+                    }
+                    return false;
+                }
+                true
+            });
+            match single_client_notification_receiver.recv_timeout(Duration::from_millis(16)) {
+                Ok(response) => match response {
+                    Notification::Char(char_notification) => {
+                        Self::buffer_packets(
+                            &mut packets_by_session,
+                            char_notification.char_id(),
+                            char_notification.serialized_packet().as_slice(),
+                        );
+                    }
+                    Notification::Area(area_notification) => match area_notification.range_type {
+                        AreaNotificationRangeType::Map => {}
+                        AreaNotificationRangeType::Fov { x, y, exclude_id } => {
+                            server_ref
+                                .state()
+                                .characters()
+                                .iter()
+                                .filter(|(_, character)| {
+                                    character.current_map_name() == &area_notification.map_name
+                                        && character.current_map_instance() == area_notification.map_instance_id
+                                        && manhattan_distance(character.x(), character.y(), x, y)
+                                            <= server_ref.configuration.game.player_fov
+                                        && (exclude_id.is_none() || exclude_id.unwrap() != character.char_id)
+                                })
+                                .for_each(|(_, character)| {
+                                    if GlobalConfigService::instance().config().server.trace_packet {
+                                        debug_packets_from_vec(
+                                            None,
+                                            PacketDirection::Backward,
+                                            area_notification.serialized_packet(),
+                                            &Some(String::from("Enqueu in buffer")),
+                                        );
+                                    }
+                                    Self::buffer_packets(
+                                        &mut packets_by_session,
+                                        character.char_id,
+                                        area_notification.serialized_packet().as_slice(),
+                                    );
+                                });
+                        }
+                    },
+                },
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                _ => {}
+            }
+            if !server_ref.is_alive() {
+                break;
+            }
+        }
     }
 
     fn buffer_packets(packets_by_session: &mut Vec<PacketsBuffer>, char_id: u32, data: &[u8]) {

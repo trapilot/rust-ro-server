@@ -1,6 +1,6 @@
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::Receiver;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -274,4 +274,44 @@ pub fn fov_grid_for(
         crate::server::state::server::fov_items(server_state.characters(), instance, view),
     );
     grid
+}
+
+pub struct JobDriver {
+    stop: Arc<AtomicBool>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl JobDriver {
+    pub fn start(server: &Arc<Server>) -> Self {
+        let receiver = server.take_state_jobs_receiver().expect("jobs receiver already taken");
+        let stop = Arc::new(AtomicBool::new(false));
+        let (ready_sender, ready_receiver) = mpsc::channel();
+        let handle = {
+            let server = server.clone();
+            let stop = stop.clone();
+            thread::spawn(move || {
+                server.bind_game_thread();
+                ready_sender.send(()).unwrap();
+                while !stop.load(Ordering::Relaxed) {
+                    if let Ok(job) = receiver.recv_timeout(Duration::from_millis(2)) {
+                        server.run_state_job(job);
+                    }
+                }
+            })
+        };
+        ready_receiver.recv().unwrap();
+        Self {
+            stop,
+            handle: Some(handle),
+        }
+    }
+}
+
+impl Drop for JobDriver {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
 }

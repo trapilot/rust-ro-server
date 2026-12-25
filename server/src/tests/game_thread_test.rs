@@ -18,7 +18,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::mocked_repository::MockedRepository;
-use crate::tests::common::server_helper::{HandlerOutcome, TestServer, create_test_server, join_within};
+use crate::tests::common::server_helper::{HandlerOutcome, JobDriver, TestServer, create_test_server, join_within};
 use crate::tests::common::{CITY_MAP, REAL_MAP};
 
 const ACCOUNT_ID: u32 = 2_000_000;
@@ -26,46 +26,6 @@ const CHAR_ID: u32 = 150_000;
 const AUTH_CODE: i32 = 42;
 const USER_LEVEL: u32 = 7;
 const HANDLER_TIME_LIMIT: Duration = Duration::from_secs(5);
-
-struct JobDriver {
-    stop: Arc<AtomicBool>,
-    handle: Option<JoinHandle<()>>,
-}
-
-impl JobDriver {
-    fn start(server: &Arc<Server>) -> Self {
-        let receiver = server.take_state_jobs_receiver().expect("jobs receiver already taken");
-        let stop = Arc::new(AtomicBool::new(false));
-        let (ready_sender, ready_receiver) = mpsc::channel();
-        let handle = {
-            let server = server.clone();
-            let stop = stop.clone();
-            thread::spawn(move || {
-                server.bind_game_thread();
-                ready_sender.send(()).unwrap();
-                while !stop.load(Ordering::Relaxed) {
-                    if let Ok(job) = receiver.recv_timeout(Duration::from_millis(2)) {
-                        server.run_state_job(job);
-                    }
-                }
-            })
-        };
-        ready_receiver.recv().unwrap();
-        Self {
-            stop,
-            handle: Some(handle),
-        }
-    }
-}
-
-impl Drop for JobDriver {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        if let Some(handle) = self.handle.take() {
-            let _ = handle.join();
-        }
-    }
-}
 
 fn server_with_stored_char() -> TestServer {
     create_test_server(MockedRepository::with_stored_char(CHAR_ID as i32, "unmapped_test_map"))
