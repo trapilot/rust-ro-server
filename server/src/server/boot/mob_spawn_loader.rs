@@ -78,11 +78,15 @@ pub(crate) fn parse_spawn_line(line: &str, id: u32, config: &Config) -> Result<O
     mob_spawn.set_mob_id(result.unwrap());
     mob_spawn.set_to_spawn_amount((spawn_info[1].parse::<i16>().unwrap() as f32 * config.game.mob_density) as i16);
     if spawn_info.len() >= 3 {
-        let delay = spawn_info[2].parse::<u32>().map_err(|e| format!("{line}: delay1 {}: {e}", spawn_info[2]))?;
+        let delay = spawn_info[2]
+            .parse::<u32>()
+            .map_err(|e| format!("{line}: delay1 {}: {e}", spawn_info[2]))?;
         mob_spawn.set_fixed_delay_in_ms(delay);
     }
     if spawn_info.len() >= 4 {
-        let variance = spawn_info[3].parse::<u32>().map_err(|e| format!("{line}: delay2 {}: {e}", spawn_info[3]))?;
+        let variance = spawn_info[3]
+            .parse::<u32>()
+            .map_err(|e| format!("{line}: delay2 {}: {e}", spawn_info[3]))?;
         mob_spawn.set_random_variance_delay_in_ms(variance);
     }
     mob_spawn.set_id(id);
