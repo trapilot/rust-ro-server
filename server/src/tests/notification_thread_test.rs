@@ -1,17 +1,21 @@
+use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use crate::server::Server;
 use crate::server::model::connection::Connection;
+use crate::server::model::events::client_notification::Notification as _;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::session::Session;
+use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
+use crate::server::state::server::{CharacterDirectory, ServerState};
+use crate::server::{NotificationRouter, Server};
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::mocked_repository::MockedRepository;
-use crate::tests::common::server_helper::{JobDriver, TestServer, create_test_server};
+use crate::tests::common::server_helper::{JobDriver, TestServer, create_empty_server_state, create_test_server};
 use crate::tests::common::{CITY_MAP, REAL_MAP};
 
 const AUTH_CODE: i32 = 42;
@@ -171,4 +175,132 @@ fn notification_flush_uses_directory() {
 
     assert_eq!(received_bytes(&outbound, packet.len()), packet);
     notifications.stop();
+}
+
+const START: u128 = 1_000_000;
+const AFTER_BUFFER_AGE: u128 = START + 25;
+
+struct Population {
+    directory: CharacterDirectory,
+    outbound: HashMap<u32, Receiver<Vec<u8>>>,
+}
+
+struct Resident {
+    char_id: u32,
+    at: Spot,
+    loaded: bool,
+}
+
+fn resident(char_id: u32, at: Spot) -> Resident {
+    Resident { char_id, at, loaded: true }
+}
+
+fn register_in(state: &mut ServerState, resident: &Resident) -> Receiver<Vec<u8>> {
+    let account_id = account_of(resident.char_id);
+    let (connection, outbound) = Connection::detached(
+        resident.char_id as u64,
+        SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 30000 + (resident.char_id % 30000) as u16),
+        4096,
+    );
+    state.sessions().write().unwrap().insert(Arc::new(
+        Session::create_empty(account_id, AUTH_CODE, USER_LEVEL)
+            .recreate_with_map_connection(connection)
+            .recreate_with_character(resident.char_id),
+    ));
+    let mut character = character_at(
+        resident.char_id,
+        account_id,
+        resident.at.map,
+        resident.at.instance,
+        resident.at.x,
+        resident.at.y,
+    );
+    character.loaded_from_client_side = resident.loaded;
+    state.insert_character(character);
+    outbound
+}
+
+fn populate(residents: &[Resident]) -> Population {
+    let mut state = create_empty_server_state();
+    let outbound = residents
+        .iter()
+        .map(|resident| (resident.char_id, register_in(&mut state, resident)))
+        .collect();
+    Population {
+        directory: state.build_directory(),
+        outbound,
+    }
+}
+
+fn player_fov() -> u16 {
+    crate::tests::common::before_all();
+    GlobalConfigService::instance().config().game.player_fov
+}
+
+fn route_and_flush(router: &mut NotificationRouter, directory: &CharacterDirectory, notification: Notification) {
+    router.route(directory, notification, player_fov(), START);
+    router.flush(directory, AFTER_BUFFER_AGE, false);
+}
+
+fn delivered(population: &Population, char_id: u32) -> Vec<u8> {
+    population.outbound[&char_id].try_iter().flatten().collect()
+}
+
+#[test]
+fn area_fov_targets_only_same_instance_in_range() {
+    let near = spot(CITY_MAP, 0, 100, 100);
+    let population = populate(&[
+        resident(1, near),
+        resident(2, spot(CITY_MAP, 0, 100 + player_fov() + 1, 100)),
+        resident(3, spot(CITY_MAP, 0, 101, 100)),
+        resident(4, spot(CITY_MAP, 1, 100, 100)),
+        resident(5, spot(REAL_MAP, 0, 100, 100)),
+        Resident {
+            char_id: 6,
+            at: near,
+            loaded: false,
+        },
+    ]);
+    let mut router = NotificationRouter::new(false);
+    let packet = vec![9u8; 32];
+
+    route_and_flush(
+        &mut router,
+        &population.directory,
+        fov_notification(CITY_MAP, 0, 100, 100, Some(3), packet.clone()),
+    );
+
+    assert_eq!(delivered(&population, 1), packet);
+    for char_id in 2..=6 {
+        assert!(
+            delivered(&population, char_id).is_empty(),
+            "char {char_id} must not receive the area packet"
+        );
+    }
+}
+
+#[test]
+fn area_notification_map_name_ext_is_ignored() {
+    let population = populate(&[resident(1, spot(CITY_MAP, 0, 100, 100))]);
+    let mut router = NotificationRouter::new(false);
+    let packet = vec![5u8; 16];
+
+    route_and_flush(
+        &mut router,
+        &population.directory,
+        fov_notification("prontera.gat", 0, 100, 100, None, packet.clone()),
+    );
+
+    assert_eq!(delivered(&population, 1), packet);
+}
+
+#[test]
+fn departed_character_packets_are_dropped() {
+    let population = populate(&[]);
+    let mut router = NotificationRouter::new(false);
+    router.route(&population.directory, char_notification(77, vec![1u8; 8]), player_fov(), START);
+
+    router.flush(&population.directory, START + 500, false);
+
+    assert_eq!(router.pending_chars(), 0);
 }
