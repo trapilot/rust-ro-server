@@ -289,6 +289,48 @@ fn repository_returns_pool_error_without_panic() {
 }
 
 #[test]
+fn shutdown_writes_queued_events_before_final_save() {
+    let repository = MockedRepository {
+        write_delay_millis: 200,
+        ..Default::default()
+    };
+    let (server, sender, receiver) = prepare(repository, 16);
+    {
+        let mut state = server.server.state_mut();
+        let mut character = create_character();
+        character.char_id = CHAR_ID;
+        character.account_id = CHAR_ID;
+        character.set_current_map("unmapped_test_map".to_string(), 0);
+        state.insert_character(character);
+    }
+    sender.send(status(CHAR_ID, "base_exp", 9)).unwrap();
+    let persistence = spawn_persistence(&server, receiver);
+    let started = Instant::now();
+    while server.repository.writes_started.load(Ordering::SeqCst) == 0 {
+        assert!(started.elapsed() < JOIN_LIMIT, "persistence thread never started writing");
+        thread::sleep(Duration::from_millis(5));
+    }
+    let jobs = server.server.take_state_jobs_receiver().unwrap();
+    let game_thread = {
+        let server_ref = server.server.clone();
+        let notification_sender = server.test_context.client_notification_sender();
+        thread::spawn(move || Server::game_thread_loop(server_ref, notification_sender, sender, jobs))
+    };
+    server.server.request_shutdown();
+
+    assert_eq!(join_within(game_thread, Duration::from_secs(10)), HandlerOutcome::Completed);
+    assert_eq!(join_within(persistence, Duration::from_secs(10)), HandlerOutcome::Completed);
+    let status_at = server.repository.log_position("status:");
+    let final_save_at = server.repository.log_position("characters_update:");
+    assert!(
+        status_at.is_some() && final_save_at.is_some(),
+        "{:?}",
+        server.repository.write_log()
+    );
+    assert!(status_at < final_save_at, "{:?}", server.repository.write_log());
+}
+
+#[test]
 fn disconnect_removes_character_when_hotkey_save_fails() {
     let repository = MockedRepository {
         fail_hotkeys_save: true,
