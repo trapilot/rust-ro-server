@@ -98,3 +98,29 @@ fn find_city_by_index_or_alias() {
     assert_eq!(find_city(&cities, "prontera").unwrap().name, "prontera");
 }
 
+#[test]
+fn non_gm_atcommand_is_rejected_like_unknown() {
+    let server = create_test_server(MockedRepository::default());
+
+    let responses = send_atcommand(&server, 0, "admin1 : @setblvl 99");
+
+    assert!(queued_level_changes(&server).is_empty());
+    assert_eq!(responses.len(), 1);
+    assert!(contains_text(&responses[0], "@setblvl is an Unknown Command."));
+}
+
+#[test]
+fn gm_atcommand_is_executed() {
+    let server = create_test_server(MockedRepository::default());
+
+    send_atcommand(&server, 99, "admin1 : @setblvl 99");
+
+    assert_eq!(
+        queued_level_changes(&server),
+        vec![CharacterChangeLevel {
+            char_id: CHAR_ID,
+            set_level: Some(99),
+            add_level: None,
+        }]
+    );
+}
