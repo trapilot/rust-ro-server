@@ -1,5 +1,6 @@
 use std::borrow::Borrow;
 use std::collections::HashMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::thread::sleep;
@@ -71,12 +72,32 @@ impl StepSchedule {
 impl Server {
     pub(crate) fn run_due_steps(
         &self,
-        _now: u128,
-        _schedule: &mut StepSchedule,
-        _client_notification_sender: &SyncSender<Notification>,
-        _persistence_event_sender: &SyncSender<PersistenceEvent>,
+        now: u128,
+        schedule: &mut StepSchedule,
+        client_notification_sender: &SyncSender<Notification>,
+        persistence_event_sender: &SyncSender<PersistenceEvent>,
     ) {
-        todo!()
+        schedule.run_due(now, |step| {
+            let (origin, rate) = match step {
+                Step::Movement => ("movement step", MOVEMENT_TICK_RATE),
+                Step::Game => ("game step", GAME_TICK_RATE),
+            };
+            let started = Instant::now();
+            let outcome = catch_unwind(AssertUnwindSafe(|| match step {
+                Step::Movement => Self::movement_loop_iteration(self, now, client_notification_sender, persistence_event_sender),
+                Step::Game => Self::game_loop_iteration(self, now),
+            }));
+            if outcome.is_err() {
+                self.record_game_thread_panic(origin, now);
+            }
+            let time_spent = started.elapsed().as_millis();
+            if time_spent + 5 > rate {
+                warn!(
+                    "Less than 5 milliseconds of sleep, {} is too slow - it took {}ms for a {}ms rate",
+                    origin, time_spent, rate
+                );
+            }
+        });
     }
 
     pub(crate) fn game_thread_loop(
