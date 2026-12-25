@@ -9,6 +9,7 @@ use packets::packets::{Packet, PacketChSelectChar, PacketCzEnter, PacketCzReques
 use crate::server::Server;
 use crate::server::game_loop::{Step, StepSchedule};
 use crate::server::model::connection::Connection;
+use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_instance::MapInstanceKey;
@@ -272,6 +273,65 @@ fn panic_in_step_does_not_stop_game_thread() {
     assert!(
         !notifications.lock().unwrap().is_empty(),
         "CharacterJoinGame after the panic was not processed"
+    );
+}
+
+const STEP_TICK: u128 = 100_000;
+
+fn panicking_kill_event() -> GameEvent {
+    GameEvent::CharacterKillMonster(CharacterKillMonster {
+        char_id: CHAR_ID,
+        mob_id: 1002,
+        mob_x: 10,
+        mob_y: 10,
+        map_instance_key: MapInstanceKey::new("no_such_map".to_string(), 0),
+        mob_base_exp: 1,
+        mob_job_exp: 1,
+    })
+}
+
+fn run_one_game_step(server: &TestServer) {
+    let mut schedule = StepSchedule::starting_at(STEP_TICK);
+    let notification_sender = server.test_context.client_notification_sender();
+    let persistence_sender = server.test_context.persistence_event_sender();
+    server
+        .server
+        .run_due_steps(STEP_TICK, &mut schedule, &notification_sender, &persistence_sender);
+}
+
+fn notified_char_ids(server: &TestServer) -> Vec<u32> {
+    let notifications = server.test_context.received_notification();
+    let deadline = Instant::now() + Duration::from_millis(500);
+    while notifications.lock().unwrap().is_empty() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+    notifications
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|notification| match notification {
+            Notification::Char(char_notification) => Some(char_notification.char_id()),
+            Notification::Area(_) => None,
+        })
+        .collect()
+}
+
+#[test]
+fn panicking_event_does_not_drop_rest_of_batch() {
+    let server = server_with_stored_char();
+    server
+        .server
+        .state_mut()
+        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"));
+    server.tasks_queue.add_to_first_index(panicking_kill_event());
+    server.tasks_queue.add_to_first_index(GameEvent::CharacterJoinGame(CHAR_ID));
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 1);
+    assert!(
+        notified_char_ids(&server).contains(&CHAR_ID),
+        "CharacterJoinGame queued after the panicking event in the same batch was dropped"
     );
 }
 
