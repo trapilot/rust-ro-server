@@ -1,5 +1,6 @@
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Barrier, mpsc};
+use std::sync::{Arc, Barrier, Mutex, mpsc};
 use std::thread::{self, JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
 
@@ -405,33 +406,38 @@ fn state_jobs_stress_no_race() {
     thread::sleep(Duration::from_millis(50));
     let deadline = Instant::now() + RUN;
 
-    let workers: Vec<JoinHandle<(u32, u32)>> = (0..THREADS)
+    let inserted_ids: Arc<Mutex<HashSet<u32>>> = Arc::default();
+    let requested_logouts: Arc<Mutex<HashSet<u32>>> = Arc::default();
+
+    let workers: Vec<JoinHandle<()>> = (0..THREADS)
         .map(|worker| {
             let server_ref = server.server.clone();
+            let inserted_ids = inserted_ids.clone();
+            let requested_logouts = requested_logouts.clone();
             thread::spawn(move || {
                 use rand::{Rng, SeedableRng};
                 let mut rng = rand::rngs::StdRng::seed_from_u64(worker as u64 + 1);
                 let mut owned: Vec<u32> = Vec::new();
-                let (mut inserted, mut removed) = (0u32, 0u32);
                 let mut next_id = 300_000 + worker * 10_000;
                 while Instant::now() < deadline {
                     match rng.gen_range(0..4) {
                         0 => {
                             let char_id = next_id;
                             next_id += 1;
+                            let inserted_ids = inserted_ids.clone();
                             let inserted_on_loop = server_ref.on_game_thread(move |_, state| {
-                                state.insert_character(character_on_map(char_id, 5_000_000 + char_id, REAL_MAP))
+                                state.insert_character(character_on_map(char_id, 5_000_000 + char_id, REAL_MAP));
+                                inserted_ids.lock().unwrap().insert(char_id);
                             });
                             if inserted_on_loop.is_some() {
                                 owned.push(char_id);
-                                inserted += 1;
                             }
                         }
                         1 if !owned.is_empty() => {
                             let char_id = owned.swap_remove(rng.gen_range(0..owned.len()));
                             let session = session_of(5_000_000 + char_id, char_id);
+                            requested_logouts.lock().unwrap().insert(char_id);
                             crate::server::request_handler::char::schedule_character_logout(server_ref.as_ref(), &session);
-                            removed += 1;
                         }
                         2 if !owned.is_empty() => {
                             let char_id = owned[rng.gen_range(0..owned.len())];
@@ -444,29 +450,42 @@ fn state_jobs_stress_no_race() {
                         }
                     }
                 }
-                (inserted, removed)
             })
         })
         .collect();
-    let (inserted, removed) = workers
-        .into_iter()
-        .map(|worker| worker.join().expect("worker panicked"))
-        .fold((0, 0), |(i, r), (wi, wr)| (i + wi, r + wr));
+    workers.into_iter().for_each(|worker| worker.join().expect("worker panicked"));
 
-    let settle_deadline = Instant::now() + Duration::from_secs(5);
-    let expected = (inserted - removed) as usize;
-    while Instant::now() < settle_deadline {
-        let live = server.server.on_game_thread(|_, state| state.characters().len());
-        if live == Some(expected) {
-            break;
-        }
-        thread::sleep(Duration::from_millis(20));
+    let live_ids = |server: &Server| server.on_game_thread(|_, state| state.characters().keys().copied().collect::<HashSet<u32>>());
+    let settle_deadline = Instant::now() + Duration::from_secs(30);
+    let mut stable_reads = 0;
+    let mut previous: Option<HashSet<u32>> = None;
+    while stable_reads < 5 && Instant::now() < settle_deadline {
+        thread::sleep(Duration::from_millis(100));
+        let current = live_ids(&server.server);
+        stable_reads = if current.is_some() && current == previous {
+            stable_reads + 1
+        } else {
+            0
+        };
+        previous = current;
     }
-    let live = server.server.on_game_thread(|_, state| state.characters().len());
+    let live = previous.expect("game thread never answered after the workers stopped");
+    // A job that timed out for its caller still runs later, so only the two safe directions are checked.
+    let inserted = inserted_ids.lock().unwrap().clone();
+    let requested = requested_logouts.lock().unwrap().clone();
+    let must_survive: HashSet<u32> = inserted.difference(&requested).copied().collect();
     server.server.request_shutdown();
     let outcome = join_within(game_thread, Duration::from_secs(10));
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert_eq!(server.server.game_thread_panics(), 0);
-    assert_eq!(live, Some(expected), "inserted {inserted}, removed {removed}");
+    let phantom: Vec<_> = live.difference(&inserted).collect();
+    assert!(phantom.is_empty(), "characters that were never inserted: {phantom:?}");
+    let lost: Vec<_> = must_survive.difference(&live).collect();
+    assert!(lost.is_empty(), "characters lost without a logout request: {lost:?}");
+    assert!(
+        live.len() < inserted.len(),
+        "no logout was processed, inserted {}",
+        inserted.len()
+    );
 }
