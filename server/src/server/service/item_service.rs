@@ -107,7 +107,7 @@ impl ItemService {
                                 unique_id: item_unique_id,
                                 amount: remaining_item as i16,
                             }))
-                            .expect("Failed to send delete item event");
+                            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
                         packet_zc_use_item_ack.set_count(remaining_item as i16);
                         packet_zc_use_item_ack.set_result(true);
                     } else {

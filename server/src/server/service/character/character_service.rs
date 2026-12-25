@@ -186,7 +186,7 @@ impl CharacterService {
                 x: character.x(),
                 y: character.y(),
             }))
-            .expect("Fail to send persistence notification");
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.character_join_map_effect(character);
     }
 
@@ -200,7 +200,7 @@ impl CharacterService {
                     db_column,
                     value: character_look.look_value as u32,
                 }))
-                .expect("Fail to send persistence notification");
+                .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         }
     }
 
@@ -268,7 +268,7 @@ impl CharacterService {
                     value: zeny,
                     db_column: "zeny".to_string(),
                 }))
-                .expect("Fail to send persistence notification");
+                .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
             zeny
         } else {
             runtime.block_on(async {
@@ -593,7 +593,7 @@ impl CharacterService {
                 db_column: "class".to_string(),
                 value: character.status.job,
             }))
-            .expect("Fail to send persistence notification");
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.change_sprite(character, LookType::Job, character.status.job as u16, 0);
         if should_reset_skills {
             let skill_point = Self::skill_point(character);
@@ -754,14 +754,14 @@ impl CharacterService {
                     .to_string(),
                 value,
             }))
-            .expect("Fail to send persistence notification");
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.persistence_event_sender
             .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
                 char_id: character.char_id,
                 db_column: "status_point".to_string(),
                 value: character.status.status_point,
             }))
-            .expect("Fail to send persistence notification");
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.server_task_queue
             .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
         true
@@ -801,7 +801,7 @@ impl CharacterService {
                 skill: increased_skill.value,
                 increment: 1,
             }))
-            .expect("Fail to send persistence notification");
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.skill_tree_service.send_skill_tree(character);
         true
     }
@@ -923,7 +923,7 @@ impl CharacterService {
                     db_column: column_name.to_string(),
                     value: 1,
                 }))
-                .expect("Fail to send persistence notification");
+                .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         }
     }
 
@@ -944,7 +944,7 @@ impl CharacterService {
                 char_id: character.char_id as i32,
                 skills: skills_to_reset,
             }))
-            .expect("Fail to send persistence notification");
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.skill_tree_service.send_skill_tree(character);
     }
 
@@ -1513,7 +1513,7 @@ impl CharacterService {
                     .to_string(),
                 value: new_value,
             }))
-            .expect("Fail to send persistence notification");
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         let mut packet_status_change = PacketZcParChange::new();
         packet_status_change.set_var_id(status_type.value() as u16);
         packet_status_change.set_count(new_value as i32);

@@ -487,7 +487,9 @@ impl Server {
             if let Some(character) = character {
                 self.runtime.block_on(async {
                     self.character_service().save_characters_state(vec![character], get_tick()).await;
-                    self.repository.save_hotkeys(char_id, &character.hotkeys).await.unwrap();
+                    if let Err(error) = self.repository.save_hotkeys(char_id, &character.hotkeys).await {
+                        error!("Failed to save hotkeys of char {char_id}: {error}");
+                    }
                 });
             }
         }
