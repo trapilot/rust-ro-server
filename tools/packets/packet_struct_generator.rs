@@ -512,3 +512,57 @@ fn len_expr(p: &Resolved) -> String {
         format!("PacketLen::Fixed({}::BASE_LEN)", p.def.name)
     }
 }
+
+fn check_unique_names(_names: &[&str]) {}
+
+fn check_revision_suffix(_names: &[&str]) {}
+
+#[cfg(test)]
+mod tests {
+    use std::panic::catch_unwind;
+
+    use super::{check_revision_suffix, check_unique_names};
+
+    fn panic_message(check: fn(&[&str]), names: &[&str]) -> String {
+        let err = catch_unwind(|| check(names)).expect_err("check did not panic");
+        err.downcast_ref::<String>().cloned().or_else(|| err.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
+    }
+
+    #[test]
+    fn check_unique_names_rejects_case_only_duplicates() {
+        let message = panic_message(check_unique_names, &["PacketCzReqmakingitem", "PacketCzReqMakingitem", "PacketCzPing"]);
+        assert!(message.contains("PacketCzReqmakingitem") && message.contains("PacketCzReqMakingitem"), "{message}");
+        assert!(!message.contains("PacketCzPing"), "{message}");
+    }
+
+    #[test]
+    fn check_revision_suffix_rejects_lone_revision() {
+        let message = panic_message(check_revision_suffix, &["PacketZcItemPickupAck3", "PacketZcNotifyEffect"]);
+        assert!(message.contains("PacketZcItemPickupAck3"), "{message}");
+        assert!(!message.contains("PacketZcNotifyEffect,") && !message.ends_with("PacketZcNotifyEffect"), "{message}");
+    }
+
+    #[test]
+    fn check_revision_suffix_accepts_live_families() {
+        check_revision_suffix(&[
+            "PacketZcNotifyEffect",
+            "PacketZcNotifyEffect2",
+            "PacketZcNotifyEffect3",
+            "PacketZcShortcutKeyList",
+            "PacketZcShortcutKeyListV2",
+            "PacketZcNotifyHpToGroupM",
+            "PacketZcNotifyHpToGroupMR2",
+        ]);
+    }
+
+    #[test]
+    fn check_revision_suffix_reports_every_violation_at_once() {
+        let message = panic_message(check_revision_suffix, &["PacketChMakeChar2", "PacketCaAcceptLogin2", "PacketCzPing"]);
+        assert!(message.contains("PacketChMakeChar2") && message.contains("PacketCaAcceptLogin2"), "{message}");
+    }
+
+    #[test]
+    fn check_unique_names_accepts_distinct_names() {
+        check_unique_names(&["PacketCzReqMakingItem", "PacketCzReqMakingItem2", "PacketCzPing"]);
+    }
+}

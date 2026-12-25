@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use packets::packets::{Packet, PacketCzPlayerChat, PacketZcNotifyChat};
@@ -10,7 +10,7 @@ use packets::{
 const GOLDEN: &str = include_str!("golden_20120307.tsv");
 const TEMPLATE_CONFIG: &str = include_str!("../../../config.template.json");
 
-const FIXED_WITH_LENGTH_FIELD: [&str; 13] = [
+const FIXED_WITH_LENGTH_FIELD: [&str; 12] = [
     "PacketZcNotifyInitchar",
     "PacketCaAcceptLogin2",
     "PacketZcEsList",
@@ -19,17 +19,15 @@ const FIXED_WITH_LENGTH_FIELD: [&str; 13] = [
     "PacketHcCheckbotResult",
     "PacketZcNotifyMoveentry7",
     "PacketZcNotifyNewentry5",
-    "PacketZcNotifyStandentry5",
     "PacketZcDefineCheck",
     "PacketAcOtpAuthAck",
     "PacketCzSearchStoreInfo",
     "PacketZcNotifyStandentry7",
 ];
 
-const BOOL_OFFSETS: [(&str, usize); 5] = [
+const BOOL_OFFSETS: [(&str, usize); 4] = [
     ("PacketZcNotifyMoveentry7", 57),
     ("PacketZcNotifyNewentry5", 53),
-    ("PacketZcNotifyStandentry5", 53),
     ("PacketZcNotifyStandentry7", 53),
     ("PacketZcNotifyStandentry7", 73),
 ];
@@ -313,3 +311,20 @@ fn packetver_const_matches_config_template() {
     assert_eq!(digits.parse::<u32>().unwrap(), PACKETVER);
 }
 
+
+#[test]
+fn packets_table_matches_golden_rows_exactly() {
+    let in_table: BTreeSet<(String, String)> = table().iter().map(|p| (p.name.to_string(), format!("{:?}", p.dir))).collect();
+    let in_golden: BTreeSet<(String, String)> = golden_rows().into_iter().map(|r| (r.name, format!("{:?}", r.dir))).collect();
+    let missing_from_golden: Vec<_> = in_table.difference(&in_golden).collect();
+    let missing_from_table: Vec<_> = in_golden.difference(&in_table).collect();
+    assert!(missing_from_golden.is_empty(), "generated but not in golden: {missing_from_golden:?}");
+    assert!(missing_from_table.is_empty(), "in golden but not generated: {missing_from_table:?}");
+}
+
+#[test]
+fn zc_notify_standentry5_id_is_unknown() {
+    let mut buf = vec![0u8; 65];
+    buf[..2].copy_from_slice(&0x0857u16.to_le_bytes());
+    assert!(matches!(parse_server_packet(&buf), Err(DecodeError::UnknownId(0x0857))));
+}

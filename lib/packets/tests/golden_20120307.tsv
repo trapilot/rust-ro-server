@@ -732,7 +732,6 @@ PacketCzGmFullstrip	c2s	0x07f5	fixed	6	0	PacketCzGmFullstrip	771ae713ddc48e3d
 PacketZcNotifyExp	s2c	0x07f6	fixed	14	0	PacketZcNotifyExp	cb6a42274b873346
 PacketZcNotifyMoveentry7	s2c	0x0856	fixed	71	0	PacketZcNotifyMoveentry7	516e1b8a454517c4
 PacketZcNotifyNewentry5	s2c	0x0858	fixed	64	0	PacketZcNotifyNewentry5	d9afed06017f5966
-PacketZcNotifyStandentry5	s2c	0x0857	fixed	65	0	PacketZcNotifyStandentry5	84f47f6d440e57a2
 PacketZcDeleteItemFromBody	s2c	0x07fa	fixed	8	0	PacketZcDeleteItemFromBody	a0e490556e9987bb
 PacketZcUseskillAck2	s2c	0x07fb	fixed	25	0	PacketZcUseskillAck2	de63f9389500c542
 PacketZcChangeGroupMaster	s2c	0x07fc	fixed	10	0	PacketZcChangeGroupMaster	a595d681f6e7b244
