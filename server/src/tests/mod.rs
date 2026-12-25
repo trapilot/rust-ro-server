@@ -33,6 +33,8 @@ mod map_instance_view_test;
 #[cfg(test)]
 mod mob_service_test;
 #[cfg(test)]
+mod notification_thread_test;
+#[cfg(test)]
 mod server_service_test;
 #[cfg(test)]
 mod session_handler_test;

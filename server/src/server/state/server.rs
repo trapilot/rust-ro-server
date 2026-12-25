@@ -16,6 +16,32 @@ use crate::server::state::character::Character;
 use crate::server::state::map_instance_view::{FovGrid, MapInstanceView};
 use crate::util::hasher::NoopHasherU32;
 
+pub struct DirectoryEntry {
+    pub connection: Option<Arc<Connection>>,
+    pub x: u16,
+    pub y: u16,
+}
+
+#[derive(Default)]
+pub struct CharacterDirectory {
+    by_char: HashMap<u32, DirectoryEntry, NoopHasherU32>,
+    // map name without ext -> instance id -> (char_id, x, y), in-game characters only
+    by_map: HashMap<String, Vec<Vec<(u32, u16, u16)>>>,
+}
+
+impl CharacterDirectory {
+    pub fn entry(&self, char_id: u32) -> Option<&DirectoryEntry> {
+        self.by_char.get(&char_id)
+    }
+
+    pub fn characters_in(&self, map_name: &str, map_instance_id: u8) -> &[(u32, u16, u16)] {
+        self.by_map
+            .get(map_name_without_ext(map_name))
+            .and_then(|instances| instances.get(map_instance_id as usize))
+            .map_or(&[], Vec::as_slice)
+    }
+}
+
 pub struct ServerState {
     map_items: MapItems,
     map_instances: HashMap<String, Vec<Arc<MapInstance>>>,
@@ -24,6 +50,7 @@ pub struct ServerState {
     characters: HashMap<u32, Character, NoopHasherU32>,
     fov_grids: HashMap<String, Vec<FovGrid>>,
     mobs_fov_groups: HashMap<String, Vec<Vec<MapItemSnapshot>>>,
+    characters_dirty: bool,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
                                                    * meanwhile. */
 }
@@ -41,6 +68,7 @@ impl ServerState {
             characters: Default::default(),
             fov_grids: Default::default(),
             mobs_fov_groups: Default::default(),
+            characters_dirty: false,
             locked_map_item: Default::default(),
         }
     }
@@ -75,21 +103,6 @@ impl ServerState {
         );
     }
 
-    pub fn remove_session(&self, session_id: u32) {
-        let mut sessions = self.sessions.write().unwrap();
-        sessions.remove(session_id);
-    }
-
-    pub fn add_session(&self, session: Arc<Session>) {
-        let mut sessions = self.sessions.write().unwrap();
-        sessions.insert(session);
-    }
-
-    pub fn get_session(&self, session_id: u32) -> Option<Arc<Session>> {
-        let sessions = self.sessions.read().unwrap();
-        sessions.get(session_id)
-    }
-
     pub fn get_character_unsafe(&self, char_id: u32) -> &Character {
         self.characters.get(&char_id).unwrap()
     }
@@ -106,17 +119,51 @@ impl ServerState {
     pub fn insert_character(&mut self, character: Character) {
         self.map_items.insert(character.char_id, character.to_map_item());
         self.characters.insert(character.char_id, character);
+        self.characters_dirty = true;
     }
 
-    pub fn get_map_connection_for_char_id(&self, char_id: u32) -> Option<Arc<Connection>> {
-        if let Some(character) = self.get_character(char_id) {
-            let account_id = character.account_id;
-            let sessions = self.sessions.read().unwrap();
-            if let Some(session) = sessions.get(account_id) {
-                return session.map_server_socket.clone();
+    pub fn remove_character(&mut self, char_id: u32) -> Option<Character> {
+        self.characters_dirty = true;
+        self.characters.remove(&char_id)
+    }
+
+    pub fn take_characters_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.characters_dirty)
+    }
+
+    pub fn build_directory(&self) -> CharacterDirectory {
+        let sessions = self.sessions.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut directory = CharacterDirectory {
+            by_char: HashMap::with_capacity_and_hasher(self.characters.len(), Default::default()),
+            by_map: HashMap::new(),
+        };
+        for character in self.characters.values() {
+            let connection = sessions
+                .get(character.account_id)
+                .and_then(|session| session.map_server_socket.clone());
+            directory.by_char.insert(
+                character.char_id,
+                DirectoryEntry {
+                    connection,
+                    x: character.x(),
+                    y: character.y(),
+                },
+            );
+            if !character.loaded_from_client_side {
+                continue;
             }
+            let map_name = map_name_without_ext(character.current_map_name());
+            if !directory.by_map.contains_key(map_name) {
+                directory.by_map.insert(map_name.to_string(), Vec::new());
+            }
+            let instances = directory.by_map.get_mut(map_name).unwrap();
+            let instance_index = character.current_map_instance() as usize;
+            if instances.len() <= instance_index {
+                instances.resize_with(instance_index + 1, Vec::new);
+            }
+            instances[instance_index].push((character.char_id, character.x(), character.y()));
         }
-        None
+        directory
     }
 
     pub fn insert_map_item(&mut self, id: u32, map_item: MapItem) {

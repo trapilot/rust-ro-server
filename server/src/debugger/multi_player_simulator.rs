@@ -74,8 +74,8 @@ impl MultiPlayerSimulator {
         let account_id = thread_rng().next_u32();
         let session = Arc::new(Session::create_simulated(account_id, char_id));
         self.sessions.push(session.clone());
-        self.server.state().add_session(session.clone());
-        write_lock!(self.server.state().sessions()).add_pending_simulated(client_socket.local_addr().unwrap(), account_id);
+        self.server.add_session(session.clone());
+        write_lock!(self.server.sessions()).add_pending_simulated(client_socket.local_addr().unwrap(), account_id);
         let mut discarded_responses = client_socket.try_clone().unwrap();
         thread::Builder::new()
             .name(format!("simulator-{account_id}-reader"))

@@ -85,7 +85,7 @@ fn run(server: &TestServer, socket: &Arc<Connection>, make_packet: impl FnOnce()
 }
 
 fn sessions_poisoned(server: &TestServer) -> bool {
-    server.server.state().sessions().is_poisoned()
+    server.server.sessions().is_poisoned()
 }
 
 fn same_connection(left: &Option<Arc<Connection>>, right: &Arc<Connection>) -> bool {
@@ -138,10 +138,7 @@ fn enter2_before_char_select_is_rejected_without_poisoning() {
 
     assert_eq!(outcome, HandlerOutcome::Completed);
     assert!(!sessions_poisoned(&server), "sessions lock was poisoned by client input");
-    server
-        .server
-        .state()
-        .add_session(Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1)));
+    server.server.add_session(Arc::new(Session::create_empty(ACCOUNT_ID + 1, 1, 1)));
     assert!(peer_sees_closed_connection(&mut map_peer));
 }
 

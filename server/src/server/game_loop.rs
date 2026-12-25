@@ -93,6 +93,7 @@ impl Server {
             if outcome.is_err() {
                 self.record_game_thread_panic(origin, now);
             }
+            self.publish_directory();
             let time_spent = started.elapsed().as_millis();
             if time_spent + 5 > rate {
                 warn!(

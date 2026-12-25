@@ -32,7 +32,6 @@ use crate::util::tick::get_tick_client;
 pub fn handle_char_enter(server: &Server, context: Request) {
     let packet_char_enter = cast!(context.packet(), PacketChEnter);
     let authenticated = server
-        .state()
         .get_session(packet_char_enter.aid)
         .filter(|session| session.auth_code == packet_char_enter.auth_code && session.user_level == packet_char_enter.user_level);
     let Some(known_session) = authenticated else {
@@ -40,7 +39,7 @@ pub fn handle_char_enter(server: &Server, context: Request) {
         return;
     };
     let session = Arc::new(known_session.recreate_with_char_connection(context.connection().clone()));
-    server.state().add_session(session.clone());
+    server.add_session(session.clone());
 
     let mut packet_hc_accept_enter_neo_union = server.runtime().block_on(load_chars_info(session.account_id, server));
     packet_hc_accept_enter_neo_union.fill_raw();
@@ -299,7 +298,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
     };
     if context.session().char_id.is_none() {
         let session = Arc::new(context.session().recreate_with_character(char_id));
-        server.state().add_session(session);
+        server.add_session(session);
     }
     let mut packet_ch_send_map_info = PacketHcNotifyZoneSvr::new();
     packet_ch_send_map_info.set_gid(char_id);
@@ -320,7 +319,6 @@ pub fn handle_enter_game(server: &Server, context: Request) {
     };
     let aid = packet_enter_game.aid;
     let entered_session = server
-        .state()
         .get_session(aid)
         .filter(|session| session.auth_code == packet_enter_game.auth_code)
         .and_then(|session| {
@@ -340,7 +338,7 @@ pub fn handle_enter_game(server: &Server, context: Request) {
         return;
     };
     let session = Arc::new(session.recreate_with_map_connection(context.connection().clone()));
-    server.state().add_session(session);
+    server.add_session(session);
     let mut packet_map_connection = PacketZcAid::new();
     packet_map_connection.set_aid(aid);
     packet_map_connection.fill_raw();
@@ -427,7 +425,7 @@ pub fn handle_restart(server: &Server, context: Request) {
     let session = context.session();
     schedule_leave_game(server, &session, packet_restart.atype);
     let session_without_character = Arc::new(session.recreate_without_character());
-    server.state().add_session(session_without_character);
+    server.add_session(session_without_character);
 
     let mut restart_ack = PacketZcRestartAck::new();
     restart_ack.set_atype(packet_restart.atype);
@@ -438,7 +436,7 @@ pub fn handle_restart(server: &Server, context: Request) {
 pub fn handle_disconnect(server: &Server, context: Request) {
     let session = context.session();
     schedule_character_logout(server, &session);
-    server.state().remove_session(session.account_id);
+    server.remove_session(session.account_id);
 
     let mut disconnect_ack = PacketZcAckReqDisconnect::new();
     disconnect_ack.set_result(0);

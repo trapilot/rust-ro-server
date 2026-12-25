@@ -1,10 +1,11 @@
 use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, RwLock, mpsc};
 use std::thread;
 use std::thread::{Scope, ThreadId};
 use std::time::{Duration, Instant};
@@ -23,7 +24,7 @@ use crate::server::model::connection::{Connection, ConnectionLimiter, Connection
 use crate::server::model::map_item::MapItems;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
-use crate::server::model::session::{SessionRecord, SocketRole};
+use crate::server::model::session::{Session, SessionRecord, Sessions, SocketRole};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
@@ -37,8 +38,9 @@ use crate::server::service::server_service::ServerService;
 use crate::server::service::skill_service::SkillService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
-use crate::server::state::server::ServerState;
+use crate::server::state::server::{CharacterDirectory, ServerState, map_name_without_ext};
 use crate::util::cell::{MyRefMut, MyUnsafeCell};
+use crate::util::hasher::NoopHasherU32;
 use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec, print_packet};
 use crate::util::tick::{delayed_tick, get_tick};
 
@@ -64,12 +66,14 @@ pub struct Server {
     pub configuration: &'static Config,
     pub repository: Arc<dyn Repository>,
     state: MyUnsafeCell<ServerState>,
+    sessions: Arc<RwLock<Sessions>>,
+    directory: RwLock<Arc<CharacterDirectory>>,
     tasks_queue: Arc<TasksQueue<GameEvent>>,
     movement_tasks_queue: Arc<TasksQueue<GameEvent>>,
     server_service: ServerService,
     shutdown: AtomicBool,
     runtime: Arc<Runtime>,
-    recording_sessions: MyUnsafeCell<Vec<SessionRecord>>,
+    recording_sessions: Mutex<Vec<Arc<SessionRecord>>>,
     game_thread: OnceLock<ThreadId>,
     state_jobs: SyncSender<StateJob>,
     state_jobs_receiver: Mutex<Option<Receiver<StateJob>>>,
@@ -82,12 +86,45 @@ unsafe impl Send for Server {}
 
 impl Server {
     pub fn state(&self) -> &ServerState {
+        // The visual debugger is a development tool that reads live state from its own UI thread.
+        #[cfg(not(feature = "visual_debugger"))]
+        debug_assert!(self.is_game_thread_or_unbound(), "server state read outside the game thread");
         self.state.borrow().as_ref()
     }
 
     pub fn state_mut(&self) -> MyRefMut<ServerState> {
         debug_assert!(self.is_game_thread_or_unbound(), "server state mutated outside the game thread");
         self.state.borrow_mut()
+    }
+
+    pub fn sessions(&self) -> &Arc<RwLock<Sessions>> {
+        &self.sessions
+    }
+
+    pub fn add_session(&self, session: Arc<Session>) {
+        write_lock!(self.sessions).insert(session);
+    }
+
+    pub fn get_session(&self, session_id: u32) -> Option<Arc<Session>> {
+        read_lock!(self.sessions).get(session_id)
+    }
+
+    pub fn remove_session(&self, session_id: u32) {
+        write_lock!(self.sessions).remove(session_id);
+    }
+
+    pub fn directory(&self) -> Arc<CharacterDirectory> {
+        self.directory.read().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+    }
+
+    pub fn publish_directory(&self) {
+        debug_assert!(self.is_game_thread_or_unbound(), "directory published outside the game thread");
+        let directory = self.state().build_directory();
+        self.store_directory(directory);
+    }
+
+    fn store_directory(&self, directory: CharacterDirectory) {
+        *self.directory.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = Arc::new(directory);
     }
 
     pub fn bind_game_thread(&self) {
@@ -113,6 +150,9 @@ impl Server {
         let outcome = catch_unwind(AssertUnwindSafe(|| {
             let mut state = self.state_mut();
             job(self, state.as_mut());
+            if state.take_characters_dirty() {
+                self.store_directory(state.build_directory());
+            }
         }));
         if outcome.is_err() {
             self.record_game_thread_panic("state job", get_tick());
@@ -277,15 +317,18 @@ impl Server {
             ),
         );
         let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
+        let state = ServerState::new(map_items);
         Server {
             configuration,
             repository,
             tasks_queue,
-            state: MyUnsafeCell::new(ServerState::new(map_items)),
+            sessions: state.sessions().clone(),
+            directory: RwLock::new(Arc::default()),
+            state: MyUnsafeCell::new(state),
             movement_tasks_queue,
             server_service,
             shutdown: AtomicBool::new(false),
-            recording_sessions: MyUnsafeCell::new(vec![]),
+            recording_sessions: Mutex::new(vec![]),
             runtime,
             game_thread: OnceLock::new(),
             state_jobs,
@@ -303,15 +346,18 @@ impl Server {
         runtime: Arc<Runtime>,
     ) -> Server {
         let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
+        let state = ServerState::new(map_items);
         Server {
             configuration,
             repository,
-            state: MyUnsafeCell::new(ServerState::new(map_items)),
+            sessions: state.sessions().clone(),
+            directory: RwLock::new(Arc::default()),
+            state: MyUnsafeCell::new(state),
             tasks_queue,
             movement_tasks_queue: Arc::new(Default::default()),
             server_service,
             shutdown: AtomicBool::new(false),
-            recording_sessions: MyUnsafeCell::new(vec![]),
+            recording_sessions: Mutex::new(vec![]),
             runtime,
             game_thread: OnceLock::new(),
             state_jobs,
@@ -395,37 +441,44 @@ impl Server {
     }
 
     pub fn start_recording_session(&self, char_id: u32) {
-        let character = self.state().characters().get(&char_id).unwrap();
-        if !self.is_recording_session(char_id) {
-            self.recording_sessions.borrow_mut().push(SessionRecord::new(character));
+        let Some(record) = self.read_character(char_id, SessionRecord::new) else {
+            return;
+        };
+        let mut recordings = self.recording_sessions();
+        if !recordings.iter().any(|recording| recording.session_id == record.session_id) {
+            recordings.push(Arc::new(record));
         }
     }
 
     pub fn stop_recording_session(&self, char_id: u32) {
-        let session_id = self.state().characters().get(&char_id).unwrap().account_id;
-        if let Some(recording) = self.get_recording_session(session_id) {
-            recording.finish();
-        }
-        self.recording_sessions
-            .borrow_mut()
-            .retain(|recording_session_id| recording_session_id.session_id != session_id);
+        let Some(session_id) = self.read_character(char_id, |character| character.account_id) else {
+            return;
+        };
+        let stopped: Vec<Arc<SessionRecord>> = {
+            let mut recordings = self.recording_sessions();
+            let (stopped, kept) = recordings.drain(..).partition(|recording| recording.session_id == session_id);
+            *recordings = kept;
+            stopped
+        };
+        stopped.iter().for_each(|recording| recording.finish());
     }
 
     pub fn is_recording_session(&self, char_id: u32) -> bool {
-        let session_id = self.state().characters().get(&char_id).unwrap().account_id;
-        self.recording_sessions
-            .borrow()
-            .as_ref()
-            .iter()
-            .any(|recording_session_id| recording_session_id.session_id == session_id)
+        let Some(session_id) = self.read_character(char_id, |character| character.account_id) else {
+            return false;
+        };
+        self.get_recording_session(session_id).is_some()
     }
 
-    pub fn get_recording_session(&self, session_id: u32) -> Option<&SessionRecord> {
-        self.recording_sessions
-            .borrow()
-            .as_ref()
+    pub fn get_recording_session(&self, session_id: u32) -> Option<Arc<SessionRecord>> {
+        self.recording_sessions()
             .iter()
-            .find(|recording_session_id| recording_session_id.session_id == session_id)
+            .find(|recording| recording.session_id == session_id)
+            .cloned()
+    }
+
+    fn recording_sessions(&self) -> std::sync::MutexGuard<'_, Vec<Arc<SessionRecord>>> {
+        self.recording_sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub fn disconnect_character(&self, char_id: u32) {
@@ -438,7 +491,7 @@ impl Server {
                 });
             }
         }
-        self.state_mut().characters_mut().remove(&char_id);
+        self.state_mut().remove_character(char_id);
     }
 
     #[allow(unused_lifetimes)]
@@ -545,69 +598,7 @@ impl Server {
                 thread::Builder::new()
                     .name("client_notification_thread".to_string())
                     .spawn_scoped(server_thread_scope, move || {
-                        let server_ref = server_ref_clone;
-                        let mut packets_by_session: Vec<PacketsBuffer> = Vec::new();
-                        loop {
-                            if !server_ref.is_alive() {
-                                thread::sleep(Duration::from_millis(500));
-                            }
-                            packets_by_session.retain(|buffer| {
-                                if buffer.should_flush() {
-                                    if let Some(connection) = server_ref.state().get_map_connection_for_char_id(buffer.session_id()) {
-                                        connection.send(buffer.data().to_vec());
-                                    }
-                                    return false;
-                                }
-                                true
-                            });
-                            match single_client_notification_receiver.recv_timeout(Duration::from_millis(16)) {
-                                Ok(response) => match response {
-                                    Notification::Char(char_notification) => {
-                                        Self::buffer_packets(
-                                            &mut packets_by_session,
-                                            char_notification.char_id(),
-                                            char_notification.serialized_packet().as_slice(),
-                                        );
-                                    }
-                                    Notification::Area(area_notification) => match area_notification.range_type {
-                                        AreaNotificationRangeType::Map => {}
-                                        AreaNotificationRangeType::Fov { x, y, exclude_id } => {
-                                            server_ref
-                                                .state()
-                                                .characters()
-                                                .iter()
-                                                .filter(|(_, character)| {
-                                                    character.current_map_name() == &area_notification.map_name
-                                                        && character.current_map_instance() == area_notification.map_instance_id
-                                                        && manhattan_distance(character.x(), character.y(), x, y)
-                                                            <= server_ref.configuration.game.player_fov
-                                                        && (exclude_id.is_none() || exclude_id.unwrap() != character.char_id)
-                                                })
-                                                .for_each(|(_, character)| {
-                                                    if GlobalConfigService::instance().config().server.trace_packet {
-                                                        debug_packets_from_vec(
-                                                            None,
-                                                            PacketDirection::Backward,
-                                                            area_notification.serialized_packet(),
-                                                            &Some(String::from("Enqueu in buffer")),
-                                                        );
-                                                    }
-                                                    Self::buffer_packets(
-                                                        &mut packets_by_session,
-                                                        character.char_id,
-                                                        area_notification.serialized_packet().as_slice(),
-                                                    );
-                                                });
-                                        }
-                                    },
-                                },
-                                Err(mpsc::RecvTimeoutError::Timeout) => {}
-                                _ => {}
-                            }
-                            if !server_ref.is_alive() {
-                                break;
-                            }
-                        }
+                        Self::notification_thread_loop(server_ref_clone, single_client_notification_receiver);
                         info!("Shutdown client_notification_thread");
                     })
                     .unwrap();
@@ -664,20 +655,25 @@ impl Server {
         info!("Shutdown server");
     }
 
-    fn buffer_packets(packets_by_session: &mut Vec<PacketsBuffer>, char_id: u32, data: &[u8]) {
-        let maybe_buffer = packets_by_session.iter_mut().find(|buffer| buffer.session_id() == char_id);
-        if maybe_buffer.is_none() {
-            let mut buffer = PacketsBuffer::new(char_id, 2048);
-            buffer.push(data);
-            packets_by_session.push(buffer);
-        } else {
-            let buffer = maybe_buffer.unwrap();
-            if buffer.can_contain(data.len()) {
-                buffer.push(data);
-            } else {
-                let mut buffer = PacketsBuffer::new(char_id, 2048);
-                buffer.push(data);
-                packets_by_session.push(buffer);
+    pub(crate) fn notification_thread_loop(server_ref: Arc<Server>, single_client_notification_receiver: Receiver<Notification>) {
+        let player_fov = server_ref.configuration.game.player_fov;
+        let mut router = NotificationRouter::new(server_ref.configuration.server.trace_packet);
+        loop {
+            if !server_ref.is_alive() {
+                thread::sleep(Duration::from_millis(500));
+            }
+            let directory = server_ref.directory();
+            let timed_out = match single_client_notification_receiver.recv_timeout(Duration::from_millis(16)) {
+                Ok(notification) => {
+                    router.route(&directory, notification, player_fov, get_tick());
+                    false
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => true,
+                Err(_) => false,
+            };
+            router.flush(&directory, get_tick(), timed_out);
+            if !server_ref.is_alive() {
+                break;
             }
         }
     }
@@ -776,7 +772,7 @@ impl Server {
 
     pub fn on_connection_closed(&self, connection: &Connection) {
         let closed = {
-            let mut sessions = write_lock!(self.state().sessions());
+            let mut sessions = write_lock!(self.sessions);
             match sessions.find_by_connection(connection) {
                 Some((account_id, SocketRole::Map)) => sessions.remove(account_id).map(|session| (session, true)),
                 Some((account_id, SocketRole::Char)) => match sessions.get(account_id) {
@@ -799,11 +795,11 @@ impl Server {
     }
 
     pub fn ensure_session_exists(&self, connection: &Arc<Connection>) -> Option<(u32, SocketRole)> {
-        let found = read_lock!(self.state().sessions()).find_by_connection(connection);
+        let found = read_lock!(self.sessions).find_by_connection(connection);
         if found.is_some() {
             return found;
         }
-        let bound = write_lock!(self.state().sessions()).bind_pending_simulated(connection);
+        let bound = write_lock!(self.sessions).bind_pending_simulated(connection);
         if bound.is_none() {
             debug!(
                 "Session does not exist for connection {} from {}",
@@ -816,5 +812,89 @@ impl Server {
 }
 
 const READ_CHUNK_LEN: usize = 4096;
+const PACKETS_BUFFER_CAPACITY: usize = 2048;
+const MIN_FLUSH_INTERVAL_MS: u128 = 2;
+const UNPUBLISHED_CHAR_GRACE_MS: u128 = 100;
+
+pub(crate) struct NotificationRouter {
+    buffers: HashMap<u32, VecDeque<PacketsBuffer>, NoopHasherU32>,
+    last_flush: u128,
+    trace_packets: bool,
+}
+
+impl NotificationRouter {
+    pub(crate) fn new(trace_packets: bool) -> Self {
+        Self {
+            buffers: Default::default(),
+            last_flush: 0,
+            trace_packets,
+        }
+    }
+
+    pub(crate) fn route(&mut self, directory: &CharacterDirectory, notification: Notification, player_fov: u16, now: u128) {
+        match notification {
+            Notification::Char(char_notification) => {
+                self.buffer(char_notification.char_id(), char_notification.serialized_packet(), now);
+            }
+            Notification::Area(area_notification) => match area_notification.range_type {
+                AreaNotificationRangeType::Map => {}
+                AreaNotificationRangeType::Fov { x, y, exclude_id } => {
+                    if self.trace_packets {
+                        debug_packets_from_vec(
+                            None,
+                            PacketDirection::Backward,
+                            area_notification.serialized_packet(),
+                            &Some(String::from("Enqueu in buffer")),
+                        );
+                    }
+                    for (char_id, char_x, char_y) in directory.characters_in(&area_notification.map_name, area_notification.map_instance_id)
+                    {
+                        if manhattan_distance(*char_x, *char_y, x, y) <= player_fov && exclude_id != Some(*char_id) {
+                            self.buffer(*char_id, area_notification.serialized_packet(), now);
+                        }
+                    }
+                }
+            },
+        }
+    }
+
+    pub(crate) fn flush(&mut self, directory: &CharacterDirectory, now: u128, force: bool) {
+        if !force && now.saturating_sub(self.last_flush) < MIN_FLUSH_INTERVAL_MS {
+            return;
+        }
+        self.last_flush = now;
+        self.buffers.retain(|char_id, queue| {
+            while let Some(buffer) = queue.front().filter(|buffer| buffer.should_flush(now)) {
+                match directory.entry(*char_id) {
+                    Some(entry) => {
+                        if let Some(connection) = &entry.connection {
+                            connection.send(buffer.data().to_vec());
+                        }
+                    }
+                    None if now < buffer.created_at() + UNPUBLISHED_CHAR_GRACE_MS => break,
+                    None => debug!("Drop packets for character {char_id} absent from the directory"),
+                }
+                queue.pop_front();
+            }
+            !queue.is_empty()
+        });
+    }
+
+    fn buffer(&mut self, char_id: u32, data: &[u8], now: u128) {
+        let queue = self.buffers.entry(char_id).or_default();
+        match queue.back_mut() {
+            Some(last) if last.can_contain(data.len()) => last.push(data),
+            _ => {
+                let mut buffer = PacketsBuffer::new(char_id, PACKETS_BUFFER_CAPACITY, now);
+                buffer.push(data);
+                queue.push_back(buffer);
+            }
+        }
+    }
+
+    pub(crate) fn pending_chars(&self) -> usize {
+        self.buffers.len()
+    }
+}
 const ENFILE: i32 = 23;
 const EMFILE: i32 = 24;
