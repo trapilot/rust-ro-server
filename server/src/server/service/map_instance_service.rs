@@ -68,6 +68,10 @@ impl MapInstanceService {
     }
 
     pub fn spawn_mobs(&self, map: &Map, map_instance_state: &mut MapInstanceState) {
+        self.spawn_mobs_at(map, map_instance_state, get_tick());
+    }
+
+    pub fn spawn_mobs_at(&self, map: &Map, map_instance_state: &mut MapInstanceState, _tick: u128) {
         for mob_spawn in map.mob_spawns().iter() {
             let spawned = {
                 let mob_spawn_track = map_instance_state.mob_spawns_tracks().get(&mob_spawn.id).unwrap();
@@ -268,7 +272,7 @@ impl MapInstanceService {
                     }),
                     delay,
                 );
-                self.mob_die(map_instance_state, id, delay / 2);
+                self.mob_die(map_instance_state, id, delay / 2, tick);
             }
         }
     }
@@ -299,11 +303,11 @@ impl MapInstanceService {
             ids.push(*id);
         }
         for id in ids {
-            self.mob_die(map_instance_state, id, 0);
+            self.mob_die(map_instance_state, id, 0, get_tick());
         }
     }
 
-    pub fn mob_die(&self, map_instance_state: &mut MapInstanceState, id: u32, delay: u128) {
+    pub fn mob_die(&self, map_instance_state: &mut MapInstanceState, id: u32, delay: u128, _tick: u128) {
         let spawn_id = {
             let instance_key = map_instance_state.key().clone();
             let mob = map_instance_state

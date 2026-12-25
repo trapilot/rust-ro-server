@@ -13,7 +13,7 @@ use crate::server::model::map_item::MapItems;
 use crate::server::model::mob_spawn::{MobSpawn, MobType};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
-use crate::server::state::map_instance::MapInstanceState;
+use crate::server::state::map_instance::{MapInstanceState, MobSpawnTrack};
 
 static EMPTY_MAP: OnceLock<Map> = OnceLock::new();
 pub fn create_empty_map_instance_state() -> MapInstanceState {
@@ -188,6 +188,90 @@ pub fn create_spawning_map_instance(
         MapItems::new(first_item_id),
         Arc::new(TasksQueue::new()),
     ))
+}
+
+pub struct PoringSpawn {
+    pub x: u16,
+    pub y: u16,
+    pub x_size: u16,
+    pub y_size: u16,
+    pub amount: i16,
+    pub fixed_delay_in_ms: u32,
+    pub random_variance_delay_in_ms: u32,
+    pub mob_type: MobType,
+}
+
+impl Default for PoringSpawn {
+    fn default() -> Self {
+        PoringSpawn {
+            x: 0,
+            y: 0,
+            x_size: 0,
+            y_size: 0,
+            amount: 1,
+            fixed_delay_in_ms: 0,
+            random_variance_delay_in_ms: 0,
+            mob_type: MobType::Monster,
+        }
+    }
+}
+
+impl PoringSpawn {
+    pub fn build(self) -> MobSpawn {
+        let info = GlobalConfigService::instance().get_mob_by_name("PORING").clone();
+        MobSpawn {
+            map_name: "spawn_test".to_string(),
+            name: info.name.clone(),
+            mob_id: info.id as i16,
+            to_spawn_amount: self.amount,
+            id: 1,
+            x: self.x,
+            y: self.y,
+            x_size: self.x_size,
+            y_size: self.y_size,
+            mob_type: self.mob_type,
+            fixed_delay_in_ms: self.fixed_delay_in_ms,
+            random_variance_delay_in_ms: self.random_variance_delay_in_ms,
+            level: 1,
+            info,
+        }
+    }
+}
+
+pub fn create_spawn_state(spawn: MobSpawn, x_size: u16, y_size: u16, cells: Vec<u16>) -> (&'static Map, MapInstanceState) {
+    let track = MobSpawnTrack::from_spawn(&spawn);
+    let spawn_id = spawn.id;
+    let map: &'static Map = Box::leak(Box::new(Map::new(
+        x_size,
+        y_size,
+        x_size as i32 * y_size as i32,
+        "spawn_test".to_string(),
+        "spawn_test.gat".to_string(),
+        Default::default(),
+        vec![spawn],
+        Default::default(),
+    )));
+    let state = MapInstanceState::new(
+        MapInstanceKey::new("spawn_test".to_string(), 0),
+        x_size,
+        y_size,
+        Arc::new(cells),
+        MapItems::new(0),
+        std::iter::once((spawn_id, track)).collect(),
+    );
+    (map, state)
+}
+
+pub fn walkable_cells(x_size: u16, y_size: u16) -> Vec<u16> {
+    vec![CellType::Walkable.as_flag(); x_size as usize * y_size as usize]
+}
+
+pub fn cells_walkable_only_at(x_size: u16, y_size: u16, walkable: &[(u16, u16)]) -> Vec<u16> {
+    let mut cells = vec![0; x_size as usize * y_size as usize];
+    for (x, y) in walkable {
+        cells[*x as usize + *y as usize * x_size as usize] = CellType::Walkable.as_flag();
+    }
+    cells
 }
 
 pub fn create_named_map_instance_with_items(

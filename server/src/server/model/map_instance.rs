@@ -118,7 +118,7 @@ impl MapInstance {
             map_items,
             map.mob_spawns()
                 .iter()
-                .map(|spawn| (spawn.id, MobSpawnTrack::default(spawn.id)))
+                .map(|spawn| (spawn.id, MobSpawnTrack::from_spawn(spawn)))
                 .collect::<HashMap<u32, MobSpawnTrack>>(),
         );
         MapInstance {
