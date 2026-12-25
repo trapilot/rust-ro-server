@@ -114,8 +114,10 @@ fn public_chat_is_relayed_to_area_and_echoed_to_sender() {
     assert_eq!(area.len(), 1);
     let (area_notification, chat) = &area[0];
     assert_eq!(chat.gid, SENDER_ID);
-    assert_eq!(chat.msg, "A : hi\0");
-    assert_eq!(area_notification.map_name, MAP);
+    assert_eq!(chat.msg, "A : hi");
+    assert!(area_notification.packet.ends_with(b"A : hi\0"));
+    let expected_map = server.on_state(|state| state.get_character(SENDER_ID).unwrap().current_map_name().clone());
+    assert_eq!(area_notification.map_name, expected_map);
     assert_eq!(area_notification.map_instance_id, 0);
     assert_eq!(
         area_notification.range_type,
@@ -128,7 +130,7 @@ fn public_chat_is_relayed_to_area_and_echoed_to_sender() {
     let echo = player_chats(&notifications);
     assert_eq!(echo.len(), 1);
     assert_eq!(echo[0].0, SENDER_ID);
-    assert_eq!(echo[0].1.msg, "A : hi\0");
+    assert_eq!(echo[0].1.msg, "A : hi");
 }
 
 #[test]
@@ -167,10 +169,15 @@ fn public_chat_packets_have_correct_length() {
 fn atcommand_is_not_relayed() {
     let server = server_with_two_characters();
 
-    send_chat(&server, SENDER_ID, "A : @rates\0");
+    send_chat(&server, SENDER_ID, "A : @rates");
 
     let notifications = sent(&server);
     assert!(area_chats(&notifications).is_empty());
+    let responses = server.drain_responses();
+    assert_eq!(responses.len(), 1, "atcommand reply must still reach the sender");
+    let reply = parse_server_packet(&responses[0]).unwrap();
+    let reply = reply.as_any().downcast_ref::<PacketZcNotifyPlayerChat>().unwrap();
+    assert!(reply.msg.starts_with("Experience rates"));
 }
 
 #[test]
