@@ -567,6 +567,41 @@ fn catch_up_stops_at_warp() {
 }
 
 #[test]
+fn walking_onto_warp_corner_cell_warps() {
+    let mut warp = Warp::new();
+    warp.id = 777;
+    warp.map_name = MAP.to_string();
+    warp.name = "exit".to_string();
+    warp.x = 13;
+    warp.y = 10;
+    warp.x_size = 1;
+    warp.y_size = 1;
+    warp.dest_map_name = "prt_fixture".to_string();
+    warp.to_x = 5;
+    warp.to_y = 5;
+    let world = world_with_warps(&[], None, vec![warp]);
+    let id = add_char(&world, 16, 10);
+    with(&world, id, |c| {
+        c.set_last_moved_at(T0);
+        c.movements = vec![
+            movement::Movement::new(13, 10, T0 + 450),
+            movement::Movement::new(14, 10, T0 + 300),
+            movement::Movement::new(15, 10, T0 + 150),
+        ];
+    });
+
+    move_tick(&world, T0 + 320);
+
+    assert_eq!(position(&world, id), (14, 10));
+    assert!(with(&world, id, |c| !c.is_moving()));
+    assert!(
+        drain_server_events(&world)
+            .iter()
+            .any(|event| matches!(event, GameEvent::CharacterRemoveFromMap(_)))
+    );
+}
+
+#[test]
 fn diagonal_delay_is_fourteen_tenths_of_speed() {
     assert_eq!(movement::Movement::delay(150, true), 210);
     assert_eq!(movement::Movement::delay(150, false), 150);
