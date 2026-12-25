@@ -1827,4 +1827,31 @@ mod tests {
         assert_eq!(sell_result_codes(&context), vec![1]);
         assert!(character.get_item_from_inventory(index).is_some());
     }
+
+    #[test]
+    fn test_character_sell_items_should_send_sell_result_packet() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each_with_latch(repository, 1);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        // When
+        context.inventory_service.character_sell_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, true, vec![(index, 4, 3)]),
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        assert_eq!(sell_result_codes(&context), vec![0]);
+        assert_not_sent_packet_in_current_packetver!(
+            context,
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcPcPurchaseResult::PACKET_ID)]
+            )
+        );
+        assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 6);
+    }
 }
