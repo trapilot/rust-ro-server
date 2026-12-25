@@ -9,8 +9,8 @@ use models::item::{EquippedItem, Wearable};
 use packets::packets::{
     EquipSlotInfo, EquipmentItemExtraInfo, NormalItemExtraInfo, Packet, PacketZcAckItemComposition, PacketZcAttackRange,
     PacketZcEquipArrow, PacketZcEquipmentItemList, PacketZcItemCompositionList, PacketZcItemFallEntry, PacketZcItemPickupAck,
-    PacketZcItemThrowAck, PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck,
-    PacketZcSkillInfoList, PacketZcSpriteChange, SkillInfo,
+    PacketZcItemThrowAck, PacketZcNormalItemList, PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck,
+    PacketZcReqWearEquipAck, PacketZcSkillInfoList, PacketZcSpriteChange, SkillInfo,
 };
 use rand::RngCore;
 use tokio::runtime::Runtime;
@@ -31,6 +31,12 @@ use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 use crate::util::packet::{chain_packets, chain_packets_raws_by_value};
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum RemovalError {
+    UnknownItem(usize),
+    InvalidAmount(usize),
+}
 
 pub struct InventoryService {
     client_notification_sender: SyncSender<Notification>,
@@ -142,7 +148,10 @@ impl InventoryService {
     }
 
     pub fn character_sell_items(&self, runtime: &Runtime, character: &mut Character, remove_items: CharacterRemoveItems) {
-        self.remove_item_from_inventory(runtime, remove_items, character).unwrap();
+        let char_id = character.char_id;
+        if let Err(err) = self.remove_item_from_inventory(runtime, remove_items, character) {
+            error!("Failed to sell items of char {char_id}: {err}");
+        }
     }
 
     pub fn character_drop_items(
@@ -160,6 +169,27 @@ impl InventoryService {
                 item_removal_info: inventory_items,
             }));
         }
+    }
+
+    pub fn validate_removal(character: &Character, remove_items: &CharacterRemoveItems) -> Result<(), RemovalError> {
+        for remove_item in remove_items.items.iter() {
+            let Some(item) = character.get_item_from_inventory(remove_item.index) else {
+                return Err(RemovalError::UnknownItem(remove_item.index));
+            };
+            if remove_item.amount < 1 || remove_item.amount > item.amount {
+                return Err(RemovalError::InvalidAmount(remove_item.index));
+            }
+        }
+        Ok(())
+    }
+
+    fn send_sell_result(&self, char_id: u32, result: u8) {
+        let mut packet_zc_pc_sell_result = PacketZcPcSellResult::new();
+        packet_zc_pc_sell_result.set_result(result);
+        packet_zc_pc_sell_result.fill_raw();
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(char_id, packet_zc_pc_sell_result.raw)))
+            .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_sell_result to client"));
     }
 
     pub fn remove_single_item_from_inventory(
@@ -184,7 +214,12 @@ impl InventoryService {
             },
             character,
         );
-        result.map(|r| r[0].clone())
+        result.and_then(|removed| {
+            removed
+                .into_iter()
+                .next()
+                .ok_or_else(|| format!("No item removed at index {item_index}"))
+        })
     }
 
     pub fn remove_item_from_inventory(
@@ -193,6 +228,13 @@ impl InventoryService {
         remove_items: CharacterRemoveItems,
         character: &mut Character,
     ) -> Result<Vec<(InventoryItemModel, CharacterRemoveItem)>, String> {
+        if let Err(err) = Self::validate_removal(character, &remove_items) {
+            warn!("Rejected item removal of char {}: {:?}", character.char_id, err);
+            if remove_items.sell {
+                self.send_sell_result(character.char_id, 1);
+            }
+            return Err(format!("Invalid item removal: {err:?}"));
+        }
         let mut items = Vec::with_capacity(remove_items.items.len());
         for remove_item in remove_items.items.iter() {
             if let Some(item) = character.get_item_from_inventory(remove_item.index) {
