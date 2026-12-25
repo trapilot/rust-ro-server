@@ -19,6 +19,29 @@ use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, ToMa
 use crate::server::model::movement::{Movable, Movement};
 use crate::server::script::ScriptGlobalVariableStore;
 
+const CHAT_FLOOD_WINDOW_MS: u128 = 5000;
+const CHAT_FLOOD_MAX_MESSAGES: u8 = 5;
+
+#[derive(Default)]
+pub struct ChatFloodGuard {
+    window_start_ms: u128,
+    count: u8,
+}
+
+impl ChatFloodGuard {
+    pub fn allow(&mut self, now_ms: u128) -> bool {
+        if now_ms.saturating_sub(self.window_start_ms) >= CHAT_FLOOD_WINDOW_MS {
+            self.window_start_ms = now_ms;
+            self.count = 0;
+        }
+        if self.count >= CHAT_FLOOD_MAX_MESSAGES {
+            return false;
+        }
+        self.count += 1;
+        true
+    }
+}
+
 pub struct CharacterTiming {
     /// Tick when character can move again
     pub canmove_tick: AtomicU64,
@@ -151,6 +174,7 @@ pub struct Character {
     pub sex: u8,
     pub timing: CharacterTiming,
     pub action: CharacterAction,
+    pub chat_flood: ChatFloodGuard,
 }
 
 type InventoryIter<'a> = Box<dyn Iterator<Item = (usize, &'a InventoryItemModel)> + 'a>;
@@ -246,6 +270,7 @@ impl Character {
             sex,
             timing: CharacterTiming::new(),
             action: CharacterAction::Idle,
+            chat_flood: Default::default(),
         }
     }
 
@@ -778,5 +803,31 @@ impl ToMapItemSnapshot for Character {
                 dir: self.dir,
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod chat_flood_guard_tests {
+    use super::ChatFloodGuard;
+
+    #[test]
+    fn chat_flood_guard_allows_five_per_window() {
+        let mut guard = ChatFloodGuard::default();
+        let start = 1_000_000;
+        for offset in [0, 1, 2, 3, 4999] {
+            assert!(guard.allow(start + offset), "message at +{offset} must pass");
+        }
+        assert!(!guard.allow(start + 4999), "sixth message in the window must be dropped");
+        assert!(guard.allow(start + 5000), "a new window starts 5000 ms after the first message");
+    }
+
+    #[test]
+    fn chat_flood_guard_survives_clock_going_back() {
+        let mut guard = ChatFloodGuard::default();
+        assert!(guard.allow(10_000));
+        for _ in 0..4 {
+            assert!(guard.allow(1_000));
+        }
+        assert!(!guard.allow(1_000), "backwards time still counts in the current window");
     }
 }

@@ -251,6 +251,7 @@ pub async fn character_join_game() -> u32 {
                 sex: 1,
                 timing: CharacterTiming::new(),
                 action: CharacterAction::Idle,
+                chat_flood: Default::default(),
             };
             state.insert_character(character);
             let character = state.get_character_unsafe(char_id);
