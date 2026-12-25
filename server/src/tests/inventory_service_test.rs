@@ -1764,4 +1764,25 @@ mod tests {
         assert_task_queue_is_empty!(task_queue);
         assert_ne!(character.get_item_from_inventory(index).unwrap().equip, 0);
     }
+
+    #[test]
+    fn test_character_sell_items_should_reject_amount_greater_than_owned() {
+        // Given
+        let repository = Arc::new(RecordingInventoryRepository::default());
+        let context = before_each_with_latch(repository.clone(), 1);
+        let mut character = create_character();
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Jellopy", 1);
+        // When
+        context.inventory_service.character_sell_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, true, vec![(index, 30000, 3)]),
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        assert!(repository.remove_calls.lock().unwrap().is_empty());
+        assert_eq!(sell_result_codes(&context), vec![1]);
+        assert_eq!(character.get_item_from_inventory(index).unwrap().amount, 1);
+    }
 }
