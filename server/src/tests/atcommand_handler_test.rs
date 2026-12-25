@@ -83,6 +83,12 @@ fn go_index_bounds() {
 }
 
 #[test]
+fn go_negative_index_is_rejected() {
+    assert_eq!(city_index("-1", CITIES_LEN), None);
+    assert_eq!(city_index("-128", CITIES_LEN), None);
+}
+
+#[test]
 fn find_city_by_index_or_alias() {
     let cities = cities();
 
@@ -91,3 +97,4 @@ fn find_city_by_index_or_alias() {
     assert_eq!(find_city(&cities, "2").unwrap().name, "geffen");
     assert_eq!(find_city(&cities, "prontera").unwrap().name, "prontera");
 }
+

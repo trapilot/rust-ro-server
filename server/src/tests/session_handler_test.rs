@@ -440,3 +440,4 @@ fn handle_player_use_item_should_reject_index_equal_to_max_inventory() {
         "no CharacterUseItem must be queued"
     );
 }
+
