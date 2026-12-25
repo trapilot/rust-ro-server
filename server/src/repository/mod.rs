@@ -239,9 +239,6 @@ pub trait ItemRepository: Sync + Send {
     async fn get_items(&self, _ids_or_names: Vec<Value>) -> Result<Vec<GetItemModel>, Error> {
         todo!()
     }
-    async fn get_item_script(&self, _id: i32) -> Result<String, Error> {
-        todo!()
-    }
     async fn get_weight(&self, _ids: Vec<i32>) -> Result<Vec<(i32, i32)>, Error> {
         todo!()
     }
