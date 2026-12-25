@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod action_harness;
 #[cfg(test)]
+mod action_intent_invariants;
+#[cfg(test)]
 mod battle_service_test;
 #[cfg(test)]
 mod camera_view_repository_integration_test;
