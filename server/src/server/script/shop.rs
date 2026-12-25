@@ -8,8 +8,8 @@ use rathena_script_lang_interpreter::lang::call_frame::CallFrame;
 use rathena_script_lang_interpreter::lang::thread::Thread;
 use rathena_script_lang_interpreter::lang::value::{Native, Value};
 
-use crate::server::model::item::MAX_ITEM_STACK;
 use crate::server::model::events::client_notification::{CharNotification, Notification};
+use crate::server::model::item::MAX_ITEM_STACK;
 use crate::server::script::{
     GlobalVariableEntry, GlobalVariableScope, PlayerInteractionScriptHandler, VM_THREAD_CONSTANT_INDEX_CHAR_ID,
     VM_THREAD_CONSTANT_INDEX_NPC_ID,

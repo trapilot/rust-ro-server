@@ -83,12 +83,7 @@ pub(crate) fn expand_non_stackable(items: Vec<InventoryItemModel>) -> Vec<Invent
             if item.item_type().is_stackable() || item.amount <= 1 {
                 vec![item]
             } else {
-                (0..item.amount)
-                    .map(|_| InventoryItemModel {
-                        amount: 1,
-                        ..item.clone()
-                    })
-                    .collect()
+                (0..item.amount).map(|_| InventoryItemModel { amount: 1, ..item.clone() }).collect()
             }
         })
         .collect()

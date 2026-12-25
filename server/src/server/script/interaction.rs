@@ -349,7 +349,10 @@ pub(crate) fn total_weight(weights: &[(i32, i32)], amounts: &[(i32, i32)]) -> Op
         if *amount < 1 {
             return None;
         }
-        let weight = weights.iter().find(|(weight_id, _)| weight_id == id).map_or(0, |(_, weight)| *weight);
+        let weight = weights
+            .iter()
+            .find(|(weight_id, _)| weight_id == id)
+            .map_or(0, |(_, weight)| *weight);
         total += *amount as i64 * weight as i64;
     }
     u32::try_from(total).ok()

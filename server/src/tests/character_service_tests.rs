@@ -203,7 +203,9 @@ mod tests {
         add_items_in_inventory(&mut character, "Phracon", 1);
         let current_weight = character.weight();
         // When
-        let can_carry = context.character_service.can_carry_weight(&character, u32::MAX - current_weight + 50);
+        let can_carry = context
+            .character_service
+            .can_carry_weight(&character, u32::MAX - current_weight + 50);
         // Then
         assert!(!can_carry);
     }
