@@ -100,31 +100,40 @@ pub fn handle_player_select_deal_type(context: Request) {
 
 pub fn handle_player_purchase_items(context: Request) {
     let packet_cz_pc_purchase_item_list = cast!(context.packet(), PacketCzPcPurchaseItemList);
-    let mut bytes = Vec::<u8>::new();
-    bytes.push(packet_cz_pc_purchase_item_list.item_list.len() as u8);
-    for item in packet_cz_pc_purchase_item_list.item_list.iter() {
-        bytes.extend(item.raw.iter());
-    }
-    send_to_script(&context.session(), bytes);
+    let items = &packet_cz_pc_purchase_item_list.item_list;
+    send_item_list_to_script(&context.session(), items.len(), items.iter().map(|item| item.raw.clone()));
 }
+
 pub fn handle_player_sell_items(context: Request) {
     let packet_cz_pc_sell_item_list = cast!(context.packet(), PacketCzPcSellItemList);
-    let mut bytes = Vec::<u8>::new();
-    bytes.push(packet_cz_pc_sell_item_list.item_list.len() as u8);
-    for item in packet_cz_pc_sell_item_list.item_list.iter() {
-        bytes.extend(item.raw.iter());
-    }
-    send_to_script(&context.session(), bytes);
+    let items = &packet_cz_pc_sell_item_list.item_list;
+    send_item_list_to_script(&context.session(), items.len(), items.iter().map(|item| item.raw.clone()));
 }
 
 pub(crate) fn send_to_script(session: &Session, bytes: Vec<u8>) -> bool {
-    session
+    let sender_guard = session
         .script_handler_channel_sender
         .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .blocking_send(bytes)
-        .unwrap();
-    true
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let Some(sender) = sender_guard.as_ref() else {
+        warn!("Account {} sent a script answer without a running script", session.account_id);
+        return false;
+    };
+    match sender.try_send(bytes) {
+        Ok(()) => true,
+        Err(err) => {
+            warn!("Account {} script answer not delivered: {err}", session.account_id);
+            false
+        }
+    }
+}
+
+fn send_item_list_to_script(session: &Session, count: usize, raws: impl Iterator<Item = Vec<u8>>) -> bool {
+    let Ok(count) = u8::try_from(count) else {
+        warn!("Account {} sent an item list of {count} entries, ignored", session.account_id);
+        return false;
+    };
+    let mut bytes = vec![count];
+    raws.for_each(|raw| bytes.extend(raw));
+    send_to_script(session, bytes)
 }
