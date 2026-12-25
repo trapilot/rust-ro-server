@@ -176,37 +176,31 @@ impl PlayerInteractionScriptHandler {
                 .map_err(|err| execution_thread.new_runtime_from_temporary(err, "sellitems second argument should be array reference"))
                 .unwrap();
             let items_amount_array = execution_thread.vm.array_from_heap_reference(owner_reference, reference).unwrap();
-            let items_amounts: Vec<i16> = execution_thread
+            let items_amounts: Vec<i32> = execution_thread
                 .array_constants(items_amount_array)
                 .iter()
-                .map(|constant| *constant.value().number_value().as_ref().unwrap() as i16)
-                .collect::<Vec<i16>>();
+                .map(|constant| *constant.value().number_value().as_ref().unwrap())
+                .collect::<Vec<i32>>();
 
             let (owner_reference, reference) = params[2]
                 .reference_value()
                 .map_err(|err| execution_thread.new_runtime_from_temporary(err, "sellitems third argument should be array reference"))
                 .unwrap();
             let items_price_array = execution_thread.vm.array_from_heap_reference(owner_reference, reference).unwrap();
-            let items_prices: Vec<i16> = execution_thread
+            let items_prices: Vec<i32> = execution_thread
                 .array_constants(items_price_array)
                 .iter()
-                .map(|constant| *constant.value().number_value().as_ref().unwrap() as i16)
-                .collect::<Vec<i16>>();
-            let mut items_to_remove: Vec<CharacterRemoveItem> = vec![];
-            execution_thread
+                .map(|constant| *constant.value().number_value().as_ref().unwrap())
+                .collect::<Vec<i32>>();
+            let items_indexes: Vec<i32> = execution_thread
                 .array_constants(items_ids_array)
                 .iter()
-                .enumerate()
-                .for_each(|(i, constant)| {
-                    if constant.value().is_number() {
-                        items_to_remove.push(CharacterRemoveItem {
-                            char_id,
-                            index: constant.value().number_value().unwrap() as usize,
-                            amount: items_amounts[i],
-                            price: items_prices[i] as i32,
-                        })
-                    }
-                });
+                .filter(|constant| constant.value().is_number())
+                .map(|constant| constant.value().number_value().unwrap())
+                .collect();
+            let Some(items_to_remove) = sell_entries_from_script(char_id, &items_indexes, &items_amounts, &items_prices) else {
+                return true;
+            };
             self.server.add_to_next_tick(GameEvent::CharacterSellItems(CharacterRemoveItems {
                 char_id,
                 sell: true,
@@ -226,52 +220,39 @@ impl PlayerInteractionScriptHandler {
                 .unwrap();
             let items_amount_array = execution_thread.vm.array_from_heap_reference(owner_reference, reference).unwrap();
             self.runtime.block_on(async {
-                let items_ids: Vec<i32> = execution_thread
-                    .array_constants(items_ids_array.clone())
+                let items_amounts: Vec<i32> = execution_thread
+                    .array_constants(items_amount_array)
                     .iter()
                     .map(|constant| *constant.value().number_value().as_ref().unwrap())
                     .collect::<Vec<i32>>();
-                let items_amounts: Vec<i16> = execution_thread
-                    .array_constants(items_amount_array)
-                    .iter()
-                    .map(|constant| *constant.value().number_value().as_ref().unwrap() as i16)
-                    .collect::<Vec<i16>>();
-                let mut items_ids_amount: Vec<(i32, i16)> = vec![];
-                execution_thread
+                let items_ids_amount: Vec<(i32, i32)> = execution_thread
                     .array_constants(items_ids_array)
                     .iter()
                     .enumerate()
-                    .for_each(|(i, constant)| {
-                        if constant.value().is_number() {
-                            // TODO handle string
-                            items_ids_amount.push((constant.value().number_value().unwrap(), items_amounts[i]))
-                        }
-                    });
-                let mut items_total_weight = 0;
-                self.server
-                    .repository
-                    .get_weight(items_ids)
-                    .await
-                    .unwrap()
-                    .iter()
-                    .for_each(|(id, weight)| {
-                        items_total_weight += weight
-                            * (items_ids_amount
-                                .iter()
-                                .find(|(iid, _amount)| *iid == *id)
-                                .unwrap_or(&(*id, 0_i16))
-                                .1 as i32)
-                    });
+                    .filter(|(_, constant)| constant.value().is_number())
+                    .map(|(i, constant)| (constant.value().number_value().unwrap(), items_amounts[i]))
+                    .collect();
+                let items_ids: Vec<i32> = items_ids_amount.iter().map(|(id, _)| *id).collect();
+                let items_total_weight = match self.server.repository.get_weight(items_ids).await {
+                    Ok(weights) => total_weight(&weights, &items_ids_amount),
+                    Err(err) => {
+                        warn!("checkweight2 could not read item weights: {err}");
+                        None
+                    }
+                };
                 let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-                let can_carry = self
-                    .server
-                    .on_game_thread(move |server, state| {
-                        state
-                            .get_character(char_id)
-                            .map(|character| server.character_service().can_carry_weight(character, items_total_weight as u32))
-                    })
-                    .flatten()
-                    .unwrap_or(false);
+                let can_carry = match items_total_weight {
+                    Some(items_total_weight) => self
+                        .server
+                        .on_game_thread(move |server, state| {
+                            state
+                                .get_character(char_id)
+                                .map(|character| server.character_service().can_carry_weight(character, items_total_weight))
+                        })
+                        .flatten()
+                        .unwrap_or(false),
+                    None => false,
+                };
                 execution_thread.push_constant_on_stack(value::Value::new_number(if can_carry { 1 } else { 0 }));
             });
             return true;
@@ -336,4 +317,27 @@ impl PlayerInteractionScriptHandler {
             None
         }
     }
+}
+
+pub(crate) fn sell_entries_from_script(char_id: u32, indexes: &[i32], amounts: &[i32], prices: &[i32]) -> Option<Vec<CharacterRemoveItem>> {
+    Some(
+        indexes
+            .iter()
+            .enumerate()
+            .map(|(i, index)| CharacterRemoveItem {
+                char_id,
+                index: *index as usize,
+                amount: amounts[i] as i16,
+                price: prices[i] as i16 as i32,
+            })
+            .collect(),
+    )
+}
+
+pub(crate) fn total_weight(weights: &[(i32, i32)], amounts: &[(i32, i32)]) -> Option<u32> {
+    let total: i32 = weights
+        .iter()
+        .map(|(id, weight)| weight * amounts.iter().find(|(iid, _)| iid == id).map_or(0, |(_, amount)| *amount))
+        .sum();
+    Some(total as u32)
 }

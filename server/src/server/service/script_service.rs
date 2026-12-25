@@ -68,3 +68,7 @@ impl ScriptService {
             }));
     }
 }
+
+pub(crate) fn expand_non_stackable(items: Vec<InventoryItemModel>) -> Vec<InventoryItemModel> {
+    items
+}

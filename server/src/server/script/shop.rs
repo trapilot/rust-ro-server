@@ -68,7 +68,7 @@ impl PlayerInteractionScriptHandler {
                     packet_zc_pc_sell_itemlist.raw,
                 )))
                 .unwrap();
-            self.await_player_click_on_sell(&mut packets_sell_items, execution_thread);
+            self.await_player_click_on_sell(&packets_sell_items, execution_thread);
             return true;
         } else if native.name.eq("senditemlist") {
             let (owner_reference, reference) = params[0]
@@ -125,7 +125,7 @@ impl PlayerInteractionScriptHandler {
                 &mut packet_zc_pc_purchase_itemlist,
             );
             // Wait for player click on "buy"
-            self.await_player_click_on_buy(&mut items_list, execution_thread);
+            self.await_player_click_on_buy(&items_list, execution_thread);
             return true;
         } else if native.name.eq("closeshop") {
             let result = if !params.is_empty() {
@@ -148,94 +148,116 @@ impl PlayerInteractionScriptHandler {
     /// We feed character global variable for the shop script.
     /// We could execute get item logic here but we may want more flexibility
     /// for shop script, so instead we just feed global variables
-    fn await_player_click_on_buy(&self, items_list: &mut [PurchaseItem], execution_thread: &Thread) {
-        if let Some(mut items) = self.block_recv() {
-            // Once we receive player purchased items
-            let items_count = items.remove(0); // first bytes contains number of purchased items
-            let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-            let mut script_variable_entries = vec![];
-            for i in 0..items_count {
-                let purchase_item_bytes = items.drain(0..CzPurchaseItem::BASE_LEN);
-                let Ok(purchased_item) = CzPurchaseItem::from(purchase_item_bytes.as_slice()) else {
-                    warn!("Player {} sent a malformed purchase entry", char_id);
-                    continue;
-                };
-                // Ensure that packet with purchased item contains item from the list of
-                // available items, ignore otherwise
-                if let Some(valid_purchased_item) = items_list.iter().find(|item| item.itid == purchased_item.itid) {
-                    let item_price = valid_purchased_item.discountprice;
-                    script_variable_entries.push(GlobalVariableEntry {
-                        name: "bought_nameid".to_string(),
-                        value: crate::server::script::Value::Number(purchased_item.itid as i32),
-                        scope: GlobalVariableScope::CharTemporary,
-                        index: Some(i as usize),
-                    });
-                    script_variable_entries.push(GlobalVariableEntry {
-                        name: "bought_quantity".to_string(),
-                        value: crate::server::script::Value::Number(purchased_item.count as i32),
-                        scope: GlobalVariableScope::CharTemporary,
-                        index: Some(i as usize),
-                    });
-                    script_variable_entries.push(GlobalVariableEntry {
-                        name: "bought_price".to_string(),
-                        value: crate::server::script::Value::Number(item_price),
-                        scope: GlobalVariableScope::CharTemporary,
-                        index: Some(i as usize),
-                    });
-                } else {
-                    warn!(
-                        "Player {} attempted to purchased an item with id {} not available in the shop!!! ",
-                        char_id, purchased_item.itid
-                    );
-                }
-            }
-            self.server.with_script_variable_store(char_id, move |store| {
-                script_variable_entries.into_iter().for_each(|entry| store.push(entry));
+    fn await_player_click_on_buy(&self, items_list: &[PurchaseItem], execution_thread: &Thread) {
+        let Some(items) = self.block_recv() else {
+            return;
+        };
+        let Some((declared, entry_bytes)) = items.split_first() else {
+            return;
+        };
+        let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
+        let entries = parse_entries(entry_bytes, *declared as usize, CzPurchaseItem::BASE_LEN, |bytes| {
+            CzPurchaseItem::from(bytes).inspect_err(|_| warn!("Player {} sent a malformed purchase entry", char_id))
+        });
+        let mut script_variable_entries = vec![];
+        for (i, (itid, count, price)) in validate_purchase_entries(items_list, &entries).into_iter().enumerate() {
+            script_variable_entries.push(GlobalVariableEntry {
+                name: "bought_nameid".to_string(),
+                value: crate::server::script::Value::Number(itid as i32),
+                scope: GlobalVariableScope::CharTemporary,
+                index: Some(i),
+            });
+            script_variable_entries.push(GlobalVariableEntry {
+                name: "bought_quantity".to_string(),
+                value: crate::server::script::Value::Number(count as i32),
+                scope: GlobalVariableScope::CharTemporary,
+                index: Some(i),
+            });
+            script_variable_entries.push(GlobalVariableEntry {
+                name: "bought_price".to_string(),
+                value: crate::server::script::Value::Number(price),
+                scope: GlobalVariableScope::CharTemporary,
+                index: Some(i),
             });
         }
+        self.server.with_script_variable_store(char_id, move |store| {
+            script_variable_entries.into_iter().for_each(|entry| store.push(entry));
+        });
     }
 
     /// We feed character global variable for the shop script.
     /// We could execute remove item from inventory logic here but we may want
     /// more flexibility for shop script, so instead we just feed global
     /// variables
-    fn await_player_click_on_sell(&self, items_list: &mut [SellItem], execution_thread: &Thread) {
-        if let Some(mut items) = self.block_recv() {
-            // Once we receive player sold items
-            let items_count = items.remove(0); // first bytes contains number of purchased items
-            let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
-            let mut script_variable_entries = vec![];
-            for i in 0..items_count {
-                let sell_item_bytes = items.drain(0..CzSellItem::BASE_LEN);
-                let Ok(sold_item) = CzSellItem::from(sell_item_bytes.as_slice()) else {
-                    warn!("Player {} sent a malformed sell entry", char_id);
-                    continue;
-                };
-                if let Some(valid_purchased_item) = items_list.iter().find(|item| item.index == sold_item.index) {
-                    let item_price = valid_purchased_item.overchargeprice;
-                    script_variable_entries.push(GlobalVariableEntry {
-                        name: "sold_item_index".to_string(),
-                        value: crate::server::script::Value::Number(sold_item.index as i32),
-                        scope: GlobalVariableScope::CharTemporary,
-                        index: Some(i as usize),
-                    });
-                    script_variable_entries.push(GlobalVariableEntry {
-                        name: "sold_quantity".to_string(),
-                        value: crate::server::script::Value::Number(sold_item.count as i32),
-                        scope: GlobalVariableScope::CharTemporary,
-                        index: Some(i as usize),
-                    });
-                    script_variable_entries.push(GlobalVariableEntry {
-                        name: "sold_price".to_string(),
-                        value: crate::server::script::Value::Number(item_price),
-                        scope: GlobalVariableScope::CharTemporary,
-                        index: Some(i as usize),
-                    });
-                }
-            }
-            self.server.with_script_variable_store(char_id, move |store| {
-                script_variable_entries.into_iter().for_each(|entry| store.push(entry));
+    fn await_player_click_on_sell(&self, items_list: &[SellItem], execution_thread: &Thread) {
+        let Some(items) = self.block_recv() else {
+            return;
+        };
+        let Some((declared, entry_bytes)) = items.split_first() else {
+            return;
+        };
+        let char_id = execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID);
+        let entries = parse_entries(entry_bytes, *declared as usize, CzSellItem::BASE_LEN, |bytes| {
+            CzSellItem::from(bytes).inspect_err(|_| warn!("Player {} sent a malformed sell entry", char_id))
+        });
+        let mut script_variable_entries = vec![];
+        for (i, (index, count, price)) in validate_sell_entries(items_list, &entries).into_iter().enumerate() {
+            script_variable_entries.push(GlobalVariableEntry {
+                name: "sold_item_index".to_string(),
+                value: crate::server::script::Value::Number(index as i32),
+                scope: GlobalVariableScope::CharTemporary,
+                index: Some(i),
+            });
+            script_variable_entries.push(GlobalVariableEntry {
+                name: "sold_quantity".to_string(),
+                value: crate::server::script::Value::Number(count as i32),
+                scope: GlobalVariableScope::CharTemporary,
+                index: Some(i),
+            });
+            script_variable_entries.push(GlobalVariableEntry {
+                name: "sold_price".to_string(),
+                value: crate::server::script::Value::Number(price),
+                scope: GlobalVariableScope::CharTemporary,
+                index: Some(i),
             });
         }
+        self.server.with_script_variable_store(char_id, move |store| {
+            script_variable_entries.into_iter().for_each(|entry| store.push(entry));
+        });
     }
+}
+
+pub(crate) fn parse_entries<T, E>(bytes: &[u8], declared: usize, base_len: usize, parse: impl Fn(&[u8]) -> Result<T, E>) -> Vec<T> {
+    let mut remaining = bytes.to_vec();
+    let mut entries = vec![];
+    for _ in 0..declared {
+        let entry_bytes = remaining.drain(0..base_len);
+        if let Ok(entry) = parse(entry_bytes.as_slice()) {
+            entries.push(entry);
+        }
+    }
+    entries
+}
+
+pub(crate) fn validate_purchase_entries(shop: &[PurchaseItem], entries: &[CzPurchaseItem]) -> Vec<(u16, i16, i32)> {
+    let mut validated = vec![];
+    for entry in entries {
+        if let Some(shop_item) = shop.iter().find(|item| item.itid == entry.itid) {
+            validated.push((entry.itid, entry.count, shop_item.discountprice));
+        } else {
+            warn!("Attempted to purchase an item with id {} not available in the shop", entry.itid);
+        }
+    }
+    validated
+}
+
+pub(crate) fn validate_sell_entries(list: &[SellItem], entries: &[CzSellItem]) -> Vec<(i16, i16, i32)> {
+    entries
+        .iter()
+        .filter_map(|entry| {
+            list.iter()
+                .find(|item| item.index == entry.index)
+                .map(|item| (entry.index, entry.count, item.overchargeprice))
+        })
+        .collect()
 }

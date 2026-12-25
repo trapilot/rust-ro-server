@@ -54,14 +54,14 @@ impl InventoryRepository for PgRepository {
                         .bind(updated_item_ids_amounts.iter().map(|(id, _amount)| *id).collect::<Vec<i32>>()),
                 )
                 .await?;
-            let cost = updated_item_ids_amounts.iter().fold(0, |mut acc, (id, amount)| {
-                let price = item_ids_prices
-                    .iter()
-                    .find(|item_price| item_price.get::<i32, _>(0) == *id)
-                    .map_or(0, |item_price| item_price.get::<i32, _>(1));
-                acc += (*amount as i32) * price;
-                acc
-            });
+            let prices: Vec<(i32, i32)> = item_ids_prices
+                .iter()
+                .map(|item_price| (item_price.get::<i32, _>(0), item_price.get::<i32, _>(1)))
+                .collect();
+            let Some(cost) = buy_cost(&updated_item_ids_amounts, &prices) else {
+                tx.rollback().await?;
+                return Err(PersistenceError::new("Rollbacking buy: invalid amount or cost".to_string()).into());
+            };
             let updated_zeny = tx
                 .fetch_all(
                     sqlx::query("UPDATE char set zeny = zeny - $1 WHERE char_id = $2 RETURNING zeny;")
@@ -230,4 +230,11 @@ impl InventoryRepository for PgRepository {
             }
         }
     }
+}
+
+pub(crate) fn buy_cost(items: &[(i32, i16)], prices: &[(i32, i32)]) -> Option<i32> {
+    Some(items.iter().fold(0, |acc, (id, amount)| {
+        let price = prices.iter().find(|(price_id, _)| price_id == id).map_or(0, |(_, price)| *price);
+        acc + (*amount as i32) * price
+    }))
 }

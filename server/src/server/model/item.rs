@@ -7,3 +7,5 @@ impl ToMapItem for DroppedItem {
         MapItem::new(self.map_item_id, self.item_id as i16, MapItemType::DroppedItem)
     }
 }
+
+pub const MAX_ITEM_STACK: i16 = 30000;
