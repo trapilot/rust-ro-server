@@ -25,4 +25,11 @@ impl AddItemFailure {
             AddItemFailure::Database => 1,
         }
     }
+
+    pub fn purchase_result(&self) -> u8 {
+        match self {
+            AddItemFailure::InventoryFull | AddItemFailure::StackLimit => 3,
+            AddItemFailure::Database => 1,
+        }
+    }
 }

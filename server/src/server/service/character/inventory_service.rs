@@ -98,15 +98,23 @@ impl InventoryService {
     }
 
     fn notify_add_items_failure(&self, char_id: u32, add_items: &CharacterAddItems, failure: AddItemFailure) {
-        let mut packet_zc_item_pickup_ack = PacketZcItemPickupAck::new();
-        if let Some(item) = add_items.items.first() {
-            packet_zc_item_pickup_ack.set_itid(item.item_id as u16);
-            packet_zc_item_pickup_ack.set_count(item.amount as u16);
-        }
-        packet_zc_item_pickup_ack.set_result(failure.pickup_ack_result());
-        packet_zc_item_pickup_ack.fill_raw();
+        let raw = if add_items.buy {
+            let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
+            packet_zc_pc_purchase_result.set_result(failure.purchase_result());
+            packet_zc_pc_purchase_result.fill_raw();
+            packet_zc_pc_purchase_result.raw
+        } else {
+            let mut packet_zc_item_pickup_ack = PacketZcItemPickupAck::new();
+            if let Some(item) = add_items.items.first() {
+                packet_zc_item_pickup_ack.set_itid(item.item_id as u16);
+                packet_zc_item_pickup_ack.set_count(item.amount as u16);
+            }
+            packet_zc_item_pickup_ack.set_result(failure.pickup_ack_result());
+            packet_zc_item_pickup_ack.fill_raw();
+            packet_zc_item_pickup_ack.raw
+        };
         self.client_notification_sender
-            .send(Notification::Char(CharNotification::new(char_id, packet_zc_item_pickup_ack.raw)))
+            .send(Notification::Char(CharNotification::new(char_id, raw)))
             .unwrap_or_else(|_| error!("Failed to send add items failure notification to client"));
     }
 
@@ -191,19 +199,7 @@ impl InventoryService {
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
             Ok(())
         } else {
-            if add_items.buy {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
-                packet_zc_pc_purchase_result.set_result(1);
-                packet_zc_pc_purchase_result.fill_raw();
-                self.client_notification_sender
-                    .send(Notification::Char(CharNotification::new(
-                        character.char_id,
-                        packet_zc_pc_purchase_result.raw,
-                    )))
-                    .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
-            } else {
-                self.notify_add_items_failure(character.char_id, &add_items, AddItemFailure::Database);
-            }
+            self.notify_add_items_failure(character.char_id, &add_items, AddItemFailure::Database);
             error!("{:?}", result.err());
             Err(AddItemFailure::Database)
         }
