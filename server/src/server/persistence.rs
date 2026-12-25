@@ -18,6 +18,48 @@ const MAX_BACKOFF: Duration = Duration::from_secs(5);
 pub(crate) const SHUTDOWN_FLUSH_DEADLINE: Duration = Duration::from_secs(10);
 const SAFE_SQLSTATES: [&str; 6] = ["40001", "40P01", "53300", "57P01", "57P02", "57P03"];
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum LifecycleState {
+    #[default]
+    NotStarted,
+    Running,
+    Finished,
+}
+
+#[derive(Default)]
+pub(crate) struct PersistenceLifecycle {
+    state: Mutex<LifecycleState>,
+    changed: Condvar,
+}
+
+impl PersistenceLifecycle {
+    fn set(&self, new_state: LifecycleState) {
+        *self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = new_state;
+        self.changed.notify_all();
+    }
+
+    pub(crate) fn is_running(&self) -> bool {
+        *self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) == LifecycleState::Running
+    }
+
+    pub(crate) fn wait_finished(&self, timeout: Duration) -> bool {
+        let state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (state, _) = self
+            .changed
+            .wait_timeout_while(state, timeout, |state| *state != LifecycleState::Finished)
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        *state == LifecycleState::Finished
+    }
+}
+
+struct FinishOnDrop<'a>(&'a PersistenceLifecycle);
+
+impl Drop for FinishOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.set(LifecycleState::Finished);
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum RetryClass {
     Safe,
@@ -309,6 +351,9 @@ impl Server {
         persistence_event_receiver: Receiver<PersistenceEvent>,
         repository: Arc<dyn Repository>,
     ) {
+        let lifecycle = server_ref.persistence_lifecycle();
+        lifecycle.set(LifecycleState::Running);
+        let _finished = FinishOnDrop(lifecycle);
         let shared = SharedWrites::default();
         thread::scope(|scope| {
             let shared = &shared;

@@ -20,6 +20,7 @@ use crate::server::model::events::persistence_event::SavePositionUpdate;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
 use crate::server::model::movement::{Movable, Movement};
+use crate::server::persistence::SHUTDOWN_FLUSH_DEADLINE;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
@@ -147,6 +148,14 @@ impl Server {
             .map_instances()
             .values()
             .for_each(|instances| instances.iter().for_each(|instance| instance.shutdown()));
+        persistence_event_sender
+            .send(PersistenceEvent::Shutdown)
+            .unwrap_or_else(|_| error!("Failed to send shutdown to persistence"));
+        let lifecycle = self.persistence_lifecycle();
+        if lifecycle.is_running() && !lifecycle.wait_finished(SHUTDOWN_FLUSH_DEADLINE + Duration::from_secs(2)) {
+            warn!("Persistence thread did not finish flushing before the final save");
+        }
+        // Queued writes must land first so that the direct save below is the last writer of the char columns.
         self.runtime.block_on(
             self.character_service()
                 .save_characters_state(self.state().characters().values().collect(), get_tick()),
@@ -157,9 +166,6 @@ impl Server {
             .unwrap()
             .values()
             .for_each(|session| session.disconnect());
-        persistence_event_sender
-            .send(PersistenceEvent::Shutdown)
-            .unwrap_or_else(|_| error!("Failed to send shutdown to persistence"));
     }
 
     pub(crate) fn game_loop_iteration(server_ref: &Server, tick: u128) {

@@ -26,6 +26,7 @@ use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
 use crate::server::model::session::{Session, SessionRecord, Sessions, SocketRole};
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::persistence::PersistenceLifecycle;
 use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
@@ -78,6 +79,7 @@ pub struct Server {
     state_jobs: SyncSender<StateJob>,
     state_jobs_receiver: Mutex<Option<Receiver<StateJob>>>,
     game_thread_panics: AtomicU64,
+    persistence_lifecycle: PersistenceLifecycle,
 }
 
 unsafe impl Sync for Server {}
@@ -157,6 +159,10 @@ impl Server {
         if outcome.is_err() {
             self.record_game_thread_panic("state job", get_tick());
         }
+    }
+
+    pub(crate) fn persistence_lifecycle(&self) -> &PersistenceLifecycle {
+        &self.persistence_lifecycle
     }
 
     pub(crate) fn record_game_thread_panic(&self, origin: &str, tick: u128) {
@@ -334,6 +340,7 @@ impl Server {
             state_jobs,
             state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
             game_thread_panics: AtomicU64::new(0),
+            persistence_lifecycle: Default::default(),
         }
     }
 
@@ -363,6 +370,7 @@ impl Server {
             state_jobs,
             state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
             game_thread_panics: AtomicU64::new(0),
+            persistence_lifecycle: Default::default(),
         }
     }
 
