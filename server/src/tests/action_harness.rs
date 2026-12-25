@@ -13,6 +13,7 @@ use crate::server::model::action::{Attack, PendingSkill};
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{CharacterAttack, CharacterMovement, GameEvent, MovementKind};
 use crate::server::model::map_instance::MapInstance;
+use crate::server::model::map_item::ToMapItem;
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::model::warp::Warp;
 use crate::server::state::character::{Character, CharacterAction};
@@ -37,10 +38,21 @@ pub(crate) fn world(blocked: &[(u16, u16)], mob: Option<(u16, u16)>) -> World {
 }
 
 pub(crate) fn world_with_warps(blocked: &[(u16, u16)], mob: Option<(u16, u16)>, warps: Vec<Warp>) -> World {
+    build_world(blocked, mob, warps, &[])
+}
+
+pub(crate) fn world_with_warp_flag_only(flagged: &[(u16, u16)]) -> World {
+    build_world(&[], None, vec![], flagged)
+}
+
+fn build_world(blocked: &[(u16, u16)], mob: Option<(u16, u16)>, warps: Vec<Warp>, flagged: &[(u16, u16)]) -> World {
     let ctx = before_each();
     let mut cells = vec![CellType::Walkable.as_flag(); SIZE * SIZE + 1];
     for (x, y) in blocked {
         cells[*x as usize + *y as usize * SIZE] = 0;
+    }
+    for (x, y) in flagged {
+        cells[*x as usize + *y as usize * SIZE] |= CellType::Warp.as_flag();
     }
     let mut map_warps = vec![];
     for warp in warps {
@@ -96,6 +108,17 @@ pub(crate) fn add_char_with_id(world: &World, char_id: u32, x: u16, y: u16) -> u
     character.y = y;
     character.status.set_hp(100);
     world.ctx.server.state_mut().insert_character(character);
+    char_id
+}
+
+pub(crate) fn add_viewer(world: &World, char_id: u32, x: u16, y: u16) -> u32 {
+    add_char_with_id(world, char_id, x, y);
+    let item = with(world, char_id, |c| {
+        c.loaded_from_client_side = true;
+        c.to_map_item()
+    });
+    world.instance.state_mut().insert_item(item);
+    world.instance.publish_view();
     char_id
 }
 
@@ -198,22 +221,41 @@ pub(crate) enum Delivery {
     Area,
 }
 
+pub(crate) fn split_packets(notification: &Notification) -> Vec<Box<dyn Packet>> {
+    let bytes: Vec<u8> = match notification {
+        Notification::Char(n) => n.serialized_packet().clone(),
+        Notification::Area(n) => n.serialized_packet().clone(),
+    };
+    let mut packets = vec![];
+    let mut rest = &bytes[..];
+    while let Ok(packet) = packets::packets_parser::parse_server_packet(rest) {
+        let len = packet.raw().len();
+        if len == 0 {
+            break;
+        }
+        rest = &rest[len..];
+        packets.push(packet);
+    }
+    packets
+}
+
 pub(crate) fn sent_packets<T: Clone + 'static>(world: &World, packet_id: u16) -> Vec<(Delivery, T)> {
     sleep(Duration::from_millis(60));
     let notifications = world.ctx.test_context.received_notification();
     let guard = notifications.lock().unwrap();
     guard
         .iter()
-        .filter_map(|notification| {
-            let packet = notification.packet().ok()?;
-            if packet.id() != packet_id {
-                return None;
-            }
+        .flat_map(|notification| {
             let delivery = match notification {
                 Notification::Char(n) => Delivery::Char(n.char_id()),
                 Notification::Area(_) => Delivery::Area,
             };
-            packet.as_any().downcast_ref::<T>().cloned().map(|p| (delivery, p))
+            split_packets(notification)
+                .into_iter()
+                .filter(|packet| packet.id() == packet_id)
+                .filter_map(|packet| packet.as_any().downcast_ref::<T>().cloned())
+                .map(|packet| (delivery, packet))
+                .collect::<Vec<_>>()
         })
         .collect()
 }
