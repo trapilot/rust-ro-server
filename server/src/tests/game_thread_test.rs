@@ -10,7 +10,7 @@ use crate::server::Server;
 use crate::server::game_loop::{Step, StepSchedule};
 use crate::server::model::connection::Connection;
 use crate::server::model::events::client_notification::Notification;
-use crate::server::model::events::game_event::{CharacterKillMonster, GameEvent};
+use crate::server::model::events::game_event::{CharacterKillMonster, CharacterSkillUpgrade, GameEvent};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::session::Session;
@@ -337,6 +337,27 @@ fn panicking_event_does_not_drop_rest_of_batch() {
 }
 
 #[test]
+fn two_panicking_events_are_counted_and_isolated() {
+    let server = server_with_stored_char();
+    {
+        let mut state = server.server.state_mut();
+        state.insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"));
+        state.insert_character(character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map"));
+    }
+    server.tasks_queue.add_to_first_index(panicking_kill_event());
+    server.tasks_queue.add_to_first_index(GameEvent::CharacterJoinGame(CHAR_ID));
+    server.tasks_queue.add_to_first_index(panicking_kill_event());
+    server.tasks_queue.add_to_first_index(GameEvent::CharacterJoinGame(OTHER_CHAR_ID));
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 2);
+    let notified = notified_char_ids(&server);
+    assert!(notified.contains(&CHAR_ID), "first normal event did not run");
+    assert!(notified.contains(&OTHER_CHAR_ID), "second normal event did not run");
+}
+
+#[test]
 fn panicking_character_does_not_skip_others() {
     let server = server_with_stored_char();
     {
@@ -372,6 +393,25 @@ fn panicking_character_does_not_skip_others() {
         "character after the panicking one did not regen, hp {}",
         healthy_hp
     );
+}
+
+#[test]
+fn skill_upgrade_with_unknown_id_is_ignored() {
+    let server = server_with_stored_char();
+    let mut character = character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map");
+    character.status.skill_point = 5;
+    server.server.state_mut().insert_character(character);
+    server
+        .tasks_queue
+        .add_to_first_index(GameEvent::CharacterSkillUpgrade(CharacterSkillUpgrade {
+            char_id: CHAR_ID,
+            skill_id: 60000,
+        }));
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 0);
+    assert_eq!(server.server.state().characters().get(&CHAR_ID).unwrap().status.skill_point, 5);
 }
 
 #[test]
