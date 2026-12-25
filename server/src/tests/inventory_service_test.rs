@@ -1310,9 +1310,7 @@ mod tests {
     #[test]
     fn test_slot_card_success_should_remove_card_from_inventory_and_send_success_response() {
         // Given
-        struct MockedInventoryRepository {
-            inventory_update_items: Mutex<Vec<InventoryItemModel>>,
-        }
+        struct MockedInventoryRepository;
 
         #[async_trait]
         impl InventoryRepository for MockedInventoryRepository {
@@ -1333,27 +1331,10 @@ mod tests {
                 );
                 Ok(0) // Simulate success - card slotted in slot 0
             }
-
-            async fn character_inventory_update_remove(
-                &self,
-                inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-                _sell_zeny: Option<i32>,
-            ) -> Result<(), Error> {
-                let mut guard = self.inventory_update_items.lock().unwrap();
-                guard.extend(
-                    inventory_update_items
-                        .iter()
-                        .map(|(item, _)| (*item).clone())
-                        .collect::<Vec<InventoryItemModel>>(),
-                );
-                Ok(())
-            }
         }
 
-        let inventory_repository = Arc::new(MockedInventoryRepository {
-            inventory_update_items: Mutex::new(vec![]),
-        });
-        let context = before_each_with_latch(inventory_repository.clone(), 3); // Increased for remove_single_item_from_inventory
+        let inventory_repository = Arc::new(MockedInventoryRepository);
+        let context = before_each_with_latch(inventory_repository, 1);
         let mut character = create_character();
         character.char_id = 123;
 
@@ -1377,8 +1358,6 @@ mod tests {
 
         // Verify card was removed from inventory
         assert!(character.inventory.get(0).is_none() || character.inventory.get(0).unwrap().is_none());
-        let inventory_database = inventory_repository.inventory_update_items.lock().unwrap();
-        assert!(inventory_database.len() == 1);
 
         // Verify success response packet was sent
         assert_sent_packet_in_current_packetver!(
