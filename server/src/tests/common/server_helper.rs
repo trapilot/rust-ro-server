@@ -261,3 +261,19 @@ pub fn create_test_server_with_config(
         next_connection_id: AtomicU64::new(1),
     }
 }
+
+pub fn fov_grid_for(
+    server_state: &ServerState,
+    view: &crate::server::state::map_instance_view::MapInstanceView,
+    instance: Option<&crate::server::model::map_instance::MapInstance>,
+) -> crate::server::state::map_instance_view::FovGrid {
+    let fov = GlobalConfigService::instance().config().game.player_fov;
+    let mut grid = crate::server::state::map_instance_view::FovGrid::default();
+    grid.rebuild(
+        100,
+        100,
+        fov.max(1),
+        crate::server::state::server::fov_items(server_state.characters(), instance, view),
+    );
+    grid
+}

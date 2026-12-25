@@ -95,3 +95,28 @@ impl MapInstanceView {
         self.dropped_items.get(&dropped_item_id)
     }
 }
+
+#[derive(Default)]
+pub struct FovGrid {
+    cell: u16,
+    cols: u16,
+    rows: u16,
+    buckets: Vec<Vec<(MapItem, Position)>>,
+}
+
+impl FovGrid {
+    pub fn rebuild(&mut self, _x_size: u16, _y_size: u16, _cell: u16, _items: impl Iterator<Item = (MapItem, Position)>) {
+        todo!()
+    }
+
+    pub fn for_each_in_range(&self, _x: u16, _y: u16, _range: u16, _f: impl FnMut(&MapItem, Position)) {
+        todo!()
+    }
+}
+
+impl FovGrid {
+    #[cfg(test)]
+    pub(crate) fn bucket_capacities(&self) -> Vec<usize> {
+        self.buckets.iter().map(|bucket| bucket.capacity()).collect()
+    }
+}

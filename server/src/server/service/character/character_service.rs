@@ -46,7 +46,7 @@ use crate::server::service::character::skill_tree_service::SkillTreeService;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
-use crate::server::state::map_instance_view::MapInstanceView;
+use crate::server::state::map_instance_view::{FovGrid, MapInstanceView};
 use crate::server::state::server::ServerState;
 use crate::util::packet::chain_packets;
 use crate::util::string::StringUtil;
@@ -1302,7 +1302,13 @@ impl CharacterService {
         character.hotkeys.push(new_hotkey);
     }
 
-    pub fn load_units_in_fov(&self, server_state: &ServerState, character: &mut Character, map_instance_view: &MapInstanceView) {
+    pub fn load_units_in_fov(
+        &self,
+        server_state: &ServerState,
+        character: &mut Character,
+        map_instance_view: &MapInstanceView,
+        _grid: &FovGrid,
+    ) {
         let mut new_map_view: HashSet<MapItem> = HashSet::with_capacity(2048);
         for (_, item) in map_instance_view.map_items().iter() {
             if let Some(position) = server_state.map_item_x_y(item, character.current_map_name(), character.current_map_instance()) {

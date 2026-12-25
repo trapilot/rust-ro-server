@@ -15,6 +15,8 @@ pub mod common;
 #[cfg(test)]
 mod connection_test;
 #[cfg(test)]
+mod fov_grid_test;
+#[cfg(test)]
 mod game_thread_test;
 #[cfg(test)]
 mod inventory_service_test;

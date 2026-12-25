@@ -24,6 +24,7 @@ use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::{Server, StateJob};
 use crate::util::tick::get_tick;
+use crate::server::state::map_instance_view::FovGrid;
 
 const MOVEMENT_TICK_RATE: u128 = 20;
 const PATH_SEARCH_WARN_THRESHOLD: Duration = Duration::from_millis(5);
@@ -644,7 +645,7 @@ impl Server {
                 let map_instance_view = map_instance.view();
                 server_ref
                     .character_service()
-                    .load_units_in_fov(server_ref.state(), character, &map_instance_view);
+                    .load_units_in_fov(server_ref.state(), character, &map_instance_view, &FovGrid::default());
             }
             server_ref.server_service.character_attack(server_ref.state(), tick, character);
             server_ref

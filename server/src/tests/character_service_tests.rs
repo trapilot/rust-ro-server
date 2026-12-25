@@ -17,9 +17,9 @@ use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{TestContext, create_mpsc, test_script_vm};
 
-struct CharacterServiceTestContext {
-    test_context: TestContext,
-    character_service: CharacterService,
+pub(crate) struct CharacterServiceTestContext {
+    pub(crate) test_context: TestContext,
+    pub(crate) character_service: CharacterService,
     server_task_queue: Arc<TasksQueue<GameEvent>>,
     runtime: Arc<Runtime>,
 }
@@ -30,11 +30,14 @@ impl CharacterServiceTestContext {
     }
 }
 
-fn before_each(character_repository: Arc<dyn CharacterRepository + Sync>) -> CharacterServiceTestContext {
+pub(crate) fn before_each(character_repository: Arc<dyn CharacterRepository + Sync>) -> CharacterServiceTestContext {
     before_each_with_latch(character_repository, 0)
 }
 
-fn before_each_with_latch(character_repository: Arc<dyn CharacterRepository + Sync>, latch_size: usize) -> CharacterServiceTestContext {
+pub(crate) fn before_each_with_latch(
+    character_repository: Arc<dyn CharacterRepository + Sync>,
+    latch_size: usize,
+) -> CharacterServiceTestContext {
     common::before_all();
     let (client_notification_sender, client_notification_receiver) = create_mpsc::<Notification>();
     let (persistence_event_sender, persistence_event_receiver) = create_mpsc::<PersistenceEvent>();
@@ -109,7 +112,7 @@ mod tests {
     };
     use crate::tests::common::mob_helper::create_mob;
     use crate::tests::common::mocked_repository;
-    use crate::tests::common::server_helper::create_empty_server_state;
+    use crate::tests::common::server_helper::{create_empty_server_state, fov_grid_for};
     use crate::util::tick::get_tick;
     use crate::{
         assert_sent_packet_in_current_packetver, assert_sent_persistence_event, assert_task_queue_contains_event,
@@ -1398,9 +1401,10 @@ mod tests {
             server_state.insert_character(other);
         }
         // When
+        let view = map_instance_state.to_view();
         context
             .character_service
-            .load_units_in_fov(&server_state, &mut observer, &map_instance_state.to_view());
+            .load_units_in_fov(&server_state, &mut observer, &view, &fov_grid_for(&server_state, &view, None));
         // Then
         assert_eq!(fov, 20);
         assert!(observer.map_view.contains(&at_limit_item));
@@ -1429,9 +1433,12 @@ mod tests {
             .or_default()
             .push(instance.clone());
         // When
-        context
-            .character_service
-            .load_units_in_fov(&server_state, &mut observer, &instance.view());
+        context.character_service.load_units_in_fov(
+            &server_state,
+            &mut observer,
+            &instance.view(),
+            &fov_grid_for(&server_state, &instance.view(), Some(&instance)),
+        );
         // Then
         context
             .test_context
@@ -1495,9 +1502,10 @@ mod tests {
         map_instance_state.map_items_mut().insert(other.char_id, other.to_map_item());
         server_state.insert_character(other);
         // When
+        let view = map_instance_state.to_view();
         context
             .character_service
-            .load_units_in_fov(&server_state, &mut observer, &map_instance_state.to_view());
+            .load_units_in_fov(&server_state, &mut observer, &view, &fov_grid_for(&server_state, &view, None));
         // Then
         let packet = only_stand_entry_sent(&context);
         assert_eq!(packet.accessory, 0);
@@ -1550,9 +1558,10 @@ mod tests {
         // When
         join_context.character_service.character_join_map_effect(&character);
         server_state.insert_character(character);
+        let view = map_instance_state.to_view();
         fov_context
             .character_service
-            .load_units_in_fov(&server_state, &mut observer, &map_instance_state.to_view());
+            .load_units_in_fov(&server_state, &mut observer, &view, &fov_grid_for(&server_state, &view, None));
         // Then
         let from_join = only_stand_entry_sent(&join_context);
         let from_fov = only_stand_entry_sent(&fov_context);

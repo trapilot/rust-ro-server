@@ -169,7 +169,7 @@ mod tests {
     };
     use crate::server::model::events::map_event::MapEvent;
     use crate::server::model::map::Map;
-    use crate::server::model::map_item::ToMapItem;
+    use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::server::state::character::{Character, CharacterAction};
@@ -1384,5 +1384,137 @@ mod departed_character_tests {
             .character_attack(&server_state, START_TICK, &mut attacker);
 
         assert!(!attacker.is_attacking());
+    }
+}
+
+#[cfg(test)]
+mod fov_game_loop_tests {
+    use std::sync::Arc;
+
+    use models::enums::EnumWithMaskValueU16;
+    use models::enums::cell::CellType;
+
+    use crate::server::Server;
+    use crate::server::model::events::map_event::MapEvent;
+    use crate::server::model::map_item::{ToMapItem, ToMapItemSnapshot};
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::map_instance_helper::{create_named_map_instance, create_named_map_instance_with_cells};
+    use crate::tests::common::mob_helper::create_mob_at_position;
+    use crate::tests::server_service_test::before_each;
+
+    const START_TICK: u128 = 1_000;
+
+    fn mobs_fov_events(
+        instance: &crate::server::model::map_instance::MapInstance,
+    ) -> Vec<Vec<crate::server::model::map_item::MapItemSnapshot>> {
+        let queue = instance.task_queue().duplicate();
+        let mut found = vec![];
+        while let Some(events) = queue.pop() {
+            for event in events {
+                if let MapEvent::UpdateMobsFov(characters) = event {
+                    found.push(characters);
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn update_mobs_fov_groups_by_instance() {
+        let context = before_each();
+        let instance_of = |name: &str| {
+            Arc::new(create_named_map_instance(
+                name,
+                context.client_notification_sender.clone(),
+                Arc::new(TasksQueue::new()),
+            ))
+        };
+        let (instance_a, instance_b, instance_empty) = (instance_of("fova"), instance_of("fovb"), instance_of("fovc"));
+        let mut char_a = create_character();
+        char_a.char_id = 150_001;
+        char_a.set_current_map("fova".to_string(), 0);
+        let mut char_b = create_character();
+        char_b.char_id = 150_002;
+        char_b.set_current_map("fovb.gat".to_string(), 0);
+        let snapshot_a = char_a.to_map_item_snapshot();
+        let snapshot_b = char_b.to_map_item_snapshot();
+        {
+            let mut server_state = context.server.state_mut();
+            for instance in [&instance_a, &instance_b, &instance_empty] {
+                server_state
+                    .map_instances_mut()
+                    .entry(instance.name().to_string())
+                    .or_default()
+                    .push(instance.clone());
+            }
+            server_state.insert_character(char_a);
+            server_state.insert_character(char_b);
+        }
+
+        Server::game_loop_iteration(&context.server, START_TICK);
+
+        assert_eq!(mobs_fov_events(&instance_a), vec![vec![snapshot_a]]);
+        assert_eq!(mobs_fov_events(&instance_b), vec![vec![snapshot_b]]);
+        assert_eq!(mobs_fov_events(&instance_empty), vec![vec![]]);
+    }
+
+    #[test]
+    #[cfg_attr(debug_assertions, ignore = "timing budget is only meaningful in release")]
+    fn game_tick_under_budget_with_1000_chars_500_mobs() {
+        const SIZE: u16 = 300;
+        let context = before_each();
+        let cells = vec![CellType::Walkable.as_flag(); SIZE as usize * SIZE as usize + 1];
+        let instance = Arc::new(create_named_map_instance_with_cells(
+            "fovload",
+            SIZE,
+            SIZE,
+            cells,
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        ));
+        let mut seed: u64 = 42;
+        let mut next = move |bound: u16| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) % bound as u64) as u16
+        };
+        for i in 0..500u32 {
+            instance
+                .state_mut()
+                .insert_mob(create_mob_at_position(80_000 + i, "PORING", next(SIZE), next(SIZE)));
+        }
+        {
+            let mut server_state = context.server.state_mut();
+            for i in 0..1000u32 {
+                let mut character = create_character();
+                character.char_id = 150_000 + i;
+                character.set_current_map("fovload".to_string(), 0);
+                character.update_position(next(SIZE), next(SIZE));
+                character.loaded_from_client_side = true;
+                instance.state_mut().insert_item(character.to_map_item());
+                server_state.insert_character(character);
+            }
+            server_state
+                .map_instances_mut()
+                .entry("fovload".to_string())
+                .or_default()
+                .push(instance.clone());
+        }
+        instance.publish_view();
+        let mut tick = START_TICK;
+        for _ in 0..3 {
+            tick += 40;
+            Server::game_loop_iteration(&context.server, tick);
+        }
+
+        let started = std::time::Instant::now();
+        for _ in 0..10 {
+            tick += 40;
+            Server::game_loop_iteration(&context.server, tick);
+        }
+        let average_ms = started.elapsed().as_secs_f64() * 100.0;
+
+        println!("average tick: {average_ms:.2} ms");
+        assert!(average_ms < 15.0, "average tick {average_ms:.2} ms is over the 15 ms budget");
     }
 }

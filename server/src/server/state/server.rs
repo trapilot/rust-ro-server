@@ -13,6 +13,7 @@ use crate::server::model::request::Request;
 use crate::server::model::script::Script;
 use crate::server::model::session::{Session, Sessions};
 use crate::server::state::character::Character;
+use crate::server::state::map_instance_view::{FovGrid, MapInstanceView};
 use crate::util::hasher::NoopHasherU32;
 
 pub struct ServerState {
@@ -21,6 +22,7 @@ pub struct ServerState {
     map_instances_count: AtomicI8,
     sessions: Arc<RwLock<Sessions>>,
     characters: HashMap<u32, Character, NoopHasherU32>,
+    fov_grids: HashMap<String, Vec<FovGrid>>,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
                                                    * meanwhile. */
 }
@@ -36,8 +38,17 @@ impl ServerState {
             map_instances_count: Default::default(),
             sessions: Arc::new(RwLock::new(Sessions::default())),
             characters: Default::default(),
+            fov_grids: Default::default(),
             locked_map_item: Default::default(),
         }
+    }
+
+    pub fn fov_grid(&self, map_name: &str, map_instance_id: u8) -> Option<&FovGrid> {
+        self.fov_grids.get(map_name).and_then(|grids| grids.get(map_instance_id as usize))
+    }
+
+    pub fn rebuild_fov_grid(&mut self, _instance: &MapInstance, _view: &MapInstanceView, _cell: u16) {
+        todo!()
     }
 
     pub fn remove_session(&self, session_id: u32) {
@@ -332,4 +343,12 @@ impl ServerState {
         }
         None
     }
+}
+
+pub(crate) fn fov_items<'a>(
+    _characters: &'a HashMap<u32, Character, NoopHasherU32>,
+    _instance: Option<&'a MapInstance>,
+    _view: &'a MapInstanceView,
+) -> impl Iterator<Item = (MapItem, Position)> + 'a {
+    std::iter::empty()
 }
