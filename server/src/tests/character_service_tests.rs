@@ -80,8 +80,8 @@ mod tests {
     use models::status::KnownSkill;
     use movement::position::Position;
     use packets::packets::{
-        PacketZcCameraView, PacketZcLongparChange, PacketZcNotifyEffect, PacketZcParChange, PacketZcSkillinfoList, PacketZcSpriteChange2,
-        PacketZcStatusChangeAck,
+        PacketZcCameraView, PacketZcLongparChange, PacketZcNotifyEffect, PacketZcNotifyStandentry7, PacketZcParChange,
+        PacketZcSkillinfoList, PacketZcSpriteChange2, PacketZcStatusChangeAck,
     };
     use sqlx::Error;
 
@@ -103,7 +103,7 @@ mod tests {
         NotificationExpectation, SentPacket, has_sent_notification, has_sent_persistence_event, task_queue_contains_event,
         task_queue_contains_event_at_tick,
     };
-    use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
+    use crate::tests::common::character_helper::{add_items_in_inventory, create_character, equip_item_from_id};
     use crate::tests::common::map_instance_helper::{
         create_empty_map_instance, create_empty_map_instance_state, create_named_map_instance,
     };
@@ -1440,6 +1440,123 @@ mod tests {
         assert!(observer.map_view.contains(&create_mob(82322, "PORING").to_map_item()));
         assert!(!observer.map_view.contains(&create_mob(82323, "PORING").to_map_item()));
         assert_eq!(context.test_context.received_notification().lock().unwrap().len(), 1);
+    }
+
+    fn only_stand_entry_sent(context: &super::CharacterServiceTestContext) -> PacketZcNotifyStandentry7 {
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(500));
+        let notifications = context.test_context.received_notification();
+        let notifications = notifications.lock().unwrap();
+        assert_eq!(notifications.len(), 1);
+        let packet = notifications[0].packet().unwrap();
+        assert_eq!(packet.id(), PacketZcNotifyStandentry7::PACKET_ID);
+        packet.as_any().downcast_ref::<PacketZcNotifyStandentry7>().unwrap().clone()
+    }
+
+    fn character_with_looks() -> crate::server::state::character::Character {
+        let mut character = create_character();
+        character.sex = 1;
+        character.x = 120;
+        character.y = 130;
+        character.dir = 3;
+        let look = character.status.look.as_mut().unwrap();
+        look.hair = 7;
+        look.hair_color = 4;
+        look.clothes_color = 2;
+        character
+    }
+
+    #[test]
+    fn test_character_join_map_effect_should_not_panic_when_headgear_has_no_view() {
+        // Given
+        let context = before_each_with_latch(mocked_repository(), 1);
+        let mut character = character_with_looks();
+        equip_item_from_id(&mut character, 2230);
+        // When
+        context.character_service.character_join_map_effect(&character);
+        // Then
+        let packet = only_stand_entry_sent(&context);
+        assert_eq!(packet.accessory2, 0);
+    }
+
+    #[test]
+    fn test_load_units_in_fov_should_not_panic_when_other_character_headgear_has_no_view() {
+        // Given
+        let context = before_each_with_latch(mocked_repository(), 1);
+        let mut observer = create_character();
+        let mut other = create_character();
+        other.char_id = observer.char_id + 1;
+        other.update_position(observer.x() + 1, observer.y());
+        equip_item_from_id(&mut other, 5394);
+        let mut server_state = create_empty_server_state();
+        let mut map_instance_state = create_empty_map_instance_state();
+        map_instance_state.map_items_mut().insert(other.char_id, other.to_map_item());
+        server_state.insert_character(other);
+        // When
+        context
+            .character_service
+            .load_units_in_fov(&server_state, &mut observer, &map_instance_state.to_view());
+        // Then
+        let packet = only_stand_entry_sent(&context);
+        assert_eq!(packet.accessory, 0);
+    }
+
+    #[test]
+    fn test_character_join_map_effect_should_send_standentry_0915() {
+        // Given
+        let context = before_each_with_latch(mocked_repository(), 1);
+        let mut character = character_with_looks();
+        equip_item_from_id(&mut character, 5001);
+        // When
+        context.character_service.character_join_map_effect(&character);
+        // Then
+        let packet = only_stand_entry_sent(&context);
+        assert_eq!(packet.raw.len(), 74);
+        assert_eq!(packet.packet_length, 74);
+        assert_eq!(packet.objecttype, 0);
+        assert_eq!(packet.gid, character.char_id);
+        assert_eq!(packet.job, character.status.job as i16);
+        assert_eq!(packet.clevel, character.status.base_level() as i16);
+        assert_eq!(packet.speed, character.status.speed() as i16);
+        assert_eq!(packet.pos_dir, Position { x: 120, y: 130, dir: 3 }.to_pos());
+        assert_eq!(packet.head, 7);
+        assert_eq!(packet.headpalette, 4);
+        assert_eq!(packet.bodypalette, 2);
+        assert_eq!(packet.accessory, 0);
+        assert_eq!(packet.accessory3, 0);
+        assert_eq!(packet.accessory2, 87);
+        assert_eq!(packet.x_size, 5);
+        assert_eq!(packet.y_size, 5);
+        assert_eq!(packet.sex, 1);
+    }
+
+    #[test]
+    fn test_join_map_and_fov_stand_entry_are_identical() {
+        // Given
+        let join_context = before_each_with_latch(mocked_repository(), 1);
+        let fov_context = before_each_with_latch(mocked_repository(), 1);
+        let mut character = character_with_looks();
+        equip_item_from_id(&mut character, 5001);
+        let mut observer = create_character();
+        observer.char_id = character.char_id + 1;
+        observer.update_position(character.x() + 1, character.y());
+        let mut server_state = create_empty_server_state();
+        let mut map_instance_state = create_empty_map_instance_state();
+        map_instance_state
+            .map_items_mut()
+            .insert(character.char_id, character.to_map_item());
+        // When
+        join_context.character_service.character_join_map_effect(&character);
+        server_state.insert_character(character);
+        fov_context
+            .character_service
+            .load_units_in_fov(&server_state, &mut observer, &map_instance_state.to_view());
+        // Then
+        let from_join = only_stand_entry_sent(&join_context);
+        let from_fov = only_stand_entry_sent(&fov_context);
+        assert_eq!(from_join.raw, from_fov.raw);
     }
 
     #[test]
