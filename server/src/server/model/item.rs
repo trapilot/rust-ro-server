@@ -9,6 +9,7 @@ impl ToMapItem for DroppedItem {
 }
 
 pub const MAX_ITEM_STACK: i16 = 30000;
+pub const PICKUP_RANGE: u16 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddItemFailure {

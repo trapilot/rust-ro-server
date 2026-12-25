@@ -28,6 +28,7 @@ use crate::server::model::events::game_event::{
     MovementKind,
 };
 use crate::server::model::events::map_event::MapEvent;
+use crate::server::model::item::PICKUP_RANGE;
 use crate::server::model::map::{Map, RANDOM_CELL};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{
@@ -666,6 +667,13 @@ impl ServerService {
         let Some(dropped_item) = view.get_dropped_item(map_item_id) else {
             return;
         };
+        if character.x.abs_diff(dropped_item.x()).max(character.y.abs_diff(dropped_item.y())) > PICKUP_RANGE {
+            warn!(
+                "Character {} tried to loot item with map item id {} out of pickup range",
+                character.char_id, map_item_id
+            );
+            return;
+        }
         if let Some(owner) = dropped_item.owner_id {
             if owner != character.char_id
                 && (get_tick() - dropped_item.dropped_at)
