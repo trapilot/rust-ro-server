@@ -294,10 +294,7 @@ fn repository_returns_pool_error_without_panic() {
             .connect_lazy("postgresql://user:password@127.0.0.1:1/db")
             .unwrap()
     });
-    let repository = PgRepository {
-        pool,
-        runtime: runtime.clone(),
-    };
+    let repository = PgRepository::from_pools(pool.clone(), pool, runtime.clone());
 
     let reset = runtime.block_on(repository.character_reset_skills(CHAR_ID as i32, vec![1]));
     let allocate = runtime.block_on(repository.character_allocate_skill_point(CHAR_ID as i32, 1, 1));

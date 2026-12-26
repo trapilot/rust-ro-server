@@ -71,7 +71,17 @@ pub async fn main() {
         std::process::exit(1);
     }
     let runtime = Arc::new(Runtime::new().unwrap());
-    let repository: PgRepository = PgRepository::new_pg(&configs().database, runtime.clone()).await;
+    let database = &configs().database;
+    let repository: PgRepository = match PgRepository::new_pg(database, runtime.clone()).await {
+        Ok(repository) => repository,
+        Err(e) => {
+            error!(
+                "Cannot connect to database {}:{}/{}: {e}",
+                database.host, database.port, database.db
+            );
+            std::process::exit(1);
+        }
+    };
     let repository_arc = Arc::new(repository);
     // Load all items in memory, it takes only few mb
     let mut items = repository_arc.get_all_items().await.unwrap();

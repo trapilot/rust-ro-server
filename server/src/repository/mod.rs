@@ -9,13 +9,14 @@ pub mod model;
 pub mod persistence_error;
 pub mod script_variable_repository;
 
+use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use configuration::configuration::DatabaseConfig;
 use models::status::{KnownSkill, Status, StatusSnapshot};
-use sqlx::postgres::{PgPoolOptions, PgQueryResult};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgQueryResult};
 use sqlx::{Error, PgPool};
 use tokio::runtime::Runtime;
 
@@ -30,7 +31,23 @@ use crate::server::script::Value;
 
 pub struct PgRepository {
     pub pool: PgPool,
+    pub game_pool: PgPool,
     pub runtime: Arc<Runtime>,
+}
+
+thread_local! {
+    static ON_GAME_THREAD: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn mark_game_thread(on: bool) {
+    ON_GAME_THREAD.with(|flag| flag.set(on));
+}
+
+pub fn with_shared_pool<R>(f: impl FnOnce() -> R) -> R {
+    let previous = ON_GAME_THREAD.with(|flag| flag.replace(false));
+    let result = f();
+    ON_GAME_THREAD.with(|flag| flag.set(previous));
+    result
 }
 
 impl PgRepository {
@@ -43,26 +60,46 @@ impl PgRepository {
             .acquire_timeout(Duration::from_secs(5))
     }
 
-    pub(crate) fn connection_url(configuration: &DatabaseConfig) -> String {
-        format!(
-            "postgresql://{}:{}@{}:{}/{}", //?keepalives=1&keepalives_idle=7200
-            configuration.username,
-            configuration.password.as_ref().unwrap(),
-            configuration.host,
-            configuration.port,
-            configuration.db
-        )
+    pub(crate) fn game_connect_options(base: PgConnectOptions, _statement_timeout_ms: u64) -> PgConnectOptions {
+        base
     }
 
-    pub async fn new_pg(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
-        let pool = Self::pool_options().connect(&Self::connection_url(configuration)).await.unwrap();
-        PgRepository { runtime, pool }
+    pub(crate) fn pool(&self) -> &PgPool {
+        &self.pool
+    }
+
+    pub fn from_pools(pool: PgPool, game_pool: PgPool, runtime: Arc<Runtime>) -> PgRepository {
+        PgRepository { runtime, pool, game_pool }
+    }
+
+    pub(crate) fn connection_url(configuration: &DatabaseConfig) -> Result<String, Error> {
+        let password = configuration
+            .password
+            .as_ref()
+            .ok_or_else(|| Error::Configuration("database password is missing".into()))?;
+        Ok(format!(
+            "postgresql://{}:{}@{}:{}/{}", //?keepalives=1&keepalives_idle=7200
+            configuration.username, password, configuration.host, configuration.port, configuration.db
+        ))
+    }
+
+    pub async fn new_pg(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> Result<PgRepository, Error> {
+        let pool = Self::pool_options().connect(&Self::connection_url(configuration)?).await?;
+        Ok(PgRepository {
+            runtime,
+            game_pool: pool.clone(),
+            pool,
+        })
     }
 
     #[allow(dead_code)]
-    pub fn new_pg_lazy(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
-        let pool = Self::pool_options().connect_lazy(&Self::connection_url(configuration)).unwrap();
-        PgRepository { runtime, pool }
+    pub fn new_pg_lazy(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> Result<PgRepository, Error> {
+        let pool = Self::pool_options().connect_lazy(&Self::connection_url(configuration)?)?;
+        Ok(PgRepository {
+            runtime,
+            game_pool: pool.clone(),
+            pool,
+        })
     }
 }
 

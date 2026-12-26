@@ -257,6 +257,16 @@ pub struct DatabaseConfig {
     pub username: String,
     #[set]
     pub password: Option<String>,
+    #[serde(default)]
+    pub max_connections: u32,
+    #[serde(default)]
+    pub acquire_timeout_ms: u64,
+    #[serde(default)]
+    pub game_max_connections: u32,
+    #[serde(default)]
+    pub game_acquire_timeout_ms: u64,
+    #[serde(default)]
+    pub game_statement_timeout_ms: u64,
 }
 
 #[derive(Deserialize, Debug, Clone)]
