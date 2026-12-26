@@ -243,43 +243,43 @@ impl SkillBase for ImproveDodge {
     fn _bonuses_to_self(&self, tick: u128) -> TemporaryStatusBonuses {
         if self.level == 1 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(1), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(3), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         if self.level == 2 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(2), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(6), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         if self.level == 3 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(3), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(9), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         if self.level == 4 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(4), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(12), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         if self.level == 5 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(5), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(15), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         if self.level == 6 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(6), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(18), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         if self.level == 7 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(7), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(21), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         if self.level == 8 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(8), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(24), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         if self.level == 9 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(9), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(27), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         if self.level == 10 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(10), StatusBonusFlag::Default.as_flag(), 49),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::Flee(30), StatusBonusFlag::Default.as_flag(), 49),]);
         }
         TemporaryStatusBonuses::default()
     }
