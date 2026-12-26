@@ -87,7 +87,10 @@ pub(crate) fn check_contact(_dead: bool, _from: (u16, u16), _npc: Option<(u16, u
 
 pub(crate) fn spawn_script(session: &Session, body: impl FnOnce(mpsc::Receiver<Vec<u8>>) + Send + 'static) -> bool {
     let (tx, rx) = mpsc::channel(1);
-    session.try_begin_script(tx);
+    if !session.try_begin_script(tx) {
+        warn!("Account {} contacted an npc while already talking to one", session.account_id);
+        return false;
+    }
     let spawned = thread::Builder::new()
         .name(format!("script-player-{}-thread", session.account_id))
         .spawn(move || body(rx));
