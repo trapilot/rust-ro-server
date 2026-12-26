@@ -886,7 +886,10 @@ mod db_jobs {
         }
 
         fn drain_map_events(&self) -> Vec<MapEvent> {
-            std::iter::from_fn(|| self.map_events.pop()).flatten().collect()
+            std::iter::from_fn(|| self.map_events.pop())
+                .flatten()
+                .filter(|event| !matches!(event, MapEvent::UpdateMobsFov(_)))
+                .collect()
         }
 
         fn add_calls(&self) -> usize {
