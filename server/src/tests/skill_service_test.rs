@@ -67,6 +67,48 @@ mod offensive_route_tests {
     }
 }
 
+#[cfg(test)]
+mod range_tests {
+    use models::enums::skill_enums::SkillEnum;
+    use models::status::KnownSkill;
+
+    use crate::server::service::skill_service::SkillService;
+    use crate::tests::common::character_helper::create_character;
+
+    fn skill(skill: SkillEnum) -> Box<dyn skills::Skill> {
+        skills::skill_enums::to_object(skill, 1).unwrap_or_else(|| panic!("no skill object {skill:?}"))
+    }
+
+    fn range_with(known: &[(SkillEnum, u8)], skill_enum: SkillEnum) -> i32 {
+        let mut character = create_character();
+        character.status.known_skills = known.iter().map(|&(value, level)| KnownSkill { value, level }).collect();
+        SkillService::effective_skill_range(&character, skill(skill_enum).as_ref())
+    }
+
+    #[test]
+    fn snake_eye_extends_gun_skill_range() {
+        assert_eq!(range_with(&[], SkillEnum::GsPiercingshot), 9);
+        assert_eq!(range_with(&[(SkillEnum::GsSnakeeye, 2)], SkillEnum::GsPiercingshot), 11);
+    }
+
+    #[test]
+    fn skill_range_is_capped_at_fourteen() {
+        assert_eq!(range_with(&[], SkillEnum::HwGravitation), 14);
+        assert_eq!(range_with(&[], SkillEnum::MoBodyrelocation), 14);
+    }
+
+    #[test]
+    fn range_bonus_skill_comes_from_flags() {
+        assert_eq!(skill(SkillEnum::AcDouble).range_bonus_skill(), Some(SkillEnum::AcVulture));
+        assert_eq!(skill(SkillEnum::AcShower).range_bonus_skill(), Some(SkillEnum::AcVulture));
+        assert_eq!(
+            skill(SkillEnum::GsPiercingshot).range_bonus_skill(),
+            Some(SkillEnum::GsSnakeeye)
+        );
+        assert_eq!(skill(SkillEnum::SmBash).range_bonus_skill(), None);
+    }
+}
+
 pub struct SkillServiceTestContext {
     test_context: TestContext,
     skill_service: SkillService,

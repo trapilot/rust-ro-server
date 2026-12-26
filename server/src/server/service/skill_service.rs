@@ -84,6 +84,16 @@ impl SkillService {
         }
     }
 
+    pub fn effective_skill_range(character: &Character, skill: &dyn Skill) -> i32 {
+        if matches!(skill.target_type(), SkillTargetType::MySelf | SkillTargetType::Party) {
+            0
+        } else if skill.range() < 0 {
+            character.status.attack_range() as i32
+        } else {
+            skill.range() as i32
+        }
+    }
+
     pub fn offensive_route(skill: &dyn Skill) -> OffensiveRoute {
         let target_type = skill.target_type();
         if skill.is_no_damage() {

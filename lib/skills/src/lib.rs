@@ -3,6 +3,7 @@ use std::any::Any;
 use models::enums::EnumWithNumberValue;
 use models::enums::element::Element;
 use models::enums::skill::{SkillTargetType, SkillType, UseSkillFailure};
+use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusEffect;
 use models::enums::weapon::AmmoType;
 use models::item::NormalInventoryItem;
@@ -152,6 +153,10 @@ pub trait SkillBase {
     }
 
     fn _range(&self) -> i8;
+    #[inline(always)]
+    fn _range_bonus_skill(&self) -> Option<SkillEnum> {
+        None
+    }
     fn _max_level(&self) -> u8;
     fn _sp_cost(&self) -> u16;
     fn _target_type(&self) -> SkillTargetType;
@@ -242,6 +247,11 @@ pub trait Skill: SkillBase {
     #[inline(always)]
     fn range(&self) -> i8 {
         self._range()
+    }
+
+    #[inline(always)]
+    fn range_bonus_skill(&self) -> Option<SkillEnum> {
+        self._range_bonus_skill()
     }
 
     #[inline(always)]

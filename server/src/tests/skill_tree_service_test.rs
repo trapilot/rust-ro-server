@@ -657,3 +657,84 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod range_tests {
+    use models::enums::EnumWithNumberValue;
+    use models::enums::class::JobName;
+    use models::enums::skill_enums::SkillEnum;
+    use models::status::KnownSkill;
+    use packets::packets::{Packet, PacketZcSkillInfoList};
+
+    use crate::server::state::character::Character;
+    use crate::tests::action_harness::split_packets;
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::skill_tree_service_test::{SkillTreeServiceTestContext, before_each};
+
+    fn character_with(job: JobName, known: &[(SkillEnum, u8)]) -> Character {
+        let mut character = create_character();
+        character.status.job = job.value() as u32;
+        character.status.job_level = 50;
+        character.status.known_skills = known.iter().map(|&(value, level)| KnownSkill { value, level }).collect();
+        character
+    }
+
+    fn sent_skill_ranges(context: &SkillTreeServiceTestContext, character: &Character) -> Vec<(u32, i16)> {
+        context.skill_tree_service.send_skill_tree(character);
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        let notifications = context.test_context.received_notification();
+        let guard = notifications.lock().unwrap();
+        guard
+            .iter()
+            .flat_map(split_packets)
+            .filter(|packet| packet.id() == PacketZcSkillInfoList::PACKET_ID)
+            .filter_map(|packet| packet.as_any().downcast_ref::<PacketZcSkillInfoList>().cloned())
+            .flat_map(|list| list.skill_list)
+            .map(|info| (info.skid as u32, info.attack_range))
+            .collect()
+    }
+
+    fn range_of(ranges: &[(u32, i16)], skill: SkillEnum) -> i16 {
+        ranges
+            .iter()
+            .find(|(id, _)| *id == skill.id())
+            .unwrap_or_else(|| panic!("{skill:?} missing from skill list"))
+            .1
+    }
+
+    #[test]
+    fn skill_list_sends_effective_range() {
+        let context = before_each();
+        let archer = character_with(
+            JobName::Archer,
+            &[(SkillEnum::NvBasic, 9), (SkillEnum::AcVulture, 3), (SkillEnum::AcDouble, 1)],
+        );
+        let swordsman = character_with(JobName::Swordsman, &[(SkillEnum::NvBasic, 9), (SkillEnum::SmBash, 1)]);
+
+        let archer_ranges = sent_skill_ranges(&context, &archer);
+        let swordsman_ranges = sent_skill_ranges(&context, &swordsman);
+
+        assert_eq!(range_of(&archer_ranges, SkillEnum::AcDouble), 12);
+        assert_eq!(range_of(&swordsman_ranges, SkillEnum::SmBash), 1);
+    }
+
+    #[test]
+    fn skill_list_range_is_capped_at_fourteen() {
+        let context = before_each();
+        let monk = character_with(
+            JobName::Monk,
+            &[
+                (SkillEnum::NvBasic, 9),
+                (SkillEnum::MoExtremityfist, 3),
+                (SkillEnum::MoSpiritsrecovery, 2),
+                (SkillEnum::MoSteelbody, 3),
+                (SkillEnum::MoBodyrelocation, 1),
+            ],
+        );
+
+        let ranges = sent_skill_ranges(&context, &monk);
+
+        assert_eq!(range_of(&ranges, SkillEnum::MoBodyrelocation), 14);
+    }
+}

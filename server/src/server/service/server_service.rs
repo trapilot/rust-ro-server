@@ -438,7 +438,7 @@ impl ServerService {
         if character.is_attacking() {
             character.clear_attack();
         }
-        let effective_range = Self::effective_skill_range(character, skill.as_ref());
+        let effective_range = SkillService::effective_skill_range(character, skill.as_ref());
 
         let is_in_range = in_attack_range(
             character.x as i32,
@@ -504,16 +504,6 @@ impl ServerService {
         Ok(())
     }
 
-    fn effective_skill_range(character: &Character, skill: &dyn skills::Skill) -> i8 {
-        if matches!(skill.target_type(), SkillTargetType::MySelf | SkillTargetType::Party) {
-            0
-        } else if skill.range() < 0 {
-            character.status.attack_range() as i8
-        } else {
-            skill.range()
-        }
-    }
-
     pub fn character_start_use_skill_to_ground(
         &self,
         server_state: &ServerState,
@@ -564,7 +554,7 @@ impl ServerService {
         if character.is_attacking() {
             character.clear_attack();
         }
-        let effective_range = Self::effective_skill_range(character, skill.as_ref());
+        let effective_range = SkillService::effective_skill_range(character, skill.as_ref());
         let is_in_range = in_attack_range(
             character.x as i32,
             character.y as i32,
@@ -643,7 +633,7 @@ impl ServerService {
             self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
             return;
         }
-        let effective_range = Self::effective_skill_range(character, skill.as_ref());
+        let effective_range = SkillService::effective_skill_range(character, skill.as_ref());
 
         let is_in_range = in_attack_range(
             character.x as i32,
@@ -776,7 +766,7 @@ impl ServerService {
             self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
             return;
         }
-        let effective_range = Self::effective_skill_range(character, skill.as_ref());
+        let effective_range = SkillService::effective_skill_range(character, skill.as_ref());
         let is_in_range = in_attack_range(
             character.x as i32,
             character.y as i32,
