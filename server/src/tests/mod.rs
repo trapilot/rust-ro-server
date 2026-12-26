@@ -48,6 +48,8 @@ mod mob_service_test;
 #[cfg(test)]
 mod notification_thread_test;
 #[cfg(test)]
+mod npc_script_session_test;
+#[cfg(test)]
 mod persistence_thread_test;
 #[cfg(test)]
 mod script_shop_test;
