@@ -28,6 +28,22 @@ pub trait PacketHandler {
     fn handle_packet(&self, tcp_stream: Arc<Mutex<TcpStream>>, packet: &mut dyn Packet);
 }
 
+pub struct Proxies;
+
+impl Proxies {
+    pub fn start(_config: &configuration::configuration::ProxyConfig) -> Proxies {
+        todo!()
+    }
+
+    pub fn running(&self) -> usize {
+        todo!()
+    }
+
+    pub fn shutdown(&self) {
+        todo!()
+    }
+}
+
 impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
     pub fn proxy(&self) -> JoinHandle<()> {
         let listener = TcpListener::bind(format!("0.0.0.0:{}", self.local_port)).unwrap();
@@ -158,7 +174,7 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
         Ok(())
     }
 
-    fn proxy_request(&self, outgoing: &mut TcpStream, tcp_stream_ref: Arc<Mutex<TcpStream>>, buffer: &[u8], bytes_read: usize) {
+    pub(crate) fn proxy_request(&self, outgoing: &mut TcpStream, tcp_stream_ref: Arc<Mutex<TcpStream>>, buffer: &[u8], bytes_read: usize) {
         if (buffer[0] == 0x71 && buffer[1] == 0x0) || (buffer[0] == 0xC5 && buffer[1] == 0x0A) {
             let payload = match parse_server_packet(&buffer[..bytes_read]) {
                 Ok(mut packet) => {

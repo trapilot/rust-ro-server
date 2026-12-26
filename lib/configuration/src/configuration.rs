@@ -259,8 +259,14 @@ pub struct CityConfig {
     pub y: u16,
 }
 
+fn stub_enabled() -> bool {
+    true
+}
+
 #[derive(Deserialize, Debug, Clone)]
 pub struct ProxyConfig {
+    #[serde(default = "stub_enabled")]
+    pub enabled: bool,
     pub remote_login_server_ip: String,
     pub remote_login_server_port: u16,
     pub remote_char_server_ip: String,
@@ -1194,7 +1200,7 @@ impl Config {
 mod tests {
     use std::fs;
 
-    use crate::configuration::{Config, GameConfig, MapPosition, NewCharConfig, ServerConfig, SkillsConfig};
+    use crate::configuration::{Config, GameConfig, MapPosition, NewCharConfig, ProxyConfig, ServerConfig, SkillsConfig};
 
     const GAME_CONFIG_REQUIRED: &str = r#""default_char_speed": 150, "max_inventory": 100, "max_base_level": 99, "mob_density": 1.0,
             "mob_move_frequency_when_player_around": 0.8, "mob_move_frequency_when_no_player_around": 0.1,
@@ -1251,6 +1257,21 @@ mod tests {
                 y: 20
             }
         );
+    }
+
+    #[test]
+    fn proxy_is_disabled_by_default() {
+        let template = fs::read_to_string(file_paths::at("../..", "config.template.json")).unwrap();
+        let template_config: Config = serde_json::from_str(&template).unwrap();
+        let without_key = r#"{
+            "remote_login_server_ip": "127.0.0.1", "remote_login_server_port": 6900,
+            "remote_char_server_ip": "127.0.0.1", "remote_char_server_port": 6121, "local_char_server_port": 6123,
+            "remote_map_server_ip": "127.0.0.1", "remote_map_server_port": 5121, "local_map_server_port": 6124
+        }"#;
+        let parsed: ProxyConfig = serde_json::from_str(without_key).unwrap();
+
+        assert!(!template_config.proxy.enabled);
+        assert!(!parsed.enabled);
     }
 
     #[test]
