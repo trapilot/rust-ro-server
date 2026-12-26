@@ -26,6 +26,14 @@ use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::util::tick::get_tick_client;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OffensiveRoute {
+    SelfBuff,
+    SingleTarget,
+    SelfArea { radius: u8, skip_center: bool },
+    Unsupported,
+}
+
 #[allow(dead_code)]
 pub struct SkillService {
     client_notification_sender: SyncSender<Notification>,
@@ -52,6 +60,10 @@ impl SkillService {
             status_service,
             force_no_delay: false,
         }
+    }
+
+    pub fn offensive_route(_skill: &dyn Skill) -> OffensiveRoute {
+        todo!()
     }
 
     pub fn force_no_delay(mut self) -> Self {
