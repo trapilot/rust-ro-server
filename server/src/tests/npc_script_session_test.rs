@@ -84,7 +84,9 @@ mod tests {
         // When
         schedule_leave_game(&server.server, &session, 0);
         // Then
-        let answer = done_rx.recv_timeout(Duration::from_millis(500)).expect("script thread still waiting after leaving the game");
+        let answer = done_rx
+            .recv_timeout(Duration::from_millis(500))
+            .expect("script thread still waiting after leaving the game");
         assert_eq!(answer, None);
         waiting.join().unwrap();
     }
@@ -131,7 +133,10 @@ mod tests {
         // Then
         assert!(!second_accepted);
         assert_eq!(started.load(Ordering::SeqCst), 1);
-        assert!(send_to_script(&session, vec![1]), "first script must still own the session channel");
+        assert!(
+            send_to_script(&session, vec![1]),
+            "first script must still own the session channel"
+        );
         release_tx.send(()).unwrap();
     }
 
@@ -141,7 +146,11 @@ mod tests {
         wait_for_packet(server, prompt_packet);
         tx.try_send(answer).unwrap();
         assert_eq!(join_within(handle, WAIT), HandlerOutcome::Completed);
-        assert_eq!(sent_count(server, PacketZcSayDialog::PACKET_ID), 0, "script kept running after a malformed answer");
+        assert_eq!(
+            sent_count(server, PacketZcSayDialog::PACKET_ID),
+            0,
+            "script kept running after a malformed answer"
+        );
     }
 
     #[test]
@@ -153,7 +162,12 @@ mod tests {
     #[test]
     fn menu_with_empty_answer_aborts() {
         let (server, _session) = server_with_session();
-        answer_and_join(&server, ".@s = select(\"a:b\"); mes \"after\";", PacketZcMenuList::PACKET_ID, vec![]);
+        answer_and_join(
+            &server,
+            ".@s = select(\"a:b\"); mes \"after\";",
+            PacketZcMenuList::PACKET_ID,
+            vec![],
+        );
     }
 
     #[test]
@@ -181,16 +195,29 @@ mod tests {
         let handle = run_script(&server, "next; mes \"after\";", rx, Duration::from_secs(1));
         // Then
         assert_eq!(join_within(handle, WAIT), HandlerOutcome::Completed);
-        assert!(started.elapsed() >= Duration::from_millis(900), "timed out too early: {:?}", started.elapsed());
+        assert!(
+            started.elapsed() >= Duration::from_millis(900),
+            "timed out too early: {:?}",
+            started.elapsed()
+        );
         assert_eq!(sent_count(&server, PacketZcSayDialog::PACKET_ID), 0);
         let (next_tx, _next_rx) = tokio_mpsc::channel::<Vec<u8>>(1);
-        assert!(session.try_begin_script(next_tx), "a new contact must be allowed once the script ended");
+        assert!(
+            session.try_begin_script(next_tx),
+            "a new contact must be allowed once the script ended"
+        );
     }
 
     #[test]
     fn contact_npc_out_of_range_rejected() {
-        assert_eq!(check_contact(false, (100, 100), Some((116, 100)), 15), Err(ContactRejection::OutOfRange));
-        assert_eq!(check_contact(false, (100, 100), Some((115, 116)), 15), Err(ContactRejection::OutOfRange));
+        assert_eq!(
+            check_contact(false, (100, 100), Some((116, 100)), 15),
+            Err(ContactRejection::OutOfRange)
+        );
+        assert_eq!(
+            check_contact(false, (100, 100), Some((115, 116)), 15),
+            Err(ContactRejection::OutOfRange)
+        );
     }
 
     #[test]
@@ -202,7 +229,10 @@ mod tests {
 
     #[test]
     fn contact_npc_when_dead_rejected() {
-        assert_eq!(check_contact(true, (100, 100), Some((100, 101)), 15), Err(ContactRejection::Dead));
+        assert_eq!(
+            check_contact(true, (100, 100), Some((100, 101)), 15),
+            Err(ContactRejection::Dead)
+        );
     }
 
     #[test]

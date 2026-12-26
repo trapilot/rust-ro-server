@@ -90,11 +90,11 @@ fn default_player_fov() -> u16 {
 }
 
 fn default_npc_contact_range() -> u16 {
-    0
+    15
 }
 
 fn default_script_input_timeout_secs() -> u64 {
-    0
+    180
 }
 
 fn default_atcommand_symbol() -> char {

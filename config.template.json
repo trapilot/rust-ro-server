@@ -32,6 +32,8 @@
   "game": {
     "default_char_speed": 150,
     "player_fov": 20,
+    "npc_contact_range": 15,
+    "script_input_timeout_secs": 180,
     "atcommand_symbol": "@",
     "atcommand_min_group_id": 99,
     "new_char": {
