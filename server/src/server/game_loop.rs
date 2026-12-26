@@ -11,9 +11,9 @@ use movement::path::{in_attack_range, path_search_client_side_algorithm, truncat
 use movement::position::Position;
 use packets::packets::{Packet, PacketZcAttackFailureForDistance, PacketZcNotifyMove, PacketZcNotifyPlayerMove};
 
-use crate::repository;
 use crate::PersistenceEvent;
 use crate::PersistenceEvent::SaveCharacterPosition;
+use crate::repository;
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, ChasePurpose, GameEvent, MovementKind};
 use crate::server::model::events::map_event::MapEvent;
@@ -706,6 +706,7 @@ impl Server {
                     .inventory_service()
                     .send_card_composition_list(character, character_request_card_composition_list);
             }
+            GameEvent::CharacterDbJobDone(_) => {}
             GameEvent::CharacterSlotCard(character_slot_card) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&character_slot_card.char_id) else {
                     debug!(

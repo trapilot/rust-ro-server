@@ -39,6 +39,10 @@ thread_local! {
     static ON_GAME_THREAD: Cell<bool> = const { Cell::new(false) };
 }
 
+pub async fn on_game_pool<F: std::future::Future>(_future: F) -> F::Output {
+    todo!()
+}
+
 pub fn mark_game_thread(on: bool) {
     ON_GAME_THREAD.with(|flag| flag.set(on));
 }

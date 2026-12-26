@@ -232,7 +232,9 @@ fn fov_vanish_behaviour_unchanged() {
     observer.map_view.insert(left_fov_item);
     observer.map_view.insert(removed_item);
     let mut server_state = create_empty_server_state();
-    server_state.insert_character(left_fov);
+    server_state
+        .insert_character(left_fov)
+        .unwrap_or_else(|_| panic!("character inserted"));
 
     context.character_service.load_units_in_fov(
         &server_state,

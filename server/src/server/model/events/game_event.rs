@@ -5,6 +5,7 @@ use movement::position::Position;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
 use crate::server::model::camera_view::CameraView;
+use crate::server::model::db_job::DbJobDone;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 
@@ -52,6 +53,13 @@ pub enum GameEvent {
     CharacterRestoreAllHpAndSP(u32),
     CharacterRequestCardCompositionList(CharacterEquipItem),
     CharacterSlotCard(CharacterSlotCard),
+    CharacterDbJobDone(DbJobDone),
+}
+
+impl GameEvent {
+    pub fn gated_char_id(&self) -> Option<u32> {
+        todo!()
+    }
 }
 
 #[derive(Debug, PartialEq, Clone)]

@@ -333,7 +333,9 @@ pub async fn character_join_game() -> u32 {
     let char_id = char_model.char_id as u32;
     server()
         .on_game_thread(move |server, state| {
-            state.insert_character(character_from_model(server, &char_model, skills));
+            state
+                .insert_character(character_from_model(server, &char_model, skills))
+                .unwrap_or_else(|_| panic!("character inserted"));
             let character = state.get_character_unsafe(char_id);
             server.add_to_next_tick(CharacterJoinGame(character.char_id));
             server.server_service().schedule_warp_to_walkable_cell(

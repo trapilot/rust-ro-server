@@ -288,7 +288,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
         character.camera_view = camera_view;
         let mut map_name = [0 as char; 16];
         character.current_map_name().fill_char_array(map_name.as_mut());
-        state.insert_character(character);
+        let _ = state.insert_character(character);
         map_name
     });
     let Some(map_name) = inserted else {

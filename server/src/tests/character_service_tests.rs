@@ -1445,7 +1445,9 @@ mod tests {
         let mut map_instance_state = create_empty_map_instance_state();
         for other in [at_limit, beyond_limit] {
             map_instance_state.map_items_mut().insert(other.char_id, other.to_map_item());
-            server_state.insert_character(other);
+            server_state
+                .insert_character(other)
+                .unwrap_or_else(|_| panic!("character inserted"));
         }
         // When
         let view = map_instance_state.to_view();
@@ -1547,7 +1549,9 @@ mod tests {
         let mut server_state = create_empty_server_state();
         let mut map_instance_state = create_empty_map_instance_state();
         map_instance_state.map_items_mut().insert(other.char_id, other.to_map_item());
-        server_state.insert_character(other);
+        server_state
+            .insert_character(other)
+            .unwrap_or_else(|_| panic!("character inserted"));
         // When
         let view = map_instance_state.to_view();
         context
@@ -1604,7 +1608,9 @@ mod tests {
             .insert(character.char_id, character.to_map_item());
         // When
         join_context.character_service.character_join_map_effect(&character);
-        server_state.insert_character(character);
+        server_state
+            .insert_character(character)
+            .unwrap_or_else(|_| panic!("character inserted"));
         let view = map_instance_state.to_view();
         fov_context
             .character_service

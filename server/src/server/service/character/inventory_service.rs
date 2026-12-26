@@ -18,7 +18,8 @@ use tokio::runtime::Runtime;
 
 use crate::Server;
 use crate::repository::InventoryRepository;
-use crate::repository::model::item_model::{InventoryItemModel, ItemModel};
+use crate::repository::model::item_model::{AddedItems, InventoryItemModel, ItemModel};
+use crate::server::model::db_job::{AddItemsOrigin, DbJobError, PendingAddItems, PendingRemoveItems, PendingSlotCard, RemoveItemsOrigin};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::GameEvent::CharacterUpdateWeight;
 use crate::server::model::events::game_event::{
@@ -41,6 +42,7 @@ pub enum RemovalError {
     InvalidAmount(usize),
     Equipped(usize),
     DuplicateIndex(usize),
+    Empty,
 }
 
 pub struct InventoryService {
@@ -66,6 +68,50 @@ impl InventoryService {
             configuration_service,
             server_task_queue: task_queue,
         }
+    }
+
+    pub fn prepare_add_items(
+        &self,
+        _character: &Character,
+        _add_items: CharacterAddItems,
+        _origin: AddItemsOrigin,
+    ) -> Option<PendingAddItems> {
+        todo!()
+    }
+
+    pub fn apply_added_items(
+        &self,
+        _character: &mut Character,
+        _pending: PendingAddItems,
+        _result: Result<AddedItems, DbJobError>,
+    ) -> Result<(), AddItemFailure> {
+        todo!()
+    }
+
+    pub fn prepare_remove_items(
+        &self,
+        _character: &Character,
+        _remove_items: CharacterRemoveItems,
+        _origin: RemoveItemsOrigin,
+    ) -> Option<PendingRemoveItems> {
+        todo!()
+    }
+
+    pub fn apply_removed_items(
+        &self,
+        _character: &mut Character,
+        _pending: PendingRemoveItems,
+        _result: Result<Option<i32>, DbJobError>,
+    ) -> Result<Vec<(InventoryItemModel, CharacterRemoveItem)>, String> {
+        todo!()
+    }
+
+    pub fn prepare_slot_card(&self, _character: &Character, _slot_card_args: CharacterSlotCard) -> Option<PendingSlotCard> {
+        todo!()
+    }
+
+    pub fn apply_slot_card(&self, _character: &mut Character, _pending: PendingSlotCard, _result: Result<i32, DbJobError>) {
+        todo!()
     }
 
     pub fn check_can_add(&self, character: &Character, items: &[InventoryItemModel]) -> Result<(), AddItemFailure> {

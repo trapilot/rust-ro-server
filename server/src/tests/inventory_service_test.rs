@@ -82,6 +82,7 @@ mod tests {
     use crate::repository::InventoryRepository;
     use crate::repository::model::item_model::{AddedItems, InventoryItemModel};
     use crate::repository::persistence_error::PersistenceError;
+    use crate::server::model::db_job::{AddItemsOrigin, DbJobError, RemoveItemsOrigin};
     use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{
         CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny,
@@ -90,6 +91,7 @@ mod tests {
     use crate::server::model::events::persistence_event::{EquippedItems, InventoryItemUpdate, PersistenceEvent};
     use crate::server::model::item::AddItemFailure;
     use crate::server::model::tasks_queue::TasksQueue;
+    use crate::server::service::character::inventory_service::{InventoryService, RemovalError};
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, has_sent_notification, has_sent_persistence_event, task_queue_contains_event,
@@ -365,7 +367,10 @@ mod tests {
         assert_eq!(character.inventory.len(), 2);
         assert_not_sent_packet_in_current_packetver!(
             context,
-            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcEquipmentItemList::PACKET_ID)])
+            NotificationExpectation::of_char(
+                character.char_id,
+                vec![SentPacket::with_id(PacketZcEquipmentItemList::PACKET_ID)]
+            )
         );
     }
 
@@ -2422,5 +2427,47 @@ mod tests {
                 .any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
             "zeny must not be re-written through the queue"
         );
+    }
+
+    #[test]
+    fn apply_added_items_db_error_keeps_inventory() {
+        // Given
+        let context = before_each(Arc::new(MockedRepository::default()));
+        let mut character = create_character();
+        let add_items = CharacterAddItems {
+            char_id: character.char_id,
+            should_perform_check: false,
+            buy_cost: None,
+            items: vec![new_pickup("Knife", 1)],
+        };
+        let pending = context
+            .inventory_service
+            .prepare_add_items(&character, add_items, AddItemsOrigin::Event)
+            .expect("prepared");
+        // When
+        let result = context
+            .inventory_service
+            .apply_added_items(&mut character, pending, Err(DbJobError("db down".to_string())));
+        // Then
+        assert_eq!(result, Err(AddItemFailure::Database));
+        assert_eq!(character.inventory.iter().flatten().count(), 0);
+    }
+
+    #[test]
+    fn empty_removal_is_rejected() {
+        // Given
+        let context = before_each_with_latch(Arc::new(MockedRepository::default()), 1);
+        let character = create_character();
+        let char_id = character.char_id;
+        // When
+        let validation = InventoryService::validate_removal(&character, &remove_request(char_id, false, vec![]));
+        let prepared =
+            context
+                .inventory_service
+                .prepare_remove_items(&character, remove_request(char_id, true, vec![]), RemoveItemsOrigin::Sell);
+        // Then
+        assert_eq!(validation, Err(RemovalError::Empty));
+        assert!(prepared.is_none());
+        assert_eq!(sell_result_codes(&context), vec![1]);
     }
 }

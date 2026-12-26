@@ -33,7 +33,11 @@ fn chat(msg: &str) -> PacketCzPlayerChat {
 }
 
 fn send_atcommand(server: &TestServer, group_id: i16, msg: &str) -> Vec<Vec<u8>> {
-    server.server.state_mut().insert_character(create_character());
+    server
+        .server
+        .state_mut()
+        .insert_character(create_character())
+        .unwrap_or_else(|_| panic!("character inserted"));
     let connection = server.connection();
     let session = Arc::new(Session::create_empty(ACCOUNT_ID, 1, 1, group_id).recreate_with_character(CHAR_ID));
     let packet = chat(msg);
