@@ -48,8 +48,7 @@ pub(crate) fn handle_login(server: Arc<Server>, context: Request) {
         }
     }
     if let Some((account_id, auth_code, user_level)) = accepted {
-        // Currently only handle this account to be able to still use proxy in other
-        // accounts
+        // With the proxy enabled only the listed accounts are served here, the others go to the remote server
         if should_proxy_login(&server.configuration, account_id) {
             proxy_login_to(server.as_ref(), context.packet(), context.connection());
             return;
@@ -189,7 +188,7 @@ impl LoginThrottle {
 }
 
 pub(crate) fn should_proxy_login(config: &Config, account_id: u32) -> bool {
-    !config.server.accounts.contains(&account_id)
+    config.proxy.enabled && !config.server.accounts.contains(&account_id)
 }
 
 pub(crate) fn proxy_login_to(server: &Server, packet: &dyn Packet, connection: &Arc<Connection>) {

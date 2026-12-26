@@ -210,6 +210,7 @@
     ]
   },
   "proxy": {
+    "enabled": false,
     "local_char_server_port": 6123,
     "local_map_server_port": 6124,
     "remote_char_server_ip": "127.0.0.1",

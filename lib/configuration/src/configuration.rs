@@ -259,13 +259,9 @@ pub struct CityConfig {
     pub y: u16,
 }
 
-fn stub_enabled() -> bool {
-    true
-}
-
 #[derive(Deserialize, Debug, Clone)]
 pub struct ProxyConfig {
-    #[serde(default = "stub_enabled")]
+    #[serde(default)]
     pub enabled: bool,
     pub remote_login_server_ip: String,
     pub remote_login_server_port: u16,
