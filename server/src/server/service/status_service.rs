@@ -90,7 +90,10 @@ impl StatusService {
     }
 
     fn collect_passive_skill_bonuses(status: &Status, bonuses: &mut Vec<BonusType>) {
-        let right_hand_weapon_type = status.right_hand_weapon().map(|weapon| *weapon.weapon_type()).unwrap_or(WeaponType::Fist);
+        let right_hand_weapon_type = status
+            .right_hand_weapon()
+            .map(|weapon| *weapon.weapon_type())
+            .unwrap_or(WeaponType::Fist);
         for known_skill in status.known_skills.iter() {
             let Some(rule) = passive_bonus_rule(known_skill.value) else {
                 continue;
@@ -101,11 +104,15 @@ impl StatusService {
             let skill_bonuses: Vec<BonusType> = skill.bonuses_to_self(0).iter().map(|bonus| *bonus.bonus()).collect();
             match rule {
                 PassiveBonusRule::Always => bonuses.extend(skill_bonuses),
-                PassiveBonusRule::WithRightHandWeapon(weapon_type) if weapon_type == right_hand_weapon_type => bonuses.extend(skill_bonuses),
-                PassiveBonusRule::WithRightHandWeapon(_) => {}
-                PassiveBonusRule::MasteryOnly => {
-                    bonuses.extend(skill_bonuses.into_iter().filter(|bonus| matches!(bonus, BonusType::MasteryDamageUsingWeaponType(..))))
+                PassiveBonusRule::WithRightHandWeapon(weapon_type) if weapon_type == right_hand_weapon_type => {
+                    bonuses.extend(skill_bonuses)
                 }
+                PassiveBonusRule::WithRightHandWeapon(_) => {}
+                PassiveBonusRule::MasteryOnly => bonuses.extend(
+                    skill_bonuses
+                        .into_iter()
+                        .filter(|bonus| matches!(bonus, BonusType::MasteryDamageUsingWeaponType(..))),
+                ),
             }
         }
     }
