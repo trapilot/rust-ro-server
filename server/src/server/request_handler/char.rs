@@ -240,6 +240,17 @@ pub fn handle_select_char(server: &Server, context: Request) {
             return;
         }
     };
+    let already_in_game = server
+        .on_game_thread({
+            let char_id = char_model.char_id as u32;
+            move |_, state| state.get_character(char_id).is_some()
+        })
+        .unwrap_or(false);
+    if already_in_game {
+        warn!("Select char {} refused: character is already in game", char_model.char_id);
+        send_refuse_enter(&context);
+        return;
+    }
     let loaded = server.runtime().block_on(async {
         let skills = server.repository.character_skills(char_model.char_id as u32).await?;
         let hotkeys = server.repository.load_hotkeys(char_model.char_id as u32).await?;
@@ -288,10 +299,9 @@ pub fn handle_select_char(server: &Server, context: Request) {
         character.camera_view = camera_view;
         let mut map_name = [0 as char; 16];
         character.current_map_name().fill_char_array(map_name.as_mut());
-        let _ = state.insert_character(character);
-        map_name
+        state.insert_character(character).is_ok().then_some(map_name)
     });
-    let Some(map_name) = inserted else {
+    let Some(map_name) = inserted.flatten() else {
         error!("Failed to insert char {char_id} on the game thread");
         send_refuse_enter(&context);
         return;

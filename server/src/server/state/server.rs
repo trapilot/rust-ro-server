@@ -136,6 +136,9 @@ impl ServerState {
     }
 
     pub fn insert_character(&mut self, character: Character) -> Result<(), Character> {
+        if self.characters.contains_key(&character.char_id) {
+            return Err(character);
+        }
         self.map_items.insert(character.char_id, character.to_map_item());
         self.characters.insert(character.char_id, character);
         self.characters_dirty = true;
