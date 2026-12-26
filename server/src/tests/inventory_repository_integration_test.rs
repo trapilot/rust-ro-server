@@ -16,12 +16,11 @@ mod tests {
     use crate::server::service::character::inventory_service::InventoryService;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common::character_helper::create_character;
-    use crate::tests::common::db_job_helper::{add_items_now, remove_items_now};
+    use crate::tests::common::db_job_helper::{add_items_now, remove_items_now, save_characters_now};
     use crate::tests::common::integration_test::{
         before_all, before_all_with_pg_repository, character_from_model, on_server_runtime, pg_repository, server,
     };
     use crate::tests::common::item_helper::create_inventory_item;
-    use crate::util::tick::get_tick;
 
     const CHAR_ID: i32 = 150000;
     const RED_POTION: i32 = 501;
@@ -570,9 +569,7 @@ mod tests {
                 &mut character,
             )
             .unwrap();
-            runtime
-                .block_on(server.character_service().save_characters_state(vec![&character], get_tick()))
-                .unwrap();
+            save_characters_now(server.character_service(), &runtime, &[&character]).unwrap();
             let saved = runtime
                 .block_on(repository.character_with_id_fetch(char_model.char_id as u32))
                 .unwrap();
@@ -766,9 +763,7 @@ mod tests {
             let mut character = character_from_model(&server, &char_model, skills);
             character.status.zeny = 900;
             // When the logout save runs
-            runtime
-                .block_on(server.character_service().save_characters_state(vec![&character], get_tick()))
-                .unwrap();
+            save_characters_now(server.character_service(), &runtime, &[&character]).unwrap();
             let zeny = runtime.block_on(zeny_of(&repository, char_id));
             runtime.block_on(repository.character_delete(char_id as u32)).unwrap();
             // Then

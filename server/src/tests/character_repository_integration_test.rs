@@ -26,11 +26,8 @@ mod tests {
                 let mut character = character_from_model(&server, &char_model, skills);
                 character.status.base_exp = 4321;
                 character.status.job_exp = 17;
-                server
-                    .character_service()
-                    .save_characters_state(vec![&character], get_tick())
-                    .await
-                    .unwrap();
+                let save = server.character_service().build_characters_save(&[&character], get_tick());
+                server.character_service().write_characters_save(save).await.unwrap();
                 let saved = repository.character_with_id_fetch(char_id).await.unwrap();
                 repository.character_delete(char_id).await.unwrap();
                 saved

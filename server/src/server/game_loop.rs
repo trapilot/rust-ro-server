@@ -166,10 +166,9 @@ impl Server {
         }
         // Queued writes must land first so that the direct save below is the last writer of the char columns.
         let final_save = repository::with_shared_pool(|| {
-            self.runtime.block_on(
-                self.character_service()
-                    .save_characters_state(self.state().characters().values().collect(), get_tick()),
-            )
+            let characters: Vec<&Character> = self.state().characters().values().collect();
+            let save = self.character_service().build_characters_save(&characters, get_tick());
+            self.runtime.block_on(self.character_service().write_characters_save(save))
         });
         if let Err(error) = final_save {
             error!("Final character save failed: {error}");
@@ -259,6 +258,10 @@ impl Server {
             error!("Dropping outcome of unknown db job {job_id} of character {char_id}");
             return;
         }
+        if matches!(outcome, DbJobOutcome::SaveOnLeave { .. }) {
+            server_ref.finish_leave_save(server_state_mut.as_mut(), char_id, job_id, outcome);
+            return;
+        }
         let applied = catch_unwind(AssertUnwindSafe(|| {
             let map_instance = Self::map_instance_of_outcome(server_state_mut, &outcome);
             server_ref.server_service.apply_db_job_outcome(
@@ -313,7 +316,7 @@ impl Server {
     fn dispatch_game_event(server_ref: &Server, server_state_mut: &mut MyRefMut<ServerState>, task: GameEvent, tick: u128) {
         match task {
             GameEvent::CharacterLeaveGame((char_id, _atype)) => {
-                server_ref.disconnect_character(char_id);
+                server_ref.disconnect_character(server_state_mut.as_mut(), char_id);
             }
             GameEvent::CharacterJoinGame(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
@@ -321,9 +324,12 @@ impl Server {
                     return;
                 };
                 server_ref.skill_tree_service().send_skill_tree(character);
-                server_ref
-                    .character_service()
-                    .load_temporary_bonuses_from_db(server_ref.runtime.as_ref(), character);
+                let account_id = character.account_id;
+                server_ref.start_db_job(
+                    server_state_mut.as_mut(),
+                    char_id,
+                    DbJob::LoadTemporaryBonuses { char_id, account_id },
+                );
             }
             GameEvent::CharacterChangeMap(event) => {
                 let existing_instance = server_ref.state().get_map_instance(&event.new_map_name, event.new_instance_id);
@@ -360,7 +366,7 @@ impl Server {
                     .change_map(map_instance.key(), event.new_position.unwrap(), character);
                 let char_map_item = character.to_map_item();
                 map_instance.add_to_next_tick(MapEvent::InsertCharToMap(char_map_item));
-                server_ref.add_to_next_tick(GameEvent::CharacterInitInventory(character.char_id));
+                server_ref.add_to_next_tick(GameEvent::CharacterResendInventory(character.char_id));
                 let account_id = character.account_id;
                 server_state_mut.insert_map_item(account_id, char_map_item);
             }
@@ -440,20 +446,18 @@ impl Server {
                 server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::AddItems(pending));
             }
             GameEvent::CharacterInitInventory(char_id) => {
+                if server_state_mut.characters().contains_key(&char_id) {
+                    server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::ReloadInventory { char_id });
+                } else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                }
+            }
+            GameEvent::CharacterResendInventory(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
                     debug!("Skipping event for character {} who is no longer in game", char_id);
                     return;
                 };
-                if let Err(error) = server_ref
-                    .inventory_service()
-                    .reload_inventory(server_ref.runtime.as_ref(), char_id, character)
-                {
-                    error!("Inventory reload failed for char {char_id}: {error}");
-                }
-                server_ref.inventory_service().reload_equipped_item_sprites(character);
-                server_ref.character_service().reload_client_side_status(character);
-                server_ref.character_service().reload_client_side_hotkeys(character);
-                server_ref.character_service().reload_client_side_camera_view(character);
+                server_ref.server_service.resend_inventory(character);
             }
             GameEvent::CharacterUpdateWeight(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {

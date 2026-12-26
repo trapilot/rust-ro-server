@@ -11,6 +11,7 @@ use crate::server::service::character::character_service::CharacterService;
 use crate::server::service::character::inventory_service::InventoryService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
+use crate::util::tick::get_tick;
 
 pub fn pickup_item_now(
     server: &Server,
@@ -116,4 +117,27 @@ pub fn set_zeny_now(service: &CharacterService, runtime: &Runtime, character: &m
         .block_on(service.repository().character_zeny_add(character.char_id as i32, delta))
         .map_err(DbJobError::from);
     service.apply_script_zeny(character, delta, result);
+}
+
+pub fn reload_inventory_now(service: &InventoryService, runtime: &Runtime, character: &mut Character) -> Result<(), DbJobError> {
+    let result = runtime
+        .block_on(service.repository().character_inventory_fetch(character.char_id as i32))
+        .map_err(DbJobError::from);
+    let fetched = result.as_ref().map(|_| ()).map_err(Clone::clone);
+    service.apply_inventory_reload(character, result);
+    fetched
+}
+
+pub fn disconnect_now(server: &Server, char_id: u32) {
+    let mut state = server.state_mut();
+    let Some(job) = server.leave_save_job(state.as_mut(), char_id) else {
+        return;
+    };
+    let outcome = server.runtime().block_on(execute(server.repository.as_ref(), job));
+    server.finish_leave_save(state.as_mut(), char_id, 0, outcome);
+}
+
+pub fn save_characters_now(service: &CharacterService, runtime: &Runtime, characters: &[&Character]) -> Result<(), sqlx::Error> {
+    let save = service.build_characters_save(characters, get_tick());
+    runtime.block_on(service.write_characters_save(save))
 }

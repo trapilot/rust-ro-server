@@ -14,6 +14,7 @@ use models::enums::look::LookType;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusTypes;
 use models::status::{KnownSkill, Status, StatusSnapshot};
+use models::status_bonus::TemporaryStatusBonuses;
 use movement::position::Position;
 use packets::packets::{
     Packet, PacketZcAttackRange, PacketZcCameraView, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongParChange,
@@ -28,7 +29,7 @@ use crate::repository::CharacterRepository;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
 use crate::server::model::camera_view::CameraView;
-use crate::server::model::db_job::DbJobError;
+use crate::server::model::db_job::{CharactersSave, DbJobError};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterAttack, CharacterKillMonster, CharacterLook, CharacterUpdateStat, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
@@ -456,32 +457,29 @@ impl CharacterService {
         }
     }
 
-    pub async fn save_characters_state(&self, characters: Vec<&Character>, tick: u128) -> Result<(), sqlx::Error> {
-        let character_statuses = characters
-            .iter()
-            .map(|c| self.status_service.to_snapshot_cached(&c.status, tick))
-            .collect::<Vec<StatusSnapshot>>();
-        self.repository
-            .characters_update(
-                characters.iter().map(|c| &c.status).collect(),
-                character_statuses,
-                characters.iter().map(|c| c.char_id as i32).collect(),
-                characters.iter().map(|c| c.x() as i16).collect(),
-                characters.iter().map(|c| c.y() as i16).collect(),
-                characters
-                    .iter()
-                    .map(|c| c.map_instance_key.map_without_ext().chars().take(11).collect())
-                    .collect(),
-            )
-            .await?;
-
-        for character in characters {
-            self.repository
-                .character_save_temporary_bonus(character.char_id, character.account_id, &character.status.temporary_bonuses)
-                .await
-                .unwrap_or_else(|_| error!("Failed to save temporary bonuses for character {}", character.char_id));
+    pub fn build_characters_save(&self, characters: &[&Character], tick: u128) -> CharactersSave {
+        CharactersSave {
+            statuses: characters.iter().map(|c| c.status.clone()).collect(),
+            snapshots: characters
+                .iter()
+                .map(|c| self.status_service.to_snapshot_cached(&c.status, tick))
+                .collect(),
+            char_ids: characters.iter().map(|c| c.char_id as i32).collect(),
+            xs: characters.iter().map(|c| c.x() as i16).collect(),
+            ys: characters.iter().map(|c| c.y() as i16).collect(),
+            maps: characters
+                .iter()
+                .map(|c| c.map_instance_key.map_without_ext().chars().take(11).collect())
+                .collect(),
+            temporary_bonuses: characters
+                .iter()
+                .map(|c| (c.char_id, c.account_id, c.status.temporary_bonuses.clone()))
+                .collect(),
         }
-        Ok(())
+    }
+
+    pub async fn write_characters_save(&self, save: CharactersSave) -> Result<(), sqlx::Error> {
+        write_characters_save(self.repository.as_ref(), save).await
     }
 
     pub fn notify_weight(&self, character: &Character) {
@@ -493,13 +491,7 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification notify_weight to client"));
     }
 
-    pub fn load_temporary_bonuses_from_db(&self, runtime: &Runtime, character: &mut Character) {
-        let result = runtime.block_on(async {
-            self.repository
-                .character_load_temporary_bonus(character.char_id, character.account_id)
-                .await
-        });
-        info!("load_temporary_bonuses_from_db");
+    pub fn apply_temporary_bonuses_loaded(&self, character: &mut Character, result: Result<TemporaryStatusBonuses, DbJobError>) {
         match result {
             Ok(loaded_bonuses) => {
                 for bonus in loaded_bonuses.iter() {
@@ -1718,4 +1710,24 @@ pub(crate) fn zeny_change_packet(zeny: u32) -> Vec<u8> {
     packet.set_var_id(StatusTypes::Zeny.value() as u16);
     packet.fill_raw();
     std::mem::take(packet.raw_mut())
+}
+
+pub async fn write_characters_save(repository: &(dyn CharacterRepository + Sync), save: CharactersSave) -> Result<(), sqlx::Error> {
+    repository
+        .characters_update(
+            save.statuses.iter().collect(),
+            save.snapshots,
+            save.char_ids,
+            save.xs,
+            save.ys,
+            save.maps,
+        )
+        .await?;
+    for (char_id, account_id, bonuses) in &save.temporary_bonuses {
+        repository
+            .character_save_temporary_bonus(*char_id, *account_id, bonuses)
+            .await
+            .unwrap_or_else(|_| error!("Failed to save temporary bonuses for character {char_id}"));
+    }
+    Ok(())
 }
