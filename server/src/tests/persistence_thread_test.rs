@@ -20,6 +20,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::tests::character_service_tests::before_each;
 use crate::tests::common::character_helper::create_character;
+use crate::tests::common::db_job_helper::disconnect_now;
 use crate::tests::common::mocked_repository::MockedRepository;
 use crate::tests::common::server_helper::{HandlerOutcome, TestServer, create_test_server, join_within};
 
@@ -361,7 +362,7 @@ fn disconnect_removes_character_when_hotkey_save_fails() {
         state.insert_character(character).unwrap_or_else(|_| panic!("character inserted"));
     }
 
-    server.server.disconnect_character(CHAR_ID);
+    disconnect_now(&server.server, CHAR_ID);
 
     assert!(server.server.state().get_character(CHAR_ID).is_none());
 }
@@ -382,7 +383,7 @@ fn disconnect_character_removes_character_when_save_fails() {
         state.insert_character(character).unwrap_or_else(|_| panic!("character inserted"));
     }
 
-    server.server.disconnect_character(CHAR_ID);
+    disconnect_now(&server.server, CHAR_ID);
 
     assert!(server.server.state().get_character(CHAR_ID).is_none());
 }

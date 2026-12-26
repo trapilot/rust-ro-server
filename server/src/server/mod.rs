@@ -22,7 +22,7 @@ use crate::repository::Repository;
 use crate::server::db_job_runner::DbJobRunner;
 use crate::server::game_loop::GAME_TICK_RATE;
 use crate::server::model::connection::{Connection, ConnectionLimiter, ConnectionPermit, FrameOutcome, FrameRate, drain_frames_reporting};
-use crate::server::model::db_job::DbJob;
+use crate::server::model::db_job::{DbJob, DbJobOutcome};
 use crate::server::model::map_item::MapItems;
 use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
@@ -502,21 +502,36 @@ impl Server {
         self.recording_sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    pub fn disconnect_character(&self, char_id: u32) {
-        {
-            let character = self.state().get_character(char_id);
-            if let Some(character) = character {
-                self.runtime.block_on(async {
-                    if let Err(error) = self.character_service().save_characters_state(vec![character], get_tick()).await {
-                        error!("Failed to save state of char {char_id}: {error}");
-                    }
-                    if let Err(error) = self.repository.save_hotkeys(char_id, &character.hotkeys).await {
-                        error!("Failed to save hotkeys of char {char_id}: {error}");
-                    }
-                });
+    pub fn disconnect_character(&self, state: &mut ServerState, char_id: u32) {
+        if let Some(job) = self.leave_save_job(state, char_id) {
+            self.start_db_job(state, char_id, job);
+        }
+    }
+
+    pub(crate) fn leave_save_job(&self, state: &mut ServerState, char_id: u32) -> Option<DbJob> {
+        let character = state.characters_mut().get_mut(&char_id)?;
+        character.loaded_from_client_side = false;
+        Some(DbJob::SaveOnLeave {
+            char_id,
+            save: self.character_service().build_characters_save(&[&*character], get_tick()),
+            hotkeys: character.hotkeys.clone(),
+        })
+    }
+
+    pub(crate) fn finish_leave_save(&self, state: &mut ServerState, char_id: u32, job_id: u64, outcome: DbJobOutcome) {
+        if let DbJobOutcome::SaveOnLeave { save, hotkeys } = outcome {
+            if let Err(error) = save {
+                error!("Failed to save state of char {char_id}: {error}");
+            }
+            if let Err(error) = hotkeys {
+                error!("Failed to save hotkeys of char {char_id}: {error}");
             }
         }
-        self.state_mut().remove_character(char_id);
+        state.remove_character(char_id);
+        state.finish_db_job(char_id, job_id);
+        while let Some(event) = state.next_deferred(char_id) {
+            debug!("Dropping {event:?} deferred for char {char_id} who left the game");
+        }
     }
 
     #[allow(unused_lifetimes)]

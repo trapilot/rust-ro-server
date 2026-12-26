@@ -1,6 +1,8 @@
 use crate::repository::model::item_model::{AddedItems, InventoryItemModel};
 use crate::server::model::events::game_event::{CharacterAddItems, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard};
 use crate::server::model::events::persistence_event::InventoryItemUpdate;
+use crate::server::model::hotkey::Hotkey;
+use models::status::{Status, StatusSnapshot};
 use models::status_bonus::TemporaryStatusBonuses;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -64,14 +66,49 @@ pub struct PendingSlotCard {
     pub equipment: InventoryItemModel,
 }
 
+#[derive(Debug, Clone)]
+pub struct CharactersSave {
+    pub statuses: Vec<Status>,
+    pub snapshots: Vec<StatusSnapshot>,
+    pub char_ids: Vec<i32>,
+    pub xs: Vec<i16>,
+    pub ys: Vec<i16>,
+    pub maps: Vec<String>,
+    pub temporary_bonuses: Vec<(u32, u32, TemporaryStatusBonuses)>,
+}
+
+// Status and StatusSnapshot have no PartialEq; identity and position are enough to compare saves.
+impl PartialEq for CharactersSave {
+    fn eq(&self, other: &Self) -> bool {
+        self.char_ids == other.char_ids
+            && self.xs == other.xs
+            && self.ys == other.ys
+            && self.maps == other.maps
+            && self.temporary_bonuses == other.temporary_bonuses
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum DbJob {
     AddItems(PendingAddItems),
     RemoveItems(PendingRemoveItems),
     SlotCard(PendingSlotCard),
-    ScriptZeny { char_id: u32, delta: i32 },
-    ReloadInventory { char_id: u32 },
-    LoadTemporaryBonuses { char_id: u32, account_id: u32 },
+    ScriptZeny {
+        char_id: u32,
+        delta: i32,
+    },
+    ReloadInventory {
+        char_id: u32,
+    },
+    LoadTemporaryBonuses {
+        char_id: u32,
+        account_id: u32,
+    },
+    SaveOnLeave {
+        char_id: u32,
+        save: CharactersSave,
+        hotkeys: Vec<Hotkey>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -98,6 +135,10 @@ pub enum DbJobOutcome {
     LoadTemporaryBonuses {
         result: Result<TemporaryStatusBonuses, DbJobError>,
     },
+    SaveOnLeave {
+        save: Result<(), DbJobError>,
+        hotkeys: Result<(), DbJobError>,
+    },
 }
 
 impl DbJobOutcome {
@@ -118,6 +159,10 @@ impl DbJobOutcome {
             DbJob::ScriptZeny { delta, .. } => DbJobOutcome::ScriptZeny { delta, result: Err(error) },
             DbJob::ReloadInventory { .. } => DbJobOutcome::ReloadInventory { result: Err(error) },
             DbJob::LoadTemporaryBonuses { .. } => DbJobOutcome::LoadTemporaryBonuses { result: Err(error) },
+            DbJob::SaveOnLeave { .. } => DbJobOutcome::SaveOnLeave {
+                save: Err(error.clone()),
+                hotkeys: Err(error),
+            },
         }
     }
 }

@@ -166,10 +166,9 @@ impl Server {
         }
         // Queued writes must land first so that the direct save below is the last writer of the char columns.
         let final_save = repository::with_shared_pool(|| {
-            self.runtime.block_on(
-                self.character_service()
-                    .save_characters_state(self.state().characters().values().collect(), get_tick()),
-            )
+            let characters: Vec<&Character> = self.state().characters().values().collect();
+            let save = self.character_service().build_characters_save(&characters, get_tick());
+            self.runtime.block_on(self.character_service().write_characters_save(save))
         });
         if let Err(error) = final_save {
             error!("Final character save failed: {error}");
@@ -259,6 +258,10 @@ impl Server {
             error!("Dropping outcome of unknown db job {job_id} of character {char_id}");
             return;
         }
+        if matches!(outcome, DbJobOutcome::SaveOnLeave { .. }) {
+            server_ref.finish_leave_save(server_state_mut.as_mut(), char_id, job_id, outcome);
+            return;
+        }
         let applied = catch_unwind(AssertUnwindSafe(|| {
             let map_instance = Self::map_instance_of_outcome(server_state_mut, &outcome);
             server_ref.server_service.apply_db_job_outcome(
@@ -313,7 +316,7 @@ impl Server {
     fn dispatch_game_event(server_ref: &Server, server_state_mut: &mut MyRefMut<ServerState>, task: GameEvent, tick: u128) {
         match task {
             GameEvent::CharacterLeaveGame((char_id, _atype)) => {
-                server_ref.disconnect_character(char_id);
+                server_ref.disconnect_character(server_state_mut.as_mut(), char_id);
             }
             GameEvent::CharacterJoinGame(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {

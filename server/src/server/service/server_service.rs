@@ -828,6 +828,7 @@ impl ServerService {
                 }
                 None
             }
+            DbJobOutcome::SaveOnLeave { .. } => None,
             DbJobOutcome::LoadTemporaryBonuses { result } => {
                 if let Some(character) = character {
                     self.character_service.apply_temporary_bonuses_loaded(character, result);

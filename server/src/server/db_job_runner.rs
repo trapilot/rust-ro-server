@@ -9,6 +9,7 @@ use crate::repository::{Repository, on_game_pool};
 use crate::server::model::db_job::{DbJob, DbJobDone, DbJobError, DbJobOutcome};
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::service::character::character_service::write_characters_save;
 
 pub struct DbJobRunner {
     runtime: Arc<Runtime>,
@@ -76,6 +77,11 @@ pub async fn execute(repository: &dyn Repository, job: DbJob) -> DbJobOutcome {
                 .await
                 .map_err(DbJobError::from);
             DbJobOutcome::LoadTemporaryBonuses { result }
+        }
+        DbJob::SaveOnLeave { char_id, save, hotkeys } => {
+            let save = write_characters_save(repository, save).await.map_err(DbJobError::from);
+            let hotkeys = repository.save_hotkeys(char_id, &hotkeys).await.map_err(DbJobError::from);
+            DbJobOutcome::SaveOnLeave { save, hotkeys }
         }
     }
 }
