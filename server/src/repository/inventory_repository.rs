@@ -104,11 +104,58 @@ impl InventoryRepository for PgRepository {
 
     async fn character_inventory_update_remove(
         &self,
-        _char_id: i32,
-        _removals: &[(i32, i16)],
-        _sell_zeny: Option<i32>,
+        char_id: i32,
+        removals: &[(i32, i16)],
+        sell_zeny: Option<i32>,
     ) -> Result<Option<i32>, Error> {
-        todo!()
+        let row_ids: Vec<i32> = removals.iter().map(|(row_id, _)| *row_id).collect();
+        let removed: Vec<i16> = removals.iter().map(|(_, amount)| *amount).collect();
+        let mut tx = self.pool.begin().await?;
+        // Delete before decrementing: a decremented row could otherwise match the delete condition.
+        let deleted = tx
+            .execute(
+                sqlx::query(
+                    "DELETE FROM inventory AS inv USING (SELECT unnest($2::int4[]) AS id, unnest($3::int2[]) AS removed) AS r \
+                     WHERE inv.id = r.id AND inv.char_id = $1 AND inv.amount = r.removed AND inv.equip = 0",
+                )
+                .bind(char_id)
+                .bind(&row_ids)
+                .bind(&removed),
+            )
+            .await?
+            .rows_affected();
+        let decremented = tx
+            .execute(
+                sqlx::query(
+                    "UPDATE inventory AS inv SET amount = inv.amount - r.removed \
+                     FROM (SELECT unnest($2::int4[]) AS id, unnest($3::int2[]) AS removed) AS r \
+                     WHERE inv.id = r.id AND inv.char_id = $1 AND inv.amount > r.removed",
+                )
+                .bind(char_id)
+                .bind(&row_ids)
+                .bind(&removed),
+            )
+            .await?
+            .rows_affected();
+        if (deleted + decremented) as usize != removals.len() {
+            tx.rollback().await?;
+            return Err(PersistenceError::new(format!("Rollbacking remove: rows of char {char_id} do not match the removal")).into());
+        }
+        let zeny = match sell_zeny {
+            Some(sell_zeny) => {
+                let row = tx
+                    .fetch_one(
+                        sqlx::query("UPDATE char SET zeny = zeny + $1 WHERE char_id = $2 RETURNING zeny")
+                            .bind(sell_zeny)
+                            .bind(char_id),
+                    )
+                    .await?;
+                Some(row.get::<i32, _>(0))
+            }
+            None => None,
+        };
+        tx.commit().await?;
+        Ok(zeny)
     }
 
     async fn character_inventory_consume(&self, consume: DeleteItems) -> Result<(), Error> {
