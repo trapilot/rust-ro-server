@@ -812,6 +812,8 @@ impl CharacterService {
             }))
             .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.skill_tree_service.send_skill_tree(character);
+        self.server_task_queue
+            .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
         true
     }
 
@@ -939,6 +941,8 @@ impl CharacterService {
             }))
             .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.skill_tree_service.send_skill_tree(character);
+        self.server_task_queue
+            .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
     }
 
     pub fn should_reset_stats(&self, character: &Character) -> bool {

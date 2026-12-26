@@ -42,7 +42,17 @@ impl StatusService {
         let _ = SERVICE_INSTANCE.set(StatusService::new(configuration_service, item_script_vm));
     }
 
-    fn collect_passive_skill_bonuses(_status: &Status, _bonuses: &mut Vec<BonusType>) {}
+    fn collect_passive_skill_bonuses(status: &Status, bonuses: &mut Vec<BonusType>) {
+        for known_skill in status.known_skills.iter() {
+            if !PASSIVE_SKILLS_WITH_UNCONDITIONAL_BONUSES.contains(&known_skill.value) {
+                continue;
+            }
+            let Some(skill) = skills::skill_enums::to_object(known_skill.value, known_skill.level) else {
+                continue;
+            };
+            bonuses.extend(skill.bonuses_to_self(0).iter().map(|bonus| *bonus.bonus()));
+        }
+    }
 
     #[inline(always)]
     pub fn to_snapshot_cached(&self, status: &Status, tick: u128) -> StatusSnapshot {
