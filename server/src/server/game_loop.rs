@@ -543,7 +543,17 @@ impl Server {
                 };
                 server_ref.character_service().reload_client_side_status(character);
             }
-            GameEvent::CharacterApplyTemporaryBonuses(_) => todo!(),
+            GameEvent::CharacterApplyTemporaryBonuses(event) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", event.char_id);
+                    return;
+                };
+                if character.is_dead() {
+                    return;
+                }
+                character.status.temporary_bonuses.merge(event.bonuses);
+                server_ref.add_to_next_tick(GameEvent::CharacterUpdateClientSideStats(event.char_id));
+            }
             GameEvent::CharacterChangeLevel(character_change_level) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&character_change_level.char_id) else {
                     debug!(
