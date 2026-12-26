@@ -85,8 +85,18 @@ pub(crate) fn check_contact(_dead: bool, _from: (u16, u16), _npc: Option<(u16, u
     todo!()
 }
 
-pub(crate) fn spawn_script(_session: &Session, _body: impl FnOnce(mpsc::Receiver<Vec<u8>>) + Send + 'static) -> bool {
-    todo!()
+pub(crate) fn spawn_script(session: &Session, body: impl FnOnce(mpsc::Receiver<Vec<u8>>) + Send + 'static) -> bool {
+    let (tx, rx) = mpsc::channel(1);
+    session.try_begin_script(tx);
+    let spawned = thread::Builder::new()
+        .name(format!("script-player-{}-thread", session.account_id))
+        .spawn(move || body(rx));
+    if let Err(err) = spawned {
+        error!("Account {} script thread not started: {err}", session.account_id);
+        session.end_script();
+        return false;
+    }
+    true
 }
 
 pub fn handle_player_next(context: Request) {
