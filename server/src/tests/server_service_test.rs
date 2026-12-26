@@ -989,6 +989,28 @@ mod tests {
     }
 
     #[test]
+    fn test_increase_agi_on_other_player_buffs_target_not_caster() {
+        // Given
+        let context = before_each();
+        insert_character_with_id(&context, CASTER_ID, 156, 179);
+        insert_character_with_id(&context, TARGET_ID, 157, 179);
+        let caster_baseline = snapshot_of(&context, CASTER_ID);
+        let target_baseline = snapshot_of(&context, TARGET_ID);
+        // When
+        cast_support_skill(&context, CASTER_ID, TARGET_ID, SkillEnum::AlIncagi, 10);
+        Server::game_loop_iteration(&context.server, 40);
+        Server::game_loop_iteration(&context.server, 80);
+        // Then
+        let target = snapshot_of(&context, TARGET_ID);
+        assert_eq!(target.bonus_agi(), target_baseline.bonus_agi() + 12);
+        assert_ne!(target.speed(), target_baseline.speed());
+        let caster = snapshot_of(&context, CASTER_ID);
+        assert_eq!(caster.bonus_agi(), caster_baseline.bonus_agi());
+        assert_eq!(caster.speed(), caster_baseline.speed());
+        assert_eq!(temporary_bonus_count(&context, CASTER_ID), 0);
+    }
+
+    #[test]
     fn test_friend_buff_on_mob_applies_nothing() {
         // Given
         let context = before_each();
