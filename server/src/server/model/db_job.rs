@@ -69,6 +69,7 @@ pub enum DbJob {
     RemoveItems(PendingRemoveItems),
     SlotCard(PendingSlotCard),
     ScriptZeny { char_id: u32, delta: i32 },
+    ReloadInventory { char_id: u32 },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -89,6 +90,9 @@ pub enum DbJobOutcome {
         delta: i32,
         result: Result<Option<i32>, DbJobError>,
     },
+    ReloadInventory {
+        result: Result<Vec<InventoryItemModel>, DbJobError>,
+    },
 }
 
 impl DbJobOutcome {
@@ -107,6 +111,7 @@ impl DbJobOutcome {
                 result: Err(error),
             },
             DbJob::ScriptZeny { delta, .. } => DbJobOutcome::ScriptZeny { delta, result: Err(error) },
+            DbJob::ReloadInventory { .. } => DbJobOutcome::ReloadInventory { result: Err(error) },
         }
     }
 }

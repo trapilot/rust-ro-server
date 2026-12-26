@@ -747,6 +747,10 @@ impl ServerService {
 
     pub fn resend_inventory(&self, character: &Character) {
         self.inventory_service.send_inventory_list(character);
+        self.reload_client_views(character);
+    }
+
+    fn reload_client_views(&self, character: &Character) {
         self.inventory_service.reload_equipped_item_sprites(character);
         self.character_service.reload_client_side_status(character);
         self.character_service.reload_client_side_hotkeys(character);
@@ -821,6 +825,13 @@ impl ServerService {
             DbJobOutcome::ScriptZeny { delta, result } => {
                 if let Some(character) = character {
                     self.character_service.apply_script_zeny(character, delta, result);
+                }
+                None
+            }
+            DbJobOutcome::ReloadInventory { result } => {
+                if let Some(character) = character {
+                    self.inventory_service.apply_inventory_reload(character, result);
+                    self.reload_client_views(character);
                 }
                 None
             }

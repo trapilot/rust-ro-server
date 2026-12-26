@@ -66,6 +66,10 @@ pub async fn execute(repository: &dyn Repository, job: DbJob) -> DbJobOutcome {
             let result = repository.character_zeny_add(char_id as i32, delta).await.map_err(DbJobError::from);
             DbJobOutcome::ScriptZeny { delta, result }
         }
+        DbJob::ReloadInventory { char_id } => {
+            let result = repository.character_inventory_fetch(char_id as i32).await.map_err(DbJobError::from);
+            DbJobOutcome::ReloadInventory { result }
+        }
     }
 }
 

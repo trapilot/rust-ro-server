@@ -14,7 +14,6 @@ use packets::packets::{
     PacketZcSkillInfoList, PacketZcSpriteChange, SkillInfo,
 };
 use rand::RngCore;
-use tokio::runtime::Runtime;
 
 use crate::Server;
 use crate::repository::InventoryRepository;
@@ -447,20 +446,17 @@ impl InventoryService {
         zeny_change_packet(zeny)
     }
 
-    pub fn reload_inventory(&self, runtime: &Runtime, char_id: u32, character: &mut Character) -> Result<(), sqlx::Error> {
-        let items = match runtime.block_on(self.repository.character_inventory_fetch(char_id as i32)) {
-            Ok(items) => items,
-            Err(error) => {
-                error!("Failed to reload inventory of char {char_id}: {error}");
-                return Err(error);
+    pub fn apply_inventory_reload(&self, character: &mut Character, result: Result<Vec<InventoryItemModel>, DbJobError>) {
+        match result {
+            Ok(items) => {
+                character.inventory = vec![];
+                character.status.takeoff_all_equipment();
+                character.add_items(items);
+                self.wear_inventory(character);
             }
-        };
-        character.inventory = vec![];
-        character.status.takeoff_all_equipment();
-        character.add_items(items);
-        self.wear_inventory(character);
+            Err(error) => error!("Failed to reload inventory of char {}: {error}", character.char_id),
+        }
         self.send_inventory_list(character);
-        Ok(())
     }
 
     fn wear_inventory(&self, character: &mut Character) {

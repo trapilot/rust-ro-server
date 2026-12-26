@@ -440,20 +440,11 @@ impl Server {
                 server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::AddItems(pending));
             }
             GameEvent::CharacterInitInventory(char_id) => {
-                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                if server_state_mut.characters().contains_key(&char_id) {
+                    server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::ReloadInventory { char_id });
+                } else {
                     debug!("Skipping event for character {} who is no longer in game", char_id);
-                    return;
-                };
-                if let Err(error) = server_ref
-                    .inventory_service()
-                    .reload_inventory(server_ref.runtime.as_ref(), char_id, character)
-                {
-                    error!("Inventory reload failed for char {char_id}: {error}");
                 }
-                server_ref.inventory_service().reload_equipped_item_sprites(character);
-                server_ref.character_service().reload_client_side_status(character);
-                server_ref.character_service().reload_client_side_hotkeys(character);
-                server_ref.character_service().reload_client_side_camera_view(character);
             }
             GameEvent::CharacterResendInventory(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {

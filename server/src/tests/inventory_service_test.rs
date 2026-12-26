@@ -61,7 +61,9 @@ fn before_each_with_latch(inventory_repository: Arc<dyn InventoryRepository + Sy
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
-    use crate::tests::common::db_job_helper::{add_items_now, drop_items_now, remove_items_now, sell_items_now, slot_card_now};
+    use crate::tests::common::db_job_helper::{
+        add_items_now, drop_items_now, reload_inventory_now, remove_items_now, sell_items_now, slot_card_now,
+    };
     use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -339,9 +341,7 @@ mod tests {
             create_inventory_item("Hat", 1).item_id
         );
         // When
-        context
-            .inventory_service
-            .reload_inventory(context.runtime(), character.char_id, &mut character);
+        let _ = reload_inventory_now(&context.inventory_service, context.runtime(), &mut character);
         // Then
         assert_eq!(character.inventory.len(), 3); // potion is not in inventory anymore
         assert_eq!(character.status.equipped_gears().len(), 1);
@@ -364,21 +364,23 @@ mod tests {
     #[test]
     fn reload_inventory_keeps_inventory_when_fetch_fails() {
         // Given
-        let context = before_each(Arc::new(MockedRepository {
-            fail_inventory_fetch: true,
-            ..Default::default()
-        }));
+        let context = before_each_with_latch(
+            Arc::new(MockedRepository {
+                fail_inventory_fetch: true,
+                ..Default::default()
+            }),
+            1,
+        );
         let mut character = create_character();
         add_item_in_inventory(&mut character, "Knife");
         add_item_in_inventory(&mut character, "Hat");
         // When
-        let result = context
-            .inventory_service
-            .reload_inventory(context.runtime(), character.char_id, &mut character);
+        let result = reload_inventory_now(&context.inventory_service, context.runtime(), &mut character);
         // Then
         assert!(result.is_err());
         assert_eq!(character.inventory.len(), 2);
-        assert_not_sent_packet_in_current_packetver!(
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
+        assert_sent_packet_in_current_packetver!(
             context,
             NotificationExpectation::of_char(
                 character.char_id,
@@ -393,9 +395,7 @@ mod tests {
         let context = before_each_with_latch(mocked_repository(), 1);
         let mut character = create_character();
         // When
-        context
-            .inventory_service
-            .reload_inventory(context.runtime(), character.char_id, &mut character);
+        let _ = reload_inventory_now(&context.inventory_service, context.runtime(), &mut character);
         // Then
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,

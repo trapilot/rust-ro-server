@@ -117,3 +117,12 @@ pub fn set_zeny_now(service: &CharacterService, runtime: &Runtime, character: &m
         .map_err(DbJobError::from);
     service.apply_script_zeny(character, delta, result);
 }
+
+pub fn reload_inventory_now(service: &InventoryService, runtime: &Runtime, character: &mut Character) -> Result<(), DbJobError> {
+    let result = runtime
+        .block_on(service.repository().character_inventory_fetch(character.char_id as i32))
+        .map_err(DbJobError::from);
+    let fetched = result.as_ref().map(|_| ()).map_err(Clone::clone);
+    service.apply_inventory_reload(character, result);
+    fetched
+}
