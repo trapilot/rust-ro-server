@@ -620,6 +620,10 @@ impl OffensiveSkillBase for NapalmVulcan {
         None
     }
     #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        Some(1)
+    }
+    #[inline(always)]
     fn _element(&self) -> Element {
         Element::Ghost
     }
@@ -768,6 +772,13 @@ impl OffensiveSkillBase for Ganbantein {
     #[inline(always)]
     fn _hit_count(&self) -> i8 {
        1
+    }
+    #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        if self.level == 1 {
+            return Some(1);
+        }
+        None
     }
     #[inline(always)]
     fn _element(&self) -> Element {

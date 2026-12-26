@@ -394,6 +394,7 @@ fn write_skills(job_skills_file: &mut File, skill_config: &SkillConfig, item_nam
         generate_hit_count(job_skills_file, skill_config);
         generate_dmg_atk(job_skills_file, skill_config);
         generate_dmg_matk(job_skills_file, skill_config);
+        generate_splash_radius(job_skills_file, skill_config);
         generate_element(job_skills_file, skill_config);
         generate_inflict_status(job_skills_file, skill_config);
         job_skills_file.write_all(b"}\n").unwrap();
@@ -877,6 +878,38 @@ fn generate_dmg_matk(job_skills_file: &mut File, skill_config: &SkillConfig) {
     job_skills_file.write_all(b"    #[inline(always)]\n").unwrap();
     job_skills_file.write_all(b"    fn _dmg_matk(&self) -> Option<f32> {\n").unwrap();
     generate_return_per_level_option_f32(job_skills_file, skill_config.dmg_matk(), skill_config.dmg_matk_per_level());
+    job_skills_file.write_all(b"    }\n").unwrap();
+}
+
+fn generate_splash_radius(job_skills_file: &mut File, skill_config: &SkillConfig) {
+    if skill_config.unit().is_some() {
+        return;
+    }
+    let radius_at = |level: usize| -> Option<i32> {
+        match (skill_config.splash_area(), skill_config.splash_area_per_level()) {
+            (Some(area), _) => Some(*area),
+            (None, Some(per_level)) => per_level.get(level).copied(),
+            (None, None) => None,
+        }
+    };
+    let levels = 1..=skill_config.max_level() as usize;
+    if !levels.clone().any(|level| radius_at(level).is_some_and(|radius| radius > 0)) {
+        return;
+    }
+    job_skills_file.write_all(b"    #[inline(always)]\n").unwrap();
+    job_skills_file.write_all(b"    fn _splash_radius(&self) -> Option<u8> {\n").unwrap();
+    if let Some(area) = skill_config.splash_area() {
+        job_skills_file.write_all(format!("        Some({})\n", area).as_bytes()).unwrap();
+    } else {
+        for level in levels {
+            if let Some(radius) = radius_at(level).filter(|radius| *radius > 0) {
+                job_skills_file
+                    .write_all(format!("        if self.level == {} {{\n            return Some({});\n        }}\n", level, radius).as_bytes())
+                    .unwrap();
+            }
+        }
+        job_skills_file.write_all(b"        None\n").unwrap();
+    }
     job_skills_file.write_all(b"    }\n").unwrap();
 }
 

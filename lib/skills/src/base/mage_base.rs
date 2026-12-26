@@ -258,6 +258,10 @@ impl OffensiveSkillBase for Sight {
        1
     }
     #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        Some(3)
+    }
+    #[inline(always)]
     fn _element(&self) -> Element {
         Element::Fire
     }
@@ -518,6 +522,10 @@ impl OffensiveSkillBase for NapalmBeat {
             return Some(1.700)
         }
         None
+    }
+    #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        Some(1)
     }
     #[inline(always)]
     fn _element(&self) -> Element {
@@ -2040,6 +2048,10 @@ impl OffensiveSkillBase for FireBall {
             return Some(1.700)
         }
         None
+    }
+    #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        Some(2)
     }
     #[inline(always)]
     fn _element(&self) -> Element {

@@ -832,6 +832,10 @@ impl OffensiveSkillBase for CartRevolution {
        Some(2.500)
     }
     #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        Some(1)
+    }
+    #[inline(always)]
     fn _element(&self) -> Element {
         Element::Weapon
     }
