@@ -113,7 +113,7 @@ pub async fn main() {
             .join()
             .unwrap()
     };
-    let maps = MapLoader::load_maps(warps, mob_spawns, scripts, &mut map_item_ids, unsafe { MAP_DIR });
+    let maps = MapLoader::load_maps(warps, mob_spawns, scripts, &mut map_item_ids, unsafe { MAP_DIR }).unwrap();
     info!("Loaded {} map-cache in {}ms", maps.len(), start.elapsed().as_millis());
     // Executing items' script and cache result when possible (e.g: script like
     // `bonus bStr, 3;` result will be cached and item will have a bonus +3 str

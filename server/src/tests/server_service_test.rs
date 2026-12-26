@@ -966,6 +966,67 @@ mod tests {
         assert_eq!(change_map.new_map_name, "prt_fild09");
     }
 
+    #[test]
+    fn create_map_instance_returns_none_when_map_cache_unreadable() {
+        let context = before_each();
+        let mut server_state = create_empty_server_state();
+        let ghost_map: &'static Map = Box::leak(Box::new(Map::new(
+            10,
+            10,
+            100,
+            "ghost_map".to_string(),
+            "ghost_map.gat".to_string(),
+            Default::default(),
+            Default::default(),
+            Default::default(),
+        )));
+        let instances_before = server_state.map_instances_count().load(std::sync::atomic::Ordering::Relaxed);
+
+        let created = context
+            .server
+            .server_service()
+            .create_map_instance(&mut server_state, ghost_map, 0);
+
+        assert!(created.is_none());
+        assert!(server_state.map_instances().is_empty());
+        assert_eq!(
+            server_state.map_instances_count().load(std::sync::atomic::Ordering::Relaxed),
+            instances_before
+        );
+    }
+
+    #[test]
+    fn warp_to_map_without_walkable_cell_queues_nothing() {
+        let context = before_each();
+        let mut server_state = create_empty_server_state();
+        server_state.insert_character(create_character());
+        let instance = create_named_map_instance_with_cells(
+            "wall_map",
+            4,
+            4,
+            vec![0u16; 16],
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        );
+        server_state
+            .map_instances_mut()
+            .entry("wall_map".to_string())
+            .or_default()
+            .push(Arc::new(instance));
+
+        let scheduled = context.server.server_service().schedule_warp_to_walkable_cell(
+            &mut server_state,
+            "wall_map",
+            crate::server::model::map::RANDOM_CELL.0,
+            crate::server::model::map::RANDOM_CELL.1,
+            150000,
+        );
+
+        assert!(!scheduled);
+        assert!(drain(&context.server_task_queue).is_empty());
+        assert_eq!(server_state.get_character_unsafe(150000).current_map_name(), "Prontera.gat");
+    }
+
     const GRID: u16 = 10;
     const ONLY_WALKABLE_CELL: (u16, u16) = (7, 3);
 

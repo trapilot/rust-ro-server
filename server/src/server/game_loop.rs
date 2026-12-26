@@ -260,11 +260,14 @@ impl Server {
                     .state()
                     .get_map_instance(&event.new_map_name, event.new_instance_id)
                     .unwrap_or_else(|| {
-                        server_ref.server_service.create_map_instance(
-                            server_state_mut.as_mut(),
-                            GlobalConfigService::instance().get_map(&event.new_map_name),
-                            event.new_instance_id,
-                        )
+                        server_ref
+                            .server_service
+                            .create_map_instance(
+                                server_state_mut.as_mut(),
+                                GlobalConfigService::instance().get_map(&event.new_map_name),
+                                event.new_instance_id,
+                            )
+                            .unwrap()
                     });
                 let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) else {
                     debug!("Skipping event for character {} who is no longer in game", event.char_id);

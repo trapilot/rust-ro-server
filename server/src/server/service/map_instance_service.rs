@@ -118,7 +118,7 @@ impl MapInstanceService {
         let (x_size, y_size) = (map_instance_state.x_size(), map_instance_state.y_size());
         let cells = map_instance_state.cells();
         if !mob_spawn.is_fixed_position() {
-            return Map::find_random_walkable_cell(cells, x_size);
+            return Map::find_random_walkable_cell(cells, x_size).unwrap();
         }
         let clamped_center = (
             mob_spawn.x.min(x_size.saturating_sub(1)),

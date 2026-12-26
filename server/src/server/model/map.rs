@@ -80,13 +80,16 @@ impl Map {
         None
     }
 
-    pub fn find_random_walkable_cell(cells: &Vec<u16>, x_size: u16) -> (u16, u16) {
+    pub fn find_random_walkable_cell(cells: &[u16], x_size: u16) -> Option<(u16, u16)> {
         let mut rng = fastrand::Rng::new();
+        if !cells.iter().any(|cell| cell & CellType::Walkable.as_flag() != 0) {
+            todo!()
+        }
 
         loop {
             let index = rng.usize(0..cells.len());
             if cells.get(index).unwrap() & CellType::Walkable.as_flag() == 1 {
-                return coordinate::get_pos_of(index as u32, x_size);
+                return Some(coordinate::get_pos_of(index as u32, x_size));
             }
         }
     }

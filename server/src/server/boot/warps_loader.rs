@@ -49,6 +49,10 @@ impl NpcLoaderTrait<Warp> for WarpLoader {
     }
 }
 
+pub(crate) fn parse_warp_line(_line: &str) -> Result<Option<Warp>, String> {
+    todo!()
+}
+
 impl WarpLoader {
     pub async fn load_warps(config: &'static Config) -> HashMap<String, Vec<Warp>> {
         let start = Instant::now();

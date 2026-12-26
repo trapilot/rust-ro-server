@@ -35,7 +35,7 @@ impl MapLoader {
         scripts: HashMap<String, Vec<Script>>,
         map_items: &mut MapItems,
         map_dir: &'static str,
-    ) -> HashMap<String, Map> {
+    ) -> Result<HashMap<String, Map>, String> {
         let mut maps = HashMap::<String, Map>::new();
         let paths: Vec<_> = fs::read_dir(map_dir).unwrap().map(|path| path.unwrap()).collect();
         let known_maps: HashSet<String> = paths
@@ -85,7 +85,7 @@ impl MapLoader {
             map.set_scripts(scripts.get(&map_name).unwrap_or(&vec![]), map_items);
             maps.insert(map.name().to_string(), map);
         }
-        maps
+        Ok(maps)
     }
 
     pub fn drop_warps_to_unknown_maps(warps: WarpsBySourceMap, known_maps: &HashSet<String>) -> (WarpsBySourceMap, Vec<(String, String)>) {
@@ -107,10 +107,10 @@ impl MapLoader {
     // during boot it comes with 2 drawback:
     // - It slow done startup (yet it can be improved)
     // - We may store in memory cells for map that are not visited by player
-    pub fn generate_cells(name: &str, _length: usize, map_dir: &'static str) -> Vec<u16> {
-        map_cache::read_mcache(Path::new(map_dir), name)
+    pub fn generate_cells(name: &str, map_dir: &'static str) -> Result<Vec<u16>, map_cache::MapCacheError> {
+        Ok(map_cache::read_mcache(Path::new(map_dir), name)
             .unwrap_or_else(|e| panic!("{e}"))
-            .cells
+            .cells)
     }
 
     fn name_with_ext(map_name: &str) -> String {

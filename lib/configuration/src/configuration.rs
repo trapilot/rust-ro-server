@@ -1460,4 +1460,18 @@ mod tests {
             assert!(error.contains(key), "error does not name {key}: {error}");
         }
     }
+
+    #[test]
+    fn config_load_returns_error_on_invalid_json() {
+        let dir = std::env::temp_dir().join(format!("config-load-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let config_path = file_paths::at(&dir, file_paths::config::CONFIG);
+        fs::write(&config_path, "{ not json").unwrap();
+
+        let loaded = Config::load(dir.to_str().unwrap());
+        fs::remove_dir_all(&dir).unwrap();
+
+        let error = loaded.err().expect("invalid JSON must be an error");
+        assert!(error.contains(config_path.to_str().unwrap()), "error was: {error}");
+    }
 }
