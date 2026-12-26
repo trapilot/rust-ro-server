@@ -68,7 +68,7 @@ pub enum DbJob {
     AddItems(PendingAddItems),
     RemoveItems(PendingRemoveItems),
     SlotCard(PendingSlotCard),
-    ScriptZeny { delta: i32 },
+    ScriptZeny { char_id: u32, delta: i32 },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -106,7 +106,7 @@ impl DbJobOutcome {
                 pending,
                 result: Err(error),
             },
-            DbJob::ScriptZeny { delta } => DbJobOutcome::ScriptZeny { delta, result: Err(error) },
+            DbJob::ScriptZeny { delta, .. } => DbJobOutcome::ScriptZeny { delta, result: Err(error) },
         }
     }
 }

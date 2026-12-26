@@ -39,8 +39,12 @@ thread_local! {
     static ON_GAME_THREAD: Cell<bool> = const { Cell::new(false) };
 }
 
-pub async fn on_game_pool<F: std::future::Future>(_future: F) -> F::Output {
-    todo!()
+tokio::task_local! {
+    static GAME_JOB: ();
+}
+
+pub async fn on_game_pool<F: std::future::Future>(future: F) -> F::Output {
+    GAME_JOB.scope((), future).await
 }
 
 pub fn mark_game_thread(on: bool) {
@@ -84,7 +88,7 @@ impl PgRepository {
     }
 
     pub(crate) fn pool(&self) -> &PgPool {
-        if ON_GAME_THREAD.with(Cell::get) {
+        if ON_GAME_THREAD.with(Cell::get) || GAME_JOB.try_with(|_| ()).is_ok() {
             &self.game_pool
         } else {
             &self.pool

@@ -19,7 +19,9 @@ use script::skill::ScriptSkillService;
 use tokio::runtime::Runtime;
 
 use crate::repository::Repository;
+use crate::server::db_job_runner::DbJobRunner;
 use crate::server::game_loop::GAME_TICK_RATE;
+use crate::server::model::db_job::DbJob;
 use crate::server::model::connection::{Connection, ConnectionLimiter, ConnectionPermit, FrameOutcome, FrameRate, drain_frames_reporting};
 use crate::server::model::map_item::MapItems;
 use crate::server::model::path::manhattan_distance;
@@ -46,6 +48,7 @@ use crate::util::packet::{PacketDirection, PacketsBuffer, debug_packets_from_vec
 use crate::util::tick::{delayed_tick, get_tick};
 
 pub mod boot;
+pub(crate) mod db_job_runner;
 pub(crate) mod game_loop;
 pub mod map_instance_loop;
 pub mod model;
@@ -80,6 +83,7 @@ pub struct Server {
     state_jobs_receiver: Mutex<Option<Receiver<StateJob>>>,
     game_thread_panics: AtomicU64,
     persistence_lifecycle: PersistenceLifecycle,
+    db_jobs: DbJobRunner,
 }
 
 unsafe impl Sync for Server {}
@@ -324,6 +328,7 @@ impl Server {
         );
         let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
         let state = ServerState::new(map_items);
+        let db_jobs = DbJobRunner::new(runtime.clone(), repository.clone(), tasks_queue.clone());
         Server {
             configuration,
             repository,
@@ -341,6 +346,7 @@ impl Server {
             state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
             game_thread_panics: AtomicU64::new(0),
             persistence_lifecycle: Default::default(),
+            db_jobs,
         }
     }
 
@@ -354,6 +360,7 @@ impl Server {
     ) -> Server {
         let (state_jobs, state_jobs_receiver) = mpsc::sync_channel(STATE_JOB_QUEUE_LEN);
         let state = ServerState::new(map_items);
+        let db_jobs = DbJobRunner::new(runtime.clone(), repository.clone(), tasks_queue.clone());
         Server {
             configuration,
             repository,
@@ -371,7 +378,13 @@ impl Server {
             state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
             game_thread_panics: AtomicU64::new(0),
             persistence_lifecycle: Default::default(),
+            db_jobs,
         }
+    }
+
+    pub fn start_db_job(&self, state: &mut ServerState, char_id: u32, job: DbJob) {
+        let job_id = state.open_db_gate(char_id);
+        self.db_jobs.spawn(char_id, job_id, job);
     }
 
     pub fn request_shutdown(&self) {
