@@ -22,6 +22,7 @@ pub struct VmHook {
     pub hook_handle_native: Option<Box<dyn Fn(String, &Thread) -> bool + Send + Sync>>,
     pub global_variable_store: Mutex<Vec<GlobalVariableEntry>>,
     pub failed_on_missing_native: bool,
+    pub global_array_native_calls: Mutex<Vec<(String, String)>>,
 }
 
 #[derive(Clone, Eq, Hash, PartialEq, Debug)]
@@ -39,6 +40,7 @@ impl VmHook {
             hook_handle_native: None,
             global_variable_store: Default::default(),
             failed_on_missing_native: true,
+            global_array_native_calls: Default::default(),
         }
     }
     pub fn new_with_behavior_on_missing_native(hook: Box<dyn Fn(Event) + Send + Sync>, failed_on_missing_native: bool) -> Self {
@@ -47,6 +49,7 @@ impl VmHook {
             hook_handle_native: None,
             global_variable_store: Default::default(),
             failed_on_missing_native,
+            global_array_native_calls: Default::default(),
         }
     }
     pub fn new_with_custom_handler(hook: Box<dyn Fn(Event) + Send + Sync>, hook_handle_native: Box<dyn Fn(String, &Thread) -> bool + Send + Sync>) -> Self {
@@ -55,6 +58,7 @@ impl VmHook {
             hook_handle_native: Some(hook_handle_native),
             global_variable_store: Default::default(),
             failed_on_missing_native: true,
+            global_array_native_calls: Default::default(),
         }
     }
 
@@ -97,6 +101,9 @@ impl NativeMethodHandler for VmHook {
             if !should_continue {
                 return;
             }
+        }
+        if native.name.ends_with("globalarray") {
+            self.global_array_native_calls.lock().unwrap().push((native.name.clone(), params[0].string_value().unwrap().clone()));
         }
         if native.name.eq("println") {
             println!("{}", params.iter().map(|p| {

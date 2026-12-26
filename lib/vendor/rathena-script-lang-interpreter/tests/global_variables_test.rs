@@ -159,3 +159,67 @@ fn global_array_get_ref() {
     Vm::bootstrap(vm.clone(), classes, Box::new(&vm_hook));
     Vm::execute_main_script(vm, Box::new(&vm_hook), vec![]).unwrap();
 }
+
+fn run_with_store(script: &str, seed: Vec<GlobalVariableEntry>) -> (VmHook, Arc<Mutex<HashMap<String, Event>>>) {
+    let events = Arc::new(Mutex::new(HashMap::<String, Event>::new()));
+    let classes = compile_script(script, compiler::DebugFlag::None.value()).unwrap();
+    let events_clone = events.clone();
+    let vm = crate::common::setup_vm(DebugFlag::None.value());
+    let vm_hook = VmHook::new(Box::new(move |e| { events_clone.lock().unwrap().insert(e.name.clone(), e); }));
+    vm_hook.global_variable_store.lock().unwrap().extend(seed);
+    Vm::bootstrap(vm.clone(), classes, Box::new(&vm_hook));
+    Vm::execute_main_script(vm, Box::new(&vm_hook), vec![]).unwrap();
+    (vm_hook, events)
+}
+
+#[test]
+fn string_array_global_name_has_dollar_suffix() {
+    // When
+    let (vm_hook, _) = run_with_store(r#"setarray a$[0], "hello", "world";"#, vec![]);
+    // Then
+    let store = vm_hook.global_variable_store.lock().unwrap();
+    let mut indexes: Vec<usize> = store.iter().filter(|e| e.name == "a$").map(|e| e.index.unwrap()).collect();
+    indexes.sort();
+    assert_eq!(vec![0, 1], indexes);
+    assert!(store.iter().all(|e| e.name != "a"));
+}
+
+#[test]
+fn number_array_global_name_unchanged() {
+    // When
+    let (vm_hook, _) = run_with_store("setarray b[0], 1, 2;", vec![]);
+    // Then
+    let store = vm_hook.global_variable_store.lock().unwrap();
+    let mut indexes: Vec<usize> = store.iter().filter(|e| e.name == "b").map(|e| e.index.unwrap()).collect();
+    indexes.sort();
+    assert_eq!(vec![0, 1], indexes);
+    assert!(store.iter().all(|e| e.name != "b$"));
+}
+
+#[test]
+fn seeded_string_array_loads() {
+    // Given
+    let seed = vec![GlobalVariableEntry {
+        name: "existing_str$".to_string(),
+        value: Value::String(Some("x".to_string())),
+        scope: "char_permanent".to_string(),
+        index: Some(1),
+    }];
+    // When
+    let (_, events) = run_with_store(r#"vm_dump_var("s1", existing_str$[1]);"#, seed);
+    // Then
+    assert_eq!(String::from("x"), events.lock().unwrap().get("s1").unwrap().value.string_value().unwrap().clone());
+}
+
+#[test]
+fn string_array_remove_uses_dollar_name() {
+    // When
+    let (vm_hook, _) = run_with_store(r#"
+    setarray a$[0], "hello", "world";
+    deletearray a$[0], 1;
+    "#, vec![]);
+    // Then
+    let calls = vm_hook.global_array_native_calls.lock().unwrap();
+    assert!(calls.iter().any(|(native, _)| native == "removeitemsglobalarray"));
+    assert!(calls.iter().all(|(_, name)| name == "a$"), "{:?}", calls);
+}
