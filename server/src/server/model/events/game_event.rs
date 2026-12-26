@@ -58,6 +58,10 @@ pub enum GameEvent {
 }
 
 impl GameEvent {
+    pub fn is_client_request(&self) -> bool {
+        false
+    }
+
     pub fn gated_char_id(&self) -> Option<u32> {
         match self {
             GameEvent::CharacterLeaveGame((char_id, _)) => Some(*char_id),

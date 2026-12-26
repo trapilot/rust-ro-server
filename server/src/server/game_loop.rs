@@ -166,7 +166,7 @@ impl Server {
         }
         // Queued writes must land first so that the direct save below is the last writer of the char columns.
         let final_save = repository::with_shared_pool(|| {
-            let characters: Vec<&Character> = self.state().characters().values().collect();
+            let characters = final_save_characters(self.state());
             let save = self.character_service().build_characters_save(&characters, get_tick());
             self.runtime.block_on(self.character_service().write_characters_save(save))
         });
@@ -1087,6 +1087,10 @@ impl Server {
                 .unwrap_or_else(|_| error!("Failed to send character position to persistence"));
         }
     }
+}
+
+pub(crate) fn final_save_characters(state: &ServerState) -> Vec<&Character> {
+    state.characters().values().collect()
 }
 
 fn coalesce_movement_requests(tasks: Vec<GameEvent>) -> Vec<CharacterMovement> {

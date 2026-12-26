@@ -43,6 +43,8 @@ impl CharacterDirectory {
     }
 }
 
+pub const MAX_DEFERRED_CLIENT_REQUESTS: usize = 32;
+
 #[derive(Default)]
 pub struct DbGate {
     job_id: Option<u64>,
@@ -189,6 +191,22 @@ impl ServerState {
             self.db_gates.remove(&char_id);
         }
         event
+    }
+
+    pub fn park_leaving_character(&mut self, _char_id: u32) -> Option<&Character> {
+        todo!()
+    }
+
+    pub fn take_leaving_character(&mut self, _char_id: u32) -> Option<Character> {
+        todo!()
+    }
+
+    pub fn character_present(&self, char_id: u32) -> bool {
+        self.characters.contains_key(&char_id)
+    }
+
+    pub fn leaving_characters(&self) -> impl Iterator<Item = &Character> {
+        std::iter::empty()
     }
 
     pub fn remove_character(&mut self, char_id: u32) -> Option<Character> {

@@ -1268,6 +1268,10 @@ mod db_jobs {
             self.server.server.state().get_character(char_id).is_some()
         }
 
+        fn character_present(&self, char_id: u32) -> bool {
+            self.server.server.state().character_present(char_id)
+        }
+
         fn run(&self, event: GameEvent) {
             self.queue(event);
             self.step();
@@ -1506,5 +1510,26 @@ mod db_jobs {
         assert!(!refused(&fixture), "select must succeed once the save is done");
         assert!(fixture.has_character(CHAR_ID));
         assert_eq!(fixture.server.repository.saves_completed_at_char_fetch().last(), Some(&1));
+    }
+
+    #[test]
+    fn change_map_during_leave_save_does_not_reinsert() {
+        let fixture = fixture(MockedRepository::with_slow_save(LEAVE_SAVE_MILLIS));
+        fixture.join(player(CHAR_ID));
+        fixture.queue(leave_event(CHAR_ID));
+        fixture.step();
+        fixture.drain_map_events();
+
+        fixture.queue(change_map_event(CHAR_ID, DB_MAP));
+        fixture.step();
+
+        let map_events = fixture.drain_map_events();
+        assert!(
+            !map_events.iter().any(|event| matches!(event, MapEvent::InsertCharToMap(_))),
+            "leaving character was inserted into a map: {map_events:?}"
+        );
+        assert!(!fixture.has_character(CHAR_ID));
+        assert!(fixture.character_present(CHAR_ID));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
     }
 }
