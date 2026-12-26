@@ -510,7 +510,7 @@ impl Thread {
             // When we load a global array we allocated it on the heap
             self.vm.allocate_array_if_needed(owner_reference, variable_ref, variable.value_ref.value_type.clone(), variable);
             let array = self.vm.array_from_heap_reference(owner_reference, variable_ref).unwrap();
-            let arguments = vec![Value::String(Some(array.name.clone())), Value::String(Some(array.scope.as_string()))];
+            let arguments = vec![Value::String(Some(array.global_name())), Value::String(Some(array.scope.as_string()))];
             // Calling native getglobalarray which put on stack array: number of stack entreies + (index/value reference)*
             // TODO: doc
             native_method_handler.handle(&Native { name: "getglobalarray".to_string() }, arguments, self, call_frame, &self.current_source_line, class.name.clone());
@@ -541,7 +541,7 @@ impl Thread {
     pub(crate) fn array_update_callback<'thread, 'program: 'thread>(&'thread self, call_frame: &'thread CallFrame, native_method_handler: &'thread &'program dyn NativeMethodHandler, array: Arc<Array>, class: &'thread Class) -> Option<Box<dyn Fn(Array) + 'thread>> {
         if array.scope.is_global() {
             let closure = move |_updated_array: Array| {
-                let mut arguments: Vec<Value> = vec![Value::String(Some(array.name.clone())), Value::String(Some(array.scope.as_string()))];
+                let mut arguments: Vec<Value> = vec![Value::String(Some(array.global_name())), Value::String(Some(array.scope.as_string()))];
                 // call setglobalarray(array_name, scope, values...)
                 for (index, value_reference) in array.values.read().unwrap().iter().enumerate() {
                     if let Some(reference) = value_reference {
@@ -561,7 +561,7 @@ impl Thread {
     pub(crate) fn array_remove_items_callback<'thread, 'program: 'thread>(&'thread self, call_frame: &'thread CallFrame, native_method_handler: &'thread &'program dyn NativeMethodHandler, array: Arc<Array>, class: &'thread Class) -> Option<Box<dyn Fn(Array, usize, usize) + 'thread>> {
         if array.scope.is_global() {
             let closure = move |_updated_array: Array, start_index: usize, end_index: usize| {
-                let arguments: Vec<Value> = vec![Value::String(Some(array.name.clone())), Value::String(Some(array.scope.as_string())), Value::new_number(start_index as i32), Value::new_number(end_index as i32)];
+                let arguments: Vec<Value> = vec![Value::String(Some(array.global_name())), Value::String(Some(array.scope.as_string())), Value::new_number(start_index as i32), Value::new_number(end_index as i32)];
                 // TODO: doc
                 native_method_handler.handle(&Native { name: "removeitemsglobalarray".to_string() }, arguments, self, call_frame, &self.current_source_line, class.name.clone());
             };

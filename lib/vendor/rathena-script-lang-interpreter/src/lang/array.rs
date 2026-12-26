@@ -35,6 +35,14 @@ impl Array {
         }
     }
 
+    pub fn global_name(&self) -> String {
+        let holds_strings = match &self.value_type {
+            ValueType::Array(inner) => inner.is_string(),
+            other => other.is_string(),
+        };
+        if holds_strings && !self.name.ends_with('$') { format!("{}$", self.name) } else { self.name.clone() }
+    }
+
     pub fn is_scope_global(&self) -> bool {
         self.scope.is_global()
     }
