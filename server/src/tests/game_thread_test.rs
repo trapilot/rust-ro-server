@@ -1268,6 +1268,16 @@ mod db_jobs {
             self.server.server.state().get_character(char_id).is_some()
         }
 
+        fn on_leaving_character<R>(&self, char_id: u32, read: impl FnOnce(&Character) -> R) -> R {
+            let state = self.server.server.state();
+            read(
+                state
+                    .leaving_characters()
+                    .find(|character| character.char_id == char_id)
+                    .expect("character is leaving"),
+            )
+        }
+
         fn character_present(&self, char_id: u32) -> bool {
             self.server.server.state().character_present(char_id)
         }
@@ -1351,9 +1361,9 @@ mod db_jobs {
         let elapsed = fixture.step();
 
         assert!(elapsed < STEP_BUDGET, "game step blocked for {elapsed:?}");
-        assert!(fixture.has_character(CHAR_ID));
-        assert!(!fixture.on_character(CHAR_ID, |character| character.loaded_from_client_side));
-        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        assert!(fixture.character_present(CHAR_ID));
+        assert!(!fixture.on_leaving_character(CHAR_ID, |character| character.loaded_from_client_side));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
         assert_eq!(fixture.server.repository.saved_char_batches(), vec![vec![CHAR_ID as i32]]);
     }
 
@@ -1365,11 +1375,11 @@ mod db_jobs {
         fixture.join(character);
         fixture.queue(leave_event(CHAR_ID));
         fixture.step();
-        assert!(fixture.has_character(CHAR_ID), "the character stays until the save is done");
+        assert!(fixture.character_present(CHAR_ID), "the character stays until the save is done");
         fixture.queue(drop_event(CHAR_ID, index, 4));
         fixture.step();
 
-        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
 
         fixture.step();
         assert!(!fixture.gate_holds(CHAR_ID));
@@ -1388,8 +1398,8 @@ mod db_jobs {
         fixture.queue(leave_event(CHAR_ID));
 
         fixture.step();
-        assert!(fixture.has_character(CHAR_ID), "the character stays until the save is done");
-        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        assert!(fixture.character_present(CHAR_ID), "the character stays until the save is done");
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
 
         assert!(!fixture.gate_holds(CHAR_ID));
         assert!(fixture.server.server.state_mut().next_deferred(CHAR_ID).is_none());
@@ -1503,8 +1513,8 @@ mod db_jobs {
 
         assert_eq!(during_save, HandlerOutcome::Completed);
         assert!(refused(&fixture), "HC_REFUSE_ENTER expected while the leave save is running");
-        assert!(fixture.has_character(CHAR_ID));
-        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        assert!(fixture.character_present(CHAR_ID));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
         let after_save = join_within(fixture.server.dispatch(&char_connection, ch_select_char), HANDLER_TIME_LIMIT);
         assert_eq!(after_save, HandlerOutcome::Completed);
         assert!(!refused(&fixture), "select must succeed once the save is done");

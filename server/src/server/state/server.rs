@@ -57,6 +57,7 @@ pub struct ServerState {
     map_instances_count: AtomicI8,
     sessions: Arc<RwLock<Sessions>>,
     characters: HashMap<u32, Character, NoopHasherU32>,
+    leaving_characters: HashMap<u32, Character, NoopHasherU32>,
     fov_grids: HashMap<String, Vec<FovGrid>>,
     fov_generation: u64,
     mobs_fov_groups: HashMap<String, Vec<Vec<MapItemSnapshot>>>,
@@ -78,6 +79,7 @@ impl ServerState {
             map_instances_count: Default::default(),
             sessions: Arc::new(RwLock::new(Sessions::default())),
             characters: Default::default(),
+            leaving_characters: Default::default(),
             fov_grids: Default::default(),
             fov_generation: 0,
             mobs_fov_groups: Default::default(),
@@ -139,7 +141,7 @@ impl ServerState {
 
     #[allow(clippy::result_large_err)]
     pub fn insert_character(&mut self, character: Character) -> Result<(), Character> {
-        if self.characters.contains_key(&character.char_id) {
+        if self.character_present(character.char_id) {
             return Err(character);
         }
         self.map_items.insert(character.char_id, character.to_map_item());
@@ -194,20 +196,22 @@ impl ServerState {
         event
     }
 
-    pub fn park_leaving_character(&mut self, _char_id: u32) -> Option<&Character> {
-        todo!()
+    pub fn park_leaving_character(&mut self, char_id: u32) -> Option<&Character> {
+        let character = self.characters.remove(&char_id)?;
+        self.characters_dirty = true;
+        Some(&*self.leaving_characters.entry(char_id).or_insert(character))
     }
 
-    pub fn take_leaving_character(&mut self, _char_id: u32) -> Option<Character> {
-        todo!()
+    pub fn take_leaving_character(&mut self, char_id: u32) -> Option<Character> {
+        self.leaving_characters.remove(&char_id)
     }
 
     pub fn character_present(&self, char_id: u32) -> bool {
-        self.characters.contains_key(&char_id)
+        self.characters.contains_key(&char_id) || self.leaving_characters.contains_key(&char_id)
     }
 
     pub fn leaving_characters(&self) -> impl Iterator<Item = &Character> {
-        std::iter::empty()
+        self.leaving_characters.values()
     }
 
     pub fn remove_character(&mut self, char_id: u32) -> Option<Character> {
