@@ -16,6 +16,17 @@ rust-version = "1.100.1"
 opt-level = 0
 incremental = true
 
+[profile.dev.package.map-cache]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.adler]
+opt-level = 3
+[profile.dev.package.md5]
+opt-level = 3
+
 [profile.release.package."configuration"]
 opt-level = 0
 [profile.release.package."packets"]

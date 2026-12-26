@@ -147,6 +147,13 @@ impl ServerService {
     }
 
     pub fn create_map_instance(&self, server_state: &mut ServerState, map: &'static Map, instance_id: u8) -> Option<Arc<MapInstance>> {
+        let mut cells = match MapLoader::generate_cells(map.name(), unsafe { MAP_DIR }) {
+            Ok(cells) => cells,
+            Err(e) => {
+                error!("Cannot create instance of map {}: {e}", map.name());
+                return None;
+            }
+        };
         info!(
             "create map instance: {} x_size: {}, y_size {}, length: {}",
             map.name(),
@@ -157,7 +164,6 @@ impl ServerService {
         let start_sequence = CHARACTER_MAX_MAP_ITEM_ID + server_state.map_instances().len() as u32 * MAP_INSTANCE_MAX_MAP_ITEM_ID;
         let mut map_items = MapItems::new(start_sequence);
 
-        let mut cells = MapLoader::generate_cells(map.name(), unsafe { MAP_DIR }).unwrap();
         map.set_warp_cells(&mut cells, &mut map_items);
 
         let map_instance = MapInstance::from_map(
@@ -196,7 +202,13 @@ impl ServerService {
         let map_instance = match existing_instance {
             Some(instance) => instance,
             None => match self.configuration_service.try_get_map(map_name.as_str()) {
-                Some(map) => self.create_map_instance(server_state, map, 0).unwrap(),
+                Some(map) => match self.create_map_instance(server_state, map, 0) {
+                    Some(instance) => instance,
+                    None => {
+                        warn!("Warp of char {char_id} to map {map_name} ignored: instance cannot be created");
+                        return false;
+                    }
+                },
                 None => {
                     warn!("Warp of char {char_id} to unknown map {map_name} ignored");
                     return false;
