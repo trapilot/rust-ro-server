@@ -2110,6 +2110,7 @@ mod skill_use_tests {
     use models::enums::EnumWithNumberValue;
     use models::enums::action::ActionType;
     use models::enums::bonus::BonusType;
+    use models::enums::skill::SkillTargetType;
     use models::enums::skill::UseSkillFailure;
     use models::enums::skill_enums::SkillEnum;
     use models::enums::status::StatusTypes;
@@ -2799,6 +2800,173 @@ mod skill_use_tests {
         assert_eq!(fired(&world), 0);
         assert!(mob_damages(&world).is_empty());
         assert_eq!(sp_of(&world, id), SP_BEFORE);
+    }
+
+    fn assert_rejected_without_effect(world: &World, id: u32) {
+        assert_rejected_with_level(world, id);
+        assert!(use_skill_packets(world).is_empty());
+        assert!(skill_chases(world).is_empty());
+        assert_eq!(applied_bonuses(world, id), "[]");
+        assert!(
+            !drain_server_events(world)
+                .iter()
+                .any(|event| matches!(event, GameEvent::CharacterApplyTemporaryBonuses(_)))
+        );
+    }
+
+    #[test]
+    fn interactive_skill_is_rejected_without_sp_cost() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::TfHiding, 1, id, T0);
+
+        assert_rejected_without_effect(&world, id);
+    }
+
+    #[test]
+    fn support_skill_without_bonus_is_rejected() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::MgEnergycoat, 1, id, T0);
+
+        assert_rejected_without_effect(&world, id);
+    }
+
+    #[test]
+    fn friend_buff_on_mob_is_rejected() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::AlBlessing, 1, MOB_ID, T0);
+
+        assert_rejected_without_effect(&world, id);
+    }
+
+    #[test]
+    fn friend_and_self_buffs_still_apply() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+        add_char_with_id(&world, OTHER_ID, 11, 10);
+        let blessing = skills::skill_enums::to_object(SkillEnum::AlBlessing, 1).unwrap();
+        let expected_blessing = format!("{:?}", blessing.bonuses_to_target(0).to_vec());
+        assert_ne!(expected_blessing, "[]");
+
+        learn_and_cast_on(&world, id, SkillEnum::AlBlessing, 1, OTHER_ID, T0);
+
+        let events = drain_server_events(&world);
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, GameEvent::CharacterApplyTemporaryBonuses(applied) if applied.char_id == OTHER_ID))
+        );
+        assert_eq!(applied_bonuses(&world, id), "[]");
+        assert_eq!(failures(&world, id), Vec::<u8>::new());
+
+        game_tick(&world, T0 + 5_000);
+        learn_and_cast_on(&world, id, SkillEnum::AlBlessing, 1, id, T0 + 5_040);
+        assert_eq!(applied_bonuses(&world, id), expected_blessing);
+
+        let before = applied_bonuses(&world, id);
+        game_tick(&world, T0 + 10_000);
+        learn_and_cast_on(&world, id, SkillEnum::AcConcentration, 1, id, T0 + 10_040);
+        let after = applied_bonuses(&world, id);
+        assert_ne!(before, after);
+        assert!(after.len() > before.len());
+        assert_eq!(failures(&world, id), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn offensive_skill_without_damage_ratio_is_rejected() {
+        let world = world(&[], Some((19, 10)));
+        let id = caster(&world, 19);
+        add_mob(&world, 90_010, 22, 10);
+
+        learn_and_cast_on(&world, id, SkillEnum::SmProvoke, 1, MOB_ID, T0);
+        learn_and_cast_on(&world, id, SkillEnum::SmProvoke, 1, 90_010, T0 + 40);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8; 2]);
+        assert!(cast_acks(&world).is_empty());
+        assert!(mob_damages(&world).is_empty());
+        assert!(skill_chases(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert_eq!(with(&world, id, |c| (c.x, c.y)), (10, 10));
+    }
+
+    #[test]
+    fn passive_skill_cast_is_rejected() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::NvFirstaid, 1, id, T0);
+
+        assert_rejected_without_effect(&world, id);
+    }
+
+    #[test]
+    fn unsupported_ground_skill_gets_failure_ack() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+        learn(&world, id, SkillEnum::AlPneuma, 1);
+        learn(&world, id, SkillEnum::WzStormgust, 1);
+
+        cast_ground_id(&world, id, SkillEnum::AlPneuma.id(), 1, (14, 10), T0);
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8]);
+        cast_ground_id(&world, id, SkillEnum::WzStormgust.id(), 1, (14, 10), T0 + 40);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8; 2]);
+        assert!(cast_acks(&world).is_empty());
+        assert!(ground_notifications(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+    }
+
+    fn has_effect_after_cast(world: &World, id: u32) -> bool {
+        !mob_damages(world).is_empty()
+            || applied_bonuses(world, id) != "[]"
+            || drain_server_events(world)
+                .iter()
+                .any(|event| matches!(event, GameEvent::CharacterApplyTemporaryBonuses(_)))
+    }
+
+    fn sp_spent_without_effect(skill: SkillEnum, on_self: bool) -> bool {
+        let world = world(&[], None);
+        let id = caster(&world, 12);
+        add_mob(&world, MOB_ID, 12, 10);
+        learn(&world, id, skill, 1);
+        let ground = skills::skill_enums::to_object(skill, 1).unwrap().target_type() == SkillTargetType::Ground;
+        if ground {
+            cast_ground_id(&world, id, skill.id(), 1, (12, 10), T0);
+        } else {
+            cast_at(&world, id, skill.id(), 1, if on_self { id } else { MOB_ID }, T0);
+        }
+        let mut has_effect = has_effect_after_cast(&world, id);
+        game_tick(&world, T0 + 40);
+        has_effect |= has_effect_after_cast(&world, id);
+        sp_of(&world, id) < SP_BEFORE && !has_effect
+    }
+
+    #[test]
+    fn no_skill_costs_sp_without_effect() {
+        let mut offenders = vec![];
+        let mut panicked = vec![];
+        for id in 0..=u16::MAX as u32 {
+            let Ok(skill) = SkillEnum::try_from_value(id) else {
+                continue;
+            };
+            if skills::skill_enums::to_object(skill, 1).is_none() {
+                continue;
+            }
+            for on_self in [false, true] {
+                match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sp_spent_without_effect(skill, on_self))) {
+                    Ok(true) => offenders.push(format!("{skill:?} on_self={on_self}")),
+                    Ok(false) => {}
+                    Err(_) => panicked.push(format!("{skill:?} on_self={on_self}")),
+                }
+            }
+        }
+        assert!(panicked.is_empty(), "panicked: {panicked:?}");
+        assert!(offenders.is_empty(), "sp spent without effect: {offenders:?}");
     }
 
     fn skill_chases(world: &World) -> Vec<MovementKind> {

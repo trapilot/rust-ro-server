@@ -128,6 +128,10 @@ impl SkillService {
         }
     }
 
+    pub fn has_server_effect(_skill: &dyn Skill, _target_is_character: bool) -> bool {
+        true
+    }
+
     fn use_skill_packet(source_id: u32, target_id: u32, skill: &dyn Skill) -> Vec<u8> {
         let mut packet = PacketZcUseSkill::new();
         packet.set_src_aid(source_id);
