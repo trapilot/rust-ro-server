@@ -88,6 +88,9 @@ impl SkillBase for BasicSkill {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -166,6 +169,9 @@ impl SkillBase for FirstAid {
         SkillTargetType::Passive
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -250,6 +256,9 @@ impl SkillBase for PlayDead {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {

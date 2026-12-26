@@ -88,6 +88,9 @@ impl SkillBase for RighthandMastery {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -196,6 +199,9 @@ impl SkillBase for LefthandMastery {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -302,6 +308,9 @@ impl SkillBase for KatarMastery {
         SkillTargetType::Passive
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -430,6 +439,9 @@ impl SkillBase for Cloaking {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -592,6 +604,9 @@ impl SkillBase for SonicBlow {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -818,6 +833,9 @@ impl SkillBase for Grimtooth {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -975,6 +993,9 @@ impl SkillBase for EnchantPoison {
         SkillTargetType::Friend
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1142,6 +1163,9 @@ impl SkillBase for PoisonReact {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false
@@ -1318,6 +1342,9 @@ impl SkillBase for VenomDust {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -1514,6 +1541,9 @@ impl SkillBase for VenomSplasher {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         true
@@ -1743,6 +1773,9 @@ impl SkillBase for SonicAcceleration {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1821,6 +1854,9 @@ impl SkillBase for ThrowVenomKnife {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {

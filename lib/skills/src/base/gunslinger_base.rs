@@ -88,6 +88,9 @@ impl SkillBase for FliptheCoin {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -172,12 +175,19 @@ impl SkillBase for Fling {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 10 { Ok(10) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _has_bonuses_to_self(&self) -> bool {
@@ -280,6 +290,9 @@ impl SkillBase for TripleAction {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -294,6 +307,10 @@ impl SkillBase for TripleAction {
         } else {
             Err(())
         }
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn is_offensive_skill(&self) -> bool {
@@ -388,6 +405,9 @@ impl SkillBase for BullsEye {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -402,6 +422,10 @@ impl SkillBase for BullsEye {
         } else {
             Err(())
         }
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {
@@ -511,12 +535,19 @@ impl SkillBase for MadnessCanceller {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         true
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 30 { Ok(30) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {
@@ -628,12 +659,19 @@ impl SkillBase for AdJustment {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         true
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 15 { Ok(15) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {
@@ -745,12 +783,19 @@ impl SkillBase for IncreasingAccuracy {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 30 { Ok(30) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _base_after_cast_act_delay(&self) -> u32 {
@@ -851,12 +896,19 @@ impl SkillBase for MagicalBullet {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 7 { Ok(7) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn is_offensive_skill(&self) -> bool {
@@ -955,6 +1007,9 @@ impl SkillBase for Cracker {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -969,6 +1024,10 @@ impl SkillBase for Cracker {
         } else {
             Err(())
         }
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _base_after_cast_act_delay(&self) -> u32 {
@@ -1068,6 +1127,9 @@ impl SkillBase for SingleAction {
         SkillTargetType::Passive
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1188,6 +1250,9 @@ impl SkillBase for SnakeEye {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1266,6 +1331,9 @@ impl SkillBase for ChainAction {
         SkillTargetType::Passive
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1426,6 +1494,9 @@ impl SkillBase for Tracking {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1653,6 +1724,9 @@ impl SkillBase for Disarm {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -1797,6 +1871,9 @@ impl SkillBase for PiercingShot {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -2004,6 +2081,9 @@ impl SkillBase for RapidShower {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -2216,6 +2296,9 @@ impl SkillBase for Desperado {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -2425,6 +2508,9 @@ impl SkillBase for GatlingFever {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         true
@@ -2668,6 +2754,9 @@ impl SkillBase for Dust {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -2880,6 +2969,9 @@ impl SkillBase for FullBuster {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -3148,6 +3240,9 @@ impl SkillBase for SpreadAttack {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -3386,6 +3481,9 @@ impl SkillBase for GroundDrift {
         SkillTargetType::Ground
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {

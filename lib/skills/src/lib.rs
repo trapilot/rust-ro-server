@@ -159,6 +159,10 @@ pub trait SkillBase {
 
     fn _is_magic(&self) -> bool;
     fn _is_physical(&self) -> bool;
+    #[inline(always)]
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     // Support skills can provide bonus to self, like Improve concentration
     // Passive skills can provide bonus to self, like demon bane
     // Offensive skills can provide bonus to self, like spiral spear
@@ -352,6 +356,11 @@ pub trait Skill: SkillBase {
     #[inline(always)]
     fn is_physical(&self) -> bool {
         self._is_physical()
+    }
+
+    #[inline(always)]
+    fn is_no_damage(&self) -> bool {
+        self._is_no_damage()
     }
 
     #[inline(always)]

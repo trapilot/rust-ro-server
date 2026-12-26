@@ -88,6 +88,9 @@ impl SkillBase for AxeMastery {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -224,6 +227,9 @@ impl SkillBase for PotionResearch {
         SkillTargetType::Passive
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -374,6 +380,9 @@ impl SkillBase for PreparePotion {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -464,6 +473,9 @@ impl SkillBase for Bomb {
         SkillTargetType::Ground
     }
     fn _is_magic(&self) -> bool {
+        true
+    }
+    fn _is_no_damage(&self) -> bool {
         true
     }
     fn _is_physical(&self) -> bool {
@@ -602,6 +614,9 @@ impl SkillBase for AcidTerror {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false
@@ -755,6 +770,9 @@ impl SkillBase for AidPotion {
         SkillTargetType::Friend
     }
     fn _is_magic(&self) -> bool {
+        true
+    }
+    fn _is_no_damage(&self) -> bool {
         true
     }
     fn _is_physical(&self) -> bool {
@@ -914,6 +932,9 @@ impl SkillBase for SummonFlora {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1022,6 +1043,9 @@ impl SkillBase for SummonMarineSphere {
         SkillTargetType::Ground
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1134,6 +1158,9 @@ impl SkillBase for AlchemicalWeapon {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1232,6 +1259,9 @@ impl SkillBase for SynthesizedShield {
         SkillTargetType::Friend
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1334,6 +1364,9 @@ impl SkillBase for SyntheticArmor {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1432,6 +1465,9 @@ impl SkillBase for BiochemicalHelm {
         SkillTargetType::Friend
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1534,6 +1570,9 @@ impl SkillBase for Bioethics {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1612,6 +1651,9 @@ impl SkillBase for CallHomunculus {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1704,6 +1746,9 @@ impl SkillBase for Vaporize {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1803,6 +1848,9 @@ impl SkillBase for HomunculusResurrection {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1908,6 +1956,9 @@ impl SkillBase for AidBerserkPotion {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -2007,6 +2058,9 @@ impl SkillBase for TwilightAlchemy1 {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -2112,6 +2166,9 @@ impl SkillBase for TwilightAlchemy2 {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -2215,6 +2272,9 @@ impl SkillBase for TwilightAlchemy3 {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false

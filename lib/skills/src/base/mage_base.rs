@@ -88,6 +88,9 @@ impl SkillBase for IncreaseSpRecovery {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -236,6 +239,9 @@ impl SkillBase for Sight {
     fn _is_magic(&self) -> bool {
         true
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -365,6 +371,9 @@ impl SkillBase for NapalmBeat {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false
@@ -632,6 +641,9 @@ impl SkillBase for SafetyWall {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -831,6 +843,9 @@ impl SkillBase for SoulStrike {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false
@@ -1123,6 +1138,9 @@ impl SkillBase for ColdBolt {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false
@@ -1446,6 +1464,9 @@ impl SkillBase for FrostDiver {
     fn _is_magic(&self) -> bool {
         true
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1696,6 +1717,9 @@ impl SkillBase for StoneCurse {
     fn _is_magic(&self) -> bool {
         true
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1891,6 +1915,9 @@ impl SkillBase for FireBall {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false
@@ -2128,6 +2155,9 @@ impl SkillBase for FireWall {
     fn _is_magic(&self) -> bool {
         true
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -2301,6 +2331,9 @@ impl SkillBase for FireBolt {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false
@@ -2624,6 +2657,9 @@ impl SkillBase for LightningBolt {
     fn _is_magic(&self) -> bool {
         true
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -2946,6 +2982,9 @@ impl SkillBase for ThunderStorm {
     fn _is_magic(&self) -> bool {
         true
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -3182,6 +3221,9 @@ impl SkillBase for EnergyCoat {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {

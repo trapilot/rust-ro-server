@@ -88,6 +88,9 @@ impl SkillBase for DivineProtection {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -166,6 +169,9 @@ impl SkillBase for DemonBane {
         SkillTargetType::Passive
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -306,6 +312,9 @@ impl SkillBase for Ruwach {
     fn _is_magic(&self) -> bool {
         true
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -409,6 +418,9 @@ impl SkillBase for Pneuma {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -514,6 +526,9 @@ impl SkillBase for Teleport {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -614,6 +629,9 @@ impl SkillBase for WarpPortal {
         SkillTargetType::Ground
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -762,6 +780,9 @@ impl SkillBase for Heal {
         SkillTargetType::Friend
     }
     fn _is_magic(&self) -> bool {
+        true
+    }
+    fn _is_no_damage(&self) -> bool {
         true
     }
     fn _is_physical(&self) -> bool {
@@ -922,6 +943,9 @@ impl SkillBase for IncreaseAgi {
         SkillTargetType::Friend
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1141,6 +1165,9 @@ impl SkillBase for DecreaseAgi {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1335,6 +1362,9 @@ impl SkillBase for AquaBenedicta {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1434,6 +1464,9 @@ impl SkillBase for SignumCrucis {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1560,6 +1593,9 @@ impl SkillBase for Angelus {
         SkillTargetType::Party
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1766,6 +1802,9 @@ impl SkillBase for Blessing {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1951,6 +1990,9 @@ impl SkillBase for Cure {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -2042,6 +2084,9 @@ impl SkillBase for HolyLight {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false

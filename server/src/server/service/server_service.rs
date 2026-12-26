@@ -48,7 +48,7 @@ use crate::server::service::item_service::ItemService;
 use crate::server::service::map_instance_service::MapInstanceService;
 use crate::server::service::mob_service::MobService;
 use crate::server::service::script_service::ScriptService;
-use crate::server::service::skill_service::SkillService;
+use crate::server::service::skill_service::{AreaCast, AreaHeader, OffensiveRoute, SkillService};
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::{Character, CharacterAction};
 use crate::server::state::server::{ServerState, map_name_without_ext};
@@ -414,19 +414,20 @@ impl ServerService {
         if matches!(character.action, CharacterAction::Sitting | CharacterAction::Dead) {
             return;
         }
-        let target = Self::get_target(server_state, character, Some(character_use_skill.target_id));
-        if target.is_none() {
+        let Some(skill) = skills::skill_enums::to_object(skill_enum, character_use_skill.skill_level) else {
             return;
-        }
-        let target_snapshot = target.as_ref().unwrap();
-
-        let skill = skills::skill_enums::to_object(skill_enum, character_use_skill.skill_level);
-        if skill.is_none() {
-            return;
-        }
-        let skill = skill.unwrap();
+        };
         if skill.target_type() == SkillTargetType::Ground {
             debug!("Ground skill {:?} requested through a target packet, ignored", skill_enum);
+            return;
+        }
+        let target_id = Self::effective_target_id(character, skill.as_ref(), character_use_skill.target_id);
+        let Some(target) = Self::get_target(server_state, character, Some(target_id)) else {
+            return;
+        };
+        let target_snapshot = &target;
+        if let Err(cause) = Self::validate_skill_target(skill.as_ref(), target_snapshot) {
+            self.skill_service.send_skill_fail_packet(character, cause);
             return;
         }
         let source_status = self.get_status_snapshot(&character.status, tick);
@@ -449,7 +450,7 @@ impl ServerService {
 
         if !is_in_range {
             character.set_pending_skill(
-                character_use_skill.target_id,
+                target_id,
                 character_use_skill.skill_id,
                 character_use_skill.skill_level,
                 character_use_skill.requested_at,
@@ -459,7 +460,7 @@ impl ServerService {
                     char_id: character.char_id,
                     requested_at: character_use_skill.requested_at,
                     kind: MovementKind::Chase {
-                        target_id: character_use_skill.target_id,
+                        target_id,
                         target_x: target_snapshot.position.x,
                         target_y: target_snapshot.position.y,
                         range: effective_range as i32,
@@ -474,10 +475,9 @@ impl ServerService {
         }
         let skill_use_response = self.skill_service.start_use_skill(
             character,
-            target,
+            Some(target),
             &source_status,
-            self.get_target_status(server_state, character, Some(character_use_skill.target_id), tick)
-                .as_ref(),
+            self.get_target_status(server_state, character, Some(target_id), tick).as_ref(),
             character_use_skill.skill_id,
             character_use_skill.skill_level,
             tick,
@@ -487,8 +487,27 @@ impl ServerService {
         }
     }
 
+    fn effective_target_id(character: &Character, skill: &dyn skills::Skill, requested_target_id: u32) -> u32 {
+        match skill.target_type() {
+            SkillTargetType::MySelf | SkillTargetType::Party => character.char_id,
+            _ => requested_target_id,
+        }
+    }
+
+    fn validate_skill_target(skill: &dyn skills::Skill, target: &MapItemSnapshot) -> Result<(), UseSkillFailure> {
+        if skill.target_type() == SkillTargetType::Target && !matches!(target.map_item().object_type(), MapItemType::Mob) {
+            return Err(UseSkillFailure::Level);
+        }
+        if skill.skill_type() == SkillType::Offensive && SkillService::offensive_route(skill) == OffensiveRoute::Unsupported {
+            return Err(UseSkillFailure::Level);
+        }
+        Ok(())
+    }
+
     fn effective_skill_range(character: &Character, skill: &dyn skills::Skill) -> i8 {
-        if skill.range() < 0 {
+        if matches!(skill.target_type(), SkillTargetType::MySelf | SkillTargetType::Party) {
+            0
+        } else if skill.range() < 0 {
             character.status.attack_range() as i8
         } else {
             skill.range()
@@ -613,6 +632,11 @@ impl ServerService {
             return;
         }
         let skill = skill.unwrap();
+        if let Err(cause) = Self::validate_skill_target(skill.as_ref(), target_snapshot) {
+            character.clear_pending_skill();
+            self.skill_service.send_skill_fail_packet(character, cause);
+            return;
+        }
         let source_status = self.get_status_snapshot(&character.status, tick);
         if pending.skill_level > Self::usable_skill_level(character, &source_status, skill_enum) {
             character.clear_pending_skill();
@@ -669,6 +693,10 @@ impl ServerService {
         }
         if character.skill_in_use().ground.is_some() {
             self.character_use_ground_skill(server_state, tick, character);
+            return;
+        }
+        if let Some((radius, skip_center)) = Self::self_area_of(character) {
+            self.character_use_self_area_skill(server_state, tick, character, radius, skip_center);
             return;
         }
         if character.skill_has_been_used() {
@@ -794,24 +822,72 @@ impl ServerService {
         let Some((x, y)) = character.skill_in_use().ground else {
             return;
         };
-        let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) else {
-            character.clear_skill_in_use();
-            return;
-        };
         let radius = character
             .skill_in_use()
             .skill
             .as_offensive_skill()
             .and_then(|skill| skill.splash_radius())
-            .unwrap_or(0) as u16;
+            .unwrap_or(0);
+        let area = AreaCast {
+            center: (x, y),
+            radius,
+            skip_center: false,
+            header: AreaHeader::Ground { x, y },
+        };
+        self.character_use_area_skill(server_state, tick, character, area);
+    }
+
+    fn self_area_of(character: &Character) -> Option<(u8, bool)> {
+        let skill = &character.skill_in_use().skill;
+        if skill.skill_type() != SkillType::Offensive {
+            return None;
+        }
+        match SkillService::offensive_route(skill.as_ref()) {
+            OffensiveRoute::SelfArea { radius, skip_center } => Some((radius, skip_center)),
+            _ => None,
+        }
+    }
+
+    fn character_use_self_area_skill(
+        &self,
+        server_state: &ServerState,
+        tick: u128,
+        character: &mut Character,
+        radius: u8,
+        skip_center: bool,
+    ) {
+        if character.skill_has_been_used() {
+            self.skill_service.after_skill_used(character, tick);
+            return;
+        }
+        if !self.skill_service.is_cast_finished(character, tick) {
+            return;
+        }
+        let area = AreaCast {
+            center: (character.x, character.y),
+            radius,
+            skip_center,
+            header: AreaHeader::SelfCast,
+        };
+        self.character_use_area_skill(server_state, tick, character, area);
+    }
+
+    fn character_use_area_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character, area: AreaCast) {
+        let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) else {
+            character.clear_skill_in_use();
+            return;
+        };
         let view = map_instance.view();
         let mut targets: Vec<GroundSkillTarget> = vec![];
         if let Some(grid) = server_state.fov_grid(
             map_name_without_ext(character.current_map_name()),
             character.current_map_instance(),
         ) {
-            grid.for_each_in_square(x, y, radius, |item, _| {
+            grid.for_each_in_square(area.center.0, area.center.1, area.radius as u16, |item, position| {
                 if !matches!(item.object_type(), MapItemType::Mob) {
+                    return;
+                }
+                if area.skip_center && (position.x, position.y) == area.center {
                     return;
                 }
                 if let Some(mob) = view.get_mob(item.id()) {
@@ -824,7 +900,10 @@ impl ServerService {
             });
         }
         let source_status = self.get_status_snapshot(&character.status, tick);
-        let Some(used) = self.skill_service.do_use_ground_skill(character, &source_status, &targets, tick) else {
+        let Some(used) = self
+            .skill_service
+            .do_use_area_skill(character, &source_status, &area, &targets, tick)
+        else {
             return;
         };
         if used.sp_cost > 0 || used.hp_cost > 0 {

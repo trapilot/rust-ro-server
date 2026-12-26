@@ -10,6 +10,63 @@ use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{TestContext, create_mpsc, test_script_vm};
 
+#[cfg(test)]
+mod offensive_route_tests {
+    use models::enums::EnumWithMaskValueU64;
+    use models::enums::skill::SkillDamageFlags;
+    use models::enums::skill_enums::SkillEnum;
+
+    use crate::server::service::skill_service::{OffensiveRoute, SkillService};
+
+    fn skill(skill: SkillEnum) -> Box<dyn skills::Skill> {
+        skills::skill_enums::to_object(skill, 1).unwrap_or_else(|| panic!("no skill object {skill:?}"))
+    }
+
+    fn route(enum_value: SkillEnum) -> OffensiveRoute {
+        SkillService::offensive_route(skill(enum_value).as_ref())
+    }
+
+    #[test]
+    fn no_damage_flag_survives_deserialize() {
+        assert_ne!(SkillDamageFlags::Nodamage.as_flag(), 0);
+        assert!(skill(SkillEnum::MgStonecurse).is_no_damage());
+        assert!(skill(SkillEnum::AlHeal).is_no_damage());
+        assert!(!skill(SkillEnum::MgFirebolt).is_no_damage());
+        assert!(!skill(SkillEnum::SmBash).is_no_damage());
+    }
+
+    #[test]
+    fn offensive_route_table() {
+        assert_eq!(route(SkillEnum::TkDodge), OffensiveRoute::SelfBuff);
+        assert_eq!(route(SkillEnum::CgLongingfreedom), OffensiveRoute::SelfBuff);
+        assert_eq!(
+            route(SkillEnum::SmMagnum),
+            OffensiveRoute::SelfArea {
+                radius: 2,
+                skip_center: false
+            }
+        );
+        assert_eq!(
+            route(SkillEnum::WzFrostnova),
+            OffensiveRoute::SelfArea {
+                radius: 2,
+                skip_center: true
+            }
+        );
+        assert_eq!(route(SkillEnum::SmBash), OffensiveRoute::SingleTarget);
+        for unsupported in [
+            SkillEnum::AlHeal,
+            SkillEnum::MgSight,
+            SkillEnum::RgRaid,
+            SkillEnum::MoCombofinish,
+            SkillEnum::CrGrandcross,
+            SkillEnum::HwSouldrain,
+        ] {
+            assert_eq!(route(unsupported), OffensiveRoute::Unsupported, "{unsupported:?}");
+        }
+    }
+}
+
 pub struct SkillServiceTestContext {
     test_context: TestContext,
     skill_service: SkillService,

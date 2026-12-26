@@ -88,6 +88,9 @@ impl SkillBase for MaceMastery {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -231,6 +234,9 @@ impl SkillBase for ImpositioManus {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -365,6 +371,9 @@ impl SkillBase for Suffragium {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -491,6 +500,9 @@ impl SkillBase for Aspersio {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -605,6 +617,9 @@ impl SkillBase for BsSacramenti {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -733,6 +748,9 @@ impl SkillBase for Sanctuary {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -886,6 +904,9 @@ impl SkillBase for SlowPoison {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -984,6 +1005,9 @@ impl SkillBase for StatusRecovery {
         SkillTargetType::Friend
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1106,6 +1130,9 @@ impl SkillBase for KyrieEleison {
         SkillTargetType::Friend
     }
     fn _is_magic(&self) -> bool {
+        true
+    }
+    fn _is_no_damage(&self) -> bool {
         true
     }
     fn _is_physical(&self) -> bool {
@@ -1281,6 +1308,9 @@ impl SkillBase for Magnificat {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1375,6 +1405,9 @@ impl SkillBase for Gloria {
         SkillTargetType::Party
     }
     fn _is_magic(&self) -> bool {
+        true
+    }
+    fn _is_no_damage(&self) -> bool {
         true
     }
     fn _is_physical(&self) -> bool {
@@ -1525,6 +1558,9 @@ impl SkillBase for LexDivina {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1705,6 +1741,9 @@ impl SkillBase for TurnUndead {
     fn _is_magic(&self) -> bool {
         true
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1807,6 +1846,9 @@ impl SkillBase for LexAeterna {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1930,6 +1972,9 @@ impl SkillBase for MagnusExorcismus {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false
@@ -2146,6 +2191,9 @@ impl SkillBase for Redemptio {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false

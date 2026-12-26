@@ -2116,10 +2116,11 @@ mod skill_use_tests {
     use models::status::KnownSkill;
     use models::status_bonus::{TemporaryStatusBonus, TemporaryStatusBonuses};
     use packets::packets::{
-        Packet, PacketZcAckToUseSkill, PacketZcNotifyGroundSkill, PacketZcNotifySkill, PacketZcParChange, PacketZcUseSkillAck,
+        Packet, PacketZcAckToUseSkill, PacketZcNotifyGroundSkill, PacketZcNotifySkill, PacketZcParChange, PacketZcUseSkill,
+        PacketZcUseSkillAck,
     };
 
-    use crate::server::model::events::game_event::{CharacterUseSkill, CharacterUseSkillToGround};
+    use crate::server::model::events::game_event::{CharacterUseSkill, CharacterUseSkillToGround, GameEvent};
     use crate::server::state::character::CharacterAction;
     use crate::tests::action_harness::*;
     use crate::tests::common::character_helper::equip_item_from_name;
@@ -2142,6 +2143,10 @@ mod skill_use_tests {
     }
 
     fn cast_id(world: &World, id: u32, skill_id: u32, level: u8, tick: u128) {
+        cast_at(world, id, skill_id, level, MOB_ID, tick);
+    }
+
+    fn cast_at(world: &World, id: u32, skill_id: u32, level: u8, target_id: u32, tick: u128) {
         let mut state = world.ctx.server.state_mut();
         let character = state.characters_mut().get_mut(&id).unwrap();
         world.ctx.server.server_service().character_start_use_skill(
@@ -2149,7 +2154,7 @@ mod skill_use_tests {
             character,
             CharacterUseSkill {
                 char_id: id,
-                target_id: MOB_ID,
+                target_id,
                 skill_id,
                 skill_level: level,
                 requested_at: tick,
@@ -2547,5 +2552,252 @@ mod skill_use_tests {
             assert!(c.attack.is_none());
             assert!(!c.is_attacking());
         });
+    }
+
+    const OTHER_ID: u32 = CHAR_ID + 1;
+
+    fn use_skill_packets(world: &World) -> Vec<PacketZcUseSkill> {
+        sent_packets::<PacketZcUseSkill>(world, PacketZcUseSkill::PACKET_ID)
+            .into_iter()
+            .map(|(_, packet)| packet)
+            .collect()
+    }
+
+    fn learn_and_cast_on(world: &World, id: u32, skill: SkillEnum, level: u8, target_id: u32, tick: u128) {
+        learn(world, id, skill, level);
+        cast_at(world, id, skill.id(), level, target_id, tick);
+    }
+
+    fn applied_bonuses(world: &World, id: u32) -> String {
+        with(world, id, |c| format!("{:?}", c.status.temporary_bonuses.to_vec()))
+    }
+
+    fn expected_self_bonuses(skill: SkillEnum, level: u8) -> String {
+        let skill = skills::skill_enums::to_object(skill, level).unwrap();
+        format!("{:?}", skill.bonuses_to_self(0).to_vec())
+    }
+
+    fn assert_rejected_with_level(world: &World, id: u32) {
+        assert_eq!(failures(world, id), vec![UseSkillFailure::Level.value() as u8]);
+        assert!(cast_acks(world).is_empty());
+        assert_eq!(fired(world), 0);
+        assert!(mob_damages(world).is_empty());
+        assert_eq!(sp_of(world, id), SP_BEFORE);
+    }
+
+    #[test]
+    fn offensive_self_buff_applies_to_caster_whatever_target() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::CgLongingfreedom, 1, MOB_ID, T0);
+
+        let packets = use_skill_packets(&world);
+        assert_eq!(packets.len(), 1);
+        assert_eq!((packets[0].src_aid, packets[0].target_aid), (id, id));
+        assert_eq!(fired(&world), 0);
+        assert!(mob_damages(&world).is_empty());
+        let expected = expected_self_bonuses(SkillEnum::CgLongingfreedom, 1);
+        assert_ne!(expected, "[]");
+        assert_eq!(applied_bonuses(&world, id), expected);
+    }
+
+    #[test]
+    fn party_skill_without_party_applies_party_bonus_to_caster() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+        add_char_with_id(&world, OTHER_ID, 11, 10);
+        let skill = skills::skill_enums::to_object(SkillEnum::AlAngelus, 1).unwrap();
+        let expected = format!("{:?}", skill.bonuses_to_party(0).to_vec());
+        assert_ne!(expected, "[]");
+
+        learn_and_cast_on(&world, id, SkillEnum::AlAngelus, 1, OTHER_ID, T0);
+
+        assert_eq!(applied_bonuses(&world, id), expected);
+        assert_eq!(applied_bonuses(&world, OTHER_ID), "[]");
+        assert!(
+            !drain_server_events(&world)
+                .iter()
+                .any(|event| matches!(event, GameEvent::CharacterApplyTemporaryBonuses(_)))
+        );
+    }
+
+    #[test]
+    fn party_skill_prefers_self_bonus() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+        add_char_with_id(&world, OTHER_ID, 11, 10);
+
+        learn_and_cast_on(&world, id, SkillEnum::PrGloria, 1, OTHER_ID, T0);
+
+        let expected = expected_self_bonuses(SkillEnum::PrGloria, 1);
+        assert_ne!(expected, "[]");
+        assert_eq!(applied_bonuses(&world, id), expected);
+        assert_eq!(applied_bonuses(&world, OTHER_ID), "[]");
+    }
+
+    #[test]
+    fn enemy_skill_on_player_is_rejected() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+        add_char_with_id(&world, OTHER_ID, 11, 10);
+
+        learn_and_cast_on(&world, id, SkillEnum::SmBash, 1, OTHER_ID, T0);
+
+        assert_rejected_with_level(&world, id);
+    }
+
+    #[test]
+    fn target_type_target_requires_mob() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+        add_char_with_id(&world, OTHER_ID, 11, 10);
+
+        learn_and_cast_on(&world, id, SkillEnum::AlDecagi, 1, OTHER_ID, T0);
+        learn_and_cast_on(&world, id, SkillEnum::TfSteal, 1, OTHER_ID, T0 + 40);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8; 2]);
+        assert!(cast_acks(&world).is_empty());
+        assert!(use_skill_packets(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert_eq!(applied_bonuses(&world, OTHER_ID), "[]");
+    }
+
+    #[test]
+    fn no_damage_skill_does_not_hit_mob() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::AlHeal, 1, MOB_ID, T0);
+
+        assert_rejected_with_level(&world, id);
+    }
+
+    #[test]
+    fn spirit_sphere_skill_is_rejected_without_spheres() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::MoInvestigate, 1, MOB_ID, T0);
+
+        assert_rejected_with_level(&world, id);
+    }
+
+    #[test]
+    fn spirit_sphere_self_skill_is_rejected_without_spheres() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::GsMadnesscancel, 1, id, T0);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8]);
+        assert!(use_skill_packets(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert_eq!(applied_bonuses(&world, id), "[]");
+    }
+
+    const MAGNUM_SP: u32 = 30;
+    const MAGNUM_HP: u32 = 20;
+
+    fn magnum_caster(world: &World) -> u32 {
+        let id = caster(world, 11);
+        learn(world, id, SkillEnum::SmMagnum, 1);
+        id
+    }
+
+    fn damaged_mob_ids(world: &World) -> Vec<u32> {
+        let mut ids: Vec<u32> = mob_damages(world).iter().map(|damage| damage.target_id).collect();
+        ids.sort();
+        ids
+    }
+
+    #[test]
+    fn magnum_break_hits_mobs_around_caster() {
+        let world = world(&[], None);
+        let id = magnum_caster(&world);
+        add_mob(&world, 90_010, 11, 10);
+        add_mob(&world, 90_011, 12, 12);
+        add_mob(&world, 90_012, 8, 11);
+        add_mob(&world, 90_013, 13, 10);
+
+        cast_at(&world, id, SkillEnum::SmMagnum.id(), 1, id, T0);
+
+        let packets = use_skill_packets(&world);
+        assert_eq!(packets.len(), 1);
+        assert_eq!((packets[0].src_aid, packets[0].target_aid), (id, id));
+        let hits = splash_hits(&world);
+        assert_eq!(hits.len(), 3);
+        assert!(hits.iter().all(|hit| hit.action == ActionType::Splash.value() as u8));
+        assert_eq!(damaged_mob_ids(&world), vec![90_010, 90_011, 90_012]);
+        assert_eq!(sp_of(&world, id), SP_BEFORE - MAGNUM_SP);
+        assert_eq!(with(&world, id, |c| c.status.hp()), 100 - MAGNUM_HP);
+    }
+
+    #[test]
+    fn frost_nova_skips_caster_cell_and_uses_radius_two() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+        learn(&world, id, SkillEnum::WzFrostnova, 1);
+        add_mob(&world, 90_010, 10, 10);
+        add_mob(&world, 90_011, 11, 11);
+        add_mob(&world, 90_012, 12, 10);
+        add_mob(&world, 90_013, 13, 10);
+
+        cast_at(&world, id, SkillEnum::WzFrostnova.id(), 1, id, T0);
+
+        assert_eq!(damaged_mob_ids(&world), vec![90_011, 90_012]);
+    }
+
+    #[test]
+    fn self_area_uses_position_at_cast_end() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+        add_mob(&world, 90_010, 11, 10);
+        add_mob(&world, 90_011, 31, 30);
+        with(&world, id, |c| {
+            c.set_skill_in_use(Some(id), T0, skills::skill_enums::to_object(SkillEnum::SmMagnum, 1).unwrap());
+            c.x = 30;
+            c.y = 30;
+        });
+
+        game_tick(&world, T0 + 40);
+
+        assert_eq!(damaged_mob_ids(&world), vec![90_011]);
+    }
+
+    #[test]
+    fn self_area_on_empty_area_consumes_cost() {
+        let world = world(&[], None);
+        let id = magnum_caster(&world);
+
+        cast_at(&world, id, SkillEnum::SmMagnum.id(), 1, id, T0);
+
+        assert_eq!(use_skill_packets(&world).len(), 1);
+        assert!(mob_damages(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE - MAGNUM_SP);
+        assert_eq!(with(&world, id, |c| c.status.hp()), 100 - MAGNUM_HP);
+    }
+
+    #[test]
+    fn unsupported_offensive_skill_is_rejected() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+        let skills = [
+            SkillEnum::RgRaid,
+            SkillEnum::MoCombofinish,
+            SkillEnum::WzSightrasher,
+            SkillEnum::MgSight,
+        ];
+
+        for (index, skill) in skills.into_iter().enumerate() {
+            learn_and_cast_on(&world, id, skill, 1, id, T0 + 40 * index as u128);
+        }
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8; skills.len()]);
+        assert!(use_skill_packets(&world).is_empty());
+        assert!(cast_acks(&world).is_empty());
+        assert_eq!(fired(&world), 0);
+        assert!(mob_damages(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
     }
 }
