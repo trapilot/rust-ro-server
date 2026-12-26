@@ -185,7 +185,9 @@ mod tests {
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
-    use crate::tests::common::character_helper::{add_item_in_inventory, add_items_in_inventory, create_character, create_character_at};
+    use crate::tests::common::character_helper::{
+        add_item_in_inventory, add_items_in_inventory, create_character, create_character_at, equip_item_from_name,
+    };
     use crate::tests::common::db_job_helper::pickup_item_now;
     use crate::tests::common::map_instance_helper::{
         create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells,
@@ -971,6 +973,7 @@ mod tests {
         // Given
         let context = before_each();
         insert_character_with_id(&context, CASTER_ID, 156, 179);
+        equip_item_from_name(context.server.state_mut().characters_mut().get_mut(&CASTER_ID).unwrap(), "Knife");
         let skill = skills::skill_enums::to_object(SkillEnum::BsOverthrust, 5).unwrap();
         let expected = skill.as_supportive_skill().unwrap().bonuses_to_self(0).to_vec();
         assert!(!expected.is_empty());
