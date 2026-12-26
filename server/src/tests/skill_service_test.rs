@@ -86,8 +86,8 @@ mod offensive_route_tests {
             }
         );
         assert_eq!(route(SkillEnum::SmBash), OffensiveRoute::SingleTarget);
+        assert_eq!(route(SkillEnum::AlHeal), OffensiveRoute::Heal);
         for unsupported in [
-            SkillEnum::AlHeal,
             SkillEnum::MgSight,
             SkillEnum::RgRaid,
             SkillEnum::MoCombofinish,
@@ -1365,5 +1365,51 @@ mod act_start_time_tests {
 
         assert_eq!(radius(1), Some(2));
         assert_eq!(radius(10), Some(2));
+    }
+}
+
+#[cfg(test)]
+mod heal_tests {
+    use models::enums::skill::SkillType;
+    use models::enums::skill_enums::SkillEnum;
+
+    use crate::server::service::skill_service::{OffensiveRoute, SkillService};
+    use crate::tests::skill_service_test::before_each;
+
+    #[test]
+    fn test_heal_amount_pre_re_formula() {
+        let context = before_each();
+
+        assert_eq!(context.skill_service.heal_amount(SkillEnum::AlHeal.id(), 10, 50, 30), 840);
+        assert_eq!(context.skill_service.heal_amount(SkillEnum::AlHeal.id(), 1, 50, 30), 120);
+    }
+
+    #[test]
+    fn test_heal_amount_low_stats_and_invalid_level() {
+        let context = before_each();
+
+        assert_eq!(context.skill_service.heal_amount(SkillEnum::AlHeal.id(), 5, 1, 1), 0);
+        assert_eq!(context.skill_service.heal_amount(SkillEnum::AlHeal.id(), 11, 50, 30), 0);
+        assert_eq!(context.skill_service.heal_amount(SkillEnum::AlHeal.id(), 0, 50, 30), 0);
+    }
+
+    #[test]
+    fn test_first_aid_heal_amount_from_config() {
+        let context = before_each();
+
+        assert_eq!(context.skill_service.heal_amount(SkillEnum::NvFirstaid.id(), 1, 1, 1), 5);
+        assert_eq!(context.skill_service.heal_amount(SkillEnum::NvFirstaid.id(), 1, 99, 99), 5);
+    }
+
+    #[test]
+    fn test_heal_skills_have_server_effect() {
+        let heal = skills::skill_enums::to_object(SkillEnum::AlHeal, 1).unwrap();
+        let first_aid = skills::skill_enums::to_object(SkillEnum::NvFirstaid, 1).unwrap();
+
+        assert_eq!(SkillService::offensive_route(heal.as_ref()), OffensiveRoute::Heal);
+        assert!(SkillService::has_server_effect(heal.as_ref(), true));
+        assert!(SkillService::has_server_effect(heal.as_ref(), false));
+        assert_eq!(first_aid.skill_type(), SkillType::Support);
+        assert!(SkillService::has_server_effect(first_aid.as_ref(), true));
     }
 }

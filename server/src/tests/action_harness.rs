@@ -190,7 +190,11 @@ pub(crate) fn give_attack(world: &World, char_id: u32, requested_at: u128) {
 }
 
 pub(crate) fn add_mob(world: &World, id: u32, x: u16, y: u16) {
-    world.instance.state_mut().insert_mob(create_mob_at_position(id, "PORING", x, y));
+    add_mob_named(world, id, "PORING", x, y);
+}
+
+pub(crate) fn add_mob_named(world: &World, id: u32, name: &str, x: u16, y: u16) {
+    world.instance.state_mut().insert_mob(create_mob_at_position(id, name, x, y));
     world.instance.publish_view();
     rebuild_fov_grid(world);
 }

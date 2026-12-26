@@ -31,12 +31,15 @@ pub enum OffensiveRoute {
     SelfBuff,
     SingleTarget,
     SelfArea { radius: u8, skip_center: bool },
+    Heal,
     Unsupported,
 }
 
 const MAX_BASE_SKILL_RANGE: i32 = 14;
 
 const SELF_AREA_SKILLS: [SkillEnum; 3] = [SkillEnum::SmMagnum, SkillEnum::WzFrostnova, SkillEnum::AscMeteorassault];
+
+pub(crate) const HEAL_SKILLS: [SkillEnum; 2] = [SkillEnum::AlHeal, SkillEnum::NvFirstaid];
 
 pub enum AreaHeader {
     Ground { x: u16, y: u16 },
@@ -100,6 +103,11 @@ impl SkillService {
                 .map_or(0, |known| known.level as i32)
         });
         base + bonus
+    }
+
+    pub fn heal_amount(&self, skill_id: u32, level: u8, base_level: u32, int: u16) -> u32 {
+        let _ = (skill_id, level, base_level, int);
+        todo!()
     }
 
     pub fn offensive_route(skill: &dyn Skill) -> OffensiveRoute {
@@ -364,7 +372,7 @@ impl SkillService {
                     packet_zc_notify_skill2.fill_raw();
                     packets = mem::take(packet_zc_notify_skill2.raw_mut());
                 }
-                OffensiveRoute::SelfArea { .. } | OffensiveRoute::Unsupported => {
+                OffensiveRoute::SelfArea { .. } | OffensiveRoute::Heal | OffensiveRoute::Unsupported => {
                     character.clear_skill_in_use();
                     return None;
                 }

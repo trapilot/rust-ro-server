@@ -815,6 +815,7 @@ impl Server {
                     .character_service()
                     .update_hp_sp(character, status.max_hp(), status.max_sp());
             }
+            GameEvent::CharacterHeal(_) => {}
             GameEvent::CharacterSit(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
                     debug!("Skipping event for character {} who is no longer in game", char_id);
