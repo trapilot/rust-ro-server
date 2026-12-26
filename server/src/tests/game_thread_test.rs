@@ -1168,4 +1168,36 @@ mod db_jobs {
             "the deferred drop must be rejected once the stack is sold"
         );
     }
+
+    #[test]
+    fn select_char_refused_while_character_in_game() {
+        use packets::packets::PacketHcRefuseEnter;
+
+        let server = server_with_stored_char();
+        let mut existing = character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map");
+        existing.status.zeny = 777;
+        existing.x = 33;
+        server
+            .server
+            .state_mut()
+            .insert_character(existing)
+            .unwrap_or_else(|_| panic!("character inserted"));
+        let char_connection = server.connection();
+        server.add_session(char_connection_session(&char_connection));
+        let _driver = JobDriver::start(&server.server);
+
+        let outcome = join_within(server.dispatch(&char_connection, ch_select_char), HANDLER_TIME_LIMIT);
+
+        assert_eq!(outcome, HandlerOutcome::Completed);
+        let (zeny, x) = server.on_state(|state| {
+            let character = state.get_character(CHAR_ID).unwrap();
+            (character.get_zeny(), character.x)
+        });
+        assert_eq!((zeny, x), (777, 33));
+        let refused = server
+            .drain_responses()
+            .iter()
+            .any(|data| data.len() >= 2 && u16::from_le_bytes([data[0], data[1]]) == PacketHcRefuseEnter::PACKET_ID);
+        assert!(refused, "HC_REFUSE_ENTER expected");
+    }
 }
