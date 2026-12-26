@@ -48,7 +48,9 @@ impl PlayerInteractionScriptHandler {
                 execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
                 &mut packet_dialog,
             );
-            self.block_recv();
+            if self.block_recv().is_none() {
+                execution_thread.abort();
+            }
             return true;
         } else if native.name.eq("input") {
             let variable_name = params[0].string_value().unwrap();
@@ -69,16 +71,17 @@ impl PlayerInteractionScriptHandler {
                     &mut packet_zc_open_editdlg,
                 );
             }
-            let input_value = self.block_recv();
-            if let Some(input_value) = input_value {
-                if variable_name.ends_with('$') {
-                    if let Ok(message) = String::from_utf8(input_value) {
-                        execution_thread.push_constant_on_stack(value::Value::new_string(message));
-                    }
-                } else {
-                    let input_value = i32::from_le_bytes([input_value[0], input_value[1], input_value[2], input_value[3]]);
-                    execution_thread.push_constant_on_stack(value::Value::new_number(input_value));
+            let Some(input_value) = self.block_recv() else {
+                execution_thread.abort();
+                return true;
+            };
+            if variable_name.ends_with('$') {
+                match String::from_utf8(input_value) {
+                    Ok(message) => execution_thread.push_constant_on_stack(value::Value::new_string(message)),
+                    Err(_) => execution_thread.abort(),
                 }
+            } else if let Ok(number_bytes) = <[u8; 4]>::try_from(&input_value[..]) {
+                execution_thread.push_constant_on_stack(value::Value::new_number(i32::from_le_bytes(number_bytes)));
             } else {
                 execution_thread.abort();
             }
@@ -304,19 +307,16 @@ impl PlayerInteractionScriptHandler {
             execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
             &mut packet_zc_menu_list,
         );
-        let selected_option = self.block_recv();
-        if let Some(selected_option) = selected_option {
-            let selected_option = u8::from_le_bytes([selected_option[0]]);
-            if selected_option == 255 {
-                execution_thread.abort();
-                return None;
-            }
-            execution_thread.push_constant_on_stack(value::Value::Number(Some(selected_option as i32)));
-            Some(selected_option as usize)
-        } else {
+        let Some(selected_option) = self.block_recv().and_then(|answer| answer.first().copied()) else {
             execution_thread.abort();
-            None
+            return None;
+        };
+        if selected_option == 255 {
+            execution_thread.abort();
+            return None;
         }
+        execution_thread.push_constant_on_stack(value::Value::Number(Some(selected_option as i32)));
+        Some(selected_option as usize)
     }
 }
 

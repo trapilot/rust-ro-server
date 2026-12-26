@@ -208,8 +208,11 @@ impl NativeMethodHandler for MapScriptHandler {
 
 impl PlayerInteractionScriptHandler {
     pub(crate) fn block_recv(&self) -> Option<Vec<u8>> {
-        // TODO handle timeout!
-        self.player_action_receiver.write().unwrap().blocking_recv()
+        let mut receiver = self.player_action_receiver.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.runtime
+            .block_on(async { tokio::time::timeout(self.input_timeout, receiver.recv()).await })
+            .ok()
+            .flatten()
     }
 
     pub(crate) fn send_packet_to_char(&self, char_id: u32, packet: &mut dyn Packet) {
