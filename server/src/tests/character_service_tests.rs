@@ -3197,6 +3197,63 @@ mod tests {
     }
 
     #[test]
+    fn character_increase_stat_with_unknown_stat_id_does_not_panic() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.status_point = 100;
+        let char_id = character.char_id;
+        let before = (
+            character.status.status_point,
+            character.status.str,
+            character.status.agi,
+            character.status.vit,
+            character.status.int,
+            character.status.dex,
+            character.status.luk,
+        );
+        // When
+        context.character_service.character_increase_stat(
+            &mut character,
+            CharacterUpdateStat {
+                char_id,
+                stat_id: 200,
+                change_amount: 1,
+            },
+        );
+        // Then
+        let after = (
+            character.status.status_point,
+            character.status.str,
+            character.status.agi,
+            character.status.vit,
+            character.status.int,
+            character.status.dex,
+            character.status.luk,
+        );
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn allocate_status_point_rejects_non_base_stat_and_zero_amount() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.status_point = 100;
+        let initial_str = character.status.str;
+        // When
+        let speed_result = context
+            .character_service
+            .allocate_status_point(&mut character, StatusTypes::Speed, 1);
+        let zero_result = context.character_service.allocate_status_point(&mut character, StatusTypes::Str, 0);
+        // Then
+        assert!(!speed_result);
+        assert!(!zero_result);
+        assert_eq!(character.status.status_point, 100);
+        assert_eq!(character.status.str, initial_str);
+    }
+
+    #[test]
     fn character_kill_monster_should_trigger_map_mob_drop_items_when_autoloot_disabled_and_reward_attacker_with_exp() {
         // Given
         let context = before_each(mocked_repository());
@@ -3455,8 +3512,8 @@ mod tests {
             context.character_service.reload_client_side_status(&character);
             // Then
             let par_changes = sent_par_changes(&context, character.char_id);
-            assert_eq!(values_of(&par_changes, StatusTypes::Baseexp), vec![base_exp as i32]);
-            assert_eq!(values_of(&par_changes, StatusTypes::Jobexp), vec![job_exp as i32]);
+            assert_eq!(values_of(&par_changes, StatusTypes::BaseExp), vec![base_exp as i32]);
+            assert_eq!(values_of(&par_changes, StatusTypes::JobExp), vec![job_exp as i32]);
             assert!(context.test_context.received_persistence_events().lock().unwrap().is_empty());
         }
     }
@@ -3475,7 +3532,7 @@ mod tests {
             let expected_next_job_exp = context.character_service.next_job_level_required_exp(&character.status) as i32;
             let par_changes = sent_par_changes(&context, character.char_id);
             assert_eq!(character.status.job_level as i32, job_level as i32 + delta);
-            assert_eq!(values_of(&par_changes, StatusTypes::Nextjobexp), vec![expected_next_job_exp]);
+            assert_eq!(values_of(&par_changes, StatusTypes::NextJobExp), vec![expected_next_job_exp]);
             let persisted = context.test_context.received_persistence_events();
             let persisted = persisted.lock().unwrap();
             assert!(persisted.iter().all(|event| !matches!(
@@ -3499,9 +3556,9 @@ mod tests {
         // Then
         let par_changes = sent_par_changes(&context, character.char_id);
         let level_2_requirement = context.character_service.next_job_level_required_exp(&character.status) as i32;
-        assert_eq!(values_of(&par_changes, StatusTypes::Joblevel), vec![2]);
-        assert_eq!(values_of(&par_changes, StatusTypes::Nextjobexp), vec![level_2_requirement]);
-        assert_eq!(values_of(&par_changes, StatusTypes::Jobexp), vec![1]);
+        assert_eq!(values_of(&par_changes, StatusTypes::JobLevel), vec![2]);
+        assert_eq!(values_of(&par_changes, StatusTypes::NextJobExp), vec![level_2_requirement]);
+        assert_eq!(values_of(&par_changes, StatusTypes::JobExp), vec![1]);
     }
 }
 

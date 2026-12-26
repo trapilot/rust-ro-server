@@ -508,7 +508,7 @@ impl CharacterService {
         packet_weight.set_count(character.weight() as i32);
         packet_weight.fill_raw();
         let mut packet_max_weight = PacketZcParChange::new();
-        packet_max_weight.set_var_id(StatusTypes::Maxweight.value() as u16);
+        packet_max_weight.set_var_id(StatusTypes::MaxWeight.value() as u16);
         packet_max_weight.set_count(self.max_weight(character) as i32);
         packet_max_weight.fill_raw();
         chain_packets(vec![&packet_weight, &packet_max_weight])
@@ -534,7 +534,7 @@ impl CharacterService {
         if self.should_reset_stats(character) {
             self.reset_stats(character);
         }
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Baselevel, new_base_level);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::BaseLevel, new_base_level);
         let mut packet_zc_notify_effect = PacketZcNotifyEffect::new();
         packet_zc_notify_effect.set_effect_id(Effect::BaseLevelUp.value() as i32);
         packet_zc_notify_effect.set_aid(character.char_id);
@@ -574,10 +574,10 @@ impl CharacterService {
             };
             self.update_skill_point(character, skill_points, true);
         }
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Joblevel, new_job_level);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::JobLevel, new_job_level);
         self.send_status_update(
             character.char_id,
-            StatusTypes::Nextjobexp,
+            StatusTypes::NextJobExp,
             self.next_job_level_required_exp(&character.status) as i32,
         );
         let mut packet_zc_notify_effect = PacketZcNotifyEffect::new();
@@ -604,7 +604,7 @@ impl CharacterService {
             self.update_skill_point(character, skill_point, true);
         } else {
             character.status.job_level = 1;
-            self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Joblevel, character.status.job_level);
+            self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::JobLevel, character.status.job_level);
             self.skill_tree_service.send_skill_tree(character);
         }
     }
@@ -688,7 +688,7 @@ impl CharacterService {
 
     pub fn update_status_point(&self, character: &mut Character, status_point: u32) {
         character.status.status_point = status_point;
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Statuspoint, character.status.status_point);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::StatusPoint, character.status.status_point);
         self.server_task_queue
             .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
     }
@@ -696,7 +696,7 @@ impl CharacterService {
     pub fn update_skill_point(&self, character: &mut Character, skill_point: u32, should_persist: bool) {
         character.status.skill_point = skill_point;
         if should_persist {
-            self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Skillpoint, character.status.skill_point);
+            self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::SkillPoint, character.status.skill_point);
         }
     }
 
@@ -715,23 +715,29 @@ impl CharacterService {
         }
     }
 
-    pub fn stat_mut<'a>(&'a self, status: &'a mut Status, status_type: &StatusTypes) -> &'a mut u16 {
+    pub fn stat_mut<'a>(&'a self, status: &'a mut Status, status_type: &StatusTypes) -> Option<&'a mut u16> {
         match status_type {
-            StatusTypes::Str => &mut status.str,
-            StatusTypes::Agi => &mut status.agi,
-            StatusTypes::Vit => &mut status.vit,
-            StatusTypes::Int => &mut status.int,
-            StatusTypes::Dex => &mut status.dex,
-            StatusTypes::Luk => &mut status.luk,
-            _ => {
-                panic!("Can't read stat of type {status_type:?}, not handled yet!");
-            }
+            StatusTypes::Str => Some(&mut status.str),
+            StatusTypes::Agi => Some(&mut status.agi),
+            StatusTypes::Vit => Some(&mut status.vit),
+            StatusTypes::Int => Some(&mut status.int),
+            StatusTypes::Dex => Some(&mut status.dex),
+            StatusTypes::Luk => Some(&mut status.luk),
+            _ => None,
         }
     }
 
     pub fn allocate_status_point(&self, character: &mut Character, status_type: StatusTypes, value_to_add: u16) -> bool {
+        if value_to_add == 0 {
+            return false;
+        }
+        let Some(db_column) = status_type.to_column().map(str::to_string) else {
+            return false;
+        };
         let status_point = character.status.status_point;
-        let stat = self.stat_mut(&mut character.status, &status_type);
+        let Some(stat) = self.stat_mut(&mut character.status, &status_type) else {
+            return false;
+        };
         if *stat + value_to_add > self.configuration_service.config().game.max_stat_level {
             return false;
         }
@@ -751,10 +757,7 @@ impl CharacterService {
         self.persistence_event_sender
             .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
                 char_id: character.char_id,
-                db_column: status_type
-                    .to_column()
-                    .unwrap_or_else(|| panic!("no db column name for status of type {status_type:?}"))
-                    .to_string(),
+                db_column,
                 value,
             }))
             .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
@@ -797,7 +800,7 @@ impl CharacterService {
             increased_skill = KnownSkill { value: skill, level: 1 };
             character.status.known_skills.push(increased_skill)
         }
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Skillpoint, character.status.skill_point);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::SkillPoint, character.status.skill_point);
         self.persistence_event_sender
             .send(PersistenceEvent::IncreaseSkillLevel(IncreaseSkillLevel {
                 char_id: character.char_id as i32,
@@ -839,7 +842,7 @@ impl CharacterService {
             self.update_base_level(character, None, Some(gained_level));
         }
         character.status.base_exp = status_copy.base_exp + gain_exp;
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Baseexp, character.status.base_exp);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::BaseExp, character.status.base_exp);
     }
 
     pub fn gain_job_exp(&self, character: &mut Character, gain_exp: u32) {
@@ -874,7 +877,7 @@ impl CharacterService {
         }
         character.status.job_exp = status_copy.job_exp + gain_exp;
 
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Jobexp, character.status.job_exp);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::JobExp, character.status.job_exp);
     }
 
     pub fn calculate_status_point_delta(&self, from_level: u32, to_level: u32) -> i32 {
@@ -1130,11 +1133,11 @@ impl CharacterService {
         packet_luk_increase_cost.set_count(self.stat_raising_cost_for_next_level(character.status.luk, "luk") as i32);
         packet_luk_increase_cost.fill_raw();
         let mut packet_status_point = PacketZcParChange::new();
-        packet_status_point.set_var_id(StatusTypes::Statuspoint.value() as u16);
+        packet_status_point.set_var_id(StatusTypes::StatusPoint.value() as u16);
         packet_status_point.set_count(character.status.status_point as i32);
         packet_status_point.fill_raw();
         let mut packet_skill_point = PacketZcParChange::new();
-        packet_skill_point.set_var_id(StatusTypes::Skillpoint.value() as u16);
+        packet_skill_point.set_var_id(StatusTypes::SkillPoint.value() as u16);
         packet_skill_point.set_count(character.status.skill_point as i32);
         packet_skill_point.fill_raw();
 
@@ -1187,11 +1190,11 @@ impl CharacterService {
         packet_attack_range.set_current_att_range(character.status.attack_range() as i16);
         packet_attack_range.fill_raw();
         let mut packet_maxhp = PacketZcParChange::new();
-        packet_maxhp.set_var_id(StatusTypes::Maxhp.value() as u16);
+        packet_maxhp.set_var_id(StatusTypes::MaxHp.value() as u16);
         packet_maxhp.set_count(character_status.max_hp() as i32);
         packet_maxhp.fill_raw();
         let mut packet_maxsp = PacketZcParChange::new();
-        packet_maxsp.set_var_id(StatusTypes::Maxsp.value() as u16);
+        packet_maxsp.set_var_id(StatusTypes::MaxSp.value() as u16);
         packet_maxsp.set_count(character_status.max_sp() as i32);
         packet_maxsp.fill_raw();
         let mut packet_hp = PacketZcParChange::new();
@@ -1207,19 +1210,19 @@ impl CharacterService {
         packet_speed.set_count(character_status.speed() as i32);
         packet_speed.fill_raw();
         let mut packet_base_exp = PacketZcParChange::new();
-        packet_base_exp.set_var_id(StatusTypes::Baseexp.value() as u16);
+        packet_base_exp.set_var_id(StatusTypes::BaseExp.value() as u16);
         packet_base_exp.set_count(character.status.base_exp as i32);
         packet_base_exp.fill_raw();
         let mut packet_job_exp = PacketZcParChange::new();
-        packet_job_exp.set_var_id(StatusTypes::Jobexp.value() as u16);
+        packet_job_exp.set_var_id(StatusTypes::JobExp.value() as u16);
         packet_job_exp.set_count(character.status.job_exp as i32);
         packet_job_exp.fill_raw();
         let mut packet_exp_required_to_reach_next_base_level = PacketZcParChange::new();
-        packet_exp_required_to_reach_next_base_level.set_var_id(StatusTypes::Nextbaseexp.value() as u16);
+        packet_exp_required_to_reach_next_base_level.set_var_id(StatusTypes::NextBaseExp.value() as u16);
         packet_exp_required_to_reach_next_base_level.set_count(self.next_base_level_required_exp(&character.status) as i32);
         packet_exp_required_to_reach_next_base_level.fill_raw();
         let mut packet_exp_required_to_reach_next_job_level = PacketZcParChange::new();
-        packet_exp_required_to_reach_next_job_level.set_var_id(StatusTypes::Nextjobexp.value() as u16);
+        packet_exp_required_to_reach_next_job_level.set_var_id(StatusTypes::NextJobExp.value() as u16);
         packet_exp_required_to_reach_next_job_level.set_count(self.next_job_level_required_exp(&character.status) as i32);
         packet_exp_required_to_reach_next_job_level.fill_raw();
 
@@ -1541,18 +1544,15 @@ impl CharacterService {
     }
 
     pub fn character_increase_stat(&self, character: &mut Character, character_update_stat: CharacterUpdateStat) {
-        let result = self.allocate_status_point(
-            character,
-            StatusTypes::from_value(character_update_stat.stat_id as usize),
-            character_update_stat.change_amount,
-        );
+        let Ok(status_type) = StatusTypes::try_from_value(character_update_stat.stat_id as usize) else {
+            debug!("Ignored stat increase for unknown stat id {}", character_update_stat.stat_id);
+            return;
+        };
+        let result = self.allocate_status_point(character, status_type, character_update_stat.change_amount);
         let mut packet_zc_status_change_ack = PacketZcStatusChangeAck::new();
         packet_zc_status_change_ack.set_status_id(character_update_stat.stat_id);
         packet_zc_status_change_ack.set_result(result);
-        packet_zc_status_change_ack.set_value(self.stat_value(
-            &character.status,
-            &StatusTypes::from_value(character_update_stat.stat_id as usize),
-        ) as u8);
+        packet_zc_status_change_ack.set_value(self.stat_value(&character.status, &status_type) as u8);
         packet_zc_status_change_ack.fill_raw();
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
