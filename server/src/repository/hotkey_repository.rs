@@ -7,7 +7,7 @@ use crate::server::model::hotkey::Hotkey;
 #[async_trait]
 impl HotKeyRepository for PgRepository {
     async fn save_hotkeys(&self, char_id: u32, hotkeys: &Vec<Hotkey>) -> Result<(), Error> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.pool().begin().await?;
         transaction
             .execute(
                 sqlx::query(
@@ -56,7 +56,7 @@ impl HotKeyRepository for PgRepository {
             "#,
         )
         .bind(char_id as i32)
-        .fetch_all(&self.pool)
+        .fetch_all(self.pool())
         .await?;
 
         Ok(rows)

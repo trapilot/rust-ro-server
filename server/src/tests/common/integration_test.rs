@@ -212,7 +212,7 @@ fn connect_when_ready(database_config: &DatabaseConfig, runtime: &Arc<Runtime>) 
         scope
             .spawn(|| {
                 runtime.block_on(async {
-                    let pool = PgRepository::pool_options()
+                    let pool = PgRepository::pool_options(database_config)
                         .after_connect(|_, _| {
                             Box::pin(async {
                                 assert_server_runtime();

@@ -58,7 +58,7 @@ impl LoginRepository for PgRepository {
         }
         let row = sqlx::query("SELECT account_id, group_id, user_pass FROM login WHERE userid = $1")
             .bind(&username)
-            .fetch_optional(&self.pool)
+            .fetch_optional(self.pool())
             .await?;
         let Some(row) = row else {
             password_matches(&UNKNOWN_USER_HASH, &password);
@@ -77,7 +77,7 @@ impl LoginRepository for PgRepository {
                 .bind(hash_password(&password))
                 .bind(account.account_id as i32)
                 .bind(&stored)
-                .execute(&self.pool)
+                .execute(self.pool())
                 .await;
             if let Err(error) = rehash {
                 warn!("Could not store hashed password for account {}: {error}", account.account_id);

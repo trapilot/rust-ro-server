@@ -15,7 +15,7 @@ impl CameraViewRepository for PgRepository {
             "#,
         )
         .bind(char_id as i32)
-        .fetch_optional(&self.pool)
+        .fetch_optional(self.pool())
         .await?;
 
         Ok(row.map(|row| CameraView {
@@ -50,7 +50,7 @@ impl CameraViewRepository for PgRepository {
         .bind(view.indoor_yaw)
         .bind(view.indoor_pitch)
         .bind(view.indoor_distance)
-        .execute(&self.pool)
+        .execute(self.pool())
         .await?;
 
         Ok(())

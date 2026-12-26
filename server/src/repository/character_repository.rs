@@ -15,7 +15,7 @@ use crate::util::tick::get_tick;
 impl CharacterRepository for PgRepository {
     async fn character_insert(&self, char_model: &CharInsertModel) -> Result<(), Error> {
         char_model
-            .insert(&self.pool, "char")
+            .insert(self.pool(), "char")
             .await
             .inspect_err(|e| {
                 error!("DB error: {e}");
@@ -27,14 +27,14 @@ impl CharacterRepository for PgRepository {
         sqlx::query_as::<_, CharacterInfoNeoUnionWrapped>("SELECT * from char WHERE name = $1 AND account_id = $2")
             .bind(char_name)
             .bind(account_id)
-            .fetch_one(&self.pool)
+            .fetch_one(self.pool())
             .await
     }
 
     async fn characters_info(&self, account_id: u32) -> Vec<CharacterInfoNeoUnionWrapped> {
         sqlx::query_as::<Postgres, CharacterInfoNeoUnionWrapped>("SELECT * FROM char WHERE account_id = $1")
             .bind(account_id as i32)
-            .fetch_all(&self.pool)
+            .fetch_all(self.pool())
             .await
             .unwrap_or(vec![])
     }
@@ -46,7 +46,7 @@ impl CharacterRepository for PgRepository {
         .bind(account_id as i32)
         .bind(char_id as i32)
         .bind(delay_secs as i32)
-        .fetch_optional(&self.pool)
+        .fetch_optional(self.pool())
         .await
     }
 
@@ -54,7 +54,7 @@ impl CharacterRepository for PgRepository {
         sqlx::query("UPDATE char SET delete_date = 0 WHERE account_id = $1 AND char_id = $2")
             .bind(account_id as i32)
             .bind(char_id as i32)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
             .map(|result| result.rows_affected() > 0)
     }
@@ -66,7 +66,7 @@ impl CharacterRepository for PgRepository {
         )
         .bind(account_id as i32)
         .bind(char_id as i32)
-        .fetch_optional(&self.pool)
+        .fetch_optional(self.pool())
         .await?;
         Ok(row.map(|row| CharDeleteInfo {
             delete_date: row.get("delete_date"),
@@ -77,7 +77,7 @@ impl CharacterRepository for PgRepository {
 
     async fn character_delete(&self, char_id: u32) -> Result<(), Error> {
         let char_id = char_id as i32;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.pool().begin().await?;
         for table in [
             "inventory",
             "cart_inventory",
@@ -116,7 +116,7 @@ impl CharacterRepository for PgRepository {
             .bind(x as i16)
             .bind(y as i16)
             .bind(char_id as i32)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
             .inspect_err(|e| {
                 error!("DB error: {:?}", e);
@@ -129,7 +129,7 @@ impl CharacterRepository for PgRepository {
         sqlx::query(&sql)
             .bind(value as i32)
             .bind(char_id as i32)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
             .inspect_err(|e| {
                 error!("DB error: {:?}", e);
@@ -141,7 +141,7 @@ impl CharacterRepository for PgRepository {
         if positions.is_empty() && statuses.is_empty() {
             return Ok(());
         }
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.pool().begin().await?;
         for position in positions {
             sqlx::query("UPDATE char SET last_map = $1, last_x = $2, last_y = $3 WHERE char_id = $4")
                 .bind(Map::name_without_ext(&position.map_name))
@@ -166,7 +166,7 @@ impl CharacterRepository for PgRepository {
         sqlx::query("UPDATE char SET zeny = zeny + $1 WHERE char_id = $2 AND zeny + $1 >= 0 RETURNING zeny")
             .bind(delta)
             .bind(char_id)
-            .fetch_optional(&self.pool)
+            .fetch_optional(self.pool())
             .await
             .map(|row| row.map(|row| row.get::<i32, _>(0)))
     }
@@ -174,7 +174,7 @@ impl CharacterRepository for PgRepository {
     async fn character_allocated_skill_points(&self, char_id: u32) -> Result<i32, Error> {
         sqlx::query("SELECT sum(lv) FROM skill WHERE char_id = $1")
             .bind(char_id as i32)
-            .fetch_one(&self.pool)
+            .fetch_one(self.pool())
             .await
             .map(|row| Ok(row.get::<i32, _>(0)))?
     }
@@ -182,7 +182,7 @@ impl CharacterRepository for PgRepository {
     async fn character_skills(&self, char_id: u32) -> Result<Vec<KnownSkill>, Error> {
         sqlx::query("SELECT id, lv FROM skill WHERE char_id = $1")
             .bind(char_id as i32)
-            .fetch_all(&self.pool)
+            .fetch_all(self.pool())
             .await
             .map(|rows| {
                 rows.iter()
@@ -198,14 +198,14 @@ impl CharacterRepository for PgRepository {
         sqlx::query_as::<_, CharSelectModel>("SELECT * FROM char WHERE account_id = $1 AND char_num = $2")
             .bind(account_id as i32)
             .bind(char_num as i16)
-            .fetch_one(&self.pool)
+            .fetch_one(self.pool())
             .await
     }
 
     async fn character_with_id_fetch(&self, char_id: u32) -> Result<CharSelectModel, Error> {
         sqlx::query_as::<_, CharSelectModel>("SELECT * FROM char WHERE char_id = $1")
             .bind(char_id as i32)
-            .fetch_one(&self.pool)
+            .fetch_one(self.pool())
             .await
     }
 
@@ -213,7 +213,7 @@ impl CharacterRepository for PgRepository {
         sqlx::query("DELETE FROM skill WHERE char_id = $1 and id IN (SELECT * FROM UNNEST($2::int4[]))")
             .bind(char_id)
             .bind(skills)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
             .inspect_err(|e| {
                 error!("DB error: {e}");
@@ -229,7 +229,7 @@ impl CharacterRepository for PgRepository {
         .bind(char_id)
         .bind(skill_id)
         .bind(increment as i16)
-        .execute(&self.pool)
+        .execute(self.pool())
         .await
         .inspect_err(|e| {
             error!("DB error: {e}");
@@ -410,7 +410,7 @@ impl CharacterRepository for PgRepository {
             .bind(&last_xs)
             .bind(&last_ys)
             .bind(&char_ids)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
             .inspect_err(|e| {
                 error!("DB error: {:?}", e);
@@ -420,7 +420,7 @@ impl CharacterRepository for PgRepository {
 
     async fn characters_list_for_simulator(&self) -> Result<Vec<CharSelectModel>, Error> {
         sqlx::query_as::<_, CharSelectModel>("SELECT * from char limit 100")
-            .fetch_all(&self.pool)
+            .fetch_all(self.pool())
             .await
     }
 
@@ -432,7 +432,7 @@ impl CharacterRepository for PgRepository {
     ) -> Result<(), Error> {
         sqlx::query("DELETE FROM status_bonus WHERE char_id = $1")
             .bind(char_id as i32)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
             .inspect_err(|e| {
                 error!("DB error: {:?}", e);
@@ -508,7 +508,7 @@ impl CharacterRepository for PgRepository {
             .bind(&source_val1s)
             .bind(&bonus_val1s)
             .bind(&bonus_val2s)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
             .inspect_err(|e| {
                 error!("DB error: {:?}", e);
@@ -526,7 +526,7 @@ impl CharacterRepository for PgRepository {
         let rows = sqlx::query(query)
             .bind(char_id as i32)
             .bind(account_id as i32)
-            .fetch_all(&self.pool)
+            .fetch_all(self.pool())
             .await
             .inspect_err(|e| {
                 error!("DB error: {:?}", e);

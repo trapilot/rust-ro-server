@@ -28,7 +28,7 @@ impl MobRepository for PgRepository {
          LEFT OUTER JOIN item_db imvp3 ON  imvp3.name_aegis = mob_db.mvpdrop3_item
 ;",
         )
-        .fetch_all(&self.pool)
+        .fetch_all(self.pool())
         .await
     }
 }
