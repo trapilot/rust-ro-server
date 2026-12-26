@@ -126,7 +126,10 @@ impl MobSpawnLoader {
                         true
                     }
                     None => {
-                        warn!("Mob spawn on {} dropped: unknown mob id {}", mob_spawn.map_name, mob_spawn.mob_id);
+                        warn!(
+                            "Mob spawn on {} dropped: unknown mob id {}",
+                            mob_spawn.map_name, mob_spawn.mob_id
+                        );
                         false
                     }
                 });

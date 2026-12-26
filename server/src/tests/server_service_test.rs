@@ -982,10 +982,7 @@ mod tests {
         )));
         let instances_before = server_state.map_instances_count().load(std::sync::atomic::Ordering::Relaxed);
 
-        let created = context
-            .server
-            .server_service()
-            .create_map_instance(&mut server_state, ghost_map, 0);
+        let created = context.server.server_service().create_map_instance(&mut server_state, ghost_map, 0);
 
         assert!(created.is_none());
         assert!(server_state.map_instances().is_empty());

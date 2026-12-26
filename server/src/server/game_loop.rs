@@ -261,12 +261,16 @@ impl Server {
                     Some(instance) => instance,
                     None => {
                         let Some(map) = GlobalConfigService::instance().try_get_map(&event.new_map_name) else {
-                            error!("Change map of char {} to unknown map {} dropped", event.char_id, event.new_map_name);
+                            error!(
+                                "Change map of char {} to unknown map {} dropped",
+                                event.char_id, event.new_map_name
+                            );
                             return;
                         };
-                        let Some(instance) = server_ref
-                            .server_service
-                            .create_map_instance(server_state_mut.as_mut(), map, event.new_instance_id)
+                        let Some(instance) =
+                            server_ref
+                                .server_service
+                                .create_map_instance(server_state_mut.as_mut(), map, event.new_instance_id)
                         else {
                             error!(
                                 "Change map of char {} to map {} dropped: instance cannot be created",

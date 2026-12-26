@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
-use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -34,7 +34,11 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new(tag: &str) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let path = std::env::temp_dir().join(format!("ro-boot-{}-{tag}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        let path = std::env::temp_dir().join(format!(
+            "ro-boot-{}-{tag}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         fs::create_dir_all(&path).unwrap();
         Self(path)
     }
@@ -167,7 +171,14 @@ fn load_maps_skips_corrupt_and_unwalkable_map_cache() {
         ],
     )]);
 
-    let maps = MapLoader::load_maps(warps, Default::default(), Default::default(), &mut MapItems::default(), dir.leak()).unwrap();
+    let maps = MapLoader::load_maps(
+        warps,
+        Default::default(),
+        Default::default(),
+        &mut MapItems::default(),
+        dir.leak(),
+    )
+    .unwrap();
 
     assert_eq!(maps.keys().collect::<Vec<_>>(), vec!["good_map"]);
     assert_eq!(maps["good_map"].warps().len(), 1);
@@ -179,7 +190,13 @@ fn load_maps_errors_when_no_map_is_valid() {
     let dir = TempDir::new("no-valid-maps");
     write_corrupt_mcache(&dir, "corrupt_map");
 
-    let loaded = MapLoader::load_maps(Default::default(), Default::default(), Default::default(), &mut MapItems::default(), dir.leak());
+    let loaded = MapLoader::load_maps(
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        &mut MapItems::default(),
+        dir.leak(),
+    );
 
     assert!(loaded.is_err());
 }
@@ -189,10 +206,24 @@ fn load_maps_keeps_all_shipped_maps() {
     let map_dir: &'static str = Box::leak(file_paths::at_str("..", file_paths::map::CACHE_DIR).into_boxed_str());
     let shipped = fs::read_dir(map_dir)
         .unwrap()
-        .filter(|entry| entry.as_ref().unwrap().file_name().to_string_lossy().ends_with(file_paths::map::CACHE_EXT))
+        .filter(|entry| {
+            entry
+                .as_ref()
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .ends_with(file_paths::map::CACHE_EXT)
+        })
         .count();
 
-    let maps = MapLoader::load_maps(Default::default(), Default::default(), Default::default(), &mut MapItems::default(), map_dir).unwrap();
+    let maps = MapLoader::load_maps(
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        &mut MapItems::default(),
+        map_dir,
+    )
+    .unwrap();
 
     assert!(shipped > 800);
     assert_eq!(maps.len(), shipped);
@@ -210,7 +241,9 @@ fn generate_cells_returns_error_on_corrupt_file() {
 
 #[test]
 fn parse_warp_line_cases() {
-    let valid = parse_warp_line("anthell01,253,32,0\twarp\tant01\t2,1,anthell02,34,263").unwrap().unwrap();
+    let valid = parse_warp_line("anthell01,253,32,0\twarp\tant01\t2,1,anthell02,34,263")
+        .unwrap()
+        .unwrap();
     assert_eq!(valid.name, "ant01");
     assert_eq!(valid.map_name, "anthell01");
     assert_eq!((valid.x, valid.y, valid.x_size, valid.y_size), (253, 32, 2, 1));
@@ -227,7 +260,11 @@ fn parse_warp_line_cases() {
         assert!(parse_warp_line(bad).is_err(), "{bad:?} must be rejected");
     }
 
-    assert!(parse_warp_line("// anthell01,253,32,0\twarp\tant01\t2,1,anthell02,34,263").unwrap().is_none());
+    assert!(
+        parse_warp_line("// anthell01,253,32,0\twarp\tant01\t2,1,anthell02,34,263")
+            .unwrap()
+            .is_none()
+    );
     assert!(parse_warp_line("anthell01,253,32,0\tscript\tant01\t-1,{").unwrap().is_none());
 }
 
@@ -241,7 +278,10 @@ fn warp_file_keeps_good_lines() {
 
     let warps = WarpLoader::parse_npc(&File::open(dir.path().join("warps.txt")).unwrap(), config()).unwrap();
 
-    assert_eq!(warps.iter().map(|warp| warp.name.as_str()).collect::<Vec<_>>(), vec!["good1", "good2"]);
+    assert_eq!(
+        warps.iter().map(|warp| warp.name.as_str()).collect::<Vec<_>>(),
+        vec!["good1", "good2"]
+    );
 }
 
 #[test]
@@ -271,7 +311,10 @@ fn mob_spawn_file_keeps_good_lines() {
 
     let spawns = MobSpawnLoader::parse_npc(&File::open(dir.path().join("spawns.txt")).unwrap(), config()).unwrap();
 
-    assert_eq!(spawns.iter().map(|spawn| spawn.map_name.as_str()).collect::<Vec<_>>(), vec!["prt_fild08", "prt_fild09"]);
+    assert_eq!(
+        spawns.iter().map(|spawn| spawn.map_name.as_str()).collect::<Vec<_>>(),
+        vec!["prt_fild08", "prt_fild09"]
+    );
 }
 
 #[test]
@@ -333,7 +376,10 @@ fn npc_loader_respects_parallel_execution() {
     for name in &names {
         root.write(name, "");
     }
-    root.write("conf.txt", &names.iter().map(|name| format!("npc: {name}\n")).collect::<String>());
+    root.write(
+        "conf.txt",
+        &names.iter().map(|name| format!("npc: {name}\n")).collect::<String>(),
+    );
     let loader = NpcLoader {
         conf_file: File::open(root.path().join("conf.txt")).unwrap(),
         root_path: root.path().to_string_lossy().into_owned(),
