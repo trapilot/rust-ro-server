@@ -2466,6 +2466,7 @@ mod tests {
                 .inventory_service
                 .prepare_remove_items(&character, remove_request(char_id, true, vec![]), RemoveItemsOrigin::Sell);
         // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(200));
         assert_eq!(validation, Err(RemovalError::Empty));
         assert!(prepared.is_none());
         assert_eq!(sell_result_codes(&context), vec![1]);
