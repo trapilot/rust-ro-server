@@ -412,13 +412,23 @@ impl InventoryService {
         map_instance: &MapInstance,
     ) {
         if let Ok(inventory_items) = self.remove_item_from_inventory(runtime, remove_items, character) {
-            map_instance.add_to_next_tick(MapEvent::CharDropItems(CharacterDropItems {
-                owner_id: character.char_id,
-                char_x: character.x,
-                char_y: character.y,
-                item_removal_info: inventory_items,
-            }));
+            Self::notify_items_dropped(map_instance, character.char_id, character.x, character.y, inventory_items);
         }
+    }
+
+    pub fn notify_items_dropped(
+        map_instance: &MapInstance,
+        owner_id: u32,
+        char_x: u16,
+        char_y: u16,
+        item_removal_info: Vec<(InventoryItemModel, CharacterRemoveItem)>,
+    ) {
+        map_instance.add_to_next_tick(MapEvent::CharDropItems(CharacterDropItems {
+            owner_id,
+            char_x,
+            char_y,
+            item_removal_info,
+        }));
     }
 
     pub fn validate_removal(character: &Character, remove_items: &CharacterRemoveItems) -> Result<(), RemovalError> {

@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod character_helper;
+pub mod db_job_helper;
 pub mod map_instance_helper;
 pub mod mob_helper;
 #[macro_use]

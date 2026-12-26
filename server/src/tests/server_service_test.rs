@@ -184,6 +184,7 @@ mod tests {
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
+    use crate::tests::common::db_job_helper::pickup_item_now;
     use crate::tests::common::character_helper::{add_item_in_inventory, add_items_in_inventory, create_character, create_character_at};
     use crate::tests::common::map_instance_helper::{
         create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells,
@@ -218,13 +219,7 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(item);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, map_item_id, &map_instance);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
         assert_eq!(item_from_inventory.item_id, 501);
@@ -282,27 +277,9 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(knife);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            red_potion_map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            clover_map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            knife_map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, red_potion_map_item_id, &map_instance);
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, clover_map_item_id, &map_instance);
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, knife_map_item_id, &map_instance);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
         assert_eq!(
@@ -344,13 +321,7 @@ mod tests {
         });
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, map_item_id, &map_instance);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
         assert!(item_from_inventory.is_none());
@@ -379,13 +350,7 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(item);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, map_item_id, &map_instance);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
         assert!(item_from_inventory.is_none());
@@ -420,13 +385,7 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(item);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, map_item_id, &map_instance);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
         assert!(item_from_inventory.is_some());
@@ -458,13 +417,7 @@ mod tests {
         assert!(map_instance.state().get_map_item(map_item_id).is_some());
         assert!(map_instance.state().get_dropped_item(map_item_id).is_some());
         // When
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, map_item_id, &map_instance);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
         assert!(item_from_inventory.is_some());
@@ -494,20 +447,8 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(item);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
-        context.server.server_service().character_pickup_item(
-            &mut server_state,
-            &mut character_state,
-            map_item_id,
-            &map_instance,
-            context.runtime(),
-        );
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, map_item_id, &map_instance);
+        pickup_item_now(&context.server, &mut server_state, &mut character_state, map_item_id, &map_instance);
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
         assert_eq!(item_from_inventory.item_id, 501);
@@ -590,13 +531,7 @@ mod tests {
 
     impl PickupFixture {
         fn pickup(&mut self) {
-            self.context.server.server_service().character_pickup_item(
-                &mut self.server_state,
-                &mut self.character,
-                DROPPED_ITEM_ID,
-                &self.map_instance,
-                self.context.runtime(),
-            );
+            pickup_item_now(&self.context.server, &mut self.server_state, &mut self.character, DROPPED_ITEM_ID, &self.map_instance);
         }
 
         fn assert_item_left_on_ground(&self) {
@@ -747,13 +682,7 @@ mod tests {
             dropped_item(DROPPED_ITEM_ID, "Red_Potion", 2),
         );
         let pickup = |server_state: &mut ServerState, character: &mut Character| {
-            context.server.server_service().character_pickup_item(
-                server_state,
-                character,
-                DROPPED_ITEM_ID,
-                &map_instance,
-                context.runtime(),
-            );
+            pickup_item_now(&context.server, server_state, character, DROPPED_ITEM_ID, &map_instance);
         };
         // When
         pickup(&mut server_state, &mut character_a);

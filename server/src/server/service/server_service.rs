@@ -27,6 +27,7 @@ use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, ChasePurpose, GameEvent,
     MovementKind,
 };
+use crate::server::model::db_job::{AddItemsOrigin, DbJobOutcome, PendingAddItems, RemoveItemsOrigin};
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::item::PICKUP_RANGE;
 use crate::server::model::map::{Map, RANDOM_CELL};
@@ -659,18 +660,17 @@ impl ServerService {
     pub fn character_pickup_item(
         &self,
         server_state: &mut ServerState,
-        character: &mut Character,
+        character: &Character,
         map_item_id: u32,
         map_instance: &MapInstance,
-        runtime: &Runtime,
-    ) {
+    ) -> Option<PendingAddItems> {
         // Avoid item to be pickup twice
         if server_state.contains_locked_map_item(map_item_id) {
             warn!(
                 "Map item {} is planned to be removed from map instance, can't pick it",
                 map_item_id
             );
-            return;
+            return None;
         }
         // Limit pickable item on items present in player fov
         if !character.is_map_item_in_fov(map_item_id) {
@@ -678,18 +678,16 @@ impl ServerService {
                 "Character {} tried to loot item with map item id {} not in his fov",
                 character.char_id, map_item_id
             );
-            return;
+            return None;
         }
         let view = map_instance.view();
-        let Some(dropped_item) = view.get_dropped_item(map_item_id) else {
-            return;
-        };
+        let dropped_item = view.get_dropped_item(map_item_id)?;
         if character.x.abs_diff(dropped_item.x()).max(character.y.abs_diff(dropped_item.y())) > PICKUP_RANGE {
             warn!(
                 "Character {} tried to loot item with map item id {} out of pickup range",
                 character.char_id, map_item_id
             );
-            return;
+            return None;
         }
         if let Some(owner) = dropped_item.owner_id {
             if owner != character.char_id
@@ -701,7 +699,7 @@ impl ServerService {
                         .mob_dropped_item_locked_to_owner_duration_in_secs as u128
                         * 1000)
             {
-                return;
+                return None;
             }
         }
         let item = self.configuration_service.get_item(dropped_item.item_id);
@@ -721,10 +719,10 @@ impl ServerService {
                     packet_zc_item_pickup_ack.raw,
                 )))
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_item_pickup_ack to client"));
-            return;
+            return None;
         }
-        let add_result = self.inventory_service.add_items_in_inventory(
-            runtime,
+        let pending = self.inventory_service.prepare_add_items(
+            character,
             CharacterAddItems {
                 char_id: character.char_id,
                 should_perform_check: true,
@@ -735,29 +733,97 @@ impl ServerService {
                     dropped_item.is_identified,
                 )],
             },
-            character,
-        );
-        if add_result.is_err() {
-            return;
-        }
+            AddItemsOrigin::Pickup {
+                map_item_id,
+                map_name: map_instance.key().map_name().clone(),
+                map_instance_id: map_instance.key().map_instance(),
+                x: dropped_item.x(),
+                y: dropped_item.y(),
+            },
+        )?;
         server_state.insert_locked_map_item(map_item_id);
+        Some(pending)
+    }
+
+    pub fn apply_db_job_outcome(
+        &self,
+        character: Option<&mut Character>,
+        map_instance: Option<&MapInstance>,
+        outcome: DbJobOutcome,
+    ) -> Option<u32> {
+        match outcome {
+            DbJobOutcome::AddItems { pending, result } => {
+                let char_id = pending.add_items.char_id;
+                let origin = pending.origin.clone();
+                let succeeded = result.is_ok();
+                match character {
+                    Some(character) => {
+                        let _ = self.inventory_service.apply_added_items(character, pending, result);
+                    }
+                    None => debug!("Skipping item grant for character {char_id} who is no longer in game"),
+                }
+                match origin {
+                    AddItemsOrigin::Event => None,
+                    AddItemsOrigin::Pickup {
+                        map_item_id, x, y, map_name, map_instance_id, ..
+                    } => {
+                        if !succeeded {
+                            return Some(map_item_id);
+                        }
+                        self.notify_item_picked_up(char_id, map_name, map_instance_id, x, y);
+                        if let Some(map_instance) = map_instance {
+                            map_instance.add_to_next_tick(MapEvent::RemoveDroppedItemFromMap(map_item_id));
+                        }
+                        None
+                    }
+                }
+            }
+            DbJobOutcome::RemoveItems { pending, result } => {
+                let char_id = pending.remove_items.char_id;
+                let succeeded = result.is_ok();
+                let origin = pending.origin.clone();
+                let dropped_without_character = pending.items.clone();
+                let removed = match character {
+                    Some(character) => self.inventory_service.apply_removed_items(character, pending, result).ok(),
+                    None => {
+                        debug!("Skipping item removal for character {char_id} who is no longer in game");
+                        succeeded.then_some(dropped_without_character)
+                    }
+                };
+                if let (Some(items), RemoveItemsOrigin::Drop { char_x, char_y, .. }, Some(map_instance)) = (removed, origin, map_instance) {
+                    InventoryService::notify_items_dropped(map_instance, char_id, char_x, char_y, items);
+                }
+                None
+            }
+            DbJobOutcome::SlotCard { pending, result } => {
+                match character {
+                    Some(character) => self.inventory_service.apply_slot_card(character, pending, result),
+                    None => debug!("Skipping card slotting for character {} who is no longer in game", pending.args.char_id),
+                }
+                None
+            }
+            DbJobOutcome::ScriptZeny { delta, result } => {
+                if let Some(character) = character {
+                    self.character_service.apply_script_zeny(character, delta, result);
+                }
+                None
+            }
+        }
+    }
+
+    fn notify_item_picked_up(&self, char_id: u32, map_name: String, map_instance_id: u8, x: u16, y: u16) {
         let mut packet_zc_notify_act = PacketZcNotifyAct::new();
-        packet_zc_notify_act.set_gid(character.char_id);
+        packet_zc_notify_act.set_gid(char_id);
         packet_zc_notify_act.set_action(ActionType::Itempickup.value() as u8);
         packet_zc_notify_act.set_start_time(get_tick_client());
         packet_zc_notify_act.fill_raw();
         self.client_notification_sender
             .send(Notification::Area(AreaNotification::new(
-                map_instance.key().map_name().clone(),
-                map_instance.key().map_instance(),
-                AreaNotificationRangeType::Fov {
-                    x: dropped_item.x(),
-                    y: dropped_item.y(),
-                    exclude_id: None,
-                },
+                map_name,
+                map_instance_id,
+                AreaNotificationRangeType::Fov { x, y, exclude_id: None },
                 packet_zc_notify_act.raw,
             )))
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_notify_act to client"));
-        map_instance.add_to_next_tick(MapEvent::RemoveDroppedItemFromMap(map_item_id));
     }
 }
