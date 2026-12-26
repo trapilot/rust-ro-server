@@ -309,3 +309,38 @@ impl StatusTypes {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_types_wire_values_are_stable() {
+        let pinned = [
+            (StatusTypes::Baseexp, 1),
+            (StatusTypes::Statuspoint, 9),
+            (StatusTypes::Baselevel, 11),
+            (StatusTypes::Nextjobexp, 23),
+            (StatusTypes::Maxweight, 25),
+            (StatusTypes::Joblevel, 55),
+            (StatusTypes::Cartinfo, 99),
+            (StatusTypes::Basejob, 119),
+            (StatusTypes::Bankvault, 128),
+            (StatusTypes::Mercflee, 165),
+            (StatusTypes::Merckills, 189),
+            (StatusTypes::Mercfaith, 190),
+            (StatusTypes::Pow, 219),
+            (StatusTypes::Tstatuspoint, 231),
+            (StatusTypes::Ucrt, 239),
+            (StatusTypes::Attackrange, 1000),
+            (StatusTypes::Hpvanishrate, 1091),
+            (StatusTypes::Restartfullrecover, 2000),
+            (StatusTypes::Statenorecoverrace, 2065),
+        ];
+        for (status_type, value) in pinned {
+            assert_eq!(status_type.value(), value, "{status_type:?}");
+            assert_eq!(StatusTypes::try_from_value(value).unwrap().value(), value);
+        }
+        assert!(StatusTypes::try_from_value(200).is_err());
+    }
+}
