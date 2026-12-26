@@ -163,8 +163,9 @@ impl ServerState {
         self.db_gates.get(&char_id).and_then(|gate| gate.job_id)
     }
 
-    pub fn defer_on_db_gate(&mut self, char_id: u32, event: GameEvent) {
+    pub fn defer_on_db_gate(&mut self, char_id: u32, event: GameEvent) -> bool {
         self.db_gates.entry(char_id).or_default().deferred.push_back(event);
+        true
     }
 
     pub fn finish_db_job(&mut self, char_id: u32, job_id: u64) -> bool {

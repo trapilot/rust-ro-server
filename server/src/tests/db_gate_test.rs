@@ -2,6 +2,7 @@ use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterEquipItem, CharacterMovement, CharacterPickUpItem, CharacterRemoveItem, CharacterRemoveItems,
     CharacterSlotCard, CharacterTakeoffEquipItem, CharacterUseItem, CharacterZeny, GameEvent, MovementKind,
 };
+use crate::server::state::server::MAX_DEFERRED_CLIENT_REQUESTS;
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::server_helper::create_empty_server_state;
 use movement::position::Position;
@@ -180,4 +181,38 @@ fn insert_character_refuses_duplicate() {
 
     assert_eq!(refused.x, 99);
     assert_eq!(state.get_character(CHAR_ID).unwrap().x, 33);
+}
+
+#[test]
+fn deferred_client_requests_are_capped() {
+    let mut state = create_empty_server_state();
+    state.open_db_gate(CHAR_ID);
+    let use_item = |index: usize| {
+        GameEvent::CharacterUseItem(CharacterUseItem {
+            char_id: CHAR_ID,
+            target_char_id: CHAR_ID,
+            index,
+        })
+    };
+    let add_items = GameEvent::CharacterAddItems(CharacterAddItems {
+        char_id: CHAR_ID,
+        should_perform_check: false,
+        buy_cost: None,
+        items: vec![],
+    });
+    let accepted: Vec<bool> = (0..40).map(|index| state.defer_on_db_gate(CHAR_ID, use_item(index))).collect();
+    assert!(state.defer_on_db_gate(CHAR_ID, GameEvent::CharacterLeaveGame((CHAR_ID, 0))));
+    assert!(state.defer_on_db_gate(CHAR_ID, add_items.clone()));
+
+    assert_eq!(
+        accepted.iter().filter(|accepted| **accepted).count(),
+        MAX_DEFERRED_CLIENT_REQUESTS
+    );
+    assert!(accepted[..MAX_DEFERRED_CLIENT_REQUESTS].iter().all(|accepted| *accepted));
+    let job_id = state.db_gate_job_id(CHAR_ID).unwrap();
+    assert!(state.finish_db_job(CHAR_ID, job_id));
+    let mut expected: Vec<GameEvent> = (0..MAX_DEFERRED_CLIENT_REQUESTS).map(use_item).collect();
+    expected.push(GameEvent::CharacterLeaveGame((CHAR_ID, 0)));
+    expected.push(add_items);
+    assert_eq!(drained(&mut state, CHAR_ID), expected);
 }
