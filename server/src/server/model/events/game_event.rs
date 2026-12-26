@@ -55,6 +55,7 @@ pub enum GameEvent {
     CharacterResetStats(u32),
     CharacterUpdateSpeed(u32, u16),
     CharacterRestoreAllHpAndSP(u32),
+    CharacterHeal(CharacterHeal),
     CharacterRequestCardCompositionList(CharacterEquipItem),
     CharacterSlotCard(CharacterSlotCard),
     CharacterDbJobDone(DbJobDone),
@@ -121,6 +122,7 @@ impl GameEvent {
             | GameEvent::CharacterResetStats(_)
             | GameEvent::CharacterUpdateSpeed(..)
             | GameEvent::CharacterRestoreAllHpAndSP(_)
+            | GameEvent::CharacterHeal(_)
             | GameEvent::CharacterDbJobDone(_) => None,
         }
     }
@@ -233,6 +235,12 @@ pub struct CharacterAttack {
     pub target_id: u32,
     pub repeat: bool,
     pub requested_at: u128,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterHeal {
+    pub char_id: u32,
+    pub amount: u32,
 }
 
 #[derive(Debug, PartialEq, Clone)]

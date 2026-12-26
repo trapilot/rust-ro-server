@@ -18384,6 +18384,7 @@
       "id": 142,
       "maxLevel": 1,
       "name": "NV_FIRSTAID",
+      "targetType": "Self",
       "damageflags": {},
       "flags": {
         "isQuest": true
@@ -18391,8 +18392,8 @@
       "requires": {
         "spcost": 3
       },
-      "healhp": 3,
-      "type": "Passive"
+      "healhp": 5,
+      "type": "Support"
     },
 {
       "description": "Play Dead",

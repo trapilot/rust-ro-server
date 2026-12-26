@@ -815,6 +815,19 @@ impl Server {
                     .character_service()
                     .update_hp_sp(character, status.max_hp(), status.max_sp());
             }
+            GameEvent::CharacterHeal(heal) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&heal.char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", heal.char_id);
+                    return;
+                };
+                if character.is_dead() || character.status.hp() == 0 {
+                    return;
+                }
+                let status = StatusService::instance().to_snapshot(&character.status);
+                let hp = character.status.hp().saturating_add(heal.amount).min(status.max_hp());
+                let sp = character.status.sp();
+                server_ref.character_service().update_hp_sp(character, hp, sp);
+            }
             GameEvent::CharacterSit(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
                     debug!("Skipping event for character {} who is no longer in game", char_id);

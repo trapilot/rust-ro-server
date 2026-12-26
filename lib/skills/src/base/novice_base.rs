@@ -121,7 +121,7 @@ impl SkillBase for FirstAid {
         142
     }
     fn skill_type(&self) -> SkillType {
-        SkillType::Passive
+        SkillType::Support
     }
     fn _level(&self) -> u8 {
         self.level
@@ -166,7 +166,7 @@ impl SkillBase for FirstAid {
        3
     }
     fn _target_type(&self) -> SkillTargetType {
-        SkillTargetType::Passive
+        SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
         false
@@ -182,15 +182,19 @@ impl SkillBase for FirstAid {
         if status.sp() >= 3 { Ok(3) } else {Err(())}
     }
     #[inline(always)]
-    fn is_passive_skill(&self) -> bool {
+    fn is_supportive_skill(&self) -> bool {
         true
     }
     #[inline(always)]
-    fn as_passive_skill(&self) -> Option<&dyn PassiveSkill> {
+    fn as_supportive_skill(&self) -> Option<&dyn SupportiveSkill> {
         Some(self)
     }
+    #[inline(always)]
+    fn _client_type(&self) -> usize {
+        4
+    }
 }
-impl PassiveSkillBase for FirstAid {
+impl SupportiveSkillBase for FirstAid {
 }
 // NV_TRICKDEAD - Play Dead
 pub struct PlayDead {

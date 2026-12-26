@@ -25,8 +25,8 @@ use crate::server::model::action::{Damage, GroundSkillTarget, PendingSkill};
 use crate::server::model::db_job::{AddItemsOrigin, DbJobOutcome, PendingAddItems, RemoveItemsOrigin};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{
-    CharacterAddItems, CharacterApplyTemporaryBonuses, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill,
-    CharacterUseSkillToGround, ChasePurpose, GameEvent, MovementKind,
+    CharacterAddItems, CharacterApplyTemporaryBonuses, CharacterChangeMap, CharacterHeal, CharacterMovement, CharacterRemoveFromMap,
+    CharacterUseSkill, CharacterUseSkillToGround, ChasePurpose, GameEvent, MovementKind,
 };
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::item::PICKUP_RANGE;
@@ -435,6 +435,14 @@ impl ServerService {
             self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
             return;
         }
+        let target_is_character = matches!(target_snapshot.map_item().object_type(), MapItemType::Character);
+        let heal_target_accepted = self
+            .get_target_status(server_state, character, Some(target_id), tick)
+            .is_some_and(|target_status| SkillService::heal_target_accepted(skill.as_ref(), target_is_character, &target_status));
+        if !heal_target_accepted {
+            self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
+            return;
+        }
         if character.is_attacking() {
             character.clear_attack();
         }
@@ -707,6 +715,18 @@ impl ServerService {
                     let hp = character.status.hp().saturating_sub(skill_use_response.hp_cost);
                     let sp = character.status.sp().saturating_sub(skill_use_response.sp_cost);
                     self.character_service.update_hp_sp(character, hp, sp);
+                }
+                if skill_use_response.heal_to_target > 0 {
+                    if skill_use_response.target_id == character.char_id {
+                        let max_hp = self.get_status_snapshot(&character.status, tick).max_hp();
+                        let hp = character.status.hp().saturating_add(skill_use_response.heal_to_target).min(max_hp);
+                        self.character_service.update_hp_sp(character, hp, character.status.sp());
+                    } else {
+                        self.server_task_queue.add_to_first_index(GameEvent::CharacterHeal(CharacterHeal {
+                            char_id: skill_use_response.target_id,
+                            amount: skill_use_response.heal_to_target,
+                        }));
+                    }
                 }
                 if skill_use_response.skill_type == SkillType::Offensive {
                     let maybe_map_instance = server_state.get_map_instance(character.current_map_name(), character.current_map_instance());

@@ -2121,7 +2121,11 @@ mod skill_use_tests {
         PacketZcUseSkillAck,
     };
 
-    use crate::server::model::events::game_event::{CharacterUseSkill, CharacterUseSkillToGround, ChasePurpose, GameEvent, MovementKind};
+    use crate::server::model::events::game_event::{
+        CharacterHeal, CharacterUseSkill, CharacterUseSkillToGround, ChasePurpose, GameEvent, MovementKind,
+    };
+    use crate::server::service::skill_service::HEAL_SKILLS;
+    use crate::server::service::status_service::StatusService;
     use crate::server::state::character::CharacterAction;
     use crate::tests::action_harness::*;
     use crate::tests::common::character_helper::equip_item_from_name;
@@ -2674,6 +2678,182 @@ mod skill_use_tests {
         assert_rejected_with_level(&world, id);
     }
 
+    const HEAL_LV1: u32 = 120;
+    const HEAL_LV1_SP: u32 = 13;
+    const HEAL_LV10_SP: u32 = 40;
+    const FIRST_AID_HP: u32 = 5;
+    const FIRST_AID_SP: u32 = 3;
+
+    fn healer(world: &World) -> u32 {
+        let id = caster(world, 11);
+        with(world, id, |c| {
+            c.status.base_level = 50;
+            c.status.int = 30;
+        });
+        id
+    }
+
+    fn max_hp_of(world: &World, id: u32) -> u32 {
+        with(world, id, |c| StatusService::instance().to_snapshot(&c.status).max_hp())
+    }
+
+    fn hp_of(world: &World, id: u32) -> u32 {
+        with(world, id, |c| c.status.hp())
+    }
+
+    fn heal_events(events: &[GameEvent]) -> Vec<CharacterHeal> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                GameEvent::CharacterHeal(heal) => Some(heal.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn suppress_regen(world: &World, id: u32) {
+        with(world, id, |c| c.last_regen_hp_at = u128::MAX);
+    }
+
+    fn deliver_heal(world: &World, char_id: u32, amount: u32, tick: u128) {
+        world
+            .ctx
+            .server
+            .add_to_next_tick(GameEvent::CharacterHeal(CharacterHeal { char_id, amount }));
+        game_tick(world, tick);
+    }
+
+    #[test]
+    fn heal_self_restores_hp_and_costs_sp() {
+        let world = world(&[], None);
+        let id = healer(&world);
+        assert!(max_hp_of(&world, id) > 100 + HEAL_LV1);
+
+        learn_and_cast_on(&world, id, SkillEnum::AlHeal, 1, id, T0);
+
+        assert_eq!(hp_of(&world, id), 100 + HEAL_LV1);
+        assert_eq!(sp_of(&world, id), SP_BEFORE - HEAL_LV1_SP);
+        let packets = use_skill_packets(&world);
+        assert_eq!(packets.len(), 1);
+        assert_eq!((packets[0].src_aid, packets[0].target_aid), (id, id));
+        assert_eq!(packets[0].level as u32, HEAL_LV1);
+        assert!(heal_events(&drain_server_events(&world)).is_empty());
+        assert!(mob_damages(&world).is_empty());
+    }
+
+    #[test]
+    fn heal_is_capped_at_max_hp() {
+        let world = world(&[], None);
+        let id = healer(&world);
+        let max_hp = max_hp_of(&world, id);
+        with(&world, id, |c| c.status.hp = max_hp - 10);
+
+        learn_and_cast_on(&world, id, SkillEnum::AlHeal, 1, id, T0);
+
+        assert_eq!(hp_of(&world, id), max_hp);
+        assert_eq!(sp_of(&world, id), SP_BEFORE - HEAL_LV1_SP);
+    }
+
+    #[test]
+    fn heal_other_character_restores_target_hp() {
+        let world = world(&[], None);
+        let id = healer(&world);
+        add_char_with_id(&world, OTHER_ID, 11, 10);
+        with(&world, OTHER_ID, |c| {
+            c.status.base_level = 50;
+            c.status.hp = 50;
+        });
+        suppress_regen(&world, OTHER_ID);
+        assert!(max_hp_of(&world, OTHER_ID) > 50 + HEAL_LV1);
+
+        learn_and_cast_on(&world, id, SkillEnum::AlHeal, 1, OTHER_ID, T0);
+
+        let heals = heal_events(&drain_server_events(&world));
+        assert_eq!(
+            heals,
+            vec![CharacterHeal {
+                char_id: OTHER_ID,
+                amount: HEAL_LV1
+            }]
+        );
+        assert_eq!(hp_of(&world, id), 100);
+        assert_eq!(sp_of(&world, id), SP_BEFORE - HEAL_LV1_SP);
+        assert_eq!(hp_of(&world, OTHER_ID), 50);
+        deliver_heal(&world, OTHER_ID, HEAL_LV1, T0 + 40);
+        assert_eq!(hp_of(&world, OTHER_ID), 50 + HEAL_LV1);
+    }
+
+    #[test]
+    fn heal_does_not_revive_dead_character() {
+        let world = world(&[], None);
+        let alive_id = OTHER_ID + 1;
+        add_char_with_id(&world, OTHER_ID, 11, 10);
+        add_char_with_id(&world, alive_id, 12, 10);
+        for id in [OTHER_ID, alive_id] {
+            with(&world, id, |c| {
+                c.status.base_level = 50;
+                c.status.hp = 50;
+            });
+            suppress_regen(&world, id);
+        }
+        with(&world, OTHER_ID, |c| {
+            c.status.hp = 0;
+            c.action = CharacterAction::Dead;
+        });
+
+        deliver_heal(&world, OTHER_ID, HEAL_LV1, T0);
+        deliver_heal(&world, alive_id, HEAL_LV1, T0 + 40);
+
+        assert_eq!(hp_of(&world, OTHER_ID), 0);
+        assert_eq!(hp_of(&world, alive_id), 50 + HEAL_LV1);
+    }
+
+    #[test]
+    fn heal_with_zero_amount_is_rejected_without_sp_cost() {
+        let world = world(&[], None);
+        let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::AlHeal, 1, id, T0);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8]);
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert_eq!(hp_of(&world, id), 100);
+        assert!(use_skill_packets(&world).is_empty());
+        assert!(heal_events(&drain_server_events(&world)).is_empty());
+    }
+
+    #[test]
+    fn first_aid_restores_five_hp() {
+        let world = world(&[], None);
+        let id = healer(&world);
+
+        learn_and_cast_on(&world, id, SkillEnum::NvFirstaid, 1, id, T0);
+
+        assert_eq!(hp_of(&world, id), 100 + FIRST_AID_HP);
+        assert_eq!(sp_of(&world, id), SP_BEFORE - FIRST_AID_SP);
+        let packets = use_skill_packets(&world);
+        assert_eq!(packets.len(), 1);
+        assert_eq!((packets[0].src_aid, packets[0].target_aid), (id, id));
+        assert_eq!(packets[0].level as u32, FIRST_AID_HP);
+    }
+
+    #[test]
+    fn heal_damages_undead_mob_with_holy() {
+        let world = world(&[], None);
+        let id = healer(&world);
+        add_mob_named(&world, 90_010, "ZOMBIE", 11, 10);
+
+        learn_and_cast_on(&world, id, SkillEnum::AlHeal, 10, 90_010, T0);
+
+        let damages = mob_damages(&world);
+        assert_eq!(damages.len(), 1);
+        assert_eq!((damages[0].target_id, damages[0].attacker_id), (90_010, id));
+        assert_eq!(damages[0].damage, 630);
+        assert_eq!(fired(&world), 1);
+        assert_eq!(sp_of(&world, id), SP_BEFORE - HEAL_LV10_SP);
+        assert_eq!(hp_of(&world, id), 100);
+    }
+
     #[test]
     fn spirit_sphere_skill_is_rejected_without_spheres() {
         let world = world(&[], Some((11, 10)));
@@ -2899,7 +3079,7 @@ mod skill_use_tests {
         let world = world(&[], Some((11, 10)));
         let id = caster(&world, 11);
 
-        learn_and_cast_on(&world, id, SkillEnum::NvFirstaid, 1, id, T0);
+        learn_and_cast_on(&world, id, SkillEnum::SmSword, 1, id, T0);
 
         assert_rejected_without_effect(&world, id);
     }
@@ -2924,9 +3104,15 @@ mod skill_use_tests {
     fn has_effect_after_cast(world: &World, id: u32) -> bool {
         !mob_damages(world).is_empty()
             || applied_bonuses(world, id) != "[]"
-            || drain_server_events(world)
+            || use_skill_packets(world)
                 .iter()
-                .any(|event| matches!(event, GameEvent::CharacterApplyTemporaryBonuses(_)))
+                .any(|packet| packet.level > 0 && HEAL_SKILLS.iter().any(|skill| skill.id() == packet.skid as u32))
+            || drain_server_events(world).iter().any(|event| {
+                matches!(
+                    event,
+                    GameEvent::CharacterApplyTemporaryBonuses(_) | GameEvent::CharacterHeal(_)
+                )
+            })
     }
 
     fn sp_spent_without_effect(skill: SkillEnum, on_self: bool) -> bool {

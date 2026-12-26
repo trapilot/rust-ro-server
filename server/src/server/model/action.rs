@@ -113,6 +113,7 @@ pub struct SkillUsed {
     pub damage_motion: u32,
     pub sp_cost: u32,
     pub hp_cost: u32,
+    pub heal_to_target: u32,
 }
 
 impl SkillUsed {
