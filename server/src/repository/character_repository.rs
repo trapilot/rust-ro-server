@@ -254,7 +254,6 @@ impl CharacterRepository for PgRepository {
         let job_levels: Vec<i32> = statuses.iter().map(|s| s.job_level() as i32).collect();
         let base_exps: Vec<i32> = statuses.iter().map(|s| s.base_exp() as i32).collect();
         let job_exps: Vec<i32> = statuses.iter().map(|s| s.job_exp() as i32).collect();
-        let zenys: Vec<i32> = statuses.iter().map(|s| s.zeny() as i32).collect();
         let strs: Vec<i16> = statuses_snaphot.iter().map(|s| s.base_str() as i16).collect();
         let agis: Vec<i16> = statuses_snaphot.iter().map(|s| s.base_agi() as i16).collect();
         let vits: Vec<i16> = statuses_snaphot.iter().map(|s| s.base_vit() as i16).collect();
@@ -321,7 +320,6 @@ impl CharacterRepository for PgRepository {
             job_level = u.job_level,
             base_exp = u.base_exp,
             job_exp = u.job_exp,
-            zeny = u.zeny,
             str = u.str,
             agi = u.agi,
             vit = u.vit,
@@ -354,33 +352,32 @@ impl CharacterRepository for PgRepository {
                 UNNEST($3::INTEGER[]) AS job_level,
                 UNNEST($4::INTEGER[]) AS base_exp,
                 UNNEST($5::INTEGER[]) AS job_exp,
-                UNNEST($6::INTEGER[]) AS zeny,
-                UNNEST($7::SMALLINT[]) AS str,
-                UNNEST($8::SMALLINT[]) AS agi,
-                UNNEST($9::SMALLINT[]) AS vit,
-                UNNEST($10::SMALLINT[]) AS int,
-                UNNEST($11::SMALLINT[]) AS dex,
-                UNNEST($12::SMALLINT[]) AS luk,
-                UNNEST($13::INTEGER[]) AS max_hp,
-                UNNEST($14::INTEGER[]) AS hp,
-                UNNEST($15::INTEGER[]) AS max_sp,
-                UNNEST($16::INTEGER[]) AS sp,
-                UNNEST($17::SMALLINT[]) AS status_point,
-                UNNEST($18::SMALLINT[]) AS skill_point,
-                UNNEST($19::SMALLINT[]) AS hair,
-                UNNEST($20::SMALLINT[]) AS hair_color,
-                UNNEST($21::SMALLINT[]) AS clothes_color,
-                UNNEST($22::SMALLINT[]) AS body,
-                UNNEST($23::SMALLINT[]) AS weapon,
-                UNNEST($24::SMALLINT[]) AS shield,
-                UNNEST($25::SMALLINT[]) AS head_top,
-                UNNEST($26::SMALLINT[]) AS head_mid,
-                UNNEST($27::SMALLINT[]) AS head_bottom,
-                UNNEST($28::INTEGER[]) AS robe,
-                UNNEST($29::VARCHAR[]) AS last_map,
-                UNNEST($30::SMALLINT[]) AS last_x,
-                UNNEST($31::SMALLINT[]) AS last_y,
-                UNNEST($32::INTEGER[]) AS char_id
+                UNNEST($6::SMALLINT[]) AS str,
+                UNNEST($7::SMALLINT[]) AS agi,
+                UNNEST($8::SMALLINT[]) AS vit,
+                UNNEST($9::SMALLINT[]) AS int,
+                UNNEST($10::SMALLINT[]) AS dex,
+                UNNEST($11::SMALLINT[]) AS luk,
+                UNNEST($12::INTEGER[]) AS max_hp,
+                UNNEST($13::INTEGER[]) AS hp,
+                UNNEST($14::INTEGER[]) AS max_sp,
+                UNNEST($15::INTEGER[]) AS sp,
+                UNNEST($16::SMALLINT[]) AS status_point,
+                UNNEST($17::SMALLINT[]) AS skill_point,
+                UNNEST($18::SMALLINT[]) AS hair,
+                UNNEST($19::SMALLINT[]) AS hair_color,
+                UNNEST($20::SMALLINT[]) AS clothes_color,
+                UNNEST($21::SMALLINT[]) AS body,
+                UNNEST($22::SMALLINT[]) AS weapon,
+                UNNEST($23::SMALLINT[]) AS shield,
+                UNNEST($24::SMALLINT[]) AS head_top,
+                UNNEST($25::SMALLINT[]) AS head_mid,
+                UNNEST($26::SMALLINT[]) AS head_bottom,
+                UNNEST($27::INTEGER[]) AS robe,
+                UNNEST($28::VARCHAR[]) AS last_map,
+                UNNEST($29::SMALLINT[]) AS last_x,
+                UNNEST($30::SMALLINT[]) AS last_y,
+                UNNEST($31::INTEGER[]) AS char_id
         ) AS u
         WHERE c.char_id = u.char_id
     "#;
@@ -390,7 +387,6 @@ impl CharacterRepository for PgRepository {
             .bind(&job_levels)
             .bind(&base_exps)
             .bind(&job_exps)
-            .bind(&zenys)
             .bind(&strs)
             .bind(&agis)
             .bind(&vits)
