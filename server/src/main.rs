@@ -23,13 +23,11 @@ use std::io::Write;
 #[cfg(feature = "static_db_update")]
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
-use std::thread::JoinHandle;
 use std::time::Instant;
 
 use base64::Engine;
 use base64::engine::general_purpose;
 use configuration::configuration::Config;
-use proxy::map::MapProxy;
 use rathena_script_lang_interpreter::lang::compiler::Compiler;
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use server::Server;
@@ -42,7 +40,7 @@ use tracing_subscriber::fmt::{self};
 use self::server::model::events::client_notification::Notification;
 use self::server::model::events::persistence_event::PersistenceEvent;
 use self::server::script::MapScriptHandler;
-use crate::proxy::char::CharProxy;
+use crate::proxy::Proxies;
 use crate::repository::model::item_model::{ItemModel, ItemModels};
 use crate::repository::model::mob_model::{MobModel, MobModels};
 use crate::repository::{ItemRepository, MobRepository, PgRepository, Repository};
@@ -148,14 +146,8 @@ pub async fn main() {
     let server_ref = Arc::new(server);
     PlayerScriptHandler::init(GlobalConfigService::instance(), server_ref.clone());
     let server_ref_clone = server_ref;
-    let mut handles: Vec<JoinHandle<()>> = Vec::new();
 
-    // Create proxies for other emulator (rathena/hercules). TODO: add a
-    // configuration to disable this.
-    let char_proxy = CharProxy::new(&configs().proxy);
-    let map_proxy = MapProxy::new(&configs().proxy);
-    let _ = &handles.push(char_proxy.proxy());
-    let _ = &handles.push(map_proxy.proxy());
+    let proxies = Proxies::start(&configs().proxy);
 
     if configs().server.enable_visual_debugger {
         #[cfg(feature = "visual_debugger")]
@@ -179,8 +171,7 @@ pub async fn main() {
         persistence_event_sender,
         true,
     );
-    map_proxy.shutdown();
-    char_proxy.shutdown();
+    proxies.shutdown();
 }
 
 fn update_item_and_mob_static_db(items: &mut Vec<ItemModel>, mobs: &Vec<MobModel>) {
