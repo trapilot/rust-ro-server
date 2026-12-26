@@ -1144,6 +1144,70 @@ mod act_start_time_tests {
     }
 
     #[test]
+    fn basic_attack_damage_lands_at_attack_mt() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let mob_item_id = 82322;
+        let mob = create_mob(mob_item_id, "PORING");
+        character.set_attack(mob_item_id, false, 0);
+        let character_status = status_snapshot!(context, character);
+        let tick = get_tick();
+        // When
+        let damage = context
+            .battle_max_service
+            .basic_attack(&mut character, mob.to_map_item_snapshot(), character_status, &mob.status, tick)
+            .unwrap();
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let packets = context.test_context.get_sent_packet(vec![PacketZcNotifyAct::PACKET_ID]);
+        let packet = cast!(packets[0], PacketZcNotifyAct);
+        assert_eq!(damage.attacked_at - tick, packet.attack_mt as u128);
+    }
+
+    #[test]
+    fn basic_attack_keeps_full_attack_interval() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let mob_item_id = 82322;
+        let mob = create_mob(mob_item_id, "PORING");
+        character.set_attack(mob_item_id, true, 0);
+        let character_status = status_snapshot!(context, character);
+        let attack_motion = context.status_service.attack_motion(character_status) as u128;
+        let tick = get_tick();
+        let first = context.battle_max_service.basic_attack(
+            &mut character,
+            mob.to_map_item_snapshot(),
+            character_status,
+            &mob.status,
+            tick,
+        );
+        assert!(first.is_some());
+        // When
+        let at_half_interval = context.battle_max_service.basic_attack(
+            &mut character,
+            mob.to_map_item_snapshot(),
+            character_status,
+            &mob.status,
+            tick + attack_motion / 2,
+        );
+        let at_full_interval = context.battle_max_service.basic_attack(
+            &mut character,
+            mob.to_map_item_snapshot(),
+            character_status,
+            &mob.status,
+            tick + attack_motion,
+        );
+        // Then
+        assert!(at_half_interval.is_none());
+        assert!(at_full_interval.is_some());
+    }
+
+    #[test]
     fn basic_attack_damage_is_not_truncated() {
         // Given
         let context = before_each();
