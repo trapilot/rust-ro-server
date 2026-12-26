@@ -460,6 +460,33 @@ fn agi_buff_event(char_id: u32) -> GameEvent {
 }
 
 #[test]
+fn test_target_buff_for_player_who_left_is_dropped() {
+    let server = server_with_stored_char();
+    {
+        let mut state = server.server.state_mut();
+        state
+            .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"))
+            .unwrap_or_else(|_| panic!("character inserted"));
+        state
+            .insert_character(character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map"))
+            .unwrap_or_else(|_| panic!("character inserted"));
+        state.remove_character(CHAR_ID);
+    }
+    server.tasks_queue.add_to_first_index(agi_buff_event(CHAR_ID));
+    server.tasks_queue.add_to_first_index(agi_buff_event(OTHER_CHAR_ID));
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 0);
+    let state = server.server.state();
+    assert!(state.characters().get(&CHAR_ID).is_none());
+    assert!(
+        !state.characters().get(&OTHER_CHAR_ID).unwrap().status.temporary_bonuses.is_empty(),
+        "event queued after the dropped one was not applied"
+    );
+}
+
+#[test]
 fn test_target_buff_skips_dead_player() {
     let server = server_with_stored_char();
     {
