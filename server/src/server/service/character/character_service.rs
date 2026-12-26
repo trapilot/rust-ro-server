@@ -14,6 +14,7 @@ use models::enums::look::LookType;
 use models::enums::skill_enums::SkillEnum;
 use models::enums::status::StatusTypes;
 use models::status::{KnownSkill, Status, StatusSnapshot};
+use models::status_bonus::TemporaryStatusBonuses;
 use movement::position::Position;
 use packets::packets::{
     Packet, PacketZcAttackRange, PacketZcCameraView, PacketZcItemDisappear, PacketZcItemEntry, PacketZcLongParChange,
@@ -493,13 +494,7 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification notify_weight to client"));
     }
 
-    pub fn load_temporary_bonuses_from_db(&self, runtime: &Runtime, character: &mut Character) {
-        let result = runtime.block_on(async {
-            self.repository
-                .character_load_temporary_bonus(character.char_id, character.account_id)
-                .await
-        });
-        info!("load_temporary_bonuses_from_db");
+    pub fn apply_temporary_bonuses_loaded(&self, character: &mut Character, result: Result<TemporaryStatusBonuses, DbJobError>) {
         match result {
             Ok(loaded_bonuses) => {
                 for bonus in loaded_bonuses.iter() {

@@ -70,6 +70,13 @@ pub async fn execute(repository: &dyn Repository, job: DbJob) -> DbJobOutcome {
             let result = repository.character_inventory_fetch(char_id as i32).await.map_err(DbJobError::from);
             DbJobOutcome::ReloadInventory { result }
         }
+        DbJob::LoadTemporaryBonuses { char_id, account_id } => {
+            let result = repository
+                .character_load_temporary_bonus(char_id, account_id)
+                .await
+                .map_err(DbJobError::from);
+            DbJobOutcome::LoadTemporaryBonuses { result }
+        }
     }
 }
 

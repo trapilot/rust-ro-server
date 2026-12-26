@@ -1,6 +1,7 @@
 use crate::repository::model::item_model::{AddedItems, InventoryItemModel};
 use crate::server::model::events::game_event::{CharacterAddItems, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard};
 use crate::server::model::events::persistence_event::InventoryItemUpdate;
+use models::status_bonus::TemporaryStatusBonuses;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DbJobError(pub String);
@@ -70,6 +71,7 @@ pub enum DbJob {
     SlotCard(PendingSlotCard),
     ScriptZeny { char_id: u32, delta: i32 },
     ReloadInventory { char_id: u32 },
+    LoadTemporaryBonuses { char_id: u32, account_id: u32 },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -93,6 +95,9 @@ pub enum DbJobOutcome {
     ReloadInventory {
         result: Result<Vec<InventoryItemModel>, DbJobError>,
     },
+    LoadTemporaryBonuses {
+        result: Result<TemporaryStatusBonuses, DbJobError>,
+    },
 }
 
 impl DbJobOutcome {
@@ -112,6 +117,7 @@ impl DbJobOutcome {
             },
             DbJob::ScriptZeny { delta, .. } => DbJobOutcome::ScriptZeny { delta, result: Err(error) },
             DbJob::ReloadInventory { .. } => DbJobOutcome::ReloadInventory { result: Err(error) },
+            DbJob::LoadTemporaryBonuses { .. } => DbJobOutcome::LoadTemporaryBonuses { result: Err(error) },
         }
     }
 }

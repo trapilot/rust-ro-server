@@ -321,9 +321,12 @@ impl Server {
                     return;
                 };
                 server_ref.skill_tree_service().send_skill_tree(character);
-                server_ref
-                    .character_service()
-                    .load_temporary_bonuses_from_db(server_ref.runtime.as_ref(), character);
+                let account_id = character.account_id;
+                server_ref.start_db_job(
+                    server_state_mut.as_mut(),
+                    char_id,
+                    DbJob::LoadTemporaryBonuses { char_id, account_id },
+                );
             }
             GameEvent::CharacterChangeMap(event) => {
                 let existing_instance = server_ref.state().get_map_instance(&event.new_map_name, event.new_instance_id);

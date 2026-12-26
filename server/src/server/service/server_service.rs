@@ -828,6 +828,12 @@ impl ServerService {
                 }
                 None
             }
+            DbJobOutcome::LoadTemporaryBonuses { result } => {
+                if let Some(character) = character {
+                    self.character_service.apply_temporary_bonuses_loaded(character, result);
+                }
+                None
+            }
             DbJobOutcome::ReloadInventory { result } => {
                 if let Some(character) = character {
                     self.inventory_service.apply_inventory_reload(character, result);
