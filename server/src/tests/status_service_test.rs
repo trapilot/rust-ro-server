@@ -56,7 +56,7 @@ mod tests {
     use models::enums::weapon::WeaponType;
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use models::item::{WearGear, WearWeapon};
-    use models::status::StatusSnapshot;
+    use models::status::{KnownSkill, StatusSnapshot};
     use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus};
 
     use super::*;
@@ -528,6 +528,86 @@ mod tests {
         // Then
         assert_eq!(status_snapshot.bonus_agi(), 10);
         assert_eq!(status_snapshot.speed(), 112);
+    }
+
+    fn known(skill: SkillEnum, level: u8) -> KnownSkill {
+        KnownSkill { value: skill, level }
+    }
+
+    #[test]
+    fn test_owls_eye_passive_adds_dex_and_hit() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::AcOwl, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.bonus_dex(), baseline.bonus_dex() + 10);
+        assert_eq!(status_snapshot.dex(), baseline.dex() + 10);
+        assert_eq!(status_snapshot.hit(), baseline.hit() + 10);
+    }
+
+    #[test]
+    fn test_owls_eye_stacks_with_other_dex_bonuses() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::AcOwl, 3));
+        character.status.temporary_bonuses.add(TemporaryStatusBonus::with_duration(
+            BonusType::Dex(2),
+            StatusBonusFlag::Default.as_flag(),
+            0,
+            10000,
+            SkillEnum::AlBlessing.id() as u16,
+        ));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.bonus_dex(), baseline.bonus_dex() + 5);
+    }
+
+    #[test]
+    fn test_dodge_passive_adds_flee() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::MoDodge, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.flee(), baseline.flee() + 15);
+    }
+
+    #[test]
+    fn test_passive_skills_outside_allowlist_change_nothing() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::McPushcart, 10));
+        character.status.known_skills.push(known(SkillEnum::KnCavaliermastery, 5));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.speed(), baseline.speed());
+        assert_eq!(status_snapshot.aspd(), baseline.aspd());
+    }
+
+    #[test]
+    fn test_passive_skill_with_invalid_level_is_ignored() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::AcOwl, 11));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.bonus_dex(), baseline.bonus_dex());
     }
 
     #[test]

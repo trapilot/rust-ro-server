@@ -85,7 +85,7 @@ mod tests {
     use movement::position::Position;
     use packets::packets::{
         PacketZcCameraView, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyStandEntry, PacketZcParChange,
-        PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck,
+        PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck, PacketZcStatusValues,
     };
     use sqlx::Error;
 
@@ -105,7 +105,7 @@ mod tests {
     use crate::tests::character_service_tests::{GameEvent, before_each, before_each_with_latch};
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, has_sent_notification, has_sent_persistence_event, task_queue_contains_event,
-        task_queue_contains_event_at_tick,
+        task_queue_contains_event_at_tick, task_queue_not_contains_event,
     };
     use crate::tests::common::character_helper::{add_items_in_inventory, create_character, equip_item_from_id};
     use crate::tests::common::map_instance_helper::{
@@ -117,7 +117,7 @@ mod tests {
     use crate::util::tick::get_tick;
     use crate::{
         assert_sent_packet_in_current_packetver, assert_sent_persistence_event, assert_task_queue_contains_event,
-        assert_task_queue_contains_event_at_tick,
+        assert_task_queue_contains_event_at_tick, assert_task_queue_does_not_contains_event,
     };
 
     #[test]
@@ -2712,6 +2712,95 @@ mod tests {
                 vec![SentPacket::with_count(PacketZcSkillInfoList::PACKET_ID, 1)]
             )
         );
+    }
+
+    #[test]
+    fn test_allocate_skill_point_should_refresh_client_side_stats() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.job_level = 2;
+        character.status.skill_point = 1;
+        // When
+        let result = context.character_service.allocate_skill_point(&mut character, SkillEnum::NvBasic);
+        // Then
+        assert!(result);
+        assert_task_queue_contains_event_at_tick!(
+            context.server_task_queue,
+            GameEvent::CharacterUpdateClientSideStats(character.char_id),
+            0
+        );
+    }
+
+    #[test]
+    fn test_allocate_skill_point_without_skill_point_should_not_refresh_client_side_stats() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.job_level = 2;
+        character.status.skill_point = 0;
+        // When
+        let result = context.character_service.allocate_skill_point(&mut character, SkillEnum::NvBasic);
+        // Then
+        assert!(!result);
+        assert_task_queue_does_not_contains_event!(
+            context.server_task_queue,
+            GameEvent::CharacterUpdateClientSideStats(character.char_id)
+        );
+    }
+
+    #[test]
+    fn test_reset_skills_should_refresh_client_side_stats() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.known_skills = vec![KnownSkill {
+            value: SkillEnum::AcOwl,
+            level: 10,
+        }];
+        // When
+        context.character_service.reset_skills(&mut character, false);
+        // Then
+        assert_task_queue_contains_event_at_tick!(
+            context.server_task_queue,
+            GameEvent::CharacterUpdateClientSideStats(character.char_id),
+            0
+        );
+    }
+
+    #[test]
+    fn test_reload_client_side_status_should_send_passive_dex_bonus() {
+        // Given
+        let baseline_context = before_each(mocked_repository());
+        let mut character = create_character();
+        baseline_context.character_service.reload_client_side_status(&character);
+        let baseline_dex_bonus = sent_dex_plus_status(&baseline_context);
+        let context = before_each(mocked_repository());
+        character.status.known_skills.push(KnownSkill {
+            value: SkillEnum::AcOwl,
+            level: 10,
+        });
+        // When
+        context.character_service.reload_client_side_status(&character);
+        // Then
+        assert_eq!(sent_dex_plus_status(&context), baseline_dex_bonus + 10);
+    }
+
+    fn sent_dex_plus_status(context: &crate::tests::character_service_tests::CharacterServiceTestContext) -> i32 {
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+        let notifications = context.test_context.received_notification();
+        let notifications = notifications.lock().unwrap();
+        let Notification::Char(notification) = &notifications[0] else {
+            panic!("expected a notification addressed to a single character");
+        };
+        let raw = notification.serialized_packet();
+        let len = PacketZcStatusValues::BASE_LEN;
+        let dex_packet = PacketZcStatusValues::from(&raw[2 * len..3 * len]).unwrap();
+        assert_eq!(dex_packet.status_type, StatusTypes::Dex.value() as u32);
+        dex_packet.plus_status
     }
 
     #[test]

@@ -4,6 +4,7 @@ use base64::Engine;
 use base64::engine::general_purpose;
 use models::enums::bonus::BonusType;
 use models::enums::class::JobName;
+use models::enums::skill_enums::SkillEnum;
 use models::enums::{EnumStackable, EnumWithNumberValue, EnumWithStringValue};
 use models::item::Wearable;
 use models::status::{Status, StatusSnapshot};
@@ -14,6 +15,8 @@ use rathena_script_lang_interpreter::lang::vm::Vm;
 use crate::repository::model::item_model::ItemModel;
 use crate::server::script::item_script_handler::DynamicItemScriptHandler;
 use crate::server::service::global_config_service::GlobalConfigService;
+
+const PASSIVE_SKILLS_WITH_UNCONDITIONAL_BONUSES: [SkillEnum; 2] = [SkillEnum::AcOwl, SkillEnum::MoDodge];
 
 static SERVICE_INSTANCE: OnceLock<StatusService> = OnceLock::new();
 
@@ -38,6 +41,8 @@ impl StatusService {
     pub fn init(configuration_service: &'static GlobalConfigService, item_script_vm: Arc<Vm>) {
         let _ = SERVICE_INSTANCE.set(StatusService::new(configuration_service, item_script_vm));
     }
+
+    fn collect_passive_skill_bonuses(_status: &Status, _bonuses: &mut Vec<BonusType>) {}
 
     #[inline(always)]
     pub fn to_snapshot_cached(&self, status: &Status, tick: u128) -> StatusSnapshot {
@@ -99,6 +104,8 @@ impl StatusService {
         }
 
         // TODO card and item combo
+
+        Self::collect_passive_skill_bonuses(status, &mut bonuses);
 
         // Apply skills bonuses
         for temporary_bonus in status.temporary_bonuses.iter() {
