@@ -6,6 +6,7 @@ mod tests {
 
     use tokio::runtime::Runtime;
 
+    use crate::repository::model::char_model::CharInsertModel;
     use crate::repository::model::item_model::InventoryItemModel;
     use crate::repository::{CharacterRepository, InventoryRepository, PgRepository};
     use crate::server::model::events::client_notification::Notification;
@@ -15,8 +16,11 @@ mod tests {
     use crate::server::service::character::inventory_service::InventoryService;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common::character_helper::create_character;
-    use crate::tests::common::integration_test::{before_all, before_all_with_pg_repository, on_server_runtime, pg_repository, server};
+    use crate::tests::common::integration_test::{
+        before_all, before_all_with_pg_repository, character_from_model, on_server_runtime, pg_repository, server,
+    };
     use crate::tests::common::item_helper::create_inventory_item;
+    use crate::util::tick::get_tick;
 
     const CHAR_ID: i32 = 150000;
     const RED_POTION: i32 = 501;
@@ -492,6 +496,72 @@ mod tests {
             // Then
             assert_eq!(memory_potion_amount(&character), 14);
             assert_eq!(runtime.block_on(db_potion_amount(&repository)), 14, "DB must equal memory");
+        });
+    }
+
+    const THROWAWAY_ACCOUNT_ID: i32 = 2_000_000;
+
+    fn throwaway_char(char_num: i16, name: &str, zeny: i32) -> CharInsertModel {
+        CharInsertModel {
+            account_id: THROWAWAY_ACCOUNT_ID,
+            char_num,
+            name: name.to_string(),
+            class: 0,
+            zeny,
+            status_point: 0,
+            str: 1,
+            agi: 1,
+            vit: 1,
+            int: 1,
+            dex: 1,
+            luk: 1,
+            max_hp: 40,
+            hp: 40,
+            max_sp: 11,
+            sp: 11,
+            hair: 1,
+            hair_color: 0,
+            last_map: "prontera".to_string(),
+            last_x: 1,
+            last_y: 2,
+            save_map: "prontera".to_string(),
+            save_x: 1,
+            save_y: 2,
+            sex: "M".to_string(),
+            inventory_slots: 100,
+        }
+    }
+
+    #[tokio::test]
+    async fn buy_then_immediate_logout_keeps_zeny_spent() {
+        // Given a character with 1000 zeny
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let server = server();
+            let _ = runtime.block_on(repository.character_insert(&throwaway_char(7, "BuyLogout", 1000)));
+            let char_model = runtime.block_on(repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, 7)).unwrap();
+            let skills = runtime.block_on(repository.character_skills(char_model.char_id as u32)).unwrap();
+            let mut character = character_from_model(&server, &char_model, skills);
+            let (service, _receivers) = service_with_repository(repository.clone());
+            // When a purchase costing 300 is followed immediately by the logout save
+            service
+                .add_items_in_inventory(
+                    runtime,
+                    CharacterAddItems {
+                        char_id: character.char_id,
+                        should_perform_check: false,
+                        buy_cost: Some(300),
+                        items: vec![new_pickup("Red_Potion", 1)],
+                    },
+                    &mut character,
+                )
+                .unwrap();
+            runtime.block_on(server.character_service().save_characters_state(vec![&character], get_tick()));
+            let saved = runtime.block_on(repository.character_with_id_fetch(char_model.char_id as u32)).unwrap();
+            runtime.block_on(repository.character_delete(char_model.char_id as u32)).unwrap();
+            // Then
+            assert_eq!(character.get_zeny(), 700, "memory zeny");
+            assert_eq!(saved.zeny, 700, "DB zeny must equal memory");
         });
     }
 }
