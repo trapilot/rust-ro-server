@@ -568,6 +568,11 @@ mod tests {
     async fn give_potion_to_other_char(repository: &PgRepository, char_num: i16, name: &str) -> (i32, InventoryItemModel) {
         let _ = repository.character_insert(&throwaway_char(char_num, name, 0)).await;
         let other_char_id = repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, char_num as u8).await.unwrap().char_id;
+        sqlx::query("DELETE FROM inventory WHERE char_id = $1")
+            .bind(other_char_id)
+            .execute(&repository.pool)
+            .await
+            .unwrap();
         let update = InventoryItemUpdate {
             char_id: other_char_id,
             ..stackable_update(RED_POTION, 5)
