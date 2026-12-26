@@ -1179,13 +1179,10 @@ mod act_start_time_tests {
         let character_status = status_snapshot!(context, character);
         let attack_motion = context.status_service.attack_motion(character_status) as u128;
         let tick = get_tick();
-        let first = context.battle_max_service.basic_attack(
-            &mut character,
-            mob.to_map_item_snapshot(),
-            character_status,
-            &mob.status,
-            tick,
-        );
+        let first =
+            context
+                .battle_max_service
+                .basic_attack(&mut character, mob.to_map_item_snapshot(), character_status, &mob.status, tick);
         assert!(first.is_some());
         // When
         let at_half_interval = context.battle_max_service.basic_attack(
