@@ -759,7 +759,7 @@ impl InventoryService {
                     .map(|(_m, item)| item.clone())
                     .collect::<Vec<InventoryItemModel>>(),
             ))
-            .expect("Fail to send persistence event");
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.server_task_queue
             .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
         equipped_item
@@ -812,7 +812,7 @@ impl InventoryService {
                     .map(|(_m, item)| item.clone())
                     .collect::<Vec<InventoryItemModel>>(),
             ))
-            .expect("Fail to send persistence event");
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.server_task_queue
             .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
         takeoff_equipement

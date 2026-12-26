@@ -686,3 +686,34 @@ fn move_request_reads_character_on_game_thread() {
 
     assert_eq!(join_within(handler, HANDLER_TIME_LIMIT), HandlerOutcome::Completed);
 }
+
+#[test]
+fn state_job_runs_while_every_step_is_late() {
+    let server = create_test_server(MockedRepository::with_slow_save(60));
+    {
+        let mut state = server.server.state_mut();
+        for offset in 0..100 {
+            state.insert_character(character_on_map(CHAR_ID + offset, ACCOUNT_ID + offset, "unmapped_test_map"));
+            server
+                .tasks_queue
+                .add_to_index(GameEvent::CharacterLeaveGame((CHAR_ID + offset, 0)), offset as usize);
+        }
+    }
+    let receiver = server.server.take_state_jobs_receiver().unwrap();
+    let game_thread = {
+        let server_ref = server.server.clone();
+        let notification_sender = server.test_context.client_notification_sender();
+        let persistence_sender = server.test_context.persistence_event_sender();
+        thread::spawn(move || Server::game_thread_loop(server_ref, notification_sender, persistence_sender, receiver))
+    };
+    thread::sleep(Duration::from_millis(200));
+
+    let started = Instant::now();
+    let result = server.server.on_game_thread(|_, _| 7u8);
+    let waited = started.elapsed();
+
+    server.server.request_shutdown();
+    assert_eq!(join_within(game_thread, Duration::from_secs(10)), HandlerOutcome::Completed);
+    assert_eq!(result, Some(7));
+    assert!(waited < Duration::from_secs(1), "waited {waited:?}");
+}

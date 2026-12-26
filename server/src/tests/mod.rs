@@ -9,6 +9,8 @@ mod battle_service_test;
 #[cfg(test)]
 mod camera_view_repository_integration_test;
 #[cfg(test)]
+mod character_repository_integration_test;
+#[cfg(test)]
 mod character_action_tests;
 #[cfg(test)]
 mod character_service_tests;
@@ -43,6 +45,8 @@ mod map_instance_view_test;
 mod mob_service_test;
 #[cfg(test)]
 mod notification_thread_test;
+#[cfg(test)]
+mod persistence_thread_test;
 #[cfg(test)]
 mod script_shop_test;
 #[cfg(test)]

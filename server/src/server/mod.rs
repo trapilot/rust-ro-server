@@ -26,6 +26,7 @@ use crate::server::model::path::manhattan_distance;
 use crate::server::model::request::Request;
 use crate::server::model::session::{Session, SessionRecord, Sessions, SocketRole};
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::persistence::PersistenceLifecycle;
 use crate::server::script::ScriptGlobalVariableStore;
 use crate::server::service::battle_service::{BattleResultMode, BattleService};
 use crate::server::service::character::character_service::CharacterService;
@@ -56,7 +57,7 @@ pub mod state;
 
 pub type StateJob = Box<dyn FnOnce(&Server, &mut ServerState) + Send>;
 
-const STATE_JOB_QUEUE_LEN: usize = 1024;
+pub(crate) const STATE_JOB_QUEUE_LEN: usize = 1024;
 const JOB_PENDING: u8 = 0;
 const JOB_RUNNING: u8 = 1;
 const JOB_ABANDONED: u8 = 2;
@@ -78,6 +79,7 @@ pub struct Server {
     state_jobs: SyncSender<StateJob>,
     state_jobs_receiver: Mutex<Option<Receiver<StateJob>>>,
     game_thread_panics: AtomicU64,
+    persistence_lifecycle: PersistenceLifecycle,
 }
 
 unsafe impl Sync for Server {}
@@ -157,6 +159,10 @@ impl Server {
         if outcome.is_err() {
             self.record_game_thread_panic("state job", get_tick());
         }
+    }
+
+    pub(crate) fn persistence_lifecycle(&self) -> &PersistenceLifecycle {
+        &self.persistence_lifecycle
     }
 
     pub(crate) fn record_game_thread_panic(&self, origin: &str, tick: u128) {
@@ -334,6 +340,7 @@ impl Server {
             state_jobs,
             state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
             game_thread_panics: AtomicU64::new(0),
+            persistence_lifecycle: Default::default(),
         }
     }
 
@@ -363,6 +370,7 @@ impl Server {
             state_jobs,
             state_jobs_receiver: Mutex::new(Some(state_jobs_receiver)),
             game_thread_panics: AtomicU64::new(0),
+            persistence_lifecycle: Default::default(),
         }
     }
 
@@ -487,7 +495,9 @@ impl Server {
             if let Some(character) = character {
                 self.runtime.block_on(async {
                     self.character_service().save_characters_state(vec![character], get_tick()).await;
-                    self.repository.save_hotkeys(char_id, &character.hotkeys).await.unwrap();
+                    if let Err(error) = self.repository.save_hotkeys(char_id, &character.hotkeys).await {
+                        error!("Failed to save hotkeys of char {char_id}: {error}");
+                    }
                 });
             }
         }

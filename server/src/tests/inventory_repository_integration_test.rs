@@ -1,9 +1,8 @@
 #[cfg(test)]
 #[cfg(feature = "integration_tests")]
 mod tests {
-    use std::sync::Arc;
     use std::sync::mpsc::sync_channel;
-    use std::thread;
+    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
     use tokio::runtime::Runtime;
 
@@ -16,11 +15,17 @@ mod tests {
     use crate::server::service::character::inventory_service::InventoryService;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common::character_helper::create_character;
-    use crate::tests::common::integration_test::{before_all, before_all_with_pg_repository, server};
+    use crate::tests::common::integration_test::{before_all, before_all_with_pg_repository, on_server_runtime, pg_repository, server};
     use crate::tests::common::item_helper::create_inventory_item;
 
     const CHAR_ID: i32 = 150000;
     const RED_POTION: i32 = 501;
+
+    static CHAR_INVENTORY: Mutex<()> = Mutex::new(());
+
+    fn exclusive_char_inventory() -> MutexGuard<'static, ()> {
+        CHAR_INVENTORY.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 
     fn buy_update(amount: i16) -> InventoryItemUpdate {
         InventoryItemUpdate {
@@ -45,19 +50,25 @@ mod tests {
 
     #[tokio::test]
     async fn character_inventory_update_add_should_rollback_negative_buy() {
-        // Given
-        let server = before_all().await;
-        let repository = &server.repository;
-        let zeny_before = repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap();
-        let rows_before = potion_rows(repository.as_ref()).await;
-        // When
-        let result = repository.character_inventory_update_add(&[buy_update(-1)], true).await;
-        // Then
-        let zeny_after = repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap();
-        let rows_after = potion_rows(repository.as_ref()).await;
-        assert!(result.is_err(), "a negative buy must be rejected");
-        assert_eq!(zeny_after, zeny_before, "zeny must not change");
-        assert_eq!(rows_after, rows_before, "no inventory row must be created");
+        before_all().await;
+        on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
+            runtime.block_on(async move {
+                // Given
+                let server = server();
+                let repository = &server.repository;
+                let zeny_before = repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap();
+                let rows_before = potion_rows(repository.as_ref()).await;
+                // When
+                let result = repository.character_inventory_update_add(&[buy_update(-1)], true).await;
+                // Then
+                let zeny_after = repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap();
+                let rows_after = potion_rows(repository.as_ref()).await;
+                assert!(result.is_err(), "a negative buy must be rejected");
+                assert_eq!(zeny_after, zeny_before, "zeny must not change");
+                assert_eq!(rows_after, rows_before, "no inventory row must be created");
+            })
+        });
     }
 
     const SLOT_CHAR_ID: i32 = 910_002;
@@ -105,62 +116,61 @@ mod tests {
 
     #[tokio::test]
     async fn character_slot_card_should_consume_card_in_same_transaction() {
-        // Given
-        let repository = before_all_with_pg_repository().await;
-        reset_inventory(&repository, 2, [0, 0]).await;
-        let card = row(&repository, CARD_ROW_ID).await.unwrap();
-        let sunglasses = row(&repository, SUNGLASSES_ROW_IDS[0]).await.unwrap();
+        before_all().await;
+        on_server_runtime(move |runtime| {
+            runtime.block_on(async move {
+                // Given
+                let repository = pg_repository();
+                reset_inventory(&repository, 2, [0, 0]).await;
+                let card = row(&repository, CARD_ROW_ID).await.unwrap();
+                let sunglasses = row(&repository, SUNGLASSES_ROW_IDS[0]).await.unwrap();
 
-        // When a stack of 2 cards is slotted
-        let slot = repository.character_slot_card(SLOT_CHAR_ID, &card, &sunglasses).await.unwrap();
+                // When a stack of 2 cards is slotted
+                let slot = repository.character_slot_card(SLOT_CHAR_ID, &card, &sunglasses).await.unwrap();
 
-        // Then
-        assert_eq!(slot, 0);
-        assert_eq!(row(&repository, CARD_ROW_ID).await.unwrap().amount, 1);
-        assert_eq!(row(&repository, SUNGLASSES_ROW_IDS[0]).await.unwrap().card0, CARD_ID as i16);
+                // Then
+                assert_eq!(slot, 0);
+                assert_eq!(row(&repository, CARD_ROW_ID).await.unwrap().amount, 1);
+                assert_eq!(row(&repository, SUNGLASSES_ROW_IDS[0]).await.unwrap().card0, CARD_ID as i16);
 
-        // When the last card of the stack is slotted
-        let card = row(&repository, CARD_ROW_ID).await.unwrap();
-        let sunglasses = row(&repository, SUNGLASSES_ROW_IDS[1]).await.unwrap();
-        repository.character_slot_card(SLOT_CHAR_ID, &card, &sunglasses).await.unwrap();
+                // When the last card of the stack is slotted
+                let card = row(&repository, CARD_ROW_ID).await.unwrap();
+                let sunglasses = row(&repository, SUNGLASSES_ROW_IDS[1]).await.unwrap();
+                repository.character_slot_card(SLOT_CHAR_ID, &card, &sunglasses).await.unwrap();
 
-        // Then
-        assert!(row(&repository, CARD_ROW_ID).await.is_none());
+                // Then
+                assert!(row(&repository, CARD_ROW_ID).await.is_none());
 
-        // Given equipment without free slot
-        reset_inventory(&repository, 1, [0, 0]).await;
-        sqlx::query("UPDATE inventory SET card0 = $2, card1 = $2, card2 = $2, card3 = $2 WHERE id = $1")
-            .bind(SUNGLASSES_ROW_IDS[0])
-            .bind(CARD_ID as i16)
-            .execute(&repository.pool)
-            .await
-            .unwrap();
-        let card = row(&repository, CARD_ROW_ID).await.unwrap();
-        let full_sunglasses = row(&repository, SUNGLASSES_ROW_IDS[0]).await.unwrap();
+                // Given equipment without free slot
+                reset_inventory(&repository, 1, [0, 0]).await;
+                sqlx::query("UPDATE inventory SET card0 = $2, card1 = $2, card2 = $2, card3 = $2 WHERE id = $1")
+                    .bind(SUNGLASSES_ROW_IDS[0])
+                    .bind(CARD_ID as i16)
+                    .execute(&repository.pool)
+                    .await
+                    .unwrap();
+                let card = row(&repository, CARD_ROW_ID).await.unwrap();
+                let full_sunglasses = row(&repository, SUNGLASSES_ROW_IDS[0]).await.unwrap();
 
-        // When
-        let result = repository.character_slot_card(SLOT_CHAR_ID, &card, &full_sunglasses).await;
+                // When
+                let result = repository.character_slot_card(SLOT_CHAR_ID, &card, &full_sunglasses).await;
 
-        // Then
-        assert!(result.is_err());
-        assert_eq!(row(&repository, CARD_ROW_ID).await.unwrap().amount, 1);
+                // Then
+                assert!(result.is_err());
+                assert_eq!(row(&repository, CARD_ROW_ID).await.unwrap().amount, 1);
 
-        sqlx::query("DELETE FROM inventory WHERE char_id = $1")
-            .bind(SLOT_CHAR_ID)
-            .execute(&repository.pool)
-            .await
-            .unwrap();
+                sqlx::query("DELETE FROM inventory WHERE char_id = $1")
+                    .bind(SLOT_CHAR_ID)
+                    .execute(&repository.pool)
+                    .await
+                    .unwrap();
+            })
+        });
     }
 
     const KNIFE: i32 = 1201;
     const YELLOW_POTION: i32 = 503;
     const KNIFE_SELL_PRICE: i32 = 50;
-
-    // Pool connections must only be driven by the server runtime: a #[tokio::test] runtime is dropped after each test.
-    fn on_server_runtime<R: Send + 'static>(body: impl FnOnce(&Runtime) -> R + Send + 'static) -> R {
-        let server = server();
-        thread::spawn(move || body(server.runtime())).join().unwrap()
-    }
 
     fn service_with_repository(repository: Arc<PgRepository>) -> (InventoryService, Vec<Box<dyn std::any::Any>>) {
         let (notification_sender, notification_receiver) = sync_channel::<Notification>(1024);
@@ -238,6 +248,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[KNIFE]));
             let zeny_before = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
             // When
@@ -258,6 +269,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[KNIFE]));
             // When
             pick_up_knife_then_remove(repository.clone(), runtime, false);
@@ -275,6 +287,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             let zeny_before = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
             let mut unknown = create_inventory_item("Knife", 0);
             unknown.id = 2_000_000_000;
@@ -300,6 +313,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[KNIFE, RED_POTION]));
             let (service, _receivers) = service_with_repository(repository.clone());
             let mut character = create_character();
@@ -344,6 +358,7 @@ mod tests {
         // Given
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[RED_POTION, YELLOW_POTION, KNIFE]));
             let existing = runtime
                 .block_on(repository.character_inventory_update_add(&[stackable_update(RED_POTION, 2)], false))
@@ -403,34 +418,39 @@ mod tests {
 
     #[tokio::test]
     async fn inventory_delete_last_item_and_missing_row_are_ok() {
-        // Given
-        let repository = before_all_with_pg_repository().await;
-        clear_delete_rows(&repository).await;
-        sqlx::query("INSERT INTO inventory (id, char_id, nameid, amount, identified) VALUES ($1, $2, $3, 1, true)")
-            .bind(DELETE_ROW_ID)
-            .bind(DELETE_CHAR_ID)
-            .bind(RED_POTION)
-            .execute(&repository.pool)
-            .await
-            .unwrap();
-        let delete = || DeleteItems {
-            char_id: DELETE_CHAR_ID,
-            item_inventory_id: DELETE_ROW_ID,
-            unique_id: 0,
-            amount: 0,
-        };
-        // When
-        let first = repository.character_inventory_delete(delete()).await;
-        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM inventory WHERE id = $1")
-            .bind(DELETE_ROW_ID)
-            .fetch_one(&repository.pool)
-            .await
-            .unwrap();
-        let second = repository.character_inventory_delete(delete()).await;
-        // Then
-        clear_delete_rows(&repository).await;
-        assert_eq!(first.unwrap().rows_affected(), 1);
-        assert_eq!(remaining, 0);
-        assert_eq!(second.unwrap().rows_affected(), 0);
+        before_all().await;
+        on_server_runtime(move |runtime| {
+            runtime.block_on(async move {
+                // Given
+                let repository = pg_repository();
+                clear_delete_rows(&repository).await;
+                sqlx::query("INSERT INTO inventory (id, char_id, nameid, amount, identified) VALUES ($1, $2, $3, 1, true)")
+                    .bind(DELETE_ROW_ID)
+                    .bind(DELETE_CHAR_ID)
+                    .bind(RED_POTION)
+                    .execute(&repository.pool)
+                    .await
+                    .unwrap();
+                let delete = || DeleteItems {
+                    char_id: DELETE_CHAR_ID,
+                    item_inventory_id: DELETE_ROW_ID,
+                    unique_id: 0,
+                    amount: 0,
+                };
+                // When
+                let first = repository.character_inventory_delete(delete()).await;
+                let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM inventory WHERE id = $1")
+                    .bind(DELETE_ROW_ID)
+                    .fetch_one(&repository.pool)
+                    .await
+                    .unwrap();
+                let second = repository.character_inventory_delete(delete()).await;
+                // Then
+                clear_delete_rows(&repository).await;
+                assert_eq!(first.unwrap().rows_affected(), 1);
+                assert_eq!(remaining, 0);
+                assert_eq!(second.unwrap().rows_affected(), 0);
+            })
+        });
     }
 }

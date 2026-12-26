@@ -25,7 +25,7 @@ use crate::repository::model::item_model::{GetItemModel, InsertedInventoryRow, I
 use crate::repository::model::mob_model::MobModel;
 use crate::server::model::camera_view::CameraView;
 use crate::server::model::events::game_event::CharacterRemoveItem;
-use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
+use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate, SavePositionUpdate, StatusUpdate};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::script::Value;
 
@@ -35,7 +35,7 @@ pub struct PgRepository {
 }
 
 impl PgRepository {
-    fn pool_options() -> PgPoolOptions {
+    pub(crate) fn pool_options() -> PgPoolOptions {
         PgPoolOptions::new()
             .min_connections(10)
             .max_connections(10)
@@ -44,30 +44,25 @@ impl PgRepository {
             .acquire_timeout(Duration::from_secs(5))
     }
 
-    pub async fn new_pg(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
-        let connection_url = format!(
+    pub(crate) fn connection_url(configuration: &DatabaseConfig) -> String {
+        format!(
             "postgresql://{}:{}@{}:{}/{}", //?keepalives=1&keepalives_idle=7200
             configuration.username,
             configuration.password.as_ref().unwrap(),
             configuration.host,
             configuration.port,
             configuration.db
-        );
-        let pool = Self::pool_options().connect(&connection_url).await.unwrap();
+        )
+    }
+
+    pub async fn new_pg(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
+        let pool = Self::pool_options().connect(&Self::connection_url(configuration)).await.unwrap();
         PgRepository { runtime, pool }
     }
 
     #[allow(dead_code)]
     pub fn new_pg_lazy(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
-        let connection_url = format!(
-            "postgresql://{}:{}@{}:{}/{}",
-            configuration.username,
-            configuration.password.as_ref().unwrap(),
-            configuration.host,
-            configuration.port,
-            configuration.db
-        );
-        let pool = Self::pool_options().connect_lazy(&connection_url).unwrap();
+        let pool = Self::pool_options().connect_lazy(&Self::connection_url(configuration)).unwrap();
         PgRepository { runtime, pool }
     }
 }
@@ -125,6 +120,9 @@ pub trait CharacterRepository {
         todo!()
     }
     async fn character_update_status(&self, _char_id: u32, _db_column: String, _value: u32) -> Result<(), Error> {
+        todo!()
+    }
+    async fn characters_apply_updates(&self, _positions: &[SavePositionUpdate], _statuses: &[StatusUpdate<u32>]) -> Result<(), Error> {
         todo!()
     }
     async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {

@@ -8,7 +8,7 @@ use configuration::configuration::DatabaseConfig;
 use models::status::KnownSkill;
 use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 use testcontainers::{RunnableImage, clients::Cli, images::postgres::Postgres};
-use tokio::runtime::Runtime;
+use tokio::runtime::{Handle, Runtime, RuntimeFlavor};
 
 use crate::repository::model::char_model::CharSelectModel;
 use crate::repository::model::mob_model::{MobModel, MobModels};
@@ -53,7 +53,7 @@ pub fn load_full_map_set() -> HashMap<String, Map> {
 
 pub async fn before_all_with_pg_repository() -> Arc<PgRepository> {
     before_all().await;
-    PG_REPOSITORY.get().unwrap().clone()
+    pg_repository()
 }
 
 pub async fn before_all() -> Arc<Server> {
@@ -199,7 +199,25 @@ fn connect_when_ready(database_config: &DatabaseConfig, runtime: &Arc<Runtime>) 
         scope
             .spawn(|| {
                 runtime.block_on(async {
-                    let repository = PgRepository::new_pg_lazy(database_config, runtime.clone());
+                    let pool = PgRepository::pool_options()
+                        .after_connect(|_, _| {
+                            Box::pin(async {
+                                assert_server_runtime();
+                                Ok(())
+                            })
+                        })
+                        .before_acquire(|_, _| {
+                            Box::pin(async {
+                                assert_server_runtime();
+                                Ok(true)
+                            })
+                        })
+                        .connect_lazy(&PgRepository::connection_url(database_config))
+                        .unwrap();
+                    let repository = PgRepository {
+                        pool,
+                        runtime: runtime.clone(),
+                    };
                     let started = Instant::now();
                     loop {
                         let seeded = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM ragnarok.skill")
@@ -223,6 +241,14 @@ fn connect_when_ready(database_config: &DatabaseConfig, runtime: &Arc<Runtime>) 
     })
 }
 
+fn assert_server_runtime() {
+    assert_eq!(
+        Handle::current().runtime_flavor(),
+        RuntimeFlavor::MultiThread,
+        "shared pool used on a #[tokio::test] runtime: wrap the call in on_server_runtime"
+    );
+}
+
 async fn open_all_pool_connections(repository: &PgRepository) {
     let pool = &repository.pool;
     let mut connections = Vec::new();
@@ -237,46 +263,66 @@ async fn open_all_pool_connections(repository: &PgRepository) {
     }
 }
 
+pub fn pg_repository() -> Arc<PgRepository> {
+    PG_REPOSITORY.get().unwrap().clone()
+}
+
 pub fn server() -> Arc<Server> {
     SERVER.get().unwrap().clone()
 }
 
-pub async fn character_join_game() -> u32 {
+// Pool connections must only be driven by the server runtime: a #[tokio::test] runtime is dropped after each test.
+pub fn on_server_runtime<R: Send + 'static>(body: impl FnOnce(&Runtime) -> R + Send + 'static) -> R {
     let server = server();
-    let char_model: CharSelectModel = server.repository.character_fetch(2000000, 0).await.unwrap();
+    thread::spawn(move || body(server.runtime()))
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+pub fn character_from_model(server: &Server, char_model: &CharSelectModel, skills: Vec<KnownSkill>) -> Character {
+    Character {
+        name: char_model.name.clone(),
+        char_id: char_model.char_id as u32,
+        status: StatusFromDb::from_char_model(char_model, &server.configuration.game, skills),
+        loaded_from_client_side: true,
+        x: char_model.last_x as u16,
+        y: char_model.last_y as u16,
+        dir: 0,
+        movements: vec![],
+        attack: None,
+        skill_in_use: None,
+        pending_skill: None,
+        inventory: vec![],
+        map_view: HashSet::new(),
+        fov_stamp: None,
+        script_variable_store: Mutex::new(ScriptGlobalVariableStore::default()),
+        account_id: char_model.account_id as u32,
+        map_instance_key: MapInstanceKey::new("prt_fild09".to_string(), 0),
+        last_moved_at: 0,
+        last_regen_hp_at: 0,
+        last_regen_sp_at: 0,
+        hotkeys: vec![],
+        camera_view: None,
+        sex: 1,
+        timing: CharacterTiming::new(),
+        action: CharacterAction::Idle,
+        chat_flood: Default::default(),
+    }
+}
+
+pub async fn character_join_game() -> u32 {
+    let (char_model, skills) = on_server_runtime(|runtime| {
+        runtime.block_on(async {
+            let repository = &server().repository;
+            let char_model: CharSelectModel = repository.character_fetch(2000000, 0).await.unwrap();
+            let skills: Vec<KnownSkill> = repository.character_skills(char_model.char_id as u32).await.unwrap();
+            (char_model, skills)
+        })
+    });
     let char_id = char_model.char_id as u32;
-    let skills: Vec<KnownSkill> = server.repository.character_skills(char_id).await.unwrap();
-    server
+    server()
         .on_game_thread(move |server, state| {
-            let character = Character {
-                name: char_model.name.clone(),
-                char_id,
-                status: StatusFromDb::from_char_model(&char_model, &server.configuration.game, skills),
-                loaded_from_client_side: true,
-                x: char_model.last_x as u16,
-                y: char_model.last_y as u16,
-                dir: 0,
-                movements: vec![],
-                attack: None,
-                skill_in_use: None,
-                pending_skill: None,
-                inventory: vec![],
-                map_view: HashSet::new(),
-                fov_stamp: None,
-                script_variable_store: Mutex::new(ScriptGlobalVariableStore::default()),
-                account_id: char_model.account_id as u32,
-                map_instance_key: MapInstanceKey::new("prt_fild09".to_string(), 0),
-                last_moved_at: 0,
-                last_regen_hp_at: 0,
-                last_regen_sp_at: 0,
-                hotkeys: vec![],
-                camera_view: None,
-                sex: 1,
-                timing: CharacterTiming::new(),
-                action: CharacterAction::Idle,
-                chat_flood: Default::default(),
-            };
-            state.insert_character(character);
+            state.insert_character(character_from_model(server, &char_model, skills));
             let character = state.get_character_unsafe(char_id);
             server.add_to_next_tick(CharacterJoinGame(character.char_id));
             server.server_service().schedule_warp_to_walkable_cell(
@@ -289,4 +335,17 @@ pub async fn character_join_game() -> u32 {
         })
         .expect("game thread did not run character join");
     char_id
+}
+
+#[cfg(test)]
+#[cfg(feature = "integration_tests")]
+mod tests {
+    use super::before_all_with_pg_repository;
+
+    #[tokio::test]
+    #[should_panic(expected = "on_server_runtime")]
+    async fn harness_pool_panics_outside_server_runtime() {
+        let repository = before_all_with_pg_repository().await;
+        let _ = repository.pool.acquire().await;
+    }
 }

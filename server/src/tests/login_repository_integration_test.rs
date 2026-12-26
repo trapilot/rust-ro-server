@@ -3,13 +3,14 @@
 mod tests {
     use crate::repository::LoginRepository;
     use crate::repository::login_repository::LoginAccount;
-    use crate::tests::common::integration_test::before_all_with_pg_repository;
+    use crate::tests::common::integration_test::{before_all, on_server_runtime, server};
 
     #[tokio::test]
     async fn login_repository_returns_group_id() {
-        let repository = before_all_with_pg_repository().await;
+        before_all().await;
 
-        let account = repository.login("admin".to_string(), "qwertz".to_string()).await.unwrap();
+        let account =
+            on_server_runtime(|runtime| runtime.block_on(server().repository.login("admin".to_string(), "qwertz".to_string()))).unwrap();
 
         assert_eq!(
             account,

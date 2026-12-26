@@ -7,6 +7,8 @@ use sqlx::{Error, Postgres, Row};
 
 use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
 use crate::repository::{CharacterRepository, PgRepository};
+use crate::server::model::events::persistence_event::{SavePositionUpdate, StatusUpdate};
+use crate::server::model::map::Map;
 use crate::util::tick::get_tick;
 
 #[async_trait]
@@ -16,7 +18,7 @@ impl CharacterRepository for PgRepository {
             .insert(&self.pool, "char")
             .await
             .inspect_err(|e| {
-                error!("DB error: {}", e.as_database_error().unwrap());
+                error!("DB error: {e}");
             })
             .map(|_| ())
     }
@@ -135,6 +137,31 @@ impl CharacterRepository for PgRepository {
             .map(|_| ())
     }
 
+    async fn characters_apply_updates(&self, positions: &[SavePositionUpdate], statuses: &[StatusUpdate<u32>]) -> Result<(), Error> {
+        if positions.is_empty() && statuses.is_empty() {
+            return Ok(());
+        }
+        let mut transaction = self.pool.begin().await?;
+        for position in positions {
+            sqlx::query("UPDATE char SET last_map = $1, last_x = $2, last_y = $3 WHERE char_id = $4")
+                .bind(Map::name_without_ext(&position.map_name))
+                .bind(position.x as i16)
+                .bind(position.y as i16)
+                .bind(position.char_id as i32)
+                .execute(&mut *transaction)
+                .await?;
+        }
+        for status in statuses {
+            let sql = format!("UPDATE char SET {} = $1 WHERE char_id = $2", status.db_column);
+            sqlx::query(&sql)
+                .bind(status.value as i32)
+                .bind(status.char_id as i32)
+                .execute(&mut *transaction)
+                .await?;
+        }
+        transaction.commit().await
+    }
+
     async fn character_zeny_fetch(&self, char_id: u32) -> Result<i32, Error> {
         sqlx::query("SELECT zeny FROM char WHERE char_id = $1")
             .bind(char_id as i32)
@@ -188,7 +215,7 @@ impl CharacterRepository for PgRepository {
             .execute(&self.pool)
             .await
             .inspect_err(|e| {
-                error!("DB error: {}", e.as_database_error().unwrap());
+                error!("DB error: {e}");
             })
             .map(|_| ())
     }
@@ -204,7 +231,7 @@ impl CharacterRepository for PgRepository {
         .execute(&self.pool)
         .await
         .inspect_err(|e| {
-            error!("DB error: {}", e.as_database_error().unwrap());
+            error!("DB error: {e}");
         })
         .map(|_| ())
     }
@@ -221,7 +248,7 @@ impl CharacterRepository for PgRepository {
         let classes: Vec<i16> = statuses_snaphot.iter().map(|s| s.job() as i16).collect();
         let base_levels: Vec<i32> = statuses.iter().map(|s| s.base_level() as i32).collect();
         let job_levels: Vec<i32> = statuses.iter().map(|s| s.job_level() as i32).collect();
-        let base_exps: Vec<i32> = statuses.iter().map(|s| s.job_exp() as i32).collect();
+        let base_exps: Vec<i32> = statuses.iter().map(|s| s.base_exp() as i32).collect();
         let job_exps: Vec<i32> = statuses.iter().map(|s| s.job_exp() as i32).collect();
         let zenys: Vec<i32> = statuses.iter().map(|s| s.zeny() as i32).collect();
         let strs: Vec<i16> = statuses_snaphot.iter().map(|s| s.base_str() as i16).collect();
