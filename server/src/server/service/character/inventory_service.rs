@@ -413,7 +413,7 @@ impl InventoryService {
         zeny_change_packet(zeny)
     }
 
-    pub fn reload_inventory(&self, runtime: &Runtime, char_id: u32, character: &mut Character) {
+    pub fn reload_inventory(&self, runtime: &Runtime, char_id: u32, character: &mut Character) -> Result<(), sqlx::Error> {
         character.inventory = vec![];
         runtime.block_on(async {
             let items = self.repository.character_inventory_fetch(char_id as i32).await.unwrap();
@@ -507,6 +507,7 @@ impl InventoryService {
                 .send(Notification::Char(CharNotification::new(character.char_id, packet)))
                 .unwrap_or_else(|_| error!("Failed to send notification equip arrow to client"));
         }
+        Ok(())
     }
 
     fn packet_attack_range(&self, character: &mut Character) -> PacketZcAttackRange {

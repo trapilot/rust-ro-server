@@ -339,7 +339,7 @@ impl Server {
                     debug!("Skipping event for character {} who is no longer in game", char_id);
                     return;
                 };
-                server_ref
+                let _ = server_ref
                     .inventory_service()
                     .reload_inventory(server_ref.runtime.as_ref(), char_id, character);
                 server_ref.inventory_service().reload_equipped_item_sprites(character);

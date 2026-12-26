@@ -36,6 +36,7 @@ pub struct MockedRepository {
     pub writes_started: AtomicUsize,
     pub fail_hotkeys_save: bool,
     pub fail_characters_update: bool,
+    pub fail_inventory_fetch: bool,
     pub write_log: Mutex<Vec<String>>,
     pub stored_zeny: AtomicI32,
 }
@@ -230,6 +231,9 @@ impl InventoryRepository for MockedRepository {
     }
 
     async fn character_inventory_fetch(&self, _char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
+        if self.fail_inventory_fetch {
+            return Err(Error::PoolTimedOut);
+        }
         Ok(Default::default())
     }
 
