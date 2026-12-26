@@ -455,6 +455,7 @@ impl Server {
                 server_ref.character_service().reload_client_side_hotkeys(character);
                 server_ref.character_service().reload_client_side_camera_view(character);
             }
+            GameEvent::CharacterResendInventory(_) => todo!(),
             GameEvent::CharacterUpdateWeight(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
                     debug!("Skipping event for character {} who is no longer in game", char_id);

@@ -751,7 +751,7 @@ mod db_jobs {
 
     use models::item::DroppedItem;
     use movement::position::Position;
-    use packets::packets::PacketZcItemPickupAck;
+    use packets::packets::{PacketZcEquipmentItemList, PacketZcItemPickupAck};
 
     use super::*;
     use crate::server::model::events::game_event::{CharacterAddItems, CharacterPickUpItem, CharacterRemoveItem, CharacterRemoveItems};
@@ -1202,5 +1202,273 @@ mod db_jobs {
             .iter()
             .any(|data| data.len() >= 2 && u16::from_le_bytes([data[0], data[1]]) == PacketHcRefuseEnter::PACKET_ID);
         assert!(refused, "HC_REFUSE_ENTER expected");
+    }
+
+    const SECOND_MAP: &str = "db_job_map_two";
+    const LEAVE_SAVE_MILLIS: u64 = 300;
+
+    struct GameThreadMark;
+
+    impl GameThreadMark {
+        fn on() -> Self {
+            crate::repository::mark_game_thread(true);
+            Self
+        }
+    }
+
+    impl Drop for GameThreadMark {
+        fn drop(&mut self) {
+            crate::repository::mark_game_thread(false);
+        }
+    }
+
+    fn stored_inventory(items: Vec<crate::repository::model::item_model::InventoryItemModel>) -> MockedRepository {
+        MockedRepository {
+            stored_inventory: items,
+            ..Default::default()
+        }
+    }
+
+    fn leave_event(char_id: u32) -> GameEvent {
+        GameEvent::CharacterLeaveGame((char_id, 0))
+    }
+
+    fn change_map_event(char_id: u32, map_name: &str) -> GameEvent {
+        GameEvent::CharacterChangeMap(crate::server::model::events::game_event::CharacterChangeMap {
+            char_id,
+            new_map_name: map_name.to_string(),
+            new_instance_id: 0,
+            new_position: Some(Position {
+                x: SPOT_X,
+                y: SPOT_Y,
+                dir: 0,
+            }),
+        })
+    }
+
+    impl Fixture {
+        fn add_map(&self, name: &str) {
+            let instance = Arc::new(create_named_map_instance(
+                name,
+                self.server.test_context.client_notification_sender(),
+                self.map_events.clone(),
+            ));
+            self.server
+                .server
+                .state_mut()
+                .map_instances_mut()
+                .insert(name.to_string(), vec![instance]);
+        }
+
+        fn gate_holds(&self, char_id: u32) -> bool {
+            self.server.server.state().db_gate_holds(char_id)
+        }
+
+        fn has_character(&self, char_id: u32) -> bool {
+            self.server.server.state().get_character(char_id).is_some()
+        }
+
+        fn run(&self, event: GameEvent) {
+            self.queue(event);
+            self.step();
+            self.settle(|fixture| !fixture.gate_holds(CHAR_ID));
+            self.step();
+        }
+
+        fn inventory_lists(&self, char_id: u32) -> Vec<Vec<u8>> {
+            let list_id = PacketZcEquipmentItemList::PACKET_ID.to_le_bytes();
+            self.server
+                .test_context
+                .received_notification()
+                .lock()
+                .unwrap()
+                .iter()
+                .filter_map(|notification| match notification {
+                    Notification::Char(char_notification)
+                        if char_notification.char_id() == char_id && char_notification.serialized_packet().starts_with(&list_id) =>
+                    {
+                        Some(char_notification.serialized_packet().clone())
+                    }
+                    _ => None,
+                })
+                .collect()
+        }
+
+        fn inventory_index_of(&self, char_id: u32, name: &str) -> usize {
+            let item_id = GlobalConfigService::instance().get_item_by_name(name).id;
+            self.on_character(char_id, |character| {
+                character
+                    .inventory
+                    .iter()
+                    .position(|slot| slot.as_ref().is_some_and(|item| item.item_id == item_id))
+                    .expect("item in inventory")
+            })
+        }
+    }
+
+    #[test]
+    fn play_session_makes_no_db_call_on_game_thread() {
+        crate::tests::common::before_all();
+        let _mark = GameThreadMark::on();
+        let fixture = fixture(MockedRepository {
+            stored_zeny: AtomicI32::new(1000),
+            stored_inventory: vec![new_item("Jellopy", 10)],
+            ..Default::default()
+        });
+        fixture.add_map(SECOND_MAP);
+        let mut character = player(CHAR_ID);
+        character.status.zeny = 1000;
+        fixture.join(character);
+
+        fixture.queue(GameEvent::CharacterJoinGame(CHAR_ID));
+        fixture.run(GameEvent::CharacterInitInventory(CHAR_ID));
+        fixture.run(change_map_event(CHAR_ID, SECOND_MAP));
+        fixture.run(change_map_event(CHAR_ID, DB_MAP));
+        fixture.put_item_on_ground(&[CHAR_ID]);
+        fixture.run(pickup_event(CHAR_ID));
+        let index = fixture.inventory_index_of(CHAR_ID, "Jellopy");
+        fixture.run(drop_event(CHAR_ID, index, 4));
+        fixture.run(add_event(CHAR_ID, "Knife", Some(100)));
+        fixture.run(sell_event(CHAR_ID, index, 5, 5));
+        fixture.run(leave_event(CHAR_ID));
+
+        assert!(!fixture.has_character(CHAR_ID));
+        assert!(fixture.add_calls() >= 2, "pickup and buy must have reached the repository");
+        let calls = fixture.server.repository.game_thread_calls();
+        assert!(calls.is_empty(), "db calls on the game thread: {calls:?}");
+    }
+
+    #[test]
+    fn leave_save_does_not_block_game_step() {
+        let fixture = fixture(MockedRepository::with_slow_save(LEAVE_SAVE_MILLIS));
+        fixture.join(player(CHAR_ID));
+        fixture.queue(leave_event(CHAR_ID));
+
+        let elapsed = fixture.step();
+
+        assert!(elapsed < STEP_BUDGET, "game step blocked for {elapsed:?}");
+        assert!(fixture.has_character(CHAR_ID));
+        assert!(!fixture.on_character(CHAR_ID, |character| character.loaded_from_client_side));
+        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        assert_eq!(fixture.server.repository.saved_char_batches(), vec![vec![CHAR_ID as i32]]);
+    }
+
+    #[test]
+    fn events_after_leave_are_dropped() {
+        let fixture = fixture(MockedRepository::with_slow_save(LEAVE_SAVE_MILLIS));
+        let mut character = player(CHAR_ID);
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        fixture.join(character);
+        fixture.queue(leave_event(CHAR_ID));
+        fixture.step();
+        assert!(fixture.has_character(CHAR_ID), "the character stays until the save is done");
+        fixture.queue(drop_event(CHAR_ID, index, 4));
+        fixture.step();
+
+        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+
+        fixture.step();
+        assert!(!fixture.gate_holds(CHAR_ID));
+        assert!(fixture.server.server.state_mut().next_deferred(CHAR_ID).is_none());
+        assert!(fixture.drain_map_events().is_empty(), "the dropped event must not run");
+        assert_eq!(fixture.server.server.game_thread_panics(), 0);
+    }
+
+    #[test]
+    fn failed_leave_save_still_removes_character() {
+        let fixture = fixture(MockedRepository {
+            fail_characters_update: true,
+            ..Default::default()
+        });
+        fixture.join(player(CHAR_ID));
+        fixture.queue(leave_event(CHAR_ID));
+
+        fixture.step();
+        assert!(fixture.has_character(CHAR_ID), "the character stays until the save is done");
+        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+
+        assert!(!fixture.gate_holds(CHAR_ID));
+        assert!(fixture.server.server.state_mut().next_deferred(CHAR_ID).is_none());
+    }
+
+    #[test]
+    fn change_map_resends_inventory_from_memory() {
+        crate::tests::common::before_all();
+        use models::enums::EnumWithMaskValueU64;
+
+        let mut knife = new_item("Knife", 1);
+        knife.equip = models::enums::item::EquipmentLocation::HandRight.as_flag() as i32;
+        let fixture = fixture(stored_inventory(vec![knife, new_item("Jellopy", 10)]));
+        fixture.add_map(SECOND_MAP);
+        fixture.join(player(CHAR_ID));
+        fixture.run(GameEvent::CharacterInitInventory(CHAR_ID));
+        fixture.settle(|fixture| !fixture.inventory_lists(CHAR_ID).is_empty());
+        let loaded_from_db = fixture.inventory_lists(CHAR_ID).remove(0);
+        assert_eq!(fixture.server.repository.character_inventory_fetch_calls(), 1);
+
+        fixture.run(change_map_event(CHAR_ID, SECOND_MAP));
+        fixture.settle(|fixture| fixture.inventory_lists(CHAR_ID).len() == 2);
+
+        assert_eq!(fixture.server.repository.character_inventory_fetch_calls(), 1);
+        assert_eq!(fixture.inventory_lists(CHAR_ID)[1], loaded_from_db);
+        assert_eq!(
+            fixture.on_character(CHAR_ID, |character| character.status.equipped_weapons().len()),
+            1
+        );
+    }
+
+    #[test]
+    fn init_inventory_runs_as_db_job() {
+        crate::tests::common::before_all();
+        let fixture = fixture(MockedRepository {
+            inventory_delay_millis: 300,
+            stored_inventory: vec![new_item("Knife", 1)],
+            ..Default::default()
+        });
+        fixture.join(player(CHAR_ID));
+        fixture.queue(GameEvent::CharacterInitInventory(CHAR_ID));
+
+        let elapsed = fixture.step();
+
+        assert!(elapsed < STEP_BUDGET, "game step blocked for {elapsed:?}");
+        assert_eq!(fixture.inventory_count(CHAR_ID), 0);
+        fixture.settle(|fixture| fixture.inventory_count(CHAR_ID) == 1 && !fixture.inventory_lists(CHAR_ID).is_empty());
+
+        let failing = self::fixture(MockedRepository {
+            fail_inventory_fetch: true,
+            ..Default::default()
+        });
+        let mut character = player(CHAR_ID);
+        add_items_in_inventory(&mut character, "Jellopy", 3);
+        failing.join(character);
+        failing.queue(GameEvent::CharacterInitInventory(CHAR_ID));
+        failing.step();
+        failing.settle(|fixture| !fixture.inventory_lists(CHAR_ID).is_empty());
+        assert_eq!(failing.inventory_count(CHAR_ID), 1);
+    }
+
+    #[test]
+    fn temporary_bonuses_load_as_db_job() {
+        use models::enums::bonus::BonusType;
+        use models::status_bonus::{TemporaryStatusBonus, TemporaryStatusBonuses};
+
+        let fixture = fixture(MockedRepository {
+            inventory_delay_millis: 300,
+            stored_temporary_bonuses: TemporaryStatusBonuses::new(vec![TemporaryStatusBonus::with_passive_skill(
+                BonusType::Agi(10),
+                0,
+                29,
+            )]),
+            ..Default::default()
+        });
+        fixture.join(player(CHAR_ID));
+        fixture.queue(GameEvent::CharacterJoinGame(CHAR_ID));
+
+        let elapsed = fixture.step();
+
+        assert!(elapsed < STEP_BUDGET, "game step blocked for {elapsed:?}");
+        let bonus_count = |fixture: &Fixture| fixture.on_character(CHAR_ID, |character| character.status.temporary_bonuses.iter().count());
+        assert_eq!(bonus_count(&fixture), 0);
+        fixture.settle(|fixture| bonus_count(fixture) == 1);
     }
 }

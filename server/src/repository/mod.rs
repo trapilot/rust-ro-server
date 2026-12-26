@@ -47,6 +47,10 @@ pub async fn on_game_pool<F: std::future::Future>(future: F) -> F::Output {
     GAME_JOB.scope((), future).await
 }
 
+pub fn on_game_thread() -> bool {
+    ON_GAME_THREAD.with(Cell::get)
+}
+
 pub fn mark_game_thread(on: bool) {
     ON_GAME_THREAD.with(|flag| flag.set(on));
 }
