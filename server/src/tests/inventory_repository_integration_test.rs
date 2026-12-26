@@ -473,4 +473,25 @@ mod tests {
             assert_eq!(runtime.block_on(db_potion_amount(&repository)), 5, "DB must equal memory");
         });
     }
+
+    #[tokio::test]
+    async fn use_then_pickup_keeps_db_equal_memory() {
+        // Given 10 potions in DB and memory
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
+            runtime.block_on(delete_char_rows(&repository, &[RED_POTION]));
+            let (service, _receivers) = service_with_repository(repository.clone());
+            let mut character = create_character();
+            pick_up_potions(&service, runtime, &mut character, 10);
+            let index = character.inventory.iter().position(|item| item.is_some()).unwrap();
+            // When one is used (write still queued), 5 are picked up, then the queued use is written
+            let pending_use = use_one_in_memory(&mut character, index);
+            pick_up_potions(&service, runtime, &mut character, 5);
+            runtime.block_on(repository.character_inventory_consume(pending_use)).unwrap();
+            // Then
+            assert_eq!(memory_potion_amount(&character), 14);
+            assert_eq!(runtime.block_on(db_potion_amount(&repository)), 14, "DB must equal memory");
+        });
+    }
 }
