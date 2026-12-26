@@ -4,7 +4,7 @@ mod tests {
     use crate::repository::model::char_model::CharInsertModel;
     use crate::server::model::events::persistence_event::{SavePositionUpdate, StatusUpdate};
     use crate::tests::common::db_job_helper::set_zeny_now;
-use crate::tests::common::integration_test::{before_all, character_from_model, on_server_runtime, server};
+    use crate::tests::common::integration_test::{before_all, character_from_model, on_server_runtime, server};
     use crate::util::tick::get_tick;
 
     #[tokio::test]
@@ -26,7 +26,11 @@ use crate::tests::common::integration_test::{before_all, character_from_model, o
                 let mut character = character_from_model(&server, &char_model, skills);
                 character.status.base_exp = 4321;
                 character.status.job_exp = 17;
-                server.character_service().save_characters_state(vec![&character], get_tick()).await.unwrap();
+                server
+                    .character_service()
+                    .save_characters_state(vec![&character], get_tick())
+                    .await
+                    .unwrap();
                 let saved = repository.character_with_id_fetch(char_id).await.unwrap();
                 repository.character_delete(char_id).await.unwrap();
                 saved

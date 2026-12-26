@@ -14,7 +14,9 @@ use packets::packets::{Packet, PacketZcAttackFailureForDistance, PacketZcNotifyM
 use crate::PersistenceEvent;
 use crate::PersistenceEvent::SaveCharacterPosition;
 use crate::repository;
-use crate::server::model::db_job::{AddItemsOrigin, DbJob, DbJobDone, DbJobOutcome, PendingAddItems, PendingRemoveItems, RemoveItemsOrigin};
+use crate::server::model::db_job::{
+    AddItemsOrigin, DbJob, DbJobDone, DbJobOutcome, PendingAddItems, PendingRemoveItems, RemoveItemsOrigin,
+};
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, ChasePurpose, GameEvent, MovementKind};
 use crate::server::model::events::map_event::MapEvent;
@@ -296,9 +298,10 @@ impl Server {
             | DbJobOutcome::RemoveItems {
                 pending:
                     PendingRemoveItems {
-                        origin: RemoveItemsOrigin::Drop {
-                            map_name, map_instance_id, ..
-                        },
+                        origin:
+                            RemoveItemsOrigin::Drop {
+                                map_name, map_instance_id, ..
+                            },
                         ..
                     },
                 ..
@@ -601,7 +604,10 @@ impl Server {
                     .state()
                     .get_map_instance(character.current_map_name(), character.current_map_instance())
                 else {
-                    warn!("Character {} tried to pick up an item on an unknown map instance", character.char_id);
+                    warn!(
+                        "Character {} tried to pick up an item on an unknown map instance",
+                        character.char_id
+                    );
                     return;
                 };
                 let char_id = character.char_id;
@@ -689,9 +695,10 @@ impl Server {
                     return;
                 };
                 let char_id = character_remove_items.char_id;
-                let Some(pending) = server_ref
-                    .inventory_service()
-                    .prepare_remove_items(character, character_remove_items, RemoveItemsOrigin::Sell)
+                let Some(pending) =
+                    server_ref
+                        .inventory_service()
+                        .prepare_remove_items(character, character_remove_items, RemoveItemsOrigin::Sell)
                 else {
                     return;
                 };

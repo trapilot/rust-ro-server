@@ -13,9 +13,9 @@ mod tests {
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::server::service::item_service::decode_item_script;
     use crate::server::state::character::Character;
-    use crate::tests::common::db_job_helper::add_items_now;
-use crate::tests::common::before_all;
+    use crate::tests::common::before_all;
     use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::db_job_helper::add_items_now;
     use crate::tests::common::item_helper::create_inventory_item;
     use crate::tests::common::mocked_repository::{FIRST_MOCKED_INVENTORY_ROW_ID, MockedRepository};
     use crate::tests::common::server_helper::{TestServer, create_test_server};
@@ -45,8 +45,13 @@ use crate::tests::common::before_all;
             buy_cost: None,
             items: vec![item],
         };
-        add_items_now(&server.server.inventory_service(), server.server.runtime(), add_items, character)
-            .unwrap();
+        add_items_now(
+            &server.server.inventory_service(),
+            server.server.runtime(),
+            add_items,
+            character,
+        )
+        .unwrap();
     }
 
     fn inventory_index(character: &Character, item_id: i32) -> usize {

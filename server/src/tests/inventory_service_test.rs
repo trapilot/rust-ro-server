@@ -148,7 +148,12 @@ mod tests {
             ],
         };
         // When
-        add_items_now(&context.inventory_service, context.runtime(), character_add_items, &mut character);
+        add_items_now(
+            &context.inventory_service,
+            context.runtime(),
+            character_add_items,
+            &mut character,
+        );
         // Then
         let items_to_store_in_inventory_db = inventory_repository.inventory_update_items.lock().unwrap();
         assert_eq!(items_to_store_in_inventory_db.len(), 4);
@@ -232,7 +237,12 @@ mod tests {
             items: vec![create_inventory_item("Red_Potion", 10)],
         };
         // When
-        let result = add_items_now(&context.inventory_service, context.runtime(), character_add_items, &mut character);
+        let result = add_items_now(
+            &context.inventory_service,
+            context.runtime(),
+            character_add_items,
+            &mut character,
+        );
         // Then
         assert_eq!(result, Err(AddItemFailure::InventoryFull));
         assert_eq!(repository.update_add_calls.load(Ordering::SeqCst), 0);
@@ -256,7 +266,12 @@ mod tests {
             items: vec![create_inventory_item("Red_Potion", 10)],
         };
         // When
-        add_items_now(&context.inventory_service, context.runtime(), character_add_items, &mut character);
+        add_items_now(
+            &context.inventory_service,
+            context.runtime(),
+            character_add_items,
+            &mut character,
+        );
         // Then
         assert_task_queue_contains_event_at_tick!(
             context.server_task_queue,
@@ -307,7 +322,12 @@ mod tests {
             buy_cost: None,
             items: vec![create_inventory_item("Red_Potion", 10)],
         };
-        add_items_now(&context.inventory_service, context.runtime(), character_add_items, &mut character);
+        add_items_now(
+            &context.inventory_service,
+            context.runtime(),
+            character_add_items,
+            &mut character,
+        );
         equip_item_from_name(&mut character, "Knife");
         equip_item_from_name(&mut character, "Hat");
         assert_eq!(
@@ -1083,7 +1103,8 @@ mod tests {
         let jellopy_row_id = character.get_item_from_inventory(0).unwrap().id;
         let knife_row_id = character.get_item_from_inventory(1).unwrap().id;
         // When
-        remove_items_now(&context.inventory_service, 
+        remove_items_now(
+            &context.inventory_service,
             context.runtime(),
             CharacterRemoveItems {
                 char_id: character.char_id,
@@ -1130,7 +1151,8 @@ mod tests {
         add_items_in_inventory(&mut character, "Jellopy", 10);
         add_items_in_inventory(&mut character, "Knife", 1);
         // When
-        remove_items_now(&context.inventory_service, 
+        remove_items_now(
+            &context.inventory_service,
             context.runtime(),
             CharacterRemoveItems {
                 char_id: character.char_id,
@@ -1177,30 +1199,31 @@ mod tests {
         add_items_in_inventory(&mut character, "Jellopy", 10);
         add_items_in_inventory(&mut character, "Knife", 1);
         // When
-        let inventory_items = remove_items_now(&context.inventory_service, 
-                context.runtime(),
-                CharacterRemoveItems {
-                    char_id: character.char_id,
-                    sell: false,
-                    items: vec![
-                        CharacterRemoveItem {
-                            char_id: character.char_id,
-                            index: 0,
-                            amount: 7,
-                            price: 0,
-                        },
-                        CharacterRemoveItem {
-                            char_id: character.char_id,
-                            index: 1,
-                            amount: 1,
-                            price: 0,
-                        },
-                    ],
-                    notify_client: true,
-                },
-                &mut character,
-            )
-            .unwrap();
+        let inventory_items = remove_items_now(
+            &context.inventory_service,
+            context.runtime(),
+            CharacterRemoveItems {
+                char_id: character.char_id,
+                sell: false,
+                items: vec![
+                    CharacterRemoveItem {
+                        char_id: character.char_id,
+                        index: 0,
+                        amount: 7,
+                        price: 0,
+                    },
+                    CharacterRemoveItem {
+                        char_id: character.char_id,
+                        index: 1,
+                        amount: 1,
+                        price: 0,
+                    },
+                ],
+                notify_client: true,
+            },
+            &mut character,
+        )
+        .unwrap();
         // Then
         let inventory_item_model = &inventory_items[0].0;
         let removal_information = &inventory_items[0].1;
@@ -1233,7 +1256,8 @@ mod tests {
         let mut knife_item_model = character.get_item_from_inventory(index).unwrap().clone();
         let char_id = character.char_id;
         // When
-        drop_items_now(&context.inventory_service, 
+        drop_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             CharacterRemoveItems {
@@ -1314,7 +1338,8 @@ mod tests {
         let _knife_item_model = character.get_item_from_inventory(index).unwrap().clone();
         let char_id = character.char_id;
         // When
-        drop_items_now(&context.inventory_service, 
+        drop_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             CharacterRemoveItems {
@@ -1773,7 +1798,8 @@ mod tests {
         let task_queue = Arc::new(TasksQueue::new());
         let map_instance = create_empty_map_instance(context.test_context.client_notification_sender(), task_queue.clone());
         // When
-        drop_items_now(&context.inventory_service, 
+        drop_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, false, vec![(index, 30000, 0)]),
@@ -1797,7 +1823,8 @@ mod tests {
         let map_instance = create_empty_map_instance(context.test_context.client_notification_sender(), task_queue.clone());
         for amount in [-5, 0] {
             // When
-            drop_items_now(&context.inventory_service, 
+            drop_items_now(
+                &context.inventory_service,
                 context.runtime(),
                 &mut character,
                 remove_request(char_id, false, vec![(index, amount, 0)]),
@@ -1821,7 +1848,8 @@ mod tests {
         let task_queue = Arc::new(TasksQueue::new());
         let map_instance = create_empty_map_instance(context.test_context.client_notification_sender(), task_queue.clone());
         // When
-        drop_items_now(&context.inventory_service, 
+        drop_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, false, vec![(index, 1, 0)]),
@@ -1842,7 +1870,8 @@ mod tests {
         let char_id = character.char_id;
         let index = add_items_in_inventory(&mut character, "Jellopy", 1);
         // When
-        sell_items_now(&context.inventory_service, 
+        sell_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, true, vec![(index, 30000, 3)]),
@@ -1863,7 +1892,8 @@ mod tests {
         let char_id = character.char_id;
         let index = add_items_in_inventory(&mut character, "Jellopy", 1);
         // When
-        sell_items_now(&context.inventory_service, 
+        sell_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, true, vec![(index, 1, 3), (index, 1, 3)]),
@@ -1884,7 +1914,8 @@ mod tests {
         let char_id = character.char_id;
         let index = equip_item_from_name(&mut character, "Knife");
         // When
-        sell_items_now(&context.inventory_service, 
+        sell_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, true, vec![(index, 1, 50)]),
@@ -1905,7 +1936,8 @@ mod tests {
         let char_id = character.char_id;
         let index = add_items_in_inventory(&mut character, "Jellopy", 10);
         // When
-        sell_items_now(&context.inventory_service, 
+        sell_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, true, vec![(index, 4, 3)]),
@@ -1932,7 +1964,8 @@ mod tests {
         let char_id = character.char_id;
         let index = add_items_in_inventory(&mut character, "Jellopy", 2);
         // When
-        sell_items_now(&context.inventory_service, 
+        sell_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, true, vec![(index, 2, 100000)]),
@@ -1951,7 +1984,8 @@ mod tests {
         character.change_zeny(i32::MAX as u32 - 10);
         let index = add_items_in_inventory(&mut character, "Jellopy", 11);
         // When
-        sell_items_now(&context.inventory_service, 
+        sell_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, true, vec![(index, 11, 1)]),
@@ -1973,7 +2007,8 @@ mod tests {
         let char_id = character.char_id;
         let index = add_items_in_inventory(&mut character, "Jellopy", 10);
         // When
-        sell_items_now(&context.inventory_service, 
+        sell_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, true, vec![(index, 4, 3)]),
@@ -1994,7 +2029,8 @@ mod tests {
         let card_index = add_items_in_inventory(&mut character, "Jellopy", 1);
         let equip_index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
         // When
-        slot_card_now(&context.inventory_service, 
+        slot_card_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             CharacterSlotCard {
@@ -2020,7 +2056,8 @@ mod tests {
         let equip_index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
         let card_id = character.get_item_from_inventory(card_index).unwrap().item_id as i16;
         // When
-        slot_card_now(&context.inventory_service, 
+        slot_card_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             CharacterSlotCard {
@@ -2048,7 +2085,8 @@ mod tests {
         let card_index = add_items_in_inventory(&mut character, "Hydra_Card", 1);
         let equip_index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
         // When
-        slot_card_now(&context.inventory_service, 
+        slot_card_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             CharacterSlotCard {
@@ -2074,7 +2112,8 @@ mod tests {
         let equip_index = equip_item_from_name(&mut character, "Sunglasses_");
         character.inventory[equip_index].as_mut().unwrap().is_identified = true;
         // When
-        slot_card_now(&context.inventory_service, 
+        slot_card_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             CharacterSlotCard {
@@ -2098,7 +2137,8 @@ mod tests {
         let char_id = character.char_id;
         let index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
         // When
-        slot_card_now(&context.inventory_service, 
+        slot_card_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             CharacterSlotCard {
@@ -2124,7 +2164,8 @@ mod tests {
         let equip_index = add_items_in_inventory(&mut character, "Sunglasses_", 1);
         character.inventory[equip_index].as_mut().unwrap().is_identified = false;
         // When
-        slot_card_now(&context.inventory_service, 
+        slot_card_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             CharacterSlotCard {
@@ -2182,7 +2223,8 @@ mod tests {
         let task_queue = Arc::new(TasksQueue::new());
         let map_instance = create_empty_map_instance(context.test_context.client_notification_sender(), task_queue.clone());
         // When
-        drop_items_now(&context.inventory_service, 
+        drop_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, false, vec![(index, 3, 0)]),
@@ -2193,7 +2235,8 @@ mod tests {
         assert_eq!(*repository.remove_calls.lock().unwrap(), vec![None]);
         assert!(!task_queue.is_empty());
         // When
-        drop_items_now(&context.inventory_service, 
+        drop_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, false, vec![(index, 7, 0)]),
@@ -2271,8 +2314,7 @@ mod tests {
             items: vec![new_pickup("Knife", 1), new_pickup("Red_Potion", 3)],
         };
         // When
-        add_items_now(&context.inventory_service, context.runtime(), add_items, &mut character)
-            .unwrap();
+        add_items_now(&context.inventory_service, context.runtime(), add_items, &mut character).unwrap();
         // Then
         let sent = repository.sent_updates.lock().unwrap().clone();
         let sent_knife = sent.iter().find(|update| !update.stackable).unwrap();
@@ -2341,17 +2383,18 @@ mod tests {
         let mut character = create_character();
         character.status.zeny = 200_000;
         // When
-        add_items_now(&context.inventory_service, 
-                context.runtime(),
-                CharacterAddItems {
-                    char_id: character.char_id,
-                    should_perform_check: false,
-                    buy_cost: Some(150_000),
-                    items: vec![create_inventory_item("Red_Potion", 1)],
-                },
-                &mut character,
-            )
-            .unwrap();
+        add_items_now(
+            &context.inventory_service,
+            context.runtime(),
+            CharacterAddItems {
+                char_id: character.char_id,
+                should_perform_check: false,
+                buy_cost: Some(150_000),
+                items: vec![create_inventory_item("Red_Potion", 1)],
+            },
+            &mut character,
+        )
+        .unwrap();
         // Then
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(300));
         assert_eq!(character.get_zeny(), 50_000);
@@ -2377,7 +2420,8 @@ mod tests {
         let char_id = character.char_id;
         let index = add_items_in_inventory(&mut character, "Jellopy", 10);
         // When
-        sell_items_now(&context.inventory_service, 
+        sell_items_now(
+            &context.inventory_service,
             context.runtime(),
             &mut character,
             remove_request(char_id, true, vec![(index, 1, 1000)]),

@@ -22,12 +22,12 @@ use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::boot::map_loader::MapLoader;
 use crate::server::map_instance_loop::MapInstanceLoop;
 use crate::server::model::action::Damage;
+use crate::server::model::db_job::{AddItemsOrigin, DbJobOutcome, PendingAddItems, RemoveItemsOrigin};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, ChasePurpose, GameEvent,
     MovementKind,
 };
-use crate::server::model::db_job::{AddItemsOrigin, DbJobOutcome, PendingAddItems, RemoveItemsOrigin};
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::item::PICKUP_RANGE;
 use crate::server::model::map::{Map, RANDOM_CELL};
@@ -765,7 +765,12 @@ impl ServerService {
                 match origin {
                     AddItemsOrigin::Event => None,
                     AddItemsOrigin::Pickup {
-                        map_item_id, x, y, map_name, map_instance_id, ..
+                        map_item_id,
+                        x,
+                        y,
+                        map_name,
+                        map_instance_id,
+                        ..
                     } => {
                         if !succeeded {
                             return Some(map_item_id);
@@ -798,7 +803,10 @@ impl ServerService {
             DbJobOutcome::SlotCard { pending, result } => {
                 match character {
                     Some(character) => self.inventory_service.apply_slot_card(character, pending, result),
-                    None => debug!("Skipping card slotting for character {} who is no longer in game", pending.args.char_id),
+                    None => debug!(
+                        "Skipping card slotting for character {} who is no longer in game",
+                        pending.args.char_id
+                    ),
                 }
                 None
             }
