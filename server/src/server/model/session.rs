@@ -356,12 +356,17 @@ impl Session {
         }
     }
 
-    pub fn try_begin_script(&self, _tx: Sender<Vec<u8>>) -> bool {
-        todo!()
+    pub fn try_begin_script(&self, tx: Sender<Vec<u8>>) -> bool {
+        let mut sender = self.script_handler_channel_sender.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if sender.as_ref().is_some_and(|current| !current.is_closed()) {
+            return false;
+        }
+        *sender = Some(tx);
+        true
     }
 
     pub fn end_script(&self) {
-        todo!()
+        *self.script_handler_channel_sender.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     }
 
     pub fn set_script_handler_channel_sender(&self, script_handler_channel_sender: Sender<Vec<u8>>) {
