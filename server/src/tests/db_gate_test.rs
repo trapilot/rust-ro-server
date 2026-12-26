@@ -1,3 +1,4 @@
+use crate::server::game_loop::final_save_characters;
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterEquipItem, CharacterMovement, CharacterPickUpItem, CharacterRemoveItem, CharacterRemoveItems,
     CharacterSlotCard, CharacterTakeoffEquipItem, CharacterUseItem, CharacterZeny, GameEvent, MovementKind,
@@ -215,4 +216,40 @@ fn deferred_client_requests_are_capped() {
     expected.push(GameEvent::CharacterLeaveGame((CHAR_ID, 0)));
     expected.push(add_items);
     assert_eq!(drained(&mut state, CHAR_ID), expected);
+}
+
+#[test]
+fn insert_character_refuses_leaving_character() {
+    let mut state = create_empty_server_state();
+    let mut original = create_character();
+    original.char_id = CHAR_ID;
+    original.x = 33;
+    assert!(state.insert_character(original).is_ok());
+    assert!(state.park_leaving_character(CHAR_ID).is_some());
+    let mut duplicate = create_character();
+    duplicate.char_id = CHAR_ID;
+    duplicate.x = 99;
+
+    let refused = state.insert_character(duplicate).expect_err("a leaving char_id is refused");
+
+    assert_eq!(refused.x, 99);
+    assert!(state.character_present(CHAR_ID));
+    assert!(state.get_character(CHAR_ID).is_none());
+}
+
+#[test]
+fn final_save_includes_leaving_characters() {
+    let mut state = create_empty_server_state();
+    let mut staying = create_character();
+    staying.char_id = CHAR_ID;
+    let mut leaving = create_character();
+    leaving.char_id = OTHER_CHAR_ID;
+    assert!(state.insert_character(staying).is_ok());
+    assert!(state.insert_character(leaving).is_ok());
+    state.park_leaving_character(OTHER_CHAR_ID);
+
+    let mut saved: Vec<u32> = final_save_characters(&state).iter().map(|character| character.char_id).collect();
+    saved.sort();
+
+    assert_eq!(saved, vec![CHAR_ID, OTHER_CHAR_ID]);
 }

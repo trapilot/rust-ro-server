@@ -1532,4 +1532,82 @@ mod db_jobs {
         assert!(fixture.character_present(CHAR_ID));
         fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
     }
+
+    #[test]
+    fn events_during_leave_save_do_not_touch_character() {
+        let fixture = fixture(MockedRepository::with_slow_save(LEAVE_SAVE_MILLIS));
+        fixture.join(player(CHAR_ID));
+        let exp_before = fixture.on_character(CHAR_ID, |character| character.status.base_exp);
+        fixture.queue(leave_event(CHAR_ID));
+        fixture.step();
+        let persistence_events = fixture.server.test_context.received_persistence_events();
+        let events_before = persistence_events.lock().unwrap().len();
+
+        fixture.queue(GameEvent::CharacterKillMonster(CharacterKillMonster {
+            char_id: CHAR_ID,
+            mob_id: 1002,
+            mob_x: SPOT_X,
+            mob_y: SPOT_Y,
+            map_instance_key: fixture.map_instance.key().clone(),
+            mob_base_exp: 100,
+            mob_job_exp: 100,
+        }));
+        fixture.queue(GameEvent::CharacterHotkeyAdd(
+            CHAR_ID,
+            crate::server::model::hotkey::Hotkey {
+                index: 1,
+                is_skill: 0,
+                itemskill_id: 501,
+                skill_lvl: 0,
+            },
+        ));
+        fixture.step();
+
+        assert_eq!(
+            persistence_events.lock().unwrap().len(),
+            events_before,
+            "events after the snapshot reached persistence"
+        );
+        let (parked_exp, parked_hotkeys) = {
+            let state = fixture.server.server.state();
+            let parked = state.leaving_characters().next().expect("leaving character is parked");
+            (parked.status.base_exp, parked.hotkeys.len())
+        };
+        assert_eq!((parked_exp, parked_hotkeys), (exp_before, 0));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
+        assert_eq!(fixture.server.repository.saved_char_batches(), vec![vec![CHAR_ID as i32]]);
+    }
+
+    #[test]
+    fn deferred_replay_is_bounded() {
+        crate::tests::common::before_all();
+        let fixture = fixture(MockedRepository {
+            inventory_delay_millis: 300,
+            ..Default::default()
+        });
+        crate::server::script::PlayerScriptHandler::init(GlobalConfigService::instance(), fixture.server.server.clone());
+        fixture
+            .server
+            .add_session(Session::create_empty(ACCOUNT_ID, 0, 0, 0).recreate_with_character(CHAR_ID));
+        let mut character = player(CHAR_ID);
+        let index = add_items_in_inventory(&mut character, "Red_Potion", 1000);
+        fixture.join(character);
+        fixture.queue(drop_event(CHAR_ID, index, 1));
+        for _ in 0..750 {
+            fixture.queue(GameEvent::CharacterUseItem(
+                crate::server::model::events::game_event::CharacterUseItem {
+                    char_id: CHAR_ID,
+                    target_char_id: CHAR_ID,
+                    index,
+                },
+            ));
+        }
+
+        fixture.step();
+        fixture.settle(|fixture| !fixture.gate_holds(CHAR_ID));
+        fixture.step();
+
+        assert_eq!(fixture.item_amount(CHAR_ID, index), Some(967));
+        assert_eq!(fixture.server.server.game_thread_panics(), 0);
+    }
 }
