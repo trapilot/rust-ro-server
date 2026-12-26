@@ -40,11 +40,11 @@ thread_local! {
 }
 
 tokio::task_local! {
-    static GAME_JOB: ();
+    static IN_GAME_CONTEXT: ();
 }
 
-pub async fn on_game_pool<F: std::future::Future>(future: F) -> F::Output {
-    GAME_JOB.scope((), future).await
+pub async fn in_game_context<F: std::future::Future>(future: F) -> F::Output {
+    IN_GAME_CONTEXT.scope((), future).await
 }
 
 #[cfg(test)]
@@ -93,7 +93,7 @@ impl PgRepository {
     }
 
     pub(crate) fn pool(&self) -> &PgPool {
-        if ON_GAME_THREAD.with(Cell::get) || GAME_JOB.try_with(|_| ()).is_ok() {
+        if ON_GAME_THREAD.with(Cell::get) || IN_GAME_CONTEXT.try_with(|_| ()).is_ok() {
             &self.game_pool
         } else {
             &self.pool

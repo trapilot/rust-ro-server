@@ -5,7 +5,7 @@ use std::sync::Arc;
 use futures::FutureExt;
 use tokio::runtime::Runtime;
 
-use crate::repository::{Repository, on_game_pool};
+use crate::repository::{Repository, in_game_context};
 use crate::server::model::db_job::{DbJob, DbJobDone, DbJobError, DbJobOutcome};
 use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -30,7 +30,7 @@ impl DbJobRunner {
         let repository = self.repository.clone();
         let tasks_queue = self.tasks_queue.clone();
         let fallback = job.clone();
-        self.runtime.spawn(on_game_pool(async move {
+        self.runtime.spawn(in_game_context(async move {
             let outcome = match AssertUnwindSafe(execute(repository.as_ref(), job)).catch_unwind().await {
                 Ok(outcome) => outcome,
                 Err(panic) => DbJobOutcome::failed(fallback, DbJobError(panic_message(panic.as_ref()))),

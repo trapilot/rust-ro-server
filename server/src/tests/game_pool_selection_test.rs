@@ -3,7 +3,7 @@ use std::sync::Arc;
 use configuration::configuration::DatabaseConfig;
 use tokio::runtime::Runtime;
 
-use crate::repository::{PgRepository, mark_game_thread, on_game_pool, with_shared_pool};
+use crate::repository::{PgRepository, in_game_context, mark_game_thread, with_shared_pool};
 
 fn pool_size(repository: &PgRepository) -> u32 {
     repository.pool().options().get_max_connections()
@@ -50,7 +50,7 @@ fn db_job_scope_uses_game_pool() {
     let inside = {
         let repository = repository.clone();
         runtime.block_on(async move {
-            let spawned = tokio::spawn(on_game_pool(async move {
+            let spawned = tokio::spawn(in_game_context(async move {
                 let before_yield = pool_size(&repository);
                 tokio::task::yield_now().await;
                 tokio::time::sleep(std::time::Duration::from_millis(5)).await;
