@@ -81,17 +81,23 @@ impl Map {
     }
 
     pub fn find_random_walkable_cell(cells: &[u16], x_size: u16) -> Option<(u16, u16)> {
-        let mut rng = fastrand::Rng::new();
-        if !cells.iter().any(|cell| cell & CellType::Walkable.as_flag() != 0) {
-            todo!()
+        const RANDOM_ATTEMPTS: usize = 64;
+        if cells.is_empty() {
+            return None;
         }
-
-        loop {
+        let is_walkable = |index: usize| cells[index] & CellType::Walkable.as_flag() != 0;
+        let mut rng = fastrand::Rng::new();
+        for _ in 0..RANDOM_ATTEMPTS {
             let index = rng.usize(0..cells.len());
-            if cells.get(index).unwrap() & CellType::Walkable.as_flag() == 1 {
+            if is_walkable(index) {
                 return Some(coordinate::get_pos_of(index as u32, x_size));
             }
         }
+        let start = rng.usize(0..cells.len());
+        (0..cells.len())
+            .map(|offset| (start + offset) % cells.len())
+            .find(|&index| is_walkable(index))
+            .map(|index| coordinate::get_pos_of(index as u32, x_size))
     }
 
     pub fn find_random_free_cell_around(cells: &[u16], x_size: u16, y_size: u16, x: u16, y: u16, rng: &mut fastrand::Rng) -> (u16, u16) {

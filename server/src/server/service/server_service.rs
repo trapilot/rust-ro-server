@@ -204,6 +204,29 @@ impl ServerService {
             },
         };
 
+        let (x, y) = if x == RANDOM_CELL.0 && y == RANDOM_CELL.1 {
+            match Map::find_random_walkable_cell(map_instance.cells(), map_instance.x_size()) {
+                Some(cell) => cell,
+                None => {
+                    warn!("Map {map_name} has no walkable cell, warp of char {char_id} ignored");
+                    return false;
+                }
+            }
+        } else if Map::is_walkable_cell(map_instance.cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
+            (x, y)
+        } else {
+            match Map::find_nearest_walkable_cell(map_instance.cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
+                Some((nx, ny)) => {
+                    warn!("Char {char_id} warp target {x},{y} on {map_name} is not walkable, moved to {nx},{ny}");
+                    (nx, ny)
+                }
+                None => {
+                    warn!("Map {map_name} has no walkable cell, warp of char {char_id} ignored");
+                    return false;
+                }
+            }
+        };
+
         self.server_task_queue.add_to_first_index(GameEvent::CharacterClearFov(char_id));
         let character_ref = server_state.get_character_unsafe(char_id);
         self.server_task_queue.add_to_index(
@@ -214,25 +237,7 @@ impl ServerService {
             }),
             0,
         );
-
         debug!("Char enter on map {}", map_name);
-        let (x, y) = if x == RANDOM_CELL.0 && y == RANDOM_CELL.1 {
-            let walkable_cell = Map::find_random_walkable_cell(map_instance.cells(), map_instance.x_size()).unwrap();
-            (walkable_cell.0, walkable_cell.1)
-        } else if Map::is_walkable_cell(map_instance.cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
-            (x, y)
-        } else {
-            match Map::find_nearest_walkable_cell(map_instance.cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
-                Some((nx, ny)) => {
-                    warn!("Char {char_id} warp target {x},{y} on {map_name} is not walkable, moved to {nx},{ny}");
-                    (nx, ny)
-                }
-                None => {
-                    warn!("Map {map_name} has no walkable cell, keeping warp target {x},{y} of char {char_id}");
-                    (x, y)
-                }
-            }
-        };
 
         self.server_task_queue.add_to_index(
             GameEvent::CharacterChangeMap(CharacterChangeMap {
