@@ -13,14 +13,13 @@ mod tests {
     use tokio::runtime::Runtime;
     use tokio::sync::mpsc as tokio_mpsc;
 
-    use crate::repository::inventory_repository::buy_cost;
     use crate::repository::ItemRepository;
     use crate::repository::model::item_model::GetItemModel;
     use crate::server::model::events::game_event::{CharacterRemoveItem, GameEvent};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::script::{PlayerScriptHandler, Value};
     use crate::server::service::global_config_service::GlobalConfigService;
-    use crate::server::service::script_service::ScriptService;
+    use crate::server::service::script_service::{ScriptService, buy_cost};
     use crate::server::model::item::MAX_ITEM_STACK;
     use crate::server::model::session::Session;
     use crate::server::request_handler::action::npc::send_to_script;

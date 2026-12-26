@@ -30,6 +30,7 @@ use crate::server::model::events::persistence_event::{EquippedItems, InventoryIt
 use crate::server::model::item::{AddItemFailure, MAX_ITEM_STACK};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
+use crate::server::service::character::character_service::zeny_change_packet;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::Character;
 use crate::util::packet::{chain_packets, chain_packets_raws_by_value};
@@ -189,6 +190,7 @@ impl InventoryService {
                     .add_to_first_index(GameEvent::CharacterInitInventory(character.char_id));
             }
         }
+        let new_zeny = result.as_ref().ok().and_then(|added| added.zeny);
         if result.is_ok() {
             let mut packets = vec![];
             character.add_items(add_items.items).iter().for_each(|(index, item)| {
@@ -204,6 +206,9 @@ impl InventoryService {
                 packets.push(packet_zc_item_pickup_ack3)
             });
             let mut packets_raws_by_value = chain_packets_raws_by_value(packets.iter().map(|packet| packet.raw.clone()).collect());
+            if let Some(zeny) = new_zeny {
+                packets_raws_by_value.extend(Self::sync_zeny(character, zeny));
+            }
             if add_items.buy_cost.is_some() {
                 let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
                 packet_zc_pc_purchase_result.set_result(0);
@@ -362,7 +367,7 @@ impl InventoryService {
             })
         };
 
-        if result.is_ok() {
+        if let Ok(new_zeny) = result {
             let mut packets = vec![];
             for remove_item in remove_items.items.iter() {
                 character.del_item_from_inventory(remove_item.index, remove_item.amount);
@@ -375,6 +380,9 @@ impl InventoryService {
                 }
             }
             self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
+            if let Some(zeny) = new_zeny {
+                packets.push(Self::sync_zeny(character, zeny));
+            }
             if remove_items.sell {
                 let mut packet_zc_pc_sell_result = PacketZcPcSellResult::new();
                 packet_zc_pc_sell_result.set_result(0);
@@ -394,6 +402,15 @@ impl InventoryService {
         } else {
             Err("Cannot drop item".to_string())
         }
+    }
+
+    fn sync_zeny(character: &mut Character, zeny: i32) -> Vec<u8> {
+        let zeny = u32::try_from(zeny).unwrap_or_else(|_| {
+            error!("DB returned negative zeny {zeny} for char {}", character.char_id);
+            0
+        });
+        character.change_zeny(zeny);
+        zeny_change_packet(zeny)
     }
 
     pub fn reload_inventory(&self, runtime: &Runtime, char_id: u32, character: &mut Character) {

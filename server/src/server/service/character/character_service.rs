@@ -271,14 +271,10 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         character.change_zeny(zeny);
 
-        let mut packet_zc_longpar_change = PacketZcLongParChange::new();
-        packet_zc_longpar_change.set_amount(character.get_zeny() as i32);
-        packet_zc_longpar_change.set_var_id(StatusTypes::Zeny.value() as u16);
-        packet_zc_longpar_change.fill_raw();
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
                 character.char_id,
-                std::mem::take(packet_zc_longpar_change.raw_mut()),
+                zeny_change_packet(character.get_zeny()),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_longpar_change(update zeny) to client"));
     }
@@ -1680,4 +1676,12 @@ fn character_stand_entry(character: &Character, position: Position) -> PacketZcN
     packet.set_sex(character.sex);
     packet.fill_raw();
     packet
+}
+
+pub(crate) fn zeny_change_packet(zeny: u32) -> Vec<u8> {
+    let mut packet = PacketZcLongParChange::new();
+    packet.set_amount(zeny as i32);
+    packet.set_var_id(StatusTypes::Zeny.value() as u16);
+    packet.fill_raw();
+    std::mem::take(packet.raw_mut())
 }
