@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
-use configuration::configuration::{GameConfig, NewCharRules};
+use configuration::configuration::{GameConfig, NewCharRules, status_point_reward_between};
 use models::status::KnownSkill;
 use movement::position::Position;
 use packets::packets::{
@@ -75,7 +75,7 @@ pub fn handle_make_char(server: &Server, context: Request) {
         context.packet(),
         context.session().account_id,
         &context.configuration().game,
-        10,
+        GlobalConfigService::instance().get_job_config(0).job_level().max_job_level() as u32,
     );
     let Some(char_model) = char_model else {
         error!("Char model is not initialized, probably packet was not recognized");
@@ -508,7 +508,7 @@ pub(crate) fn char_insert_model_from_packet(
     packet: &dyn Packet,
     account_id: u32,
     game: &GameConfig,
-    _novice_max_job_level: u32,
+    novice_max_job_level: u32,
 ) -> Option<CharInsertModel> {
     let fields = make_char_fields(packet)?;
     let sex = "M"; // TODO use account sex
@@ -518,16 +518,19 @@ pub(crate) fn char_insert_model_from_packet(
     let max_hp = 40 * (100 + vit as i32) / 100;
     let max_sp = 40 * (100 + int as i32) / 100;
     let new_char = &game.new_char;
+    let base_level = clamped_new_char_level("base_level", new_char.base_level, game.max_base_level);
+    let job_level = clamped_new_char_level("job_level", new_char.job_level, novice_max_job_level);
+    let status_point = 48 + status_point_reward_between(&game.status_point_rewards, 1, base_level);
     Some(CharInsertModel {
         account_id: account_id as i32,
         char_num: char_num as i16,
         name,
         class: 0,
-        base_level: new_char.base_level as i32,
-        job_level: new_char.job_level as i32,
+        base_level: base_level as i32,
+        job_level: job_level as i32,
         zeny: new_char.zeny as i32,
-        status_point: 48,
-        skill_point: 0,
+        status_point: i16::try_from(status_point).unwrap_or(i16::MAX),
+        skill_point: (job_level - 1) as i16,
         str,
         agi,
         vit,
@@ -549,6 +552,14 @@ pub(crate) fn char_insert_model_from_packet(
         sex: sex.to_string(),
         inventory_slots: game.max_inventory as i32,
     })
+}
+
+fn clamped_new_char_level(name: &str, configured: u32, max: u32) -> u32 {
+    let level = configured.clamp(1, max.max(1));
+    if level != configured {
+        warn!("game.new_char.{name} {configured} is outside 1..={max}, using {level}");
+    }
+    level
 }
 
 #[derive(Debug, PartialEq, Eq)]
