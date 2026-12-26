@@ -596,6 +596,11 @@ impl ServerService {
                         skill_use_response.to_damage(),
                     );
                 }
+                if !skill_use_response.bonuses_to_self.is_empty() {
+                    character.status.temporary_bonuses.merge(skill_use_response.bonuses_to_self);
+                    self.server_task_queue
+                        .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
+                }
                 if !skill_use_response.bonuses_to_target.is_empty() {
                     character.status.temporary_bonuses.merge(skill_use_response.bonuses_to_target);
                     self.server_task_queue
