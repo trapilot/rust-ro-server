@@ -667,6 +667,7 @@ mod tests {
                 dir: 0,
             },
         };
+        let baseline = status_snapshot!(context, character).clone();
         // When
         for scenarii in scenario {
             context.test_context.reset_increment_latch();
@@ -687,7 +688,11 @@ mod tests {
                 .test_context
                 .increment_latch()
                 .wait_expected_count_with_timeout(1, Duration::from_millis(200));
-            assert_vec_equals!(skill_use_response.bonuses.to_vec(), scenarii.expected_bonuses.into());
+            character
+                .status
+                .temporary_bonuses
+                .merge(skill_use_response.bonuses_to_target.clone());
+            assert_vec_equals!(skill_use_response.bonuses_to_target.to_vec(), scenarii.expected_bonuses.into());
             assert_sent_packet_in_current_packetver!(
                 context,
                 NotificationExpectation::of_fov(
@@ -696,6 +701,63 @@ mod tests {
                     vec![SentPacket::with_count(PacketZcUseSkill::PACKET_ID, 1)]
                 )
             );
+        }
+        let buffed = status_snapshot!(context, character);
+        assert_eq!(buffed.bonus_dex(), baseline.bonus_dex() + 10);
+        assert_eq!(buffed.bonus_str(), baseline.bonus_str() + 10);
+        assert_eq!(buffed.bonus_int(), baseline.bonus_int() + 10);
+        assert_eq!(buffed.bonus_agi(), baseline.bonus_agi() + 12);
+    }
+
+    #[test]
+    fn test_support_skill_packet_carries_real_target() {
+        // Given
+        let mut context = before_each();
+        let mut caster = create_character();
+        let mut other = create_character();
+        other.char_id = caster.char_id + 1;
+        other.x = caster.x + 1;
+        let other_target = MapItemSnapshot {
+            map_item: other.to_map_item(),
+            position: Position {
+                x: other.x,
+                y: other.y,
+                dir: 0,
+            },
+        };
+        let own_target = MapItemSnapshot {
+            map_item: caster.to_map_item(),
+            position: Position {
+                x: caster.x,
+                y: caster.y,
+                dir: 0,
+            },
+        };
+        let scenario = [
+            (SkillEnum::AlIncagi, other_target, other.char_id),
+            (SkillEnum::AcConcentration, own_target, caster.char_id),
+        ];
+        for (skill, target, expected_target_aid) in scenario {
+            context.test_context.reset_increment_latch();
+            context.test_context.clear_sent_packet();
+            caster.status.sp = 1000;
+            caster.status.hp = 1000;
+            let source_status = status_snapshot!(context, caster).clone();
+            caster.set_skill_in_use(Some(target.map_item.id()), 0, KnownSkill { value: skill, level: 10 }.into());
+            // When
+            let used = context
+                .skill_service
+                .do_use_skill(&mut caster, Some(target), &source_status, Some(&source_status), 1);
+            // Then
+            assert!(used.is_some());
+            context
+                .test_context
+                .increment_latch()
+                .wait_expected_count_with_timeout(1, Duration::from_millis(200));
+            let packets = context.test_context.get_sent_packet(vec![PacketZcUseSkill::PACKET_ID]);
+            let packet = cast!(packets[0], PacketZcUseSkill);
+            assert_eq!(packet.target_aid, expected_target_aid, "{skill:?}");
+            assert_eq!(packet.src_aid, caster.char_id);
         }
     }
 

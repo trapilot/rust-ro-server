@@ -1,5 +1,6 @@
 use models::enums::class::JobName;
 use models::enums::look::LookType;
+use models::status_bonus::TemporaryStatusBonuses;
 use movement::position::Position;
 
 use crate::repository::model::item_model::InventoryItemModel;
@@ -36,6 +37,7 @@ pub enum GameEvent {
     CharacterUseSkill(CharacterUseSkill),
     CharacterDamage(Damage),
     CharacterUpdateClientSideStats(u32),
+    CharacterApplyTemporaryBonuses(CharacterApplyTemporaryBonuses),
     CharacterChangeLevel(CharacterChangeLevel),
     CharacterChangeJobLevel(CharacterChangeJobLevel),
     CharacterChangeJob(CharacterChangeJob),
@@ -102,6 +104,7 @@ impl GameEvent {
             | GameEvent::CharacterUseSkill(_)
             | GameEvent::CharacterDamage(_)
             | GameEvent::CharacterUpdateClientSideStats(_)
+            | GameEvent::CharacterApplyTemporaryBonuses(_)
             | GameEvent::CharacterChangeLevel(_)
             | GameEvent::CharacterChangeJobLevel(_)
             | GameEvent::CharacterChangeJob(_)
@@ -119,6 +122,12 @@ impl GameEvent {
             | GameEvent::CharacterDbJobDone(_) => None,
         }
     }
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterApplyTemporaryBonuses {
+    pub char_id: u32,
+    pub bonuses: TemporaryStatusBonuses,
 }
 
 #[derive(Debug, PartialEq, Clone)]

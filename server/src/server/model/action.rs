@@ -90,7 +90,8 @@ pub struct SkillUsed {
     // When negative it heals self
     pub damage_to_self: i32,
     pub effects: Vec<StatusEffect>,
-    pub bonuses: TemporaryStatusBonuses,
+    pub bonuses_to_target: TemporaryStatusBonuses,
+    pub bonuses_to_self: TemporaryStatusBonuses,
     // For offensive skills
     pub attacked_at: u128,
     /// Duration in ms the target cannot move after being hit

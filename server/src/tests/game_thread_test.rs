@@ -4,13 +4,17 @@ use std::sync::{Arc, Barrier, Mutex, mpsc};
 use std::thread::{self, JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
 
+use models::enums::EnumWithMaskValueU64;
+use models::enums::bonus::BonusType;
+use models::enums::skill_enums::SkillEnum;
+use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus, TemporaryStatusBonuses};
 use packets::packets::{Packet, PacketChSelectChar, PacketCzEnter, PacketCzRequestMove};
 
 use crate::server::Server;
 use crate::server::game_loop::{Step, StepSchedule};
 use crate::server::model::connection::Connection;
 use crate::server::model::events::client_notification::Notification;
-use crate::server::model::events::game_event::{CharacterKillMonster, CharacterSkillUpgrade, GameEvent};
+use crate::server::model::events::game_event::{CharacterApplyTemporaryBonuses, CharacterKillMonster, CharacterSkillUpgrade, GameEvent};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_instance::MapInstanceKey;
 use crate::server::model::session::Session;
@@ -440,6 +444,69 @@ fn skill_upgrade_with_unknown_id_is_ignored() {
 
     assert_eq!(server.server.game_thread_panics(), 0);
     assert_eq!(server.server.state().characters().get(&CHAR_ID).unwrap().status.skill_point, 5);
+}
+
+fn agi_buff_event(char_id: u32) -> GameEvent {
+    GameEvent::CharacterApplyTemporaryBonuses(CharacterApplyTemporaryBonuses {
+        char_id,
+        bonuses: TemporaryStatusBonuses::new(vec![TemporaryStatusBonus::with_duration(
+            BonusType::Agi(12),
+            StatusBonusFlag::Default.as_flag(),
+            0,
+            60_000,
+            SkillEnum::AlIncagi.id() as u16,
+        )]),
+    })
+}
+
+#[test]
+fn test_target_buff_for_player_who_left_is_dropped() {
+    let server = server_with_stored_char();
+    {
+        let mut state = server.server.state_mut();
+        state
+            .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"))
+            .unwrap_or_else(|_| panic!("character inserted"));
+        state
+            .insert_character(character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map"))
+            .unwrap_or_else(|_| panic!("character inserted"));
+        state.remove_character(CHAR_ID);
+    }
+    server.tasks_queue.add_to_first_index(agi_buff_event(CHAR_ID));
+    server.tasks_queue.add_to_first_index(agi_buff_event(OTHER_CHAR_ID));
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 0);
+    let state = server.server.state();
+    assert!(state.characters().get(&CHAR_ID).is_none());
+    assert!(
+        !state.characters().get(&OTHER_CHAR_ID).unwrap().status.temporary_bonuses.is_empty(),
+        "event queued after the dropped one was not applied"
+    );
+}
+
+#[test]
+fn test_target_buff_skips_dead_player() {
+    let server = server_with_stored_char();
+    {
+        let mut state = server.server.state_mut();
+        let mut dead = character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map");
+        dead.action = CharacterAction::Dead;
+        state.insert_character(dead).unwrap_or_else(|_| panic!("character inserted"));
+        state
+            .insert_character(character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map"))
+            .unwrap_or_else(|_| panic!("character inserted"));
+    }
+    server.tasks_queue.add_to_first_index(agi_buff_event(CHAR_ID));
+    server.tasks_queue.add_to_first_index(agi_buff_event(OTHER_CHAR_ID));
+
+    run_one_game_step(&server);
+
+    assert_eq!(server.server.game_thread_panics(), 0);
+    let state = server.server.state();
+    assert!(state.characters().get(&CHAR_ID).unwrap().status.temporary_bonuses.is_empty());
+    assert!(!state.characters().get(&OTHER_CHAR_ID).unwrap().status.temporary_bonuses.is_empty());
 }
 
 #[test]

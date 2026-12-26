@@ -3,10 +3,11 @@ use std::sync::mpsc::SyncSender;
 
 use models::enums::EnumWithNumberValue;
 use models::enums::client_effect_icon::ClientEffectIcon;
-use models::enums::skill::{SkillType, UseSkillFailure, UseSkillFailureClientSideType};
+use models::enums::skill::{SkillTargetType, SkillType, UseSkillFailure, UseSkillFailureClientSideType};
 use models::enums::skill_enums::SkillEnum;
 use models::item::NormalInventoryItem;
 use models::status::StatusSnapshot;
+use models::status_bonus::TemporaryStatusBonuses;
 use packets::packets::{
     PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcMsgStateChange2, PacketZcNotifySkill, PacketZcUseSkill, PacketZcUseSkillAck,
 };
@@ -206,7 +207,8 @@ impl SkillService {
         let mut attack_motion: i32 = 0;
         let mut target_id = character.char_id;
         let mut target_damage_motion: u32 = 0;
-        let mut bonuses = Default::default();
+        let mut bonuses_to_target = TemporaryStatusBonuses::empty();
+        let mut bonuses_to_self = TemporaryStatusBonuses::empty();
         match skill.skill_type() {
             SkillType::Offensive => {
                 let skill = skill.as_offensive_skill().unwrap();
@@ -242,7 +244,12 @@ impl SkillService {
             SkillType::Performance => {}
             SkillType::Support => {
                 let skill = skill.as_supportive_skill().unwrap();
-                bonuses = skill.bonuses_to_target(tick);
+                if matches!(skill.target_type(), SkillTargetType::MySelf | SkillTargetType::Party) {
+                    bonuses_to_self = skill.bonuses_to_self(tick);
+                } else {
+                    bonuses_to_target = skill.bonuses_to_target(tick);
+                    target_id = target.as_ref().unwrap().map_item().id();
+                }
                 let mut packet_zc_use_skill = PacketZcUseSkill::new();
                 packet_zc_use_skill.set_src_aid(character.char_id);
                 packet_zc_use_skill.set_target_aid(target_id);
@@ -293,7 +300,8 @@ impl SkillService {
             damage_to_target: damage,
             damage_to_self: 0,
             effects: vec![],
-            bonuses,
+            bonuses_to_target,
+            bonuses_to_self,
             attacked_at: tick + attack_motion as u128,
             damage_motion: target_damage_motion,
             sp_cost,

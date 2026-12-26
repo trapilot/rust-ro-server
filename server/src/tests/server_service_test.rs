@@ -161,7 +161,7 @@ mod tests {
     use models::enums::{EnumWithMaskValueU16, EnumWithMaskValueU64};
     use models::item::DroppedItem;
     use models::item::WearWeapon;
-    use models::status::KnownSkill;
+    use models::status::{KnownSkill, StatusSnapshot};
     use models::status_bonus::{StatusBonus, StatusBonuses};
     use movement::Movement;
     use movement::path::path_search_client_side_algorithm;
@@ -185,7 +185,9 @@ mod tests {
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
-    use crate::tests::common::character_helper::{add_item_in_inventory, add_items_in_inventory, create_character, create_character_at};
+    use crate::tests::common::character_helper::{
+        add_item_in_inventory, add_items_in_inventory, create_character, create_character_at, equip_item_from_name,
+    };
     use crate::tests::common::db_job_helper::pickup_item_now;
     use crate::tests::common::map_instance_helper::{
         create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells,
@@ -871,6 +873,167 @@ mod tests {
                 character.char_id,
                 vec![SentPacket::with_count(PacketZcMsgStateChange::PACKET_ID, 1)]
             )
+        );
+    }
+
+    const CASTER_ID: u32 = 150_000;
+    const TARGET_ID: u32 = 150_001;
+
+    fn insert_character_with_id(context: &ServerServiceTestContext, char_id: u32, x: u16, y: u16) {
+        let mut character = create_character_at(x, y);
+        character.char_id = char_id;
+        character.account_id = char_id + 1_000_000;
+        context
+            .server
+            .state_mut()
+            .insert_character(character)
+            .unwrap_or_else(|_| panic!("character inserted"));
+    }
+
+    fn insert_mob_next_to_caster(context: &ServerServiceTestContext) {
+        let instance = create_named_map_instance(
+            "Prontera",
+            context.client_notification_sender.clone(),
+            Arc::new(TasksQueue::new()),
+        );
+        instance.state_mut().insert_mob(create_mob_at_position(MOB_ID, "PORING", 157, 179));
+        instance.publish_view();
+        context
+            .server
+            .state_mut()
+            .map_instances_mut()
+            .entry("Prontera".to_string())
+            .or_default()
+            .push(Arc::new(instance));
+    }
+
+    fn cast_support_skill(context: &ServerServiceTestContext, caster_id: u32, target_id: u32, skill: SkillEnum, level: u8) {
+        let mut server_state = context.server.state_mut();
+        let caster = server_state.characters_mut().get_mut(&caster_id).unwrap();
+        caster.status.hp = 1000;
+        caster.status.sp = 1000;
+        caster.status.known_skills.push(KnownSkill { value: skill, level });
+        context.server.server_service().character_start_use_skill(
+            context.server.state(),
+            caster,
+            CharacterUseSkill {
+                char_id: caster_id,
+                target_id,
+                skill_id: skill.id(),
+                skill_level: level,
+                requested_at: 0,
+            },
+            0,
+        );
+    }
+
+    fn snapshot_of(context: &ServerServiceTestContext, char_id: u32) -> StatusSnapshot {
+        let server_state = context.server.state();
+        context
+            .status_service
+            .to_snapshot(&server_state.characters().get(&char_id).unwrap().status)
+    }
+
+    fn temporary_bonus_count(context: &ServerServiceTestContext, char_id: u32) -> usize {
+        let server_state = context.server.state();
+        server_state
+            .characters()
+            .get(&char_id)
+            .unwrap()
+            .status
+            .temporary_bonuses
+            .iter()
+            .count()
+    }
+
+    #[test]
+    fn test_improve_concentration_buffs_caster_agi_and_dex() {
+        // Given
+        let context = before_each();
+        insert_character_with_id(&context, CASTER_ID, 156, 179);
+        let baseline = snapshot_of(&context, CASTER_ID);
+        // When
+        cast_support_skill(&context, CASTER_ID, CASTER_ID, SkillEnum::AcConcentration, 10);
+        // Then
+        let buffed = snapshot_of(&context, CASTER_ID);
+        assert_eq!(buffed.bonus_agi(), baseline.bonus_agi() + 12);
+        assert_eq!(buffed.bonus_dex(), baseline.bonus_dex() + 12);
+        assert!(drain(&context.server_task_queue).contains(&GameEvent::CharacterUpdateClientSideStats(CASTER_ID)));
+    }
+
+    #[test]
+    fn test_decrease_agi_never_debuffs_caster() {
+        // Given
+        let context = before_each();
+        insert_character_with_id(&context, CASTER_ID, 156, 179);
+        insert_mob_next_to_caster(&context);
+        let baseline = snapshot_of(&context, CASTER_ID);
+        // When
+        cast_support_skill(&context, CASTER_ID, MOB_ID, SkillEnum::AlDecagi, 10);
+        // Then
+        assert_eq!(temporary_bonus_count(&context, CASTER_ID), 0);
+        assert_eq!(snapshot_of(&context, CASTER_ID).bonus_agi(), baseline.bonus_agi());
+    }
+
+    #[test]
+    fn test_party_buff_applies_only_self_bonuses_to_caster() {
+        // Given
+        let context = before_each();
+        insert_character_with_id(&context, CASTER_ID, 156, 179);
+        equip_item_from_name(
+            context.server.state_mut().characters_mut().get_mut(&CASTER_ID).unwrap(),
+            "Knife",
+        );
+        let skill = skills::skill_enums::to_object(SkillEnum::BsOverthrust, 5).unwrap();
+        let expected = skill.as_supportive_skill().unwrap().bonuses_to_self(0).to_vec();
+        assert!(!expected.is_empty());
+        // When
+        cast_support_skill(&context, CASTER_ID, CASTER_ID, SkillEnum::BsOverthrust, 5);
+        // Then
+        let server_state = context.server.state();
+        let applied = server_state.characters().get(&CASTER_ID).unwrap().status.temporary_bonuses.to_vec();
+        assert_eq!(format!("{applied:?}"), format!("{expected:?}"));
+    }
+
+    #[test]
+    fn test_increase_agi_on_other_player_buffs_target_not_caster() {
+        // Given
+        let context = before_each();
+        insert_character_with_id(&context, CASTER_ID, 156, 179);
+        insert_character_with_id(&context, TARGET_ID, 157, 179);
+        let caster_baseline = snapshot_of(&context, CASTER_ID);
+        let target_baseline = snapshot_of(&context, TARGET_ID);
+        // When
+        cast_support_skill(&context, CASTER_ID, TARGET_ID, SkillEnum::AlIncagi, 10);
+        Server::game_loop_iteration(&context.server, 40);
+        Server::game_loop_iteration(&context.server, 80);
+        // Then
+        let target = snapshot_of(&context, TARGET_ID);
+        assert_eq!(target.bonus_agi(), target_baseline.bonus_agi() + 12);
+        assert_ne!(target.speed(), target_baseline.speed());
+        let caster = snapshot_of(&context, CASTER_ID);
+        assert_eq!(caster.bonus_agi(), caster_baseline.bonus_agi());
+        assert_eq!(caster.speed(), caster_baseline.speed());
+        assert_eq!(temporary_bonus_count(&context, CASTER_ID), 0);
+    }
+
+    #[test]
+    fn test_friend_buff_on_mob_applies_nothing() {
+        // Given
+        let context = before_each();
+        insert_character_with_id(&context, CASTER_ID, 156, 179);
+        insert_mob_next_to_caster(&context);
+        // When
+        cast_support_skill(&context, CASTER_ID, MOB_ID, SkillEnum::AlIncagi, 10);
+        // Then
+        assert_eq!(temporary_bonus_count(&context, CASTER_ID), 0);
+        let events = drain(&context.server_task_queue);
+        assert!(
+            !events.iter().any(|event| matches!(
+                event,
+                GameEvent::CharacterApplyTemporaryBonuses(_) | GameEvent::CharacterUpdateClientSideStats(_)
+            )),
+            "unexpected events {events:?}"
         );
     }
 
