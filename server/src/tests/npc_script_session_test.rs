@@ -88,4 +88,21 @@ mod tests {
         assert_eq!(answer, None);
         waiting.join().unwrap();
     }
+
+    #[test]
+    fn script_thread_does_not_hold_session() {
+        // Given
+        let (_server, session) = server_with_session();
+        let before = Arc::strong_count(&session);
+        let (started_tx, started_rx) = std_mpsc::channel();
+        // When
+        assert!(spawn_script(&session, move |mut rx| {
+            started_tx.send(()).unwrap();
+            let _ = rx.blocking_recv();
+        }));
+        started_rx.recv_timeout(WAIT).unwrap();
+        // Then
+        assert_eq!(Arc::strong_count(&session), before);
+        session.end_script();
+    }
 }
