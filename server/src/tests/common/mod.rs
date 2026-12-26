@@ -218,34 +218,35 @@ pub fn before_all() {
         let job_configs = Config::load_jobs_config("..").unwrap();
         let job_skills_tree = Config::load_jobs_skill_tree("..").unwrap();
         let config = CONFIGS.get().unwrap().clone();
-        crate::GlobalConfigService::init(
-            config,
-            items,
-            mobs,
-            job_configs,
-            job_skills_tree,
-            skills_config,
-            HashMap::from([
-                (
-                    "prt_fixture".to_string(),
-                    Map::new(
-                        1,
-                        1,
-                        1,
-                        "prt_fixture".to_string(),
-                        "prt_fixture.gat".to_string(),
-                        Default::default(),
-                        Default::default(),
-                        Default::default(),
-                    ),
-                ),
-                (REAL_MAP.to_string(), real_map(REAL_MAP)),
-                (CITY_MAP.to_string(), real_map(CITY_MAP)),
-            ]),
-        );
         unsafe {
             crate::MAP_DIR = Box::leak(file_paths::at_str("..", file_paths::map::CACHE_DIR).into_boxed_str());
         }
+        let fixture_maps = HashMap::from([
+            (
+                "prt_fixture".to_string(),
+                Map::new(
+                    1,
+                    1,
+                    1,
+                    "prt_fixture".to_string(),
+                    "prt_fixture.gat".to_string(),
+                    Default::default(),
+                    Default::default(),
+                    Default::default(),
+                ),
+            ),
+            (REAL_MAP.to_string(), real_map(REAL_MAP)),
+            (CITY_MAP.to_string(), real_map(CITY_MAP)),
+        ]);
+        #[cfg(feature = "integration_tests")]
+        let maps = {
+            let mut maps = integration_test::load_full_map_set();
+            maps.extend(fixture_maps);
+            maps
+        };
+        #[cfg(not(feature = "integration_tests"))]
+        let maps = fixture_maps;
+        crate::GlobalConfigService::init(config, items, mobs, job_configs, job_skills_tree, skills_config, maps);
     });
     // unsafe { GlobalConfigService::instance_mut().set_config(CONFIGS.clone().
     // unwrap()); }

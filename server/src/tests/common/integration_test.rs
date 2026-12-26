@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::time::{Duration, Instant};
@@ -32,6 +32,24 @@ use crate::{MAP_DIR, THREAD_CHANNEL_CAPACITY};
 static INIT: Once = Once::new();
 pub static SERVER: OnceLock<Arc<Server>> = OnceLock::new();
 static PG_REPOSITORY: OnceLock<Arc<PgRepository>> = OnceLock::new();
+static BOOT: Mutex<Option<(MapItems, Arc<Runtime>)>> = Mutex::new(None);
+
+pub fn load_full_map_set() -> HashMap<String, Map> {
+    let runtime = Arc::new(Runtime::new().unwrap());
+    let mut map_item_ids = MapItems::default();
+    let mob_models = serde_json::from_str::<MobModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::MOBS)).unwrap());
+    let mobs: Vec<MobModel> = mob_models.unwrap().into();
+    let mobs_map = mobs.into_iter().map(|mob| (mob.id as u32, mob)).collect();
+    let npc_dir: &'static str = Box::leak(file_paths::at_str("..", file_paths::script::NPC_DIR).into_boxed_str());
+    let mob_spawns = MobSpawnLoader::load_mob_spawns(CONFIGS.get().unwrap(), mobs_map, npc_dir, runtime.clone())
+        .join()
+        .unwrap();
+    let maps = MapLoader::load_maps(Default::default(), mob_spawns, Default::default(), &mut map_item_ids, unsafe {
+        MAP_DIR
+    });
+    *BOOT.lock().unwrap() = Some((map_item_ids, runtime));
+    maps
+}
 
 pub async fn before_all_with_pg_repository() -> Arc<PgRepository> {
     before_all().await;
@@ -41,8 +59,11 @@ pub async fn before_all_with_pg_repository() -> Arc<PgRepository> {
 pub async fn before_all() -> Arc<Server> {
     INIT.call_once(|| unsafe {
         common::before_all();
-        MAP_DIR = Box::leak(file_paths::at_str("..", file_paths::map::CACHE_DIR).into_boxed_str());
-        let runtime = Arc::new(Runtime::new().unwrap());
+        let (map_item_ids, runtime) = BOOT
+            .lock()
+            .unwrap()
+            .take()
+            .expect("common::before_all loads the integration map set");
 
         let npc_script_vm = Arc::new(Vm::new(
             &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
@@ -117,21 +138,6 @@ pub async fn before_all() -> Arc<Server> {
         let repository = connect_when_ready(&database_config, &runtime);
         let repository_arc = Arc::new(repository);
         let _ = PG_REPOSITORY.set(repository_arc.clone());
-        let mut map_item_ids = MapItems::default();
-
-        let mob_models =
-            serde_json::from_str::<MobModels>(&fs::read_to_string(file_paths::at_str("..", file_paths::config::MOBS)).unwrap());
-        let mobs: Vec<MobModel> = mob_models.unwrap().into();
-
-        let mobs_map = mobs.clone().into_iter().map(|mob| (mob.id as u32, mob)).collect();
-        let npc_dir: &'static str = Box::leak(file_paths::at_str("..", file_paths::script::NPC_DIR).into_boxed_str());
-        let mob_spawns = MobSpawnLoader::load_mob_spawns(CONFIGS.get().unwrap(), mobs_map, npc_dir, runtime.clone())
-            .join()
-            .unwrap();
-        let maps = MapLoader::load_maps(Default::default(), mob_spawns, Default::default(), &mut map_item_ids, MAP_DIR);
-        unsafe {
-            crate::GlobalConfigService::instance_mut().maps = maps;
-        }
         let (not_use_sender, not_use_receiver) = create_mpsc::<Notification>();
         // Production capacity: a rendezvous channel makes the game thread wait on every DB write.
         let (client_notification_sender, client_notification_receiver) = sync_channel::<Notification>(THREAD_CHANNEL_CAPACITY);
