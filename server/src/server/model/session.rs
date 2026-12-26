@@ -356,6 +356,14 @@ impl Session {
         }
     }
 
+    pub fn try_begin_script(&self, _tx: Sender<Vec<u8>>) -> bool {
+        todo!()
+    }
+
+    pub fn end_script(&self) {
+        todo!()
+    }
+
     pub fn set_script_handler_channel_sender(&self, script_handler_channel_sender: Sender<Vec<u8>>) {
         *self.script_handler_channel_sender.lock().unwrap() = Some(script_handler_channel_sender);
     }

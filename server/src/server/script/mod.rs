@@ -1,6 +1,7 @@
 use std::mem;
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, OnceLock, RwLock};
+use std::time::Duration;
 
 use models::enums::class::JobName;
 use models::enums::look::LookType;
@@ -113,6 +114,7 @@ pub struct PlayerInteractionScriptHandler {
     pub player_action_receiver: RwLock<Receiver<Vec<u8>>>,
     pub runtime: Arc<Runtime>,
     pub configuration_service: &'static GlobalConfigService,
+    pub input_timeout: Duration,
     player_script_handler: &'static PlayerScriptHandler,
 }
 
@@ -123,6 +125,7 @@ impl PlayerInteractionScriptHandler {
         player_action_receiver: RwLock<Receiver<Vec<u8>>>,
         runtime: Arc<Runtime>,
         configuration_service: &'static GlobalConfigService,
+        input_timeout: Duration,
     ) -> Self {
         Self {
             client_notification_channel,
@@ -130,6 +133,7 @@ impl PlayerInteractionScriptHandler {
             player_action_receiver,
             runtime,
             configuration_service,
+            input_timeout,
             player_script_handler: crate::server::script::PlayerScriptHandler::instance(),
         }
     }

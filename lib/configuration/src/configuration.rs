@@ -89,6 +89,14 @@ fn default_player_fov() -> u16 {
     20
 }
 
+fn default_npc_contact_range() -> u16 {
+    0
+}
+
+fn default_script_input_timeout_secs() -> u64 {
+    0
+}
+
 fn default_atcommand_symbol() -> char {
     '@'
 }
@@ -160,6 +168,10 @@ pub struct GameConfig {
     pub new_char: NewCharConfig,
     #[serde(default = "default_player_fov")]
     pub player_fov: u16,
+    #[serde(default = "default_npc_contact_range")]
+    pub npc_contact_range: u16,
+    #[serde(default = "default_script_input_timeout_secs")]
+    pub script_input_timeout_secs: u64,
     #[serde(default = "default_atcommand_symbol")]
     pub atcommand_symbol: char,
     #[serde(default = "default_atcommand_min_group_id")]

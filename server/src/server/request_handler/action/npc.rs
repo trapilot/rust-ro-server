@@ -65,12 +65,28 @@ pub fn handle_contact_npc(server: Arc<Server>, context: Request) {
                     RwLock::new(rx),
                     server.runtime.clone(),
                     GlobalConfigService::instance(),
+                    std::time::Duration::from_secs(0),
                 )),
                 thread_constants,
             )
             .unwrap()
         })
         .unwrap();
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum ContactRejection {
+    Dead,
+    NotScript,
+    OutOfRange,
+}
+
+pub(crate) fn check_contact(_dead: bool, _from: (u16, u16), _npc: Option<(u16, u16)>, _range: u16) -> Result<(), ContactRejection> {
+    todo!()
+}
+
+pub(crate) fn spawn_script(_session: &Session, _body: impl FnOnce(mpsc::Receiver<Vec<u8>>) + Send + 'static) -> bool {
+    todo!()
 }
 
 pub fn handle_player_next(context: Request) {
