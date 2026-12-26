@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 use crate::enums::*;
 
-#[derive(Debug, WithNumberValue)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, WithNumberValue)]
 pub enum StatusTypes {
     #[value = 0]
     Speed,
@@ -291,6 +291,13 @@ pub enum StatusEffect {
 }
 
 impl StatusTypes {
+    pub fn is_base_stat(&self) -> bool {
+        matches!(
+            self,
+            StatusTypes::Str | StatusTypes::Agi | StatusTypes::Vit | StatusTypes::Int | StatusTypes::Dex | StatusTypes::Luk
+        )
+    }
+
     pub fn to_column(&self) -> Option<&str> {
         match self {
             StatusTypes::Str => Some("str"),

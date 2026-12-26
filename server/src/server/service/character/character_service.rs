@@ -715,23 +715,29 @@ impl CharacterService {
         }
     }
 
-    pub fn stat_mut<'a>(&'a self, status: &'a mut Status, status_type: &StatusTypes) -> &'a mut u16 {
+    pub fn stat_mut<'a>(&'a self, status: &'a mut Status, status_type: &StatusTypes) -> Option<&'a mut u16> {
         match status_type {
-            StatusTypes::Str => &mut status.str,
-            StatusTypes::Agi => &mut status.agi,
-            StatusTypes::Vit => &mut status.vit,
-            StatusTypes::Int => &mut status.int,
-            StatusTypes::Dex => &mut status.dex,
-            StatusTypes::Luk => &mut status.luk,
-            _ => {
-                panic!("Can't read stat of type {status_type:?}, not handled yet!");
-            }
+            StatusTypes::Str => Some(&mut status.str),
+            StatusTypes::Agi => Some(&mut status.agi),
+            StatusTypes::Vit => Some(&mut status.vit),
+            StatusTypes::Int => Some(&mut status.int),
+            StatusTypes::Dex => Some(&mut status.dex),
+            StatusTypes::Luk => Some(&mut status.luk),
+            _ => None,
         }
     }
 
     pub fn allocate_status_point(&self, character: &mut Character, status_type: StatusTypes, value_to_add: u16) -> bool {
+        if value_to_add == 0 {
+            return false;
+        }
+        let Some(db_column) = status_type.to_column().map(str::to_string) else {
+            return false;
+        };
         let status_point = character.status.status_point;
-        let stat = self.stat_mut(&mut character.status, &status_type);
+        let Some(stat) = self.stat_mut(&mut character.status, &status_type) else {
+            return false;
+        };
         if *stat + value_to_add > self.configuration_service.config().game.max_stat_level {
             return false;
         }
@@ -751,10 +757,7 @@ impl CharacterService {
         self.persistence_event_sender
             .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
                 char_id: character.char_id,
-                db_column: status_type
-                    .to_column()
-                    .unwrap_or_else(|| panic!("no db column name for status of type {status_type:?}"))
-                    .to_string(),
+                db_column,
                 value,
             }))
             .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
@@ -1541,18 +1544,15 @@ impl CharacterService {
     }
 
     pub fn character_increase_stat(&self, character: &mut Character, character_update_stat: CharacterUpdateStat) {
-        let result = self.allocate_status_point(
-            character,
-            StatusTypes::from_value(character_update_stat.stat_id as usize),
-            character_update_stat.change_amount,
-        );
+        let Ok(status_type) = StatusTypes::try_from_value(character_update_stat.stat_id as usize) else {
+            debug!("Ignored stat increase for unknown stat id {}", character_update_stat.stat_id);
+            return;
+        };
+        let result = self.allocate_status_point(character, status_type, character_update_stat.change_amount);
         let mut packet_zc_status_change_ack = PacketZcStatusChangeAck::new();
         packet_zc_status_change_ack.set_status_id(character_update_stat.stat_id);
         packet_zc_status_change_ack.set_result(result);
-        packet_zc_status_change_ack.set_value(self.stat_value(
-            &character.status,
-            &StatusTypes::from_value(character_update_stat.stat_id as usize),
-        ) as u8);
+        packet_zc_status_change_ack.set_value(self.stat_value(&character.status, &status_type) as u8);
         packet_zc_status_change_ack.fill_raw();
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(
