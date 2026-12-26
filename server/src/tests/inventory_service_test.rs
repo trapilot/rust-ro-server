@@ -73,8 +73,8 @@ mod tests {
     use packets::framing::{FrameLen, frame_len};
     use packets::packets::{
         Packet, PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
-        PacketZcLongParChange,
-        PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
+        PacketZcLongParChange, PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck,
+        PacketZcSpriteChange,
     };
     use packets::{Direction, parse_server_packet};
     use sqlx::Error;
@@ -2363,7 +2363,9 @@ mod tests {
         assert_eq!(character.get_zeny(), 50_000);
         assert_eq!(zeny_amounts_sent(&context), vec![50_000]);
         assert!(
-            !queued_events(&context).iter().any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
+            !queued_events(&context)
+                .iter()
+                .any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
             "zeny must not be re-written through the queue"
         );
     }
@@ -2381,15 +2383,19 @@ mod tests {
         let char_id = character.char_id;
         let index = add_items_in_inventory(&mut character, "Jellopy", 10);
         // When
-        context
-            .inventory_service
-            .character_sell_items(context.runtime(), &mut character, remove_request(char_id, true, vec![(index, 1, 1000)]));
+        context.inventory_service.character_sell_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, true, vec![(index, 1, 1000)]),
+        );
         // Then
         context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(300));
         assert_eq!(character.get_zeny(), 50_000);
         assert_eq!(zeny_amounts_sent(&context), vec![50_000]);
         assert!(
-            !queued_events(&context).iter().any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
+            !queued_events(&context)
+                .iter()
+                .any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
             "zeny must not be re-written through the queue"
         );
     }

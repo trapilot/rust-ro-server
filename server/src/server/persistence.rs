@@ -232,7 +232,10 @@ fn wait_for_next_write(shared: &SharedWrites, retry: &Retry, flush_deadline: &mu
 }
 
 fn is_idempotent(event: &PersistenceEvent) -> bool {
-    !matches!(event, PersistenceEvent::IncreaseSkillLevel(_) | PersistenceEvent::DeleteItemsFromInventory(_))
+    !matches!(
+        event,
+        PersistenceEvent::IncreaseSkillLevel(_) | PersistenceEvent::DeleteItemsFromInventory(_)
+    )
 }
 
 async fn write_ordered(repository: &dyn Repository, event: &PersistenceEvent) -> Result<(), Error> {

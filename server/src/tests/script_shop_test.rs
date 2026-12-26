@@ -17,20 +17,20 @@ mod tests {
     use crate::repository::ItemRepository;
     use crate::repository::model::item_model::GetItemModel;
     use crate::server::model::events::game_event::{CharacterRemoveItem, GameEvent};
-    use crate::server::model::tasks_queue::TasksQueue;
-    use crate::server::script::{PlayerScriptHandler, Value};
-    use crate::server::service::global_config_service::GlobalConfigService;
-    use crate::server::service::script_service::{ScriptService, buy_cost};
     use crate::server::model::item::MAX_ITEM_STACK;
     use crate::server::model::session::Session;
+    use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::request_handler::action::npc::send_to_script;
     use crate::server::script::interaction::{sell_entries_from_script, total_weight};
     use crate::server::script::shop::{parse_entries, validate_purchase_entries, validate_sell_entries};
+    use crate::server::script::{PlayerScriptHandler, Value};
+    use crate::server::service::global_config_service::GlobalConfigService;
     use crate::server::service::script_service::expand_non_stackable;
+    use crate::server::service::script_service::{ScriptService, buy_cost};
     use crate::tests::common;
+    use crate::tests::common::item_helper::create_inventory_item;
     use crate::tests::common::mocked_repository::MockedRepository;
     use crate::tests::common::server_helper::create_test_server;
-    use crate::tests::common::item_helper::create_inventory_item;
 
     const RED_POTION: u16 = 501;
 

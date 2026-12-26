@@ -401,7 +401,9 @@ mod tests {
         let context = before_each(mocked_repository());
         let mut character = create_character();
         // When
-        context.character_service.set_zeny_from_script(context.runtime(), &mut character, 100);
+        context
+            .character_service
+            .set_zeny_from_script(context.runtime(), &mut character, 100);
         // Then
         context
             .test_context

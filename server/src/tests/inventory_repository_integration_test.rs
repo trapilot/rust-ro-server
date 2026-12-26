@@ -415,7 +415,13 @@ mod tests {
     }
 
     fn memory_potion_amount(character: &crate::server::state::character::Character) -> i16 {
-        character.inventory.iter().flatten().filter(|item| item.item_id == RED_POTION).map(|item| item.amount).sum()
+        character
+            .inventory
+            .iter()
+            .flatten()
+            .filter(|item| item.item_id == RED_POTION)
+            .map(|item| item.amount)
+            .sum()
     }
 
     fn drop_amount(index: usize, amount: i16) -> CharacterRemoveItems {
@@ -432,7 +438,12 @@ mod tests {
         }
     }
 
-    fn pick_up_potions(service: &InventoryService, runtime: &Runtime, character: &mut crate::server::state::character::Character, amount: i16) {
+    fn pick_up_potions(
+        service: &InventoryService,
+        runtime: &Runtime,
+        character: &mut crate::server::state::character::Character,
+        amount: i16,
+    ) {
         service
             .add_items_in_inventory(
                 runtime,
@@ -539,7 +550,9 @@ mod tests {
         on_server_runtime(move |runtime| {
             let server = server();
             let _ = runtime.block_on(repository.character_insert(&throwaway_char(7, "BuyLogout", 1000)));
-            let char_model = runtime.block_on(repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, 7)).unwrap();
+            let char_model = runtime
+                .block_on(repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, 7))
+                .unwrap();
             let skills = runtime.block_on(repository.character_skills(char_model.char_id as u32)).unwrap();
             let mut character = character_from_model(&server, &char_model, skills);
             let (service, _receivers) = service_with_repository(repository.clone());
@@ -557,7 +570,9 @@ mod tests {
                 )
                 .unwrap();
             runtime.block_on(server.character_service().save_characters_state(vec![&character], get_tick()));
-            let saved = runtime.block_on(repository.character_with_id_fetch(char_model.char_id as u32)).unwrap();
+            let saved = runtime
+                .block_on(repository.character_with_id_fetch(char_model.char_id as u32))
+                .unwrap();
             runtime.block_on(repository.character_delete(char_model.char_id as u32)).unwrap();
             // Then
             assert_eq!(character.get_zeny(), 700, "memory zeny");
@@ -567,7 +582,11 @@ mod tests {
 
     async fn give_potion_to_other_char(repository: &PgRepository, char_num: i16, name: &str) -> (i32, InventoryItemModel) {
         let _ = repository.character_insert(&throwaway_char(char_num, name, 0)).await;
-        let other_char_id = repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, char_num as u8).await.unwrap().char_id;
+        let other_char_id = repository
+            .character_fetch(THROWAWAY_ACCOUNT_ID as u32, char_num as u8)
+            .await
+            .unwrap()
+            .char_id;
         sqlx::query("DELETE FROM inventory WHERE char_id = $1")
             .bind(other_char_id)
             .execute(&repository.pool)
@@ -616,7 +635,11 @@ mod tests {
 
     async fn throwaway_char_id(repository: &PgRepository, char_num: i16, name: &str, zeny: i32) -> i32 {
         let _ = repository.character_insert(&throwaway_char(char_num, name, zeny)).await;
-        repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, char_num as u8).await.unwrap().char_id
+        repository
+            .character_fetch(THROWAWAY_ACCOUNT_ID as u32, char_num as u8)
+            .await
+            .unwrap()
+            .char_id
     }
 
     async fn zeny_of(repository: &PgRepository, char_id: i32) -> i32 {
@@ -733,7 +756,9 @@ mod tests {
         on_server_runtime(move |runtime| {
             let server = server();
             let char_id = runtime.block_on(throwaway_char_id(&repository, 1, "LogoutZeny", 500));
-            let char_model = runtime.block_on(repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, 1)).unwrap();
+            let char_model = runtime
+                .block_on(repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, 1))
+                .unwrap();
             let skills = runtime.block_on(repository.character_skills(char_id as u32)).unwrap();
             let mut character = character_from_model(&server, &char_model, skills);
             character.status.zeny = 900;

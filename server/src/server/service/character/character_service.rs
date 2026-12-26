@@ -29,9 +29,7 @@ use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
 use crate::server::model::camera_view::CameraView;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
-use crate::server::model::events::game_event::{
-    CharacterAttack, CharacterKillMonster, CharacterLook, CharacterUpdateStat, GameEvent,
-};
+use crate::server::model::events::game_event::{CharacterAttack, CharacterKillMonster, CharacterLook, CharacterUpdateStat, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
 use crate::server::model::events::persistence_event::PersistenceEvent::SaveCharacterPosition;
 use crate::server::model::events::persistence_event::{
@@ -262,7 +260,10 @@ impl CharacterService {
 
     pub fn set_zeny_from_script(&self, runtime: &Runtime, character: &mut Character, target: u32) {
         let Ok(target) = i32::try_from(target) else {
-            warn!("Script tried to set zeny of char {} to {target}, above the maximum", character.char_id);
+            warn!(
+                "Script tried to set zeny of char {} to {target}, above the maximum",
+                character.char_id
+            );
             return;
         };
         let Ok(delta) = i32::try_from(target as i64 - character.get_zeny() as i64) else {
@@ -279,7 +280,10 @@ impl CharacterService {
                     )))
                     .unwrap_or_else(|_| error!("Failed to send notification packet_zc_longpar_change(update zeny) to client"));
             }
-            Ok(None) => warn!("Script zeny change of {delta} refused for char {}: not enough zeny", character.char_id),
+            Ok(None) => warn!(
+                "Script zeny change of {delta} refused for char {}: not enough zeny",
+                character.char_id
+            ),
             Err(err) => warn!("Script zeny change of char {} failed: {err}", character.char_id),
         }
     }

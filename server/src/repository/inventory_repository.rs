@@ -186,11 +186,7 @@ impl InventoryRepository for PgRepository {
         .await
     }
 
-    async fn character_inventory_wearable_item_update(
-        &self,
-        char_id: i32,
-        items: Vec<InventoryItemModel>,
-    ) -> Result<PgQueryResult, Error> {
+    async fn character_inventory_wearable_item_update(&self, char_id: i32, items: Vec<InventoryItemModel>) -> Result<PgQueryResult, Error> {
         sqlx::query(
             "UPDATE inventory as inv SET equip = new.equip FROM (select unnest($1::int4[]) as id,unnest($2::int4[]) as equip) as new \
              WHERE inv.id = new.id AND inv.char_id = $3",
