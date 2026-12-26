@@ -1218,7 +1218,9 @@ impl Config {
 mod tests {
     use std::fs;
 
-    use crate::configuration::{Config, GameConfig, MapPosition, NewCharConfig, ProxyConfig, ServerConfig, SkillsConfig};
+    use crate::configuration::{
+        Config, DatabaseConfig, GameConfig, MapPosition, NewCharConfig, ProxyConfig, ServerConfig, SkillsConfig,
+    };
 
     const GAME_CONFIG_REQUIRED: &str = r#""default_char_speed": 150, "max_inventory": 100, "max_base_level": 99, "mob_density": 1.0,
             "mob_move_frequency_when_player_around": 0.8, "mob_move_frequency_when_no_player_around": 0.1,
@@ -1380,6 +1382,54 @@ mod tests {
                 let skill = internal_configs.skills.get(&29).unwrap();
                 assert!(!skill.bonus_to_target.is_empty());
             }
+        }
+    }
+
+    const LEGACY_DATABASE_JSON: &str = r#"{ "db": "ragnarok", "host": "localhost", "port": 5432, "username": "ragnarok" }"#;
+
+    #[test]
+    fn database_config_defaults() {
+        let config: DatabaseConfig = serde_json::from_str(LEGACY_DATABASE_JSON).unwrap();
+
+        assert_eq!(config.max_connections, 10);
+        assert_eq!(config.acquire_timeout_ms, 5000);
+        assert_eq!(config.game_max_connections, 2);
+        assert_eq!(config.game_acquire_timeout_ms, 500);
+        assert_eq!(config.game_statement_timeout_ms, 2000);
+    }
+
+    #[test]
+    fn config_template_has_pool_keys() {
+        let template = fs::read_to_string(file_paths::at("../..", "config.template.json")).unwrap();
+        let template: serde_json::Value = serde_json::from_str(&template).unwrap();
+
+        let database = template["database"].as_object().unwrap();
+        for key in [
+            "max_connections",
+            "acquire_timeout_ms",
+            "game_max_connections",
+            "game_acquire_timeout_ms",
+            "game_statement_timeout_ms",
+        ] {
+            assert!(database.contains_key(key), "config.template.json database is missing {key}");
+        }
+    }
+
+    #[test]
+    fn config_rejects_zero_pool_size() {
+        for key in ["max_connections", "game_max_connections"] {
+            let template = fs::read_to_string(file_paths::at("../..", "config.template.json")).unwrap();
+            let mut config: serde_json::Value = serde_json::from_str(&template).unwrap();
+            config["database"][key] = serde_json::json!(0);
+            let root = std::env::temp_dir().join(format!("config_rejects_zero_pool_size_{key}"));
+            fs::create_dir_all(&root).unwrap();
+            fs::write(root.join("config.json"), config.to_string()).unwrap();
+
+            let result = Config::load(root.to_str().unwrap());
+
+            fs::remove_dir_all(&root).unwrap();
+            let error = result.expect_err("a pool size of 0 must be rejected");
+            assert!(error.contains(key), "error does not name {key}: {error}");
         }
     }
 }
