@@ -564,4 +564,32 @@ mod tests {
             assert_eq!(saved.zeny, 700, "DB zeny must equal memory");
         });
     }
+
+    async fn give_potion_to_other_char(repository: &PgRepository, char_num: i16, name: &str) -> (i32, InventoryItemModel) {
+        let _ = repository.character_insert(&throwaway_char(char_num, name, 0)).await;
+        let other_char_id = repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, char_num as u8).await.unwrap().char_id;
+        let update = InventoryItemUpdate {
+            char_id: other_char_id,
+            ..stackable_update(RED_POTION, 5)
+        };
+        repository.character_inventory_update_add(&[update], None).await.unwrap();
+        let row = repository.character_inventory_fetch(other_char_id).await.unwrap().remove(0);
+        (other_char_id, row)
+    }
+
+    #[tokio::test]
+    async fn remove_is_scoped_to_char() {
+        // Given a row owned by another character
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let (other_char_id, other_row) = runtime.block_on(give_potion_to_other_char(&repository, 6, "ScopeRemove"));
+            // When this character removes the other character's row id
+            let result = runtime.block_on(repository.character_inventory_update_remove(CHAR_ID, &[(other_row.id, 5)], None));
+            let after = runtime.block_on(repository.character_inventory_fetch(other_char_id)).unwrap();
+            runtime.block_on(repository.character_delete(other_char_id as u32)).unwrap();
+            // Then
+            assert!(result.is_err(), "removing a row of another character must fail");
+            assert_eq!(after.iter().map(|row| row.amount).collect::<Vec<_>>(), vec![5]);
+        });
+    }
 }
