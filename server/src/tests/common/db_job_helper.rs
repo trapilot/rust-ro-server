@@ -1,7 +1,15 @@
+use tokio::runtime::Runtime;
+
+use crate::repository::model::item_model::InventoryItemModel;
+use crate::repository::{CharacterRepository, InventoryRepository};
 use crate::server::Server;
 use crate::server::db_job_runner::execute;
-use crate::server::model::db_job::DbJob;
+use crate::server::model::db_job::{AddItemsOrigin, DbJob, DbJobError, RemoveItemsOrigin};
+use crate::server::model::events::game_event::{CharacterAddItems, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard};
+use crate::server::model::item::AddItemFailure;
 use crate::server::model::map_instance::MapInstance;
+use crate::server::service::character::character_service::CharacterService;
+use crate::server::service::character::inventory_service::InventoryService;
 use crate::server::state::character::Character;
 use crate::server::state::server::ServerState;
 
@@ -27,4 +35,86 @@ pub fn pickup_item_now(
     {
         server_state.remove_locked_map_item(map_item_id);
     }
+}
+
+pub fn add_items_now(
+    service: &InventoryService,
+    runtime: &Runtime,
+    add_items: CharacterAddItems,
+    character: &mut Character,
+) -> Result<(), AddItemFailure> {
+    let failure = add_items
+        .should_perform_check
+        .then(|| service.check_can_add(character, &add_items.items).err())
+        .flatten();
+    let Some(pending) = service.prepare_add_items(character, add_items, AddItemsOrigin::Event) else {
+        return Err(failure.unwrap_or(AddItemFailure::Database));
+    };
+    let result = runtime
+        .block_on(
+            service
+                .repository()
+                .character_inventory_update_add(&pending.updates, pending.add_items.buy_cost),
+        )
+        .map_err(DbJobError::from);
+    service.apply_added_items(character, pending, result)
+}
+
+pub fn remove_items_now(
+    service: &InventoryService,
+    runtime: &Runtime,
+    remove_items: CharacterRemoveItems,
+    character: &mut Character,
+) -> Result<Vec<(InventoryItemModel, CharacterRemoveItem)>, String> {
+    let Some(pending) = service.prepare_remove_items(character, remove_items, RemoveItemsOrigin::Sell) else {
+        return Err("Invalid item removal".to_string());
+    };
+    let result = runtime
+        .block_on(
+            service
+                .repository()
+                .character_inventory_update_remove(character.char_id as i32, &pending.removals, pending.sell_zeny),
+        )
+        .map_err(DbJobError::from);
+    service.apply_removed_items(character, pending, result)
+}
+
+pub fn sell_items_now(service: &InventoryService, runtime: &Runtime, character: &mut Character, remove_items: CharacterRemoveItems) {
+    let _ = remove_items_now(service, runtime, remove_items, character);
+}
+
+pub fn drop_items_now(
+    service: &InventoryService,
+    runtime: &Runtime,
+    character: &mut Character,
+    remove_items: CharacterRemoveItems,
+    map_instance: &MapInstance,
+) {
+    if let Ok(items) = remove_items_now(service, runtime, remove_items, character) {
+        InventoryService::notify_items_dropped(map_instance, character.char_id, character.x, character.y, items);
+    }
+}
+
+pub fn slot_card_now(service: &InventoryService, runtime: &Runtime, character: &mut Character, slot_card_args: CharacterSlotCard) {
+    let Some(pending) = service.prepare_slot_card(character, slot_card_args) else {
+        return;
+    };
+    let result = runtime
+        .block_on(
+            service
+                .repository()
+                .character_slot_card(pending.args.char_id as i32, &pending.card, &pending.equipment),
+        )
+        .map_err(DbJobError::from);
+    service.apply_slot_card(character, pending, result);
+}
+
+pub fn set_zeny_now(service: &CharacterService, runtime: &Runtime, character: &mut Character, target: u32) {
+    let Some(delta) = service.prepare_script_zeny(character, target) else {
+        return;
+    };
+    let result = runtime
+        .block_on(service.repository().character_zeny_add(character.char_id as i32, delta))
+        .map_err(DbJobError::from);
+    service.apply_script_zeny(character, delta, result);
 }

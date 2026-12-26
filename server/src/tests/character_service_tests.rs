@@ -69,6 +69,7 @@ pub(crate) fn before_each_with_latch(
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
+    use crate::tests::common::db_job_helper::{set_zeny_now};
     use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
     use std::sync::atomic::Ordering::Relaxed;
@@ -401,9 +402,7 @@ mod tests {
         let context = before_each(mocked_repository());
         let mut character = create_character();
         // When
-        context
-            .character_service
-            .set_zeny_from_script(context.runtime(), &mut character, 100);
+        set_zeny_now(&context.character_service, context.runtime(), &mut character, 100);
         // Then
         context
             .test_context
@@ -423,9 +422,7 @@ mod tests {
         let mut character = create_character();
         let zeny_before = character.status.zeny;
         // When
-        context
-            .character_service
-            .set_zeny_from_script(context.runtime(), &mut character, i32::MAX as u32 + 1);
+        set_zeny_now(&context.character_service, context.runtime(), &mut character, i32::MAX as u32 + 1);
         // Then
         assert_eq!(character.status.zeny, zeny_before);
     }

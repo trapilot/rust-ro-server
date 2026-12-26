@@ -70,6 +70,11 @@ impl InventoryService {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn repository(&self) -> &Arc<dyn InventoryRepository + Sync> {
+        &self.repository
+    }
+
     pub fn prepare_add_items(
         &self,
         character: &Character,
@@ -375,47 +380,6 @@ impl InventoryService {
             .unwrap_or_else(|_| error!("Failed to send add items failure notification to client"));
     }
 
-    pub fn add_items_in_inventory(
-        &self,
-        runtime: &Runtime,
-        add_items: CharacterAddItems,
-        character: &mut Character,
-    ) -> Result<(), AddItemFailure> {
-        let failure = add_items
-            .should_perform_check
-            .then(|| self.check_can_add(character, &add_items.items).err())
-            .flatten();
-        let Some(pending) = self.prepare_add_items(character, add_items, AddItemsOrigin::Event) else {
-            return Err(failure.unwrap_or(AddItemFailure::Database));
-        };
-        let result = runtime
-            .block_on(
-                self.repository
-                    .character_inventory_update_add(&pending.updates, pending.add_items.buy_cost),
-            )
-            .map_err(DbJobError::from);
-        self.apply_added_items(character, pending, result)
-    }
-
-    pub fn character_sell_items(&self, runtime: &Runtime, character: &mut Character, remove_items: CharacterRemoveItems) {
-        let char_id = character.char_id;
-        if let Err(err) = self.remove_item_from_inventory(runtime, remove_items, character) {
-            error!("Failed to sell items of char {char_id}: {err}");
-        }
-    }
-
-    pub fn character_drop_items(
-        &self,
-        runtime: &Runtime,
-        character: &mut Character,
-        remove_items: CharacterRemoveItems,
-        map_instance: &MapInstance,
-    ) {
-        if let Ok(inventory_items) = self.remove_item_from_inventory(runtime, remove_items, character) {
-            Self::notify_items_dropped(map_instance, character.char_id, character.x, character.y, inventory_items);
-        }
-    }
-
     pub fn notify_items_dropped(
         map_instance: &MapInstance,
         owner_id: u32,
@@ -462,36 +426,6 @@ impl InventoryService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_sell_result to client"));
     }
 
-    pub fn remove_single_item_from_inventory(
-        &self,
-        runtime: &Runtime,
-        item_index: usize,
-        character: &mut Character,
-        notify_client: bool,
-    ) -> Result<(InventoryItemModel, CharacterRemoveItem), String> {
-        let result = self.remove_item_from_inventory(
-            runtime,
-            CharacterRemoveItems {
-                char_id: character.char_id,
-                sell: false,
-                items: vec![CharacterRemoveItem {
-                    char_id: character.char_id,
-                    index: item_index,
-                    amount: 1,
-                    price: 0,
-                }],
-                notify_client,
-            },
-            character,
-        );
-        result.and_then(|removed| {
-            removed
-                .into_iter()
-                .next()
-                .ok_or_else(|| format!("No item removed at index {item_index}"))
-        })
-    }
-
     fn sell_total(character: &Character, items: &[(InventoryItemModel, CharacterRemoveItem)]) -> Option<i32> {
         let total = items.iter().try_fold(0i64, |acc, (_, remove_item)| {
             let line = (remove_item.amount as i64).checked_mul(remove_item.price as i64)?;
@@ -502,24 +436,6 @@ impl InventoryService {
             return None;
         }
         Some(total as i32)
-    }
-
-    pub fn remove_item_from_inventory(
-        &self,
-        runtime: &Runtime,
-        remove_items: CharacterRemoveItems,
-        character: &mut Character,
-    ) -> Result<Vec<(InventoryItemModel, CharacterRemoveItem)>, String> {
-        let Some(pending) = self.prepare_remove_items(character, remove_items, RemoveItemsOrigin::Sell) else {
-            return Err("Invalid item removal".to_string());
-        };
-        let result = runtime
-            .block_on(
-                self.repository
-                    .character_inventory_update_remove(character.char_id as i32, &pending.removals, pending.sell_zeny),
-            )
-            .map_err(DbJobError::from);
-        self.apply_removed_items(character, pending, result)
     }
 
     fn sync_zeny(character: &mut Character, zeny: i32) -> Vec<u8> {
@@ -1014,18 +930,5 @@ impl InventoryService {
                 packet_zc_ack_item_composition.raw,
             )))
             .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
-    }
-
-    pub fn slot_card(&self, runtime: &Runtime, character: &mut Character, slot_card_args: CharacterSlotCard) {
-        let Some(pending) = self.prepare_slot_card(character, slot_card_args) else {
-            return;
-        };
-        let result = runtime
-            .block_on(
-                self.repository
-                    .character_slot_card(pending.args.char_id as i32, &pending.card, &pending.equipment),
-            )
-            .map_err(DbJobError::from);
-        self.apply_slot_card(character, pending, result);
     }
 }

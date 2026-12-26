@@ -3,7 +3,8 @@
 mod tests {
     use crate::repository::model::char_model::CharInsertModel;
     use crate::server::model::events::persistence_event::{SavePositionUpdate, StatusUpdate};
-    use crate::tests::common::integration_test::{before_all, character_from_model, on_server_runtime, server};
+    use crate::tests::common::db_job_helper::set_zeny_now;
+use crate::tests::common::integration_test::{before_all, character_from_model, on_server_runtime, server};
     use crate::util::tick::get_tick;
 
     #[tokio::test]
@@ -138,7 +139,7 @@ mod tests {
             let skills = runtime.block_on(repository.character_skills(char_id)).unwrap();
             let mut character = character_from_model(&server, &char_model, skills);
             // When a script assigns 980
-            server.character_service().set_zeny_from_script(runtime, &mut character, 980);
+            set_zeny_now(&server.character_service(), runtime, &mut character, 980);
             let saved = runtime.block_on(repository.character_with_id_fetch(char_id)).unwrap();
             runtime.block_on(repository.character_delete(char_id)).unwrap();
             (saved.zeny, character.get_zeny())

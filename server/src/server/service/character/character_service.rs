@@ -293,14 +293,9 @@ impl CharacterService {
         }
     }
 
-    pub fn set_zeny_from_script(&self, runtime: &Runtime, character: &mut Character, target: u32) {
-        let Some(delta) = self.prepare_script_zeny(character, target) else {
-            return;
-        };
-        let result = runtime
-            .block_on(self.repository.character_zeny_add(character.char_id as i32, delta))
-            .map_err(DbJobError::from);
-        self.apply_script_zeny(character, delta, result);
+    #[cfg(test)]
+    pub(crate) fn repository(&self) -> &Arc<dyn CharacterRepository + Sync> {
+        &self.repository
     }
 
     pub fn update_hp_sp(&self, character: &mut Character, hp: u32, sp: u32) {
