@@ -3197,6 +3197,63 @@ mod tests {
     }
 
     #[test]
+    fn character_increase_stat_with_unknown_stat_id_does_not_panic() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.status_point = 100;
+        let char_id = character.char_id;
+        let before = (
+            character.status.status_point,
+            character.status.str,
+            character.status.agi,
+            character.status.vit,
+            character.status.int,
+            character.status.dex,
+            character.status.luk,
+        );
+        // When
+        context.character_service.character_increase_stat(
+            &mut character,
+            CharacterUpdateStat {
+                char_id,
+                stat_id: 200,
+                change_amount: 1,
+            },
+        );
+        // Then
+        let after = (
+            character.status.status_point,
+            character.status.str,
+            character.status.agi,
+            character.status.vit,
+            character.status.int,
+            character.status.dex,
+            character.status.luk,
+        );
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn allocate_status_point_rejects_non_base_stat_and_zero_amount() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.status_point = 100;
+        let initial_str = character.status.str;
+        // When
+        let speed_result = context
+            .character_service
+            .allocate_status_point(&mut character, StatusTypes::Speed, 1);
+        let zero_result = context.character_service.allocate_status_point(&mut character, StatusTypes::Str, 0);
+        // Then
+        assert!(!speed_result);
+        assert!(!zero_result);
+        assert_eq!(character.status.status_point, 100);
+        assert_eq!(character.status.str, initial_str);
+    }
+
+    #[test]
     fn character_kill_monster_should_trigger_map_mob_drop_items_when_autoloot_disabled_and_reward_attacker_with_exp() {
         // Given
         let context = before_each(mocked_repository());

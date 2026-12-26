@@ -9,8 +9,9 @@ use movement::Movable;
 use movement::path::in_attack_range;
 use movement::position::Position;
 use packets::packets::{
-    Packet, PacketCzRequestAct, PacketCzRequestMove, PacketCzUpgradeSkillLevel, PacketCzUseSkill, PacketZcAttackFailureForDistance,
-    PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyMove, PacketZcNotifyStandEntry, PacketZcStopMove,
+    Packet, PacketCzRequestAct, PacketCzRequestMove, PacketCzStatusChange, PacketCzUpgradeSkillLevel, PacketCzUseSkill,
+    PacketZcAttackFailureForDistance, PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyMove,
+    PacketZcNotifyStandEntry, PacketZcStopMove,
 };
 
 use crate::server::model::action::Damage;
@@ -20,7 +21,7 @@ use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::model::warp::Warp;
 use crate::server::request_handler::action::action::handle_action;
-use crate::server::request_handler::action::character::handle_player_skill_allocation;
+use crate::server::request_handler::action::character::{handle_player_skill_allocation, handle_player_status_change};
 use crate::server::request_handler::action::skill::handle_use_skill;
 use crate::server::request_handler::movement::handle_char_move;
 use crate::server::service::global_config_service::GlobalConfigService;
@@ -817,5 +818,35 @@ fn upgrade_skill_packet_with_unknown_skid_is_dropped() {
     assert!(matches!(
         drain_server_events(&world).as_slice(),
         [GameEvent::CharacterSkillUpgrade(_)]
+    ));
+}
+
+#[test]
+fn stat_change_packet_with_invalid_status_or_amount_is_dropped() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+    let status_change_packet = |status_id: u16, change_amount: u8| {
+        let mut packet = PacketCzStatusChange::new();
+        packet.set_status_id(status_id);
+        packet.set_change_amount(change_amount);
+        packet.fill_raw();
+        packet
+    };
+
+    for (status_id, change_amount) in [(200, 1), (0, 1), (19, 1), (13, 0)] {
+        handle_player_status_change(
+            &world.ctx.server,
+            request_for(id, &status_change_packet(status_id, change_amount)),
+        );
+        assert!(
+            drain_server_events(&world).is_empty(),
+            "status_id {status_id} change_amount {change_amount}"
+        );
+    }
+
+    handle_player_status_change(&world.ctx.server, request_for(id, &status_change_packet(13, 1)));
+    assert!(matches!(
+        drain_server_events(&world).as_slice(),
+        [GameEvent::CharacterUpdateStat(_)]
     ));
 }
