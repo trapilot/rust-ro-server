@@ -11,6 +11,39 @@ use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{TestContext, create_mpsc, test_script_vm};
 
 #[cfg(test)]
+mod server_effect_tests {
+    use models::enums::skill::SkillType;
+    use models::enums::skill_enums::SkillEnum;
+
+    use crate::server::service::skill_service::SkillService;
+
+    #[test]
+    fn non_implemented_skill_types_have_no_server_effect() {
+        let mut checked = 0;
+        for id in 0..=u16::MAX as u32 {
+            let Ok(skill_enum) = SkillEnum::try_from_value(id) else {
+                continue;
+            };
+            let Some(skill) = skills::skill_enums::to_object(skill_enum, 1) else {
+                continue;
+            };
+            if matches!(
+                skill.skill_type(),
+                SkillType::Interactive | SkillType::Performance | SkillType::Passive
+            ) {
+                checked += 1;
+                assert!(
+                    !SkillService::has_server_effect(skill.as_ref(), true),
+                    "{skill_enum:?} on character"
+                );
+                assert!(!SkillService::has_server_effect(skill.as_ref(), false), "{skill_enum:?} on mob");
+            }
+        }
+        assert!(checked > 80, "only {checked} skills checked");
+    }
+}
+
+#[cfg(test)]
 mod offensive_route_tests {
     use models::enums::EnumWithMaskValueU64;
     use models::enums::skill::SkillDamageFlags;
@@ -37,7 +70,6 @@ mod offensive_route_tests {
 
     #[test]
     fn offensive_route_table() {
-        assert_eq!(route(SkillEnum::TkDodge), OffensiveRoute::SelfBuff);
         assert_eq!(route(SkillEnum::CgLongingfreedom), OffensiveRoute::SelfBuff);
         assert_eq!(
             route(SkillEnum::SmMagnum),
@@ -61,6 +93,8 @@ mod offensive_route_tests {
             SkillEnum::MoCombofinish,
             SkillEnum::CrGrandcross,
             SkillEnum::HwSouldrain,
+            SkillEnum::TkDodge,
+            SkillEnum::SmProvoke,
         ] {
             assert_eq!(route(unsupported), OffensiveRoute::Unsupported, "{unsupported:?}");
         }
