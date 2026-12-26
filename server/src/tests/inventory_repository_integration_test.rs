@@ -592,4 +592,20 @@ mod tests {
             assert_eq!(after.iter().map(|row| row.amount).collect::<Vec<_>>(), vec![5]);
         });
     }
+
+    #[tokio::test]
+    async fn wearable_update_is_scoped_to_char() {
+        // Given a row owned by another character
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let (other_char_id, mut other_row) = runtime.block_on(give_potion_to_other_char(&repository, 5, "ScopeWear"));
+            // When this character equips the other character's row id
+            other_row.equip = 32;
+            let _ = runtime.block_on(repository.character_inventory_wearable_item_update(CHAR_ID, vec![other_row]));
+            let after = runtime.block_on(repository.character_inventory_fetch(other_char_id)).unwrap();
+            runtime.block_on(repository.character_delete(other_char_id as u32)).unwrap();
+            // Then
+            assert_eq!(after.iter().map(|row| row.equip).collect::<Vec<_>>(), vec![0]);
+        });
+    }
 }
