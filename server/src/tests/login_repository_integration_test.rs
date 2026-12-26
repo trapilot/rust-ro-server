@@ -3,7 +3,7 @@
 mod tests {
     use crate::repository::LoginRepository;
     use crate::repository::login_repository::LoginAccount;
-    use crate::tests::common::integration_test::{before_all, on_server_runtime, server};
+    use crate::tests::common::integration_test::{before_all, on_server_runtime, pg_repository, server};
 
     #[tokio::test]
     async fn login_repository_returns_group_id() {
@@ -23,9 +23,19 @@ mod tests {
 
     #[tokio::test]
     async fn login_rehashes_plaintext_password() {
-        let repository = before_all_with_pg_repository().await;
+        before_all().await;
 
-        let account = repository.login("admin".to_string(), "qwertz".to_string()).await.unwrap();
+        let (account, stored) = on_server_runtime(|runtime| {
+            runtime.block_on(async {
+                let repository = pg_repository();
+                let account = repository.login("admin".to_string(), "qwertz".to_string()).await.unwrap();
+                let stored: String = sqlx::query_scalar("SELECT user_pass FROM ragnarok.login WHERE account_id = 2000000")
+                    .fetch_one(&repository.pool)
+                    .await
+                    .unwrap();
+                (account, stored)
+            })
+        });
 
         assert_eq!(
             account,
@@ -34,39 +44,55 @@ mod tests {
                 group_id: 99
             }
         );
-        let stored: String = sqlx::query_scalar("SELECT user_pass FROM ragnarok.login WHERE account_id = 2000000")
-            .fetch_one(&repository.pool)
-            .await
-            .unwrap();
         assert!(stored.starts_with("$argon2id$"));
         assert!(!stored.contains("qwertz"));
     }
 
     #[tokio::test]
     async fn login_verifies_hashed_password() {
-        let repository = before_all_with_pg_repository().await;
+        before_all().await;
 
-        repository.login("admin".to_string(), "qwertz".to_string()).await.unwrap();
+        let (first, second, wrong) = on_server_runtime(|runtime| {
+            runtime.block_on(async {
+                let repository = pg_repository();
+                let first = repository.login("admin".to_string(), "qwertz".to_string()).await;
+                let second = repository.login("admin".to_string(), "qwertz".to_string()).await;
+                let wrong = repository.login("admin".to_string(), "wrong".to_string()).await;
+                (first, second, wrong)
+            })
+        });
 
-        assert!(repository.login("admin".to_string(), "qwertz".to_string()).await.is_ok());
-        assert!(repository.login("admin".to_string(), "wrong".to_string()).await.is_err());
+        assert!(first.is_ok());
+        assert!(second.is_ok());
+        assert!(wrong.is_err());
     }
 
     #[tokio::test]
     async fn login_unknown_user_is_err() {
-        let repository = before_all_with_pg_repository().await;
+        before_all().await;
 
-        assert!(repository.login("nobody".to_string(), "x".to_string()).await.is_err());
+        let result = on_server_runtime(|runtime| runtime.block_on(server().repository.login("nobody".to_string(), "x".to_string())));
+
+        assert!(result.is_err());
     }
 
     #[tokio::test]
     async fn login_rejects_empty_password() {
-        let repository = before_all_with_pg_repository().await;
-        sqlx::query("INSERT INTO ragnarok.login (account_id, userid, user_pass) VALUES (2000100, 'empty_pw', '') ON CONFLICT DO NOTHING")
-            .execute(&repository.pool)
-            .await
-            .unwrap();
+        before_all().await;
 
-        assert!(repository.login("empty_pw".to_string(), String::new()).await.is_err());
+        let result = on_server_runtime(|runtime| {
+            runtime.block_on(async {
+                let repository = pg_repository();
+                sqlx::query(
+                    "INSERT INTO ragnarok.login (account_id, userid, user_pass) VALUES (2000100, 'empty_pw', '') ON CONFLICT DO NOTHING",
+                )
+                .execute(&repository.pool)
+                .await
+                .unwrap();
+                repository.login("empty_pw".to_string(), String::new()).await
+            })
+        });
+
+        assert!(result.is_err());
     }
 }
