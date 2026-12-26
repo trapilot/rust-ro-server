@@ -1471,4 +1471,40 @@ mod db_jobs {
         assert_eq!(bonus_count(&fixture), 0);
         fixture.settle(|fixture| bonus_count(fixture) == 1);
     }
+
+    #[test]
+    fn relog_waits_for_leave_save() {
+        use packets::packets::PacketHcRefuseEnter;
+
+        let fixture = fixture(MockedRepository {
+            stored_char_id: CHAR_ID as i32,
+            stored_char_last_map: "unmapped_test_map".to_string(),
+            slow_save_millis: LEAVE_SAVE_MILLIS,
+            ..Default::default()
+        });
+        fixture.join(player(CHAR_ID));
+        let char_connection = fixture.server.connection();
+        fixture.server.add_session(char_connection_session(&char_connection));
+        let refused = |fixture: &Fixture| {
+            fixture
+                .server
+                .drain_responses()
+                .iter()
+                .any(|data| data.len() >= 2 && u16::from_le_bytes([data[0], data[1]]) == PacketHcRefuseEnter::PACKET_ID)
+        };
+        fixture.queue(leave_event(CHAR_ID));
+        fixture.step();
+
+        let during_save = join_within(fixture.server.dispatch(&char_connection, ch_select_char), HANDLER_TIME_LIMIT);
+
+        assert_eq!(during_save, HandlerOutcome::Completed);
+        assert!(refused(&fixture), "HC_REFUSE_ENTER expected while the leave save is running");
+        assert!(fixture.has_character(CHAR_ID));
+        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        let after_save = join_within(fixture.server.dispatch(&char_connection, ch_select_char), HANDLER_TIME_LIMIT);
+        assert_eq!(after_save, HandlerOutcome::Completed);
+        assert!(!refused(&fixture), "select must succeed once the save is done");
+        assert!(fixture.has_character(CHAR_ID));
+        assert_eq!(fixture.server.repository.saves_completed_at_char_fetch().last(), Some(&1));
+    }
 }
