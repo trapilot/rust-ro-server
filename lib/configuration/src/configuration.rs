@@ -89,6 +89,14 @@ fn default_player_fov() -> u16 {
     20
 }
 
+fn default_npc_contact_range() -> u16 {
+    15
+}
+
+fn default_script_input_timeout_secs() -> u64 {
+    180
+}
+
 fn default_atcommand_symbol() -> char {
     '@'
 }
@@ -160,6 +168,10 @@ pub struct GameConfig {
     pub new_char: NewCharConfig,
     #[serde(default = "default_player_fov")]
     pub player_fov: u16,
+    #[serde(default = "default_npc_contact_range")]
+    pub npc_contact_range: u16,
+    #[serde(default = "default_script_input_timeout_secs")]
+    pub script_input_timeout_secs: u64,
     #[serde(default = "default_atcommand_symbol")]
     pub atcommand_symbol: char,
     #[serde(default = "default_atcommand_min_group_id")]
@@ -1226,6 +1238,14 @@ mod tests {
         assert_eq!(config.new_char.save, start_position());
         assert_eq!(config.player_fov, 20);
         assert_eq!(config.atcommand_symbol, '@');
+    }
+
+    #[test]
+    fn game_config_defaults_npc_contact() {
+        let config: GameConfig = serde_json::from_str(&game_config_json("")).unwrap();
+
+        assert_eq!(config.npc_contact_range, 15);
+        assert_eq!(config.script_input_timeout_secs, 180);
     }
 
     #[test]

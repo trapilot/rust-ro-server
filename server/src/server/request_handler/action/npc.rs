@@ -1,5 +1,6 @@
 use std::sync::{Arc, RwLock};
 use std::thread;
+use std::time::Duration;
 
 use packets::packets::{
     PacketCzAckSelectDealType, PacketCzChooseMenu, PacketCzContactNpc, PacketCzInputEditDlg, PacketCzInputEditDlgStr,
@@ -19,58 +20,100 @@ use crate::server::service::global_config_service::GlobalConfigService;
 pub fn handle_contact_npc(server: Arc<Server>, context: Request) {
     let packet_cz_contact_npc = cast!(context.packet(), PacketCzContactNpc);
     let npc_id = packet_cz_contact_npc.naid;
-    let Some(char_id) = context.session().char_id else {
+    let session = context.session();
+    let Some(char_id) = session.char_id else {
         error!("Contact npc requested by a session without character");
         return;
     };
+    let account_id = session.account_id;
+    let game = &context.configuration().game;
+    let range = game.npc_contact_range;
+    let input_timeout = Duration::from_secs(game.script_input_timeout_secs);
     let lookup = server
         .on_game_thread(move |_, state| {
             let character = state.get_character(char_id)?;
             let map_name = character.current_map_name().clone();
             let map_instance = character.current_map_instance();
-            let map_item = state.map_item(npc_id, &map_name, map_instance)?;
-            Some((map_item, map_name, map_instance))
+            let script = state
+                .map_item(npc_id, &map_name, map_instance)
+                .and_then(|map_item| state.map_item_script(&map_item, &map_name, map_instance));
+            let npc_position = script.as_ref().map(|script| (script.x(), script.y()));
+            Some(
+                check_contact(character.is_dead(), (character.x(), character.y()), npc_position, range)
+                    .and_then(|()| script.ok_or(ContactRejection::NotScript)),
+            )
         })
         .flatten();
-    let Some((map_item, map_name, map_instance)) = lookup else {
-        error!("Can't find map item with id: {}", npc_id);
-        return;
+    let script = match lookup {
+        None => {
+            error!("Can't find character {} to contact npc {}", char_id, npc_id);
+            return;
+        }
+        Some(Err(rejection)) => {
+            warn!("Account {} contact with npc {} rejected: {:?}", account_id, npc_id, rejection);
+            return;
+        }
+        Some(Ok(script)) => script,
     };
-    let server_clone = server.clone();
-    let (tx, rx) = mpsc::channel(1);
-    let session = context.session();
-    session.set_script_handler_channel_sender(tx);
     let client_notification_channel = context.client_notification_channel();
-    thread::Builder::new()
+    spawn_script(&session, move |rx| {
+        let mut thread_constants = vec![];
+        thread_constants.insert(VM_THREAD_CONSTANT_INDEX_NPC_ID, npc_id);
+        thread_constants.insert(VM_THREAD_CONSTANT_INDEX_CHAR_ID, char_id);
+        thread_constants.insert(VM_THREAD_CONSTANT_INDEX_ACCOUNT_ID, account_id);
+        let handler = PlayerInteractionScriptHandler::new(
+            client_notification_channel,
+            server.clone(),
+            RwLock::new(rx),
+            server.runtime.clone(),
+            GlobalConfigService::instance(),
+            input_timeout,
+        );
+        if let Err(err) = Vm::run_main_function(
+            server.script_service().vm.clone(),
+            script.class_reference,
+            script.instance_reference,
+            Box::new(&handler),
+            thread_constants,
+        ) {
+            error!("Script of npc {} failed for account {}: {}", npc_id, account_id, err);
+        }
+    });
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum ContactRejection {
+    Dead,
+    NotScript,
+    OutOfRange,
+}
+
+pub(crate) fn check_contact(dead: bool, from: (u16, u16), npc: Option<(u16, u16)>, range: u16) -> Result<(), ContactRejection> {
+    if dead {
+        return Err(ContactRejection::Dead);
+    }
+    let (npc_x, npc_y) = npc.ok_or(ContactRejection::NotScript)?;
+    if from.0.abs_diff(npc_x).max(from.1.abs_diff(npc_y)) > range {
+        return Err(ContactRejection::OutOfRange);
+    }
+    Ok(())
+}
+
+pub(crate) fn spawn_script(session: &Session, body: impl FnOnce(mpsc::Receiver<Vec<u8>>) + Send + 'static) -> bool {
+    let (tx, rx) = mpsc::channel(1);
+    if !session.try_begin_script(tx) {
+        warn!("Account {} contacted an npc while already talking to one", session.account_id);
+        return false;
+    }
+    let spawned = thread::Builder::new()
         .name(format!("script-player-{}-thread", session.account_id))
-        .spawn(move || {
-            let Some(script) = server_clone
-                .on_game_thread(move |_, state| state.map_item_script(&map_item, &map_name, map_instance))
-                .flatten()
-            else {
-                error!("Can't retrieve script of npc {} from its map instance", npc_id);
-                return;
-            };
-            let mut thread_constants = vec![];
-            thread_constants.insert(VM_THREAD_CONSTANT_INDEX_NPC_ID, npc_id);
-            thread_constants.insert(VM_THREAD_CONSTANT_INDEX_CHAR_ID, session.char_id.unwrap());
-            thread_constants.insert(VM_THREAD_CONSTANT_INDEX_ACCOUNT_ID, session.account_id);
-            Vm::run_main_function(
-                server.script_service().vm.clone(),
-                script.class_reference,
-                script.instance_reference,
-                Box::new(&PlayerInteractionScriptHandler::new(
-                    client_notification_channel,
-                    server_clone.clone(),
-                    RwLock::new(rx),
-                    server.runtime.clone(),
-                    GlobalConfigService::instance(),
-                )),
-                thread_constants,
-            )
-            .unwrap()
-        })
-        .unwrap();
+        .spawn(move || body(rx));
+    if let Err(err) = spawned {
+        error!("Account {} script thread not started: {err}", session.account_id);
+        session.end_script();
+        return false;
+    }
+    true
 }
 
 pub fn handle_player_next(context: Request) {

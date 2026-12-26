@@ -1,6 +1,7 @@
 use std::mem;
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, OnceLock, RwLock};
+use std::time::Duration;
 
 use models::enums::class::JobName;
 use models::enums::look::LookType;
@@ -113,6 +114,7 @@ pub struct PlayerInteractionScriptHandler {
     pub player_action_receiver: RwLock<Receiver<Vec<u8>>>,
     pub runtime: Arc<Runtime>,
     pub configuration_service: &'static GlobalConfigService,
+    pub input_timeout: Duration,
     player_script_handler: &'static PlayerScriptHandler,
 }
 
@@ -123,6 +125,7 @@ impl PlayerInteractionScriptHandler {
         player_action_receiver: RwLock<Receiver<Vec<u8>>>,
         runtime: Arc<Runtime>,
         configuration_service: &'static GlobalConfigService,
+        input_timeout: Duration,
     ) -> Self {
         Self {
             client_notification_channel,
@@ -130,6 +133,7 @@ impl PlayerInteractionScriptHandler {
             player_action_receiver,
             runtime,
             configuration_service,
+            input_timeout,
             player_script_handler: crate::server::script::PlayerScriptHandler::instance(),
         }
     }
@@ -204,8 +208,11 @@ impl NativeMethodHandler for MapScriptHandler {
 
 impl PlayerInteractionScriptHandler {
     pub(crate) fn block_recv(&self) -> Option<Vec<u8>> {
-        // TODO handle timeout!
-        self.player_action_receiver.write().unwrap().blocking_recv()
+        let mut receiver = self.player_action_receiver.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.runtime
+            .block_on(async { tokio::time::timeout(self.input_timeout, receiver.recv()).await })
+            .ok()
+            .flatten()
     }
 
     pub(crate) fn send_packet_to_char(&self, char_id: u32, packet: &mut dyn Packet) {

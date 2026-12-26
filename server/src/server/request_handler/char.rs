@@ -392,7 +392,8 @@ fn close_caller_socket(context: &Request) {
     context.connection().close();
 }
 
-fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) -> bool {
+pub(crate) fn schedule_leave_game(server: &Server, session: &Session, leave_type: u8) -> bool {
+    session.end_script();
     let Some(char_id) = session.char_id else {
         return false;
     };
