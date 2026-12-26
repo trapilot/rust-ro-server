@@ -129,6 +129,10 @@ pub struct NewCharConfig {
     pub save: MapPosition,
     #[serde(default)]
     pub rules: NewCharRules,
+    #[serde(skip)]
+    pub base_level: u32,
+    #[serde(skip)]
+    pub job_level: u32,
 }
 
 impl Default for NewCharConfig {
@@ -138,8 +142,14 @@ impl Default for NewCharConfig {
             start: MapPosition::new_char_start(),
             save: MapPosition::new_char_start(),
             rules: NewCharRules::default(),
+            base_level: 0,
+            job_level: 0,
         }
     }
+}
+
+pub fn status_point_reward_between(_rewards: &[StatusPointReward], _from_level: u32, _to_level: u32) -> i32 {
+    todo!()
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -1249,7 +1259,8 @@ mod tests {
     use std::fs;
 
     use crate::configuration::{
-        Config, DatabaseConfig, GameConfig, MapPosition, NewCharConfig, ProxyConfig, ServerConfig, SkillsConfig,
+        Config, DatabaseConfig, GameConfig, MapPosition, NewCharConfig, ProxyConfig, ServerConfig, SkillsConfig, StatusPointReward,
+        status_point_reward_between,
     };
 
     const GAME_CONFIG_REQUIRED: &str = r#""default_char_speed": 150, "max_inventory": 100, "max_base_level": 99, "mob_density": 1.0,
@@ -1280,6 +1291,52 @@ mod tests {
         assert_eq!(config.new_char.save, start_position());
         assert_eq!(config.player_fov, 20);
         assert_eq!(config.atcommand_symbol, '@');
+    }
+
+    #[test]
+    fn new_char_levels_default_to_one() {
+        let config: GameConfig = serde_json::from_str(&game_config_json(
+            r#", "new_char": {"zeny": 500, "start": {"map": "prontera", "x": 1, "y": 2}, "save": {"map": "prontera", "x": 1, "y": 2}}"#,
+        ))
+        .unwrap();
+
+        assert_eq!((config.new_char.base_level, config.new_char.job_level), (1, 1));
+        assert_eq!(NewCharConfig::default().base_level, 1);
+        assert_eq!(NewCharConfig::default().job_level, 1);
+    }
+
+    #[test]
+    fn new_char_levels_are_read_from_config() {
+        let extra = r#", "new_char": {"zeny": 500, "start": {"map": "prontera", "x": 1, "y": 2}, "save": {"map": "prontera", "x": 1, "y": 2}, "base_level": 50, "job_level": 7}"#;
+        let config: GameConfig = serde_json::from_str(&game_config_json(extra)).unwrap();
+
+        assert_eq!((config.new_char.base_level, config.new_char.job_level), (50, 7));
+    }
+
+    fn sample_rewards() -> Vec<StatusPointReward> {
+        vec![
+            StatusPointReward {
+                level_min: 1,
+                level_max: 10,
+                reward: 3,
+            },
+            StatusPointReward {
+                level_min: 11,
+                level_max: 20,
+                reward: 4,
+            },
+        ]
+    }
+
+    #[test]
+    fn status_point_reward_between_sums_rewards() {
+        let rewards = sample_rewards();
+
+        assert_eq!(status_point_reward_between(&rewards, 1, 1), 0);
+        assert_eq!(status_point_reward_between(&rewards, 1, 5), 12);
+        assert_eq!(status_point_reward_between(&rewards, 1, 15), 46);
+        assert_eq!(status_point_reward_between(&rewards, 15, 1), -46);
+        assert_eq!(status_point_reward_between(&rewards, 18, 30), 8);
     }
 
     #[test]

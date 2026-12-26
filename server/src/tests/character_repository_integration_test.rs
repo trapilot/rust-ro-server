@@ -49,8 +49,11 @@ mod tests {
             char_num,
             name: name.to_string(),
             class: 0,
+            base_level: 1,
+            job_level: 1,
             zeny: 0,
             status_point: 0,
+            skill_point: 0,
             str: 1,
             agi: 1,
             vit: 1,
@@ -147,5 +150,39 @@ mod tests {
         });
         // Then
         assert_eq!((db_zeny, memory_zeny), (980, 980));
+    }
+
+    const LEVELS_CHAR_NUM: i16 = 11;
+
+    #[tokio::test]
+    async fn character_insert_persists_levels_and_points() {
+        // Given
+        before_all().await;
+        let saved = on_server_runtime(move |runtime| {
+            runtime.block_on(async {
+                let repository = &server().repository;
+                // When
+                let _ = repository
+                    .character_insert(&CharInsertModel {
+                        base_level: 50,
+                        job_level: 7,
+                        status_point: 420,
+                        skill_point: 6,
+                        ..test_char(LEVELS_CHAR_NUM, "LevelsChar")
+                    })
+                    .await;
+                let saved = repository
+                    .character_fetch(TEST_ACCOUNT_ID as u32, LEVELS_CHAR_NUM as u8)
+                    .await
+                    .unwrap();
+                repository.character_delete(saved.char_id as u32).await.unwrap();
+                saved
+            })
+        });
+        // Then
+        assert_eq!(
+            (saved.base_level, saved.job_level, saved.status_point, saved.skill_point),
+            (50, 7, 420, 6)
+        );
     }
 }
