@@ -133,6 +133,19 @@ fn concurrent_first_entry_creates_one_map_instance() {
     let instances = server.on_state(|state| state.map_instances().get(REAL_MAP).map(|instances| instances.len()));
     assert_eq!(instances, Some(1));
     assert_eq!(server.on_state(|state| state.map_instances_count().load(Ordering::SeqCst)), 1);
+    let (total_instances, misfiled) = server.on_state(|state| {
+        let total: usize = state.map_instances().values().map(|instances| instances.len()).sum();
+        let misfiled: Vec<String> = state
+            .map_instances()
+            .iter()
+            .flat_map(|(key, instances)| instances.iter().map(move |instance| (key, instance)))
+            .filter(|(key, instance)| key.as_str() != instance.name())
+            .map(|(key, instance)| format!("{key} holds {}", instance.name()))
+            .collect();
+        (total, misfiled)
+    });
+    assert_eq!(total_instances, 1);
+    assert!(misfiled.is_empty(), "{misfiled:?}");
     let events: Vec<(u32, String, u8)> = server
         .queued_events()
         .into_iter()
