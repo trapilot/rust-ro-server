@@ -32,7 +32,11 @@ pub fn handle_use_skill(server: &Server, context: Request) {
 
 pub fn handle_use_skill_to_ground(server: &Server, context: Request) {
     let packet = cast!(context.packet(), PacketCzUseSkillToGround);
-    let (Ok(skill_level), Ok(x), Ok(y)) = (u8::try_from(packet.selected_level), u16::try_from(packet.x_pos), u16::try_from(packet.y_pos)) else {
+    let (Ok(skill_level), Ok(x), Ok(y)) = (
+        u8::try_from(packet.selected_level),
+        u16::try_from(packet.x_pos),
+        u16::try_from(packet.y_pos),
+    ) else {
         debug!(
             "Dropped CZ_USE_SKILL_TO_GROUND with level {} at ({}, {})",
             packet.selected_level, packet.x_pos, packet.y_pos

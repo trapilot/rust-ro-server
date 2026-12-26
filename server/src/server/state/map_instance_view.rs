@@ -185,7 +185,10 @@ impl FovGrid {
         if self.buckets.is_empty() {
             return;
         }
-        let (first_col, last_col) = (self.column_of(x.saturating_sub(radius)), self.column_of(x.saturating_add(radius)));
+        let (first_col, last_col) = (
+            self.column_of(x.saturating_sub(radius)),
+            self.column_of(x.saturating_add(radius)),
+        );
         let (first_row, last_row) = (self.row_of(y.saturating_sub(radius)), self.row_of(y.saturating_add(radius)));
         for row in first_row..=last_row {
             for col in first_col..=last_col {

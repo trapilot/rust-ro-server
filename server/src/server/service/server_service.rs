@@ -512,7 +512,10 @@ impl ServerService {
             return;
         };
         if skill.target_type() != SkillTargetType::Ground {
-            debug!("Skill {:?} requested through a ground packet is not a ground skill, ignored", skill_enum);
+            debug!(
+                "Skill {:?} requested through a ground packet is not a ground skill, ignored",
+                skill_enum
+            );
             return;
         }
         let Some(offensive) = skill.as_offensive_skill() else {
@@ -530,7 +533,13 @@ impl ServerService {
         let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) else {
             return;
         };
-        if !Map::is_walkable_cell(map_instance.cells(), map_instance.x_size(), map_instance.y_size(), event.x, event.y) {
+        if !Map::is_walkable_cell(
+            map_instance.cells(),
+            map_instance.x_size(),
+            map_instance.y_size(),
+            event.x,
+            event.y,
+        ) {
             return;
         }
         if character.is_attacking() {
@@ -564,9 +573,15 @@ impl ServerService {
         if character.is_moving() {
             self.character_service.stop_at_nearest_cell(character, tick);
         }
-        let skill_use_response =
-            self.skill_service
-                .start_use_ground_skill(character, &source_status, event.skill_id, event.skill_level, event.x, event.y, tick);
+        let skill_use_response = self.skill_service.start_use_ground_skill(
+            character,
+            &source_status,
+            event.skill_id,
+            event.skill_level,
+            event.x,
+            event.y,
+            tick,
+        );
         if skill_use_response.is_valid() && skill_use_response.has_no_delay() {
             self.character_use_skill(server_state, tick, character);
         }
@@ -734,7 +749,13 @@ impl ServerService {
             return;
         }
         let effective_range = Self::effective_skill_range(character, skill.as_ref());
-        let is_in_range = in_attack_range(character.x as i32, character.y as i32, x as i32, y as i32, effective_range as i32);
+        let is_in_range = in_attack_range(
+            character.x as i32,
+            character.y as i32,
+            x as i32,
+            y as i32,
+            effective_range as i32,
+        );
         if is_in_range {
             character.clear_pending_skill();
             if character.is_moving() {
@@ -785,7 +806,10 @@ impl ServerService {
             .unwrap_or(0) as u16;
         let view = map_instance.view();
         let mut targets: Vec<GroundSkillTarget> = vec![];
-        if let Some(grid) = server_state.fov_grid(map_name_without_ext(character.current_map_name()), character.current_map_instance()) {
+        if let Some(grid) = server_state.fov_grid(
+            map_name_without_ext(character.current_map_name()),
+            character.current_map_instance(),
+        ) {
             grid.for_each_in_square(x, y, radius, |item, _| {
                 if !matches!(item.object_type(), MapItemType::Mob) {
                     return;

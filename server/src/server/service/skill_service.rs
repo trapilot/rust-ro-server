@@ -10,8 +10,8 @@ use models::item::NormalInventoryItem;
 use models::status::StatusSnapshot;
 use models::status_bonus::TemporaryStatusBonuses;
 use packets::packets::{
-    PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcMsgStateChange2, PacketZcNotifyGroundSkill, PacketZcNotifySkill, PacketZcUseSkill,
-    PacketZcUseSkillAck,
+    PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcMsgStateChange2, PacketZcNotifyGroundSkill, PacketZcNotifySkill,
+    PacketZcUseSkill, PacketZcUseSkillAck,
 };
 use skills::{OffensiveSkill, Skill};
 
@@ -361,11 +361,7 @@ impl SkillService {
 
         let no_delay = self.force_no_delay || skill.cast_time() == 0;
         character.set_ground_skill_in_use(x, y, tick, skill);
-        if no_delay {
-            SkillCasted::no_delay()
-        } else {
-            SkillCasted::valid()
-        }
+        if no_delay { SkillCasted::no_delay() } else { SkillCasted::valid() }
     }
 
     pub fn do_use_ground_skill(
@@ -447,11 +443,7 @@ impl SkillService {
         character.update_skill_used_at_tick(tick);
         self.send_post_delay(character);
 
-        Some(GroundSkillUsed {
-            sp_cost,
-            hp_cost,
-            damages,
-        })
+        Some(GroundSkillUsed { sp_cost, hp_cost, damages })
     }
 
     pub fn after_skill_used(&self, character: &mut Character, tick: u128) {
