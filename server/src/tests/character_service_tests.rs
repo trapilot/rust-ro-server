@@ -3512,8 +3512,8 @@ mod tests {
             context.character_service.reload_client_side_status(&character);
             // Then
             let par_changes = sent_par_changes(&context, character.char_id);
-            assert_eq!(values_of(&par_changes, StatusTypes::Baseexp), vec![base_exp as i32]);
-            assert_eq!(values_of(&par_changes, StatusTypes::Jobexp), vec![job_exp as i32]);
+            assert_eq!(values_of(&par_changes, StatusTypes::BaseExp), vec![base_exp as i32]);
+            assert_eq!(values_of(&par_changes, StatusTypes::JobExp), vec![job_exp as i32]);
             assert!(context.test_context.received_persistence_events().lock().unwrap().is_empty());
         }
     }
@@ -3532,7 +3532,7 @@ mod tests {
             let expected_next_job_exp = context.character_service.next_job_level_required_exp(&character.status) as i32;
             let par_changes = sent_par_changes(&context, character.char_id);
             assert_eq!(character.status.job_level as i32, job_level as i32 + delta);
-            assert_eq!(values_of(&par_changes, StatusTypes::Nextjobexp), vec![expected_next_job_exp]);
+            assert_eq!(values_of(&par_changes, StatusTypes::NextJobExp), vec![expected_next_job_exp]);
             let persisted = context.test_context.received_persistence_events();
             let persisted = persisted.lock().unwrap();
             assert!(persisted.iter().all(|event| !matches!(
@@ -3556,9 +3556,9 @@ mod tests {
         // Then
         let par_changes = sent_par_changes(&context, character.char_id);
         let level_2_requirement = context.character_service.next_job_level_required_exp(&character.status) as i32;
-        assert_eq!(values_of(&par_changes, StatusTypes::Joblevel), vec![2]);
-        assert_eq!(values_of(&par_changes, StatusTypes::Nextjobexp), vec![level_2_requirement]);
-        assert_eq!(values_of(&par_changes, StatusTypes::Jobexp), vec![1]);
+        assert_eq!(values_of(&par_changes, StatusTypes::JobLevel), vec![2]);
+        assert_eq!(values_of(&par_changes, StatusTypes::NextJobExp), vec![level_2_requirement]);
+        assert_eq!(values_of(&par_changes, StatusTypes::JobExp), vec![1]);
     }
 }
 

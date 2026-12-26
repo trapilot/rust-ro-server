@@ -508,7 +508,7 @@ impl CharacterService {
         packet_weight.set_count(character.weight() as i32);
         packet_weight.fill_raw();
         let mut packet_max_weight = PacketZcParChange::new();
-        packet_max_weight.set_var_id(StatusTypes::Maxweight.value() as u16);
+        packet_max_weight.set_var_id(StatusTypes::MaxWeight.value() as u16);
         packet_max_weight.set_count(self.max_weight(character) as i32);
         packet_max_weight.fill_raw();
         chain_packets(vec![&packet_weight, &packet_max_weight])
@@ -534,7 +534,7 @@ impl CharacterService {
         if self.should_reset_stats(character) {
             self.reset_stats(character);
         }
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Baselevel, new_base_level);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::BaseLevel, new_base_level);
         let mut packet_zc_notify_effect = PacketZcNotifyEffect::new();
         packet_zc_notify_effect.set_effect_id(Effect::BaseLevelUp.value() as i32);
         packet_zc_notify_effect.set_aid(character.char_id);
@@ -574,10 +574,10 @@ impl CharacterService {
             };
             self.update_skill_point(character, skill_points, true);
         }
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Joblevel, new_job_level);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::JobLevel, new_job_level);
         self.send_status_update(
             character.char_id,
-            StatusTypes::Nextjobexp,
+            StatusTypes::NextJobExp,
             self.next_job_level_required_exp(&character.status) as i32,
         );
         let mut packet_zc_notify_effect = PacketZcNotifyEffect::new();
@@ -604,7 +604,7 @@ impl CharacterService {
             self.update_skill_point(character, skill_point, true);
         } else {
             character.status.job_level = 1;
-            self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Joblevel, character.status.job_level);
+            self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::JobLevel, character.status.job_level);
             self.skill_tree_service.send_skill_tree(character);
         }
     }
@@ -688,7 +688,7 @@ impl CharacterService {
 
     pub fn update_status_point(&self, character: &mut Character, status_point: u32) {
         character.status.status_point = status_point;
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Statuspoint, character.status.status_point);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::StatusPoint, character.status.status_point);
         self.server_task_queue
             .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
     }
@@ -696,7 +696,7 @@ impl CharacterService {
     pub fn update_skill_point(&self, character: &mut Character, skill_point: u32, should_persist: bool) {
         character.status.skill_point = skill_point;
         if should_persist {
-            self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Skillpoint, character.status.skill_point);
+            self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::SkillPoint, character.status.skill_point);
         }
     }
 
@@ -800,7 +800,7 @@ impl CharacterService {
             increased_skill = KnownSkill { value: skill, level: 1 };
             character.status.known_skills.push(increased_skill)
         }
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Skillpoint, character.status.skill_point);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::SkillPoint, character.status.skill_point);
         self.persistence_event_sender
             .send(PersistenceEvent::IncreaseSkillLevel(IncreaseSkillLevel {
                 char_id: character.char_id as i32,
@@ -842,7 +842,7 @@ impl CharacterService {
             self.update_base_level(character, None, Some(gained_level));
         }
         character.status.base_exp = status_copy.base_exp + gain_exp;
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Baseexp, character.status.base_exp);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::BaseExp, character.status.base_exp);
     }
 
     pub fn gain_job_exp(&self, character: &mut Character, gain_exp: u32) {
@@ -877,7 +877,7 @@ impl CharacterService {
         }
         character.status.job_exp = status_copy.job_exp + gain_exp;
 
-        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Jobexp, character.status.job_exp);
+        self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::JobExp, character.status.job_exp);
     }
 
     pub fn calculate_status_point_delta(&self, from_level: u32, to_level: u32) -> i32 {
@@ -1133,11 +1133,11 @@ impl CharacterService {
         packet_luk_increase_cost.set_count(self.stat_raising_cost_for_next_level(character.status.luk, "luk") as i32);
         packet_luk_increase_cost.fill_raw();
         let mut packet_status_point = PacketZcParChange::new();
-        packet_status_point.set_var_id(StatusTypes::Statuspoint.value() as u16);
+        packet_status_point.set_var_id(StatusTypes::StatusPoint.value() as u16);
         packet_status_point.set_count(character.status.status_point as i32);
         packet_status_point.fill_raw();
         let mut packet_skill_point = PacketZcParChange::new();
-        packet_skill_point.set_var_id(StatusTypes::Skillpoint.value() as u16);
+        packet_skill_point.set_var_id(StatusTypes::SkillPoint.value() as u16);
         packet_skill_point.set_count(character.status.skill_point as i32);
         packet_skill_point.fill_raw();
 
@@ -1190,11 +1190,11 @@ impl CharacterService {
         packet_attack_range.set_current_att_range(character.status.attack_range() as i16);
         packet_attack_range.fill_raw();
         let mut packet_maxhp = PacketZcParChange::new();
-        packet_maxhp.set_var_id(StatusTypes::Maxhp.value() as u16);
+        packet_maxhp.set_var_id(StatusTypes::MaxHp.value() as u16);
         packet_maxhp.set_count(character_status.max_hp() as i32);
         packet_maxhp.fill_raw();
         let mut packet_maxsp = PacketZcParChange::new();
-        packet_maxsp.set_var_id(StatusTypes::Maxsp.value() as u16);
+        packet_maxsp.set_var_id(StatusTypes::MaxSp.value() as u16);
         packet_maxsp.set_count(character_status.max_sp() as i32);
         packet_maxsp.fill_raw();
         let mut packet_hp = PacketZcParChange::new();
@@ -1210,19 +1210,19 @@ impl CharacterService {
         packet_speed.set_count(character_status.speed() as i32);
         packet_speed.fill_raw();
         let mut packet_base_exp = PacketZcParChange::new();
-        packet_base_exp.set_var_id(StatusTypes::Baseexp.value() as u16);
+        packet_base_exp.set_var_id(StatusTypes::BaseExp.value() as u16);
         packet_base_exp.set_count(character.status.base_exp as i32);
         packet_base_exp.fill_raw();
         let mut packet_job_exp = PacketZcParChange::new();
-        packet_job_exp.set_var_id(StatusTypes::Jobexp.value() as u16);
+        packet_job_exp.set_var_id(StatusTypes::JobExp.value() as u16);
         packet_job_exp.set_count(character.status.job_exp as i32);
         packet_job_exp.fill_raw();
         let mut packet_exp_required_to_reach_next_base_level = PacketZcParChange::new();
-        packet_exp_required_to_reach_next_base_level.set_var_id(StatusTypes::Nextbaseexp.value() as u16);
+        packet_exp_required_to_reach_next_base_level.set_var_id(StatusTypes::NextBaseExp.value() as u16);
         packet_exp_required_to_reach_next_base_level.set_count(self.next_base_level_required_exp(&character.status) as i32);
         packet_exp_required_to_reach_next_base_level.fill_raw();
         let mut packet_exp_required_to_reach_next_job_level = PacketZcParChange::new();
-        packet_exp_required_to_reach_next_job_level.set_var_id(StatusTypes::Nextjobexp.value() as u16);
+        packet_exp_required_to_reach_next_job_level.set_var_id(StatusTypes::NextJobExp.value() as u16);
         packet_exp_required_to_reach_next_job_level.set_count(self.next_job_level_required_exp(&character.status) as i32);
         packet_exp_required_to_reach_next_job_level.fill_raw();
 
