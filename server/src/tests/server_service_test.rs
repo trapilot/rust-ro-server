@@ -2590,14 +2590,14 @@ mod skill_use_tests {
         let world = world(&[], Some((11, 10)));
         let id = caster(&world, 11);
 
-        learn_and_cast_on(&world, id, SkillEnum::TkDodge, 1, MOB_ID, T0);
+        learn_and_cast_on(&world, id, SkillEnum::CgLongingfreedom, 1, MOB_ID, T0);
 
         let packets = use_skill_packets(&world);
         assert_eq!(packets.len(), 1);
         assert_eq!((packets[0].src_aid, packets[0].target_aid), (id, id));
         assert_eq!(fired(&world), 0);
         assert!(mob_damages(&world).is_empty());
-        let expected = expected_self_bonuses(SkillEnum::TkDodge, 1);
+        let expected = expected_self_bonuses(SkillEnum::CgLongingfreedom, 1);
         assert_ne!(expected, "[]");
         assert_eq!(applied_bonuses(&world, id), expected);
     }

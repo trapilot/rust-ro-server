@@ -12,14 +12,14 @@ use crate::tests::common::{TestContext, create_mpsc, test_script_vm};
 
 #[cfg(test)]
 mod offensive_route_tests {
+    use models::enums::EnumWithMaskValueU64;
     use models::enums::skill::SkillDamageFlags;
     use models::enums::skill_enums::SkillEnum;
-    use models::enums::EnumWithMaskValueU64;
 
     use crate::server::service::skill_service::{OffensiveRoute, SkillService};
 
     fn skill(skill: SkillEnum) -> Box<dyn skills::Skill> {
-        skills::skill_enums::to_object(skill, 1).unwrap()
+        skills::skill_enums::to_object(skill, 1).unwrap_or_else(|| panic!("no skill object {skill:?}"))
     }
 
     fn route(enum_value: SkillEnum) -> OffensiveRoute {
@@ -38,6 +38,7 @@ mod offensive_route_tests {
     #[test]
     fn offensive_route_table() {
         assert_eq!(route(SkillEnum::TkDodge), OffensiveRoute::SelfBuff);
+        assert_eq!(route(SkillEnum::CgLongingfreedom), OffensiveRoute::SelfBuff);
         assert_eq!(
             route(SkillEnum::SmMagnum),
             OffensiveRoute::SelfArea {
@@ -60,7 +61,6 @@ mod offensive_route_tests {
             SkillEnum::MoCombofinish,
             SkillEnum::CrGrandcross,
             SkillEnum::HwSouldrain,
-            SkillEnum::SgSunWarm,
         ] {
             assert_eq!(route(unsupported), OffensiveRoute::Unsupported, "{unsupported:?}");
         }

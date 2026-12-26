@@ -34,6 +34,28 @@ pub enum OffensiveRoute {
     Unsupported,
 }
 
+const SELF_AREA_SKILLS: [SkillEnum; 3] = [SkillEnum::SmMagnum, SkillEnum::WzFrostnova, SkillEnum::AscMeteorassault];
+
+pub enum AreaHeader {
+    Ground { x: u16, y: u16 },
+    SelfCast,
+}
+
+pub struct AreaCast {
+    pub center: (u16, u16),
+    pub radius: u8,
+    pub skip_center: bool,
+    pub header: AreaHeader,
+}
+
+pub fn area_hit_action(hit_count: i8) -> ActionType {
+    if hit_count.abs() < 2 {
+        ActionType::Splash
+    } else {
+        ActionType::Skill
+    }
+}
+
 #[allow(dead_code)]
 pub struct SkillService {
     client_notification_sender: SyncSender<Notification>,
@@ -62,8 +84,41 @@ impl SkillService {
         }
     }
 
-    pub fn offensive_route(_skill: &dyn Skill) -> OffensiveRoute {
-        todo!()
+    pub fn offensive_route(skill: &dyn Skill) -> OffensiveRoute {
+        let target_type = skill.target_type();
+        if skill.is_no_damage() {
+            return if target_type == SkillTargetType::MySelf && skill.has_bonuses_to_self() {
+                OffensiveRoute::SelfBuff
+            } else {
+                OffensiveRoute::Unsupported
+            };
+        }
+        match target_type {
+            SkillTargetType::Target => OffensiveRoute::SingleTarget,
+            SkillTargetType::MySelf => {
+                let skill_enum = SkillEnum::try_from_value(skill.id()).ok();
+                let radius = skill.as_offensive_skill().and_then(|offensive| offensive.splash_radius());
+                match (skill_enum, radius) {
+                    (Some(skill_enum), Some(radius)) if SELF_AREA_SKILLS.contains(&skill_enum) => OffensiveRoute::SelfArea {
+                        radius,
+                        skip_center: skill_enum == SkillEnum::WzFrostnova,
+                    },
+                    _ => OffensiveRoute::Unsupported,
+                }
+            }
+            _ => OffensiveRoute::Unsupported,
+        }
+    }
+
+    fn use_skill_packet(source_id: u32, target_id: u32, skill: &dyn Skill) -> Vec<u8> {
+        let mut packet = PacketZcUseSkill::new();
+        packet.set_src_aid(source_id);
+        packet.set_target_aid(target_id);
+        packet.set_skid(skill.id() as u16);
+        packet.set_level(skill.level() as i16);
+        packet.set_result(true);
+        packet.fill_raw();
+        mem::take(packet.raw_mut())
     }
 
     pub fn force_no_delay(mut self) -> Self {
@@ -159,6 +214,11 @@ impl SkillService {
             return false;
         }
 
+        if skill.validate_spirit_sphere(source_status).is_err() {
+            self.send_skill_fail_packet(character, UseSkillFailure::Level);
+            return false;
+        }
+
         let validate_items = skill.validate_item(
             &character
                 .inventory_normal()
@@ -236,54 +296,62 @@ impl SkillService {
         let mut bonuses_to_target = TemporaryStatusBonuses::empty();
         let mut bonuses_to_self = TemporaryStatusBonuses::empty();
         match skill.skill_type() {
-            SkillType::Offensive => {
-                let skill = skill.as_offensive_skill().unwrap();
-                damage = self.calculate_damage(source_status, target_status.as_ref().unwrap(), skill);
-                let mut packet_zc_notify_skill2 = PacketZcNotifySkill::new();
-                packet_zc_notify_skill2.set_skid(skill.id() as u16);
-                let target = target.as_ref().unwrap();
-                target_id = target.map_item().id();
-                packet_zc_notify_skill2.set_target_id(target_id);
-                packet_zc_notify_skill2.set_damage(damage);
-                packet_zc_notify_skill2.set_start_time(get_tick_client());
-
-                attack_motion = self.status_service.attack_motion(source_status) as i32;
-                packet_zc_notify_skill2.set_attack_mt(attack_motion);
-                if matches!(target.map_item.object_type(), MapItemType::Mob) {
-                    let mob = self.configuration_service.get_mob(target.map_item.client_item_class() as i32);
-                    target_damage_motion = mob.damage_motion as u32;
-                    packet_zc_notify_skill2.set_attacked_mt(mob.damage_motion);
-                } else {
-                    const PLAYER_DAMAGE_MOTION: u32 = 480;
-                    target_damage_motion = PLAYER_DAMAGE_MOTION;
-                    packet_zc_notify_skill2.set_attacked_mt(PLAYER_DAMAGE_MOTION as i32);
+            SkillType::Offensive => match Self::offensive_route(skill.as_ref()) {
+                OffensiveRoute::SelfBuff => {
+                    bonuses_to_self = skill.bonuses_to_self(tick);
+                    packets = Self::use_skill_packet(character.char_id, character.char_id, skill.as_ref());
                 }
-                packet_zc_notify_skill2.set_level(skill.level() as i16);
+                OffensiveRoute::SingleTarget => {
+                    let skill = skill.as_offensive_skill().unwrap();
+                    damage = self.calculate_damage(source_status, target_status.as_ref().unwrap(), skill);
+                    let mut packet_zc_notify_skill2 = PacketZcNotifySkill::new();
+                    packet_zc_notify_skill2.set_skid(skill.id() as u16);
+                    let target = target.as_ref().unwrap();
+                    target_id = target.map_item().id();
+                    packet_zc_notify_skill2.set_target_id(target_id);
+                    packet_zc_notify_skill2.set_damage(damage);
+                    packet_zc_notify_skill2.set_start_time(get_tick_client());
 
-                packet_zc_notify_skill2.set_count(skill.hit_count().abs() as i16);
-                packet_zc_notify_skill2.set_aid(character.char_id);
-                packet_zc_notify_skill2.set_action(6); // TODO
-                packet_zc_notify_skill2.fill_raw();
-                packets = mem::take(packet_zc_notify_skill2.raw_mut());
-            }
+                    attack_motion = self.status_service.attack_motion(source_status) as i32;
+                    packet_zc_notify_skill2.set_attack_mt(attack_motion);
+                    if matches!(target.map_item.object_type(), MapItemType::Mob) {
+                        let mob = self.configuration_service.get_mob(target.map_item.client_item_class() as i32);
+                        target_damage_motion = mob.damage_motion as u32;
+                        packet_zc_notify_skill2.set_attacked_mt(mob.damage_motion);
+                    } else {
+                        const PLAYER_DAMAGE_MOTION: u32 = 480;
+                        target_damage_motion = PLAYER_DAMAGE_MOTION;
+                        packet_zc_notify_skill2.set_attacked_mt(PLAYER_DAMAGE_MOTION as i32);
+                    }
+                    packet_zc_notify_skill2.set_level(skill.level() as i16);
+
+                    packet_zc_notify_skill2.set_count(skill.hit_count().abs() as i16);
+                    packet_zc_notify_skill2.set_aid(character.char_id);
+                    packet_zc_notify_skill2.set_action(6); // TODO
+                    packet_zc_notify_skill2.fill_raw();
+                    packets = mem::take(packet_zc_notify_skill2.raw_mut());
+                }
+                OffensiveRoute::SelfArea { .. } | OffensiveRoute::Unsupported => {
+                    character.clear_skill_in_use();
+                    return None;
+                }
+            },
             SkillType::Interactive => {}
             SkillType::Performance => {}
             SkillType::Support => {
                 let skill = skill.as_supportive_skill().unwrap();
-                if matches!(skill.target_type(), SkillTargetType::MySelf | SkillTargetType::Party) {
+                if skill.target_type() == SkillTargetType::MySelf {
                     bonuses_to_self = skill.bonuses_to_self(tick);
+                } else if skill.target_type() == SkillTargetType::Party {
+                    bonuses_to_self = skill.bonuses_to_self(tick);
+                    if bonuses_to_self.is_empty() {
+                        bonuses_to_self = skill.bonuses_to_party(tick);
+                    }
                 } else {
                     bonuses_to_target = skill.bonuses_to_target(tick);
                     target_id = target.as_ref().unwrap().map_item().id();
                 }
-                let mut packet_zc_use_skill = PacketZcUseSkill::new();
-                packet_zc_use_skill.set_src_aid(character.char_id);
-                packet_zc_use_skill.set_target_aid(target_id);
-                packet_zc_use_skill.set_skid(skill.id() as u16);
-                packet_zc_use_skill.set_level(skill.level() as i16);
-                packet_zc_use_skill.set_result(true);
-                packet_zc_use_skill.fill_raw();
-                packets = mem::take(packet_zc_use_skill.raw_mut());
+                packets = Self::use_skill_packet(character.char_id, target_id, skill);
             }
             SkillType::Passive => {}
         }
@@ -376,14 +444,14 @@ impl SkillService {
         if no_delay { SkillCasted::no_delay() } else { SkillCasted::valid() }
     }
 
-    pub fn do_use_ground_skill(
+    pub fn do_use_area_skill(
         &self,
         character: &mut Character,
         source_status: &StatusSnapshot,
+        area: &AreaCast,
         targets: &[GroundSkillTarget],
         tick: u128,
     ) -> Option<GroundSkillUsed> {
-        let (x, y) = character.skill_in_use().ground?;
         let skill = &character.skill_in_use().skill;
         let (sp_requirement, hp_requirement) = (skill.validate_sp(source_status), skill.validate_hp(source_status));
         let (Ok(sp_cost), Ok(hp_cost)) = (sp_requirement.as_ref(), hp_requirement.as_ref()) else {
@@ -404,15 +472,20 @@ impl SkillService {
 
         let start_time = get_tick_client();
         let attack_motion = self.status_service.attack_motion(source_status) as i32;
-        let mut ground_packet = PacketZcNotifyGroundSkill::new();
-        ground_packet.set_skid(offensive.id() as u16);
-        ground_packet.set_aid(character.char_id);
-        ground_packet.set_level(offensive.level() as i16);
-        ground_packet.set_x_pos(x as i16);
-        ground_packet.set_y_pos(y as i16);
-        ground_packet.set_start_time(start_time);
-        ground_packet.fill_raw();
-        let mut packets = mem::take(ground_packet.raw_mut());
+        let mut packets = match area.header {
+            AreaHeader::Ground { x, y } => {
+                let mut ground_packet = PacketZcNotifyGroundSkill::new();
+                ground_packet.set_skid(offensive.id() as u16);
+                ground_packet.set_aid(character.char_id);
+                ground_packet.set_level(offensive.level() as i16);
+                ground_packet.set_x_pos(x as i16);
+                ground_packet.set_y_pos(y as i16);
+                ground_packet.set_start_time(start_time);
+                ground_packet.fill_raw();
+                mem::take(ground_packet.raw_mut())
+            }
+            AreaHeader::SelfCast => Self::use_skill_packet(character.char_id, character.char_id, skill.as_ref()),
+        };
 
         let mut damages = Vec::with_capacity(targets.len());
         for target in targets {
@@ -428,7 +501,7 @@ impl SkillService {
             hit_packet.set_damage(damage);
             hit_packet.set_level(offensive.level() as i16);
             hit_packet.set_count(offensive.hit_count().abs() as i16);
-            hit_packet.set_action(ActionType::Splash.value() as u8);
+            hit_packet.set_action(area_hit_action(offensive.hit_count()).value() as u8);
             hit_packet.fill_raw();
             packets.extend(hit_packet.raw_mut().iter());
             damages.push(Damage {
