@@ -3507,6 +3507,63 @@ mod tests {
     }
 
     #[test]
+    fn character_hp_regen_skipped_when_dead() {
+        let context = before_each(mocked_repository());
+        let mut character_state = create_character();
+        character_state.status.max_hp = 100;
+        character_state.status.hp = 0;
+        character_state.transition_to_dead();
+        character_state.last_moved_at = 8000;
+        character_state.last_regen_hp_at = 8000;
+        context.character_service.regen_hp(&mut character_state, 14200);
+        assert_eq!(character_state.status.hp, 0);
+        assert_eq!(character_state.last_regen_hp_at, 8000);
+    }
+
+    #[test]
+    fn character_sp_regen_skipped_when_dead() {
+        let context = before_each(mocked_repository());
+        let mut character_state = create_character();
+        character_state.status.max_sp = 100;
+        character_state.status.sp = 1;
+        character_state.transition_to_dead();
+        character_state.last_moved_at = 8000;
+        character_state.last_regen_sp_at = 8000;
+        context.character_service.regen_sp(&mut character_state, 16200);
+        assert_eq!(character_state.status.sp, 1);
+        assert_eq!(character_state.last_regen_sp_at, 8000);
+    }
+
+    #[test]
+    fn character_hp_regen_skipped_when_hp_zero() {
+        let context = before_each(mocked_repository());
+        let mut character_state = create_character();
+        character_state.status.max_hp = 100;
+        character_state.status.hp = 0;
+        character_state.last_moved_at = 8000;
+        character_state.last_regen_hp_at = 8000;
+        context.character_service.regen_hp(&mut character_state, 14200);
+        assert_eq!(character_state.status.hp, 0);
+    }
+
+    #[test]
+    fn character_hp_regen_resumes_after_resurrect() {
+        let context = before_each(mocked_repository());
+        let mut character_state = create_character();
+        character_state.status.max_hp = 100;
+        character_state.status.hp = 0;
+        character_state.transition_to_dead();
+        character_state.last_moved_at = 8000;
+        character_state.last_regen_hp_at = 8000;
+        context.character_service.regen_hp(&mut character_state, 14200);
+        assert_eq!(character_state.status.hp, 0);
+        assert!(character_state.transition_to_standing());
+        character_state.status.hp = 1;
+        context.character_service.regen_hp(&mut character_state, 14200);
+        assert_eq!(character_state.status.hp, 2);
+    }
+
+    #[test]
     fn test_regen_never_exceeds_max_hp_and_sp() {
         // Given
         let context = before_each(mocked_repository());
