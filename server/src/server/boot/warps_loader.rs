@@ -18,39 +18,49 @@ impl NpcLoaderTrait<Warp> for WarpLoader {
         let reader = BufReader::new(file);
         let mut warps = Vec::<Warp>::new();
         for line in reader.lines() {
-            let mut warp = Warp::new();
-            if line.is_err() {
+            let Ok(line) = line else {
                 break;
+            };
+            match parse_warp_line(&line) {
+                Ok(Some(warp)) => warps.push(warp),
+                Ok(None) => {}
+                Err(reason) => warn!("Warp line skipped: {reason}"),
             }
-            let line = line.unwrap();
-            if line.starts_with("//") || !line.contains("\twarp\t") {
-                continue;
-            }
-            // A warp "boot" definition is as below
-            // anthell01,253,32,0	warp	ant01	2,1,anthell02,34,263
-            let line_fragment = line.split('\t').collect::<Vec<&str>>();
-            let source_information = line_fragment[0];
-            let name = line_fragment[2];
-            let warp_and_destination_information = line_fragment[3];
-            let source_information_split = source_information.split(',').collect::<Vec<&str>>();
-            let warp_and_destination_information_split = warp_and_destination_information.split(',').collect::<Vec<&str>>();
-            warp.set_name(name.to_string());
-            warp.set_map_name(source_information_split[0].to_string());
-            warp.set_x(source_information_split[1].parse::<u16>().unwrap());
-            warp.set_y(source_information_split[2].parse::<u16>().unwrap());
-            warp.set_x_size(warp_and_destination_information_split[0].parse::<u16>().unwrap());
-            warp.set_y_size(warp_and_destination_information_split[1].parse::<u16>().unwrap());
-            warp.set_dest_map_name(warp_and_destination_information_split[2].to_string());
-            warp.set_to_x(warp_and_destination_information_split[3].parse::<u16>().unwrap());
-            warp.set_to_y(warp_and_destination_information_split[4].parse::<u16>().unwrap());
-            warps.push(warp);
         }
         Ok(warps)
     }
 }
 
-pub(crate) fn parse_warp_line(_line: &str) -> Result<Option<Warp>, String> {
-    todo!()
+fn parse_coordinate(line: &str, field: &str) -> Result<u16, String> {
+    field.parse::<u16>().map_err(|e| format!("{line}: {field:?}: {e}"))
+}
+
+pub(crate) fn parse_warp_line(line: &str) -> Result<Option<Warp>, String> {
+    if line.starts_with("//") || !line.contains("\twarp\t") {
+        return Ok(None);
+    }
+    // A warp "boot" definition is as below
+    // anthell01,253,32,0	warp	ant01	2,1,anthell02,34,263
+    let line_fragment = line.split('\t').collect::<Vec<&str>>();
+    if line_fragment.len() < 4 {
+        return Err(format!("{line}: expected 4 tab separated fields"));
+    }
+    let source = line_fragment[0].split(',').collect::<Vec<&str>>();
+    let destination = line_fragment[3].split(',').collect::<Vec<&str>>();
+    if source.len() < 3 || destination.len() < 5 {
+        return Err(format!("{line}: missing source or destination field"));
+    }
+    let mut warp = Warp::new();
+    warp.set_name(line_fragment[2].to_string());
+    warp.set_map_name(source[0].to_string());
+    warp.set_x(parse_coordinate(line, source[1])?);
+    warp.set_y(parse_coordinate(line, source[2])?);
+    warp.set_x_size(parse_coordinate(line, destination[0])?);
+    warp.set_y_size(parse_coordinate(line, destination[1])?);
+    warp.set_dest_map_name(destination[2].to_string());
+    warp.set_to_x(parse_coordinate(line, destination[3])?);
+    warp.set_to_y(parse_coordinate(line, destination[4])?);
+    Ok(Some(warp))
 }
 
 impl WarpLoader {

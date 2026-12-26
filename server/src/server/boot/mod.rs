@@ -42,7 +42,7 @@ impl NpcLoader {
         &self,
         config: &'static Config,
     ) -> HashMap<String, Vec<NpcKind>> {
-        let semaphore = Semaphore::new(self.parallel_execution);
+        let semaphore = Arc::new(Semaphore::new(self.parallel_execution));
         let reader = BufReader::new(&self.conf_file);
         let npcs_by_map = Arc::new(Mutex::new(HashMap::<String, Vec<NpcKind>>::new()));
         let mut futures: Vec<JoinHandle<()>> = Vec::new();
@@ -57,10 +57,11 @@ impl NpcLoader {
             line = line.replace("npc: ", "");
             let npc_script_path = line.trim().to_string();
 
-            let _ = semaphore.acquire().await.unwrap();
+            let permit = semaphore.clone().acquire_owned().await.unwrap();
             let res = npcs_by_map.clone();
             let config_root_path = self.root_path.clone();
             futures.push(tokio::task::spawn_blocking(move || {
+                let _permit = permit;
                 let npc_script_file_res = File::open(Path::new(config_root_path.as_str()).join(npc_script_path.clone()));
                 if npc_script_file_res.is_err() {
                     warn!(
@@ -85,7 +86,10 @@ impl NpcLoader {
                 }
             }));
         }
-        join_all(futures).await;
+        let failed_tasks = join_all(futures).await.into_iter().filter(|joined| joined.is_err()).count();
+        if failed_tasks > 0 {
+            error!("{failed_tasks} npc file task(s) failed");
+        }
         let guard = npcs_by_map.lock().unwrap();
         let mut res = HashMap::<String, Vec<NpcKind>>::new();
         guard.iter().for_each(|(k, v)| {
