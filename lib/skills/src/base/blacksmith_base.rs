@@ -1404,61 +1404,61 @@ impl SkillBase for WeaponryResearch {
     fn _bonuses_to_self(&self, tick: u128) -> TemporaryStatusBonuses {
         if self.level == 1 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(2), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(2), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(2), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 1.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }
         if self.level == 2 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(4), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(4), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(4), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 2.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }
         if self.level == 3 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(6), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(6), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(6), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 3.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }
         if self.level == 4 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(8), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(8), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(8), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 4.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }
         if self.level == 5 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(10), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(10), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(10), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 5.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }
         if self.level == 6 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(12), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(12), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(12), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 6.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }
         if self.level == 7 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(14), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(14), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(14), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 7.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }
         if self.level == 8 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(16), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(16), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(16), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 8.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }
         if self.level == 9 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(18), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(18), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(18), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 9.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }
         if self.level == 10 {
             return TemporaryStatusBonuses::new(vec![
-                TemporaryStatusBonus::with_passive_skill(BonusType::AccuracyPercentage(20), StatusBonusFlag::Default.as_flag(), 107),
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(20), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::Atk(20), StatusBonusFlag::Default.as_flag(), 107),
                 TemporaryStatusBonus::with_passive_skill(BonusType::SkillIdSuccessPercentage(107, 10.0), StatusBonusFlag::Default.as_flag(), 107),]);
         }

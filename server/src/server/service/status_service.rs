@@ -17,18 +17,52 @@ use crate::repository::model::item_model::ItemModel;
 use crate::server::script::item_script_handler::DynamicItemScriptHandler;
 use crate::server::service::global_config_service::GlobalConfigService;
 
-const PASSIVE_SKILLS_WITH_UNCONDITIONAL_BONUSES: [SkillEnum; 2] = [SkillEnum::AcOwl, SkillEnum::MoDodge];
-
-#[allow(dead_code)]
 pub(crate) enum PassiveBonusRule {
     Always,
     WithRightHandWeapon(WeaponType),
     MasteryOnly,
 }
 
-#[allow(dead_code)]
-pub(crate) fn passive_bonus_rule(_skill: SkillEnum) -> Option<PassiveBonusRule> {
-    todo!()
+pub(crate) fn passive_bonus_rule(skill: SkillEnum) -> Option<PassiveBonusRule> {
+    match skill {
+        SkillEnum::AcOwl
+        | SkillEnum::MoDodge
+        | SkillEnum::SmSword
+        | SkillEnum::SmTwohand
+        | SkillEnum::KnSpearmastery
+        | SkillEnum::PrMacemastery
+        | SkillEnum::AsKatar
+        | SkillEnum::AmAxemastery
+        | SkillEnum::MoIronhand
+        | SkillEnum::NjTobidougu
+        | SkillEnum::AlDemonbane
+        | SkillEnum::HtBeastbane
+        | SkillEnum::BsHiltbinding
+        | SkillEnum::BsWeaponresearch
+        | SkillEnum::BsSkintemper
+        | SkillEnum::SaDragonology
+        | SkillEnum::HpMeditatio
+        | SkillEnum::CrTrust
+        | SkillEnum::SmRecovery
+        | SkillEnum::MgSrecovery
+        | SkillEnum::MoSpiritsrecovery
+        | SkillEnum::AmLearningpotion
+        | SkillEnum::BsIron
+        | SkillEnum::BsSteel
+        | SkillEnum::BsEnchantedstone
+        | SkillEnum::BsOrideocon
+        | SkillEnum::BsDagger
+        | SkillEnum::BsSword
+        | SkillEnum::BsTwohandsword
+        | SkillEnum::BsAxe
+        | SkillEnum::BsMace
+        | SkillEnum::BsKnuckle
+        | SkillEnum::BsSpear => Some(PassiveBonusRule::Always),
+        SkillEnum::SaAdvancedbook => Some(PassiveBonusRule::WithRightHandWeapon(WeaponType::Book)),
+        SkillEnum::AscKatar => Some(PassiveBonusRule::WithRightHandWeapon(WeaponType::Katar)),
+        SkillEnum::BaMusicallesson | SkillEnum::DcDancinglesson => Some(PassiveBonusRule::MasteryOnly),
+        _ => None,
+    }
 }
 
 static SERVICE_INSTANCE: OnceLock<StatusService> = OnceLock::new();
@@ -56,14 +90,23 @@ impl StatusService {
     }
 
     fn collect_passive_skill_bonuses(status: &Status, bonuses: &mut Vec<BonusType>) {
+        let right_hand_weapon_type = status.right_hand_weapon().map(|weapon| *weapon.weapon_type()).unwrap_or(WeaponType::Fist);
         for known_skill in status.known_skills.iter() {
-            if !PASSIVE_SKILLS_WITH_UNCONDITIONAL_BONUSES.contains(&known_skill.value) {
+            let Some(rule) = passive_bonus_rule(known_skill.value) else {
                 continue;
-            }
+            };
             let Some(skill) = skills::skill_enums::to_object(known_skill.value, known_skill.level) else {
                 continue;
             };
-            bonuses.extend(skill.bonuses_to_self(0).iter().map(|bonus| *bonus.bonus()));
+            let skill_bonuses: Vec<BonusType> = skill.bonuses_to_self(0).iter().map(|bonus| *bonus.bonus()).collect();
+            match rule {
+                PassiveBonusRule::Always => bonuses.extend(skill_bonuses),
+                PassiveBonusRule::WithRightHandWeapon(weapon_type) if weapon_type == right_hand_weapon_type => bonuses.extend(skill_bonuses),
+                PassiveBonusRule::WithRightHandWeapon(_) => {}
+                PassiveBonusRule::MasteryOnly => {
+                    bonuses.extend(skill_bonuses.into_iter().filter(|bonus| matches!(bonus, BonusType::MasteryDamageUsingWeaponType(..))))
+                }
+            }
         }
     }
 
