@@ -4,6 +4,7 @@ use std::io::Write;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
+use configuration::configuration::status_point_reward_between;
 use futures::task::Spawn;
 use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
@@ -883,27 +884,11 @@ impl CharacterService {
     }
 
     pub fn calculate_status_point_delta(&self, from_level: u32, to_level: u32) -> i32 {
-        let mut status_point_count: i32 = 0;
-        let (start, end, multiplier) = if from_level > to_level {
-            (to_level, from_level, -1)
-        } else {
-            (from_level, to_level, 1)
-        };
-        for i in start..end {
-            status_point_count += self
-                .configuration_service
-                .config()
-                .game
-                .status_point_rewards
-                .iter()
-                .find(|status_point_reward| status_point_reward.level_min as u32 <= i && i <= status_point_reward.level_max as u32)
-                .map(|status_point_reward| status_point_reward.reward as i32)
-                .unwrap_or_else(|| {
-                    warn!("No status point reward defined for level {}", i);
-                    0
-                });
-        }
-        status_point_count * multiplier
+        status_point_reward_between(
+            &self.configuration_service.config().game.status_point_rewards,
+            from_level,
+            to_level,
+        )
     }
 
     pub fn reset_stats(&self, character: &mut Character) {

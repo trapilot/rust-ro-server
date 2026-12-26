@@ -43,6 +43,8 @@
     "atcommand_min_group_id": 99,
     "new_char": {
       "zeny": 10000,
+      "base_level": 1,
+      "job_level": 1,
       "start": {
         "map": "new_1-1",
         "x": 53,
