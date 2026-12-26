@@ -22,6 +22,7 @@ mod connection_test;
 mod fov_grid_test;
 #[cfg(test)]
 mod game_thread_test;
+mod global_config_maps_integration_test;
 #[cfg(test)]
 mod inventory_repository_integration_test;
 #[cfg(test)]
