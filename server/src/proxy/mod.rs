@@ -3,8 +3,8 @@ use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::{Arc, Mutex};
-use std::thread::{JoinHandle, spawn};
 use std::thread;
+use std::thread::{JoinHandle, spawn};
 
 use configuration::configuration::ProxyConfig;
 use packets::packets::Packet;
@@ -78,8 +78,8 @@ impl RunningProxy {
 
 impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
     pub fn proxy(&self) -> Result<JoinHandle<()>, String> {
-        let listener = TcpListener::bind(("0.0.0.0", self.local_port))
-            .map_err(|error| format!("could not bind port {}: {error}", self.local_port))?;
+        let listener =
+            TcpListener::bind(("0.0.0.0", self.local_port)).map_err(|error| format!("could not bind port {}: {error}", self.local_port))?;
         let immutable_self_ref = Arc::new(self.clone()); // make An Arc of self to be able to share it with other threads
         let server_ref = immutable_self_ref.clone(); // cloning the ref to use in thread below
         Ok(spawn(move || {
