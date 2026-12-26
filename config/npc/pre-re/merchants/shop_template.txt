@@ -32,7 +32,7 @@ OnBuyItem:
         dispbottom "You do not have enough zeny!", "0xFF0000", strcharinfo(0);
         closeshop 1;
     } else {
-        purchaseitems getglobalarrayref(@bought_nameid), getglobalarrayref(@bought_quantity);
+        purchaseitems getglobalarrayref(@bought_nameid), getglobalarrayref(@bought_quantity), getglobalarrayref(@bought_price);
     }
     close;
 end;

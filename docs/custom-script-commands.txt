@@ -1,15 +1,17 @@
-* purchaseitems items_id_array, items_amount_array
-* purchaseitems items_name_array, items_amount_array
+* purchaseitems items_id_array, items_amount_array, items_unit_price_array
+* purchaseitems items_name_array, items_amount_array, items_unit_price_array
 
 This command is used by shop to add purchased item to character inventory and process to zeny update in the same transaction.
-If character has not enough zeny (in database side) then the transaction is rollbacked.
+The cost is the sum of amount * unit price, by position. If character has not enough zeny (in database side) then the transaction is rollbacked.
+The purchase is rejected when the price array does not match the items or holds a negative price.
 Also if an error occurs during the purchase we are sure zeny are not updated so that player does not loose any money.
 
 Examples:
     .@items_ids[0]=502,617;
     .@items_amount[0]=10,1;
+    .@items_prices[0]=50,2000;
 
-	purchaseitems .@items_ids, .@items_amount; // The person will receive 10 apples and 1 Old Violet Box
+	purchaseitems .@items_ids, .@items_amount, .@items_prices; // The person will receive 10 apples and 1 Old Violet Box
 
 This transaction is logged if the log script generated transactions option is
 enabled.
@@ -19,4 +21,5 @@ item database:
 
     .@items_names$[0]="RED_POTION";
     .@items_amount[0]=10;
-	purchaseitems .@items_names$, .@items_amount;
+    .@items_prices[0]=50;
+	purchaseitems .@items_names$, .@items_amount, .@items_prices;

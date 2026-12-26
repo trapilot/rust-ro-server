@@ -9,6 +9,7 @@ mod tests {
     use async_trait::async_trait;
     use packets::packets::{CzPurchaseItem, CzSellItem, PurchaseItem, SellItem};
     use rathena_script_lang_interpreter::lang::value::Value as ScriptValue;
+    use rathena_script_lang_interpreter::util::scripts_compiler;
     use sqlx::Error;
     use tokio::runtime::Runtime;
     use tokio::sync::mpsc as tokio_mpsc;
@@ -306,5 +307,18 @@ mod tests {
             !queued.iter().any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
             "negative zeny must not reach the game loop, got {queued:?}"
         );
+    }
+
+    #[test]
+    fn shop_template_compiles_with_purchase_prices() {
+        let template = file_paths::at_str("..", "config/npc/pre-re/merchants/shop_template.txt");
+
+        let (_, _, errors) = scripts_compiler::compile(
+            vec![template],
+            &file_paths::at_str("..", file_paths::script::NATIVE_FUNCTIONS),
+            rathena_script_lang_interpreter::lang::compiler::DebugFlag::None.value(),
+        );
+
+        assert!(errors.is_empty(), "shop template does not compile: {errors:?}");
     }
 }
