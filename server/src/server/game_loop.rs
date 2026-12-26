@@ -162,12 +162,15 @@ impl Server {
             warn!("Persistence thread did not finish flushing before the final save");
         }
         // Queued writes must land first so that the direct save below is the last writer of the char columns.
-        repository::with_shared_pool(|| {
+        let final_save = repository::with_shared_pool(|| {
             self.runtime.block_on(
                 self.character_service()
                     .save_characters_state(self.state().characters().values().collect(), get_tick()),
             )
         });
+        if let Err(error) = final_save {
+            error!("Final character save failed: {error}");
+        }
         self.state()
             .sessions()
             .write()

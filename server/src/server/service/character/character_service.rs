@@ -446,7 +446,7 @@ impl CharacterService {
         }
     }
 
-    pub async fn save_characters_state(&self, characters: Vec<&Character>, tick: u128) {
+    pub async fn save_characters_state(&self, characters: Vec<&Character>, tick: u128) -> Result<(), sqlx::Error> {
         let character_statuses = characters
             .iter()
             .map(|c| self.status_service.to_snapshot_cached(&c.status, tick))
@@ -463,8 +463,7 @@ impl CharacterService {
                     .map(|c| c.map_instance_key.map_without_ext().chars().take(11).collect())
                     .collect(),
             )
-            .await
-            .unwrap();
+            .await?;
 
         for character in characters {
             self.repository
@@ -472,6 +471,7 @@ impl CharacterService {
                 .await
                 .unwrap_or_else(|_| error!("Failed to save temporary bonuses for character {}", character.char_id));
         }
+        Ok(())
     }
 
     pub fn notify_weight(&self, character: &Character) {
