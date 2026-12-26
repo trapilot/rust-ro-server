@@ -142,24 +142,49 @@ impl ServerState {
         Ok(())
     }
 
-    pub fn open_db_gate(&mut self, _char_id: u32) -> u64 {
-        todo!()
+    pub fn open_db_gate(&mut self, char_id: u32) -> u64 {
+        self.next_db_job_id += 1;
+        let job_id = self.next_db_job_id;
+        self.db_gates.entry(char_id).or_default().job_id = Some(job_id);
+        job_id
     }
 
-    pub fn db_gate_holds(&self, _char_id: u32) -> bool {
-        todo!()
+    pub fn db_gate_holds(&self, char_id: u32) -> bool {
+        self.db_gates.get(&char_id).is_some_and(|gate| gate.job_id.is_some())
     }
 
-    pub fn defer_on_db_gate(&mut self, _char_id: u32, _event: GameEvent) {
-        todo!()
+    pub fn db_gate_job_id(&self, char_id: u32) -> Option<u64> {
+        self.db_gates.get(&char_id).and_then(|gate| gate.job_id)
     }
 
-    pub fn finish_db_job(&mut self, _char_id: u32, _job_id: u64) -> bool {
-        todo!()
+    pub fn defer_on_db_gate(&mut self, char_id: u32, event: GameEvent) {
+        self.db_gates.entry(char_id).or_default().deferred.push_back(event);
     }
 
-    pub fn next_deferred(&mut self, _char_id: u32) -> Option<GameEvent> {
-        todo!()
+    pub fn finish_db_job(&mut self, char_id: u32, job_id: u64) -> bool {
+        let Some(gate) = self.db_gates.get_mut(&char_id) else {
+            return false;
+        };
+        if gate.job_id != Some(job_id) {
+            return false;
+        }
+        gate.job_id = None;
+        if gate.deferred.is_empty() {
+            self.db_gates.remove(&char_id);
+        }
+        true
+    }
+
+    pub fn next_deferred(&mut self, char_id: u32) -> Option<GameEvent> {
+        let gate = self.db_gates.get_mut(&char_id)?;
+        if gate.job_id.is_some() {
+            return None;
+        }
+        let event = gate.deferred.pop_front();
+        if gate.deferred.is_empty() {
+            self.db_gates.remove(&char_id);
+        }
+        event
     }
 
     pub fn remove_character(&mut self, char_id: u32) -> Option<Character> {
