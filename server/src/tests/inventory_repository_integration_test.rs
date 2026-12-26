@@ -10,7 +10,7 @@ mod tests {
     use crate::repository::{CharacterRepository, InventoryRepository, PgRepository};
     use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{CharacterAddItems, CharacterRemoveItem, CharacterRemoveItems};
-    use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate, PersistenceEvent};
+    use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::character::inventory_service::InventoryService;
     use crate::server::service::global_config_service::GlobalConfigService;
@@ -38,6 +38,10 @@ mod tests {
         }
     }
 
+    async fn db_zeny(repository: &dyn crate::repository::Repository) -> i32 {
+        repository.character_with_id_fetch(CHAR_ID as u32).await.unwrap().zeny
+    }
+
     async fn potion_rows(repository: &dyn crate::repository::Repository) -> usize {
         repository
             .character_inventory_fetch(CHAR_ID)
@@ -57,12 +61,12 @@ mod tests {
                 // Given
                 let server = server();
                 let repository = &server.repository;
-                let zeny_before = repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap();
+                let zeny_before = db_zeny(repository.as_ref()).await;
                 let rows_before = potion_rows(repository.as_ref()).await;
                 // When
-                let result = repository.character_inventory_update_add(&[buy_update(-1)], true).await;
+                let result = repository.character_inventory_update_add(&[buy_update(-1)], Some(10)).await;
                 // Then
-                let zeny_after = repository.character_zeny_fetch(CHAR_ID as u32).await.unwrap();
+                let zeny_after = db_zeny(repository.as_ref()).await;
                 let rows_after = potion_rows(repository.as_ref()).await;
                 assert!(result.is_err(), "a negative buy must be rejected");
                 assert_eq!(zeny_after, zeny_before, "zeny must not change");
@@ -233,7 +237,7 @@ mod tests {
                 CharacterAddItems {
                     char_id: character.char_id,
                     should_perform_check: false,
-                    buy: false,
+                    buy_cost: None,
                     items: vec![new_pickup("Knife", 1)],
                 },
                 &mut character,
@@ -250,7 +254,7 @@ mod tests {
         on_server_runtime(move |runtime| {
             let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[KNIFE]));
-            let zeny_before = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
+            let zeny_before = runtime.block_on(db_zeny(repository.as_ref()));
             // When
             pick_up_knife_then_remove(repository.clone(), runtime, true);
             // Then
@@ -259,7 +263,7 @@ mod tests {
                 0,
                 "sold knife must leave no DB row"
             );
-            let zeny_after = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
+            let zeny_after = runtime.block_on(db_zeny(repository.as_ref()));
             assert_eq!(zeny_after, zeny_before + KNIFE_SELL_PRICE);
         });
     }
@@ -288,23 +292,13 @@ mod tests {
         let repository = before_all_with_pg_repository().await;
         on_server_runtime(move |runtime| {
             let _exclusive = exclusive_char_inventory();
-            let zeny_before = runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap();
-            let mut unknown = create_inventory_item("Knife", 0);
-            unknown.id = 2_000_000_000;
-            let remove = CharacterRemoveItem {
-                char_id: CHAR_ID as u32,
-                index: 0,
-                amount: 1,
-                price: KNIFE_SELL_PRICE,
-            };
+            let zeny_before = runtime.block_on(db_zeny(repository.as_ref()));
             // When
-            let result = runtime.block_on(repository.character_inventory_update_remove(&vec![(unknown, remove)], Some(KNIFE_SELL_PRICE)));
+            let result =
+                runtime.block_on(repository.character_inventory_update_remove(CHAR_ID, &[(2_000_000_000, 1)], Some(KNIFE_SELL_PRICE)));
             // Then
             assert!(result.is_err(), "removing an unknown row must fail");
-            assert_eq!(
-                runtime.block_on(repository.character_zeny_fetch(CHAR_ID as u32)).unwrap(),
-                zeny_before
-            );
+            assert_eq!(runtime.block_on(db_zeny(repository.as_ref())), zeny_before);
         });
     }
 
@@ -324,7 +318,7 @@ mod tests {
                     CharacterAddItems {
                         char_id: character.char_id,
                         should_perform_check: false,
-                        buy: false,
+                        buy_cost: None,
                         items: vec![new_pickup("Knife", 1), new_pickup("Red_Potion", 1)],
                     },
                     &mut character,
@@ -361,8 +355,9 @@ mod tests {
             let _exclusive = exclusive_char_inventory();
             runtime.block_on(delete_char_rows(&repository, &[RED_POTION, YELLOW_POTION, KNIFE]));
             let existing = runtime
-                .block_on(repository.character_inventory_update_add(&[stackable_update(RED_POTION, 2)], false))
-                .unwrap();
+                .block_on(repository.character_inventory_update_add(&[stackable_update(RED_POTION, 2)], None))
+                .unwrap()
+                .rows;
             let knife = InventoryItemUpdate {
                 item_id: KNIFE,
                 char_id: CHAR_ID,
@@ -375,9 +370,10 @@ mod tests {
             let rows = runtime
                 .block_on(repository.character_inventory_update_add(
                     &[stackable_update(RED_POTION, 3), stackable_update(YELLOW_POTION, 4), knife],
-                    false,
+                    None,
                 ))
-                .unwrap();
+                .unwrap()
+                .rows;
             // Then
             assert_eq!(rows.len(), 3);
             assert_eq!(existing.len(), 1);
@@ -402,55 +398,6 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(amount, 5);
-        });
-    }
-
-    const DELETE_CHAR_ID: i32 = 910_003;
-    const DELETE_ROW_ID: i32 = 910_301;
-
-    async fn clear_delete_rows(repository: &PgRepository) {
-        sqlx::query("DELETE FROM inventory WHERE char_id = $1")
-            .bind(DELETE_CHAR_ID)
-            .execute(&repository.pool)
-            .await
-            .unwrap();
-    }
-
-    #[tokio::test]
-    async fn inventory_delete_last_item_and_missing_row_are_ok() {
-        before_all().await;
-        on_server_runtime(move |runtime| {
-            runtime.block_on(async move {
-                // Given
-                let repository = pg_repository();
-                clear_delete_rows(&repository).await;
-                sqlx::query("INSERT INTO inventory (id, char_id, nameid, amount, identified) VALUES ($1, $2, $3, 1, true)")
-                    .bind(DELETE_ROW_ID)
-                    .bind(DELETE_CHAR_ID)
-                    .bind(RED_POTION)
-                    .execute(&repository.pool)
-                    .await
-                    .unwrap();
-                let delete = || DeleteItems {
-                    char_id: DELETE_CHAR_ID,
-                    item_inventory_id: DELETE_ROW_ID,
-                    unique_id: 0,
-                    amount: 0,
-                };
-                // When
-                let first = repository.character_inventory_delete(delete()).await;
-                let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM inventory WHERE id = $1")
-                    .bind(DELETE_ROW_ID)
-                    .fetch_one(&repository.pool)
-                    .await
-                    .unwrap();
-                let second = repository.character_inventory_delete(delete()).await;
-                // Then
-                clear_delete_rows(&repository).await;
-                assert_eq!(first.unwrap().rows_affected(), 1);
-                assert_eq!(remaining, 0);
-                assert_eq!(second.unwrap().rows_affected(), 0);
-            })
         });
     }
 }

@@ -90,7 +90,6 @@ impl ItemService {
                     packet_zc_use_item_ack.set_aid(character_user_item.char_id);
                     packet_zc_use_item_ack.set_index(character_user_item.index as u16);
                     let item_inventory_id = item.id;
-                    let item_unique_id = item.unique_id;
                     if script_result.is_ok() {
                         // TODO call delete item from inventory service
                         let remaining_item = character.del_item_from_inventory(character_user_item.index, 1);
@@ -98,8 +97,7 @@ impl ItemService {
                             .send(PersistenceEvent::DeleteItemsFromInventory(DeleteItems {
                                 char_id: character.char_id as i32,
                                 item_inventory_id,
-                                unique_id: item_unique_id,
-                                amount: remaining_item as i16,
+                                consumed: 1,
                             }))
                             .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
                         packet_zc_use_item_ack.set_count(remaining_item as i16);

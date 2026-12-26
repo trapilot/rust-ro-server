@@ -260,24 +260,15 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send ZC_NOTIFY_PLAYERCHAT to sender"));
     }
 
-    pub fn update_zeny(&self, runtime: &Runtime, zeny_update: CharacterZeny, character: &mut Character) {
-        let zeny = if let Some(zeny) = zeny_update.zeny {
-            self.persistence_event_sender
-                .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
-                    char_id: zeny_update.char_id,
-                    value: zeny,
-                    db_column: "zeny".to_string(),
-                }))
-                .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
-            zeny
-        } else {
-            runtime.block_on(async {
-                self.repository
-                    .character_zeny_fetch(zeny_update.char_id)
-                    .await
-                    .expect("failed to fetch zeny") as u32
-            })
-        };
+    pub fn update_zeny(&self, _runtime: &Runtime, zeny_update: CharacterZeny, character: &mut Character) {
+        let zeny = zeny_update.zeny;
+        self.persistence_event_sender
+            .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
+                char_id: zeny_update.char_id,
+                value: zeny,
+                db_column: "zeny".to_string(),
+            }))
+            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         character.change_zeny(zeny);
 
         let mut packet_zc_longpar_change = PacketZcLongParChange::new();
@@ -523,7 +514,8 @@ impl CharacterService {
         let new_base_level = if let Some(new_base_level) = maybe_new_base_level {
             new_base_level.min(self.configuration_service.config().game.max_base_level).max(1)
         } else if let Some(add_level) = maybe_level_delta {
-            ((old_base_level as i32).saturating_add(add_level)
+            ((old_base_level as i32)
+                .saturating_add(add_level)
                 .min(self.configuration_service.config().game.max_base_level as i32)
                 .max(1)) as u32
         } else {
@@ -558,7 +550,8 @@ impl CharacterService {
         let new_job_level = if let Some(new_job_level) = maybe_new_base_level {
             new_job_level.min(self.get_job_level_max(character)).max(1)
         } else if let Some(add_level) = maybe_level_delta {
-            ((old_job_level as i32).saturating_add(add_level)
+            ((old_job_level as i32)
+                .saturating_add(add_level)
                 .min(self.get_job_level_max(character) as i32)
                 .max(1)) as u32
         } else {

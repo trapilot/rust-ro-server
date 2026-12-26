@@ -2,10 +2,9 @@ use async_trait::async_trait;
 use sqlx::postgres::PgQueryResult;
 use sqlx::{Error, Executor, Row};
 
-use crate::repository::model::item_model::{InsertedInventoryRow, InventoryItemModel};
+use crate::repository::model::item_model::{AddedItems, InsertedInventoryRow, InventoryItemModel};
 use crate::repository::persistence_error::PersistenceError;
 use crate::repository::{InventoryRepository, PgRepository};
-use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
 
 #[async_trait]
@@ -13,10 +12,10 @@ impl InventoryRepository for PgRepository {
     async fn character_inventory_update_add(
         &self,
         inventory_update_items: &[InventoryItemUpdate],
-        buy: bool,
-    ) -> Result<Vec<InsertedInventoryRow>, Error> {
+        requested_cost: Option<i32>,
+    ) -> Result<AddedItems, Error> {
         if inventory_update_items.is_empty() {
-            return Ok(vec![]);
+            return Ok(AddedItems { rows: vec![], zeny: None });
         }
         let stackable_items = inventory_update_items
             .iter()
@@ -63,7 +62,7 @@ impl InventoryRepository for PgRepository {
                 unique_id: row.get(2),
             })
             .collect();
-        if buy {
+        if requested_cost.is_some() {
             let item_ids_prices = tx
                 .fetch_all(
                     sqlx::query("SELECT DISTINCT id, price_buy FROM item_db WHERE id IN (SELECT * FROM UNNEST($1::int4[]))")
@@ -87,96 +86,33 @@ impl InventoryRepository for PgRepository {
                 .await?;
             let zeny: i32 = updated_zeny.get(0);
             if zeny >= 0 {
-                tx.commit().await.map(|_| inserted_rows)
+                tx.commit().await.map(|_| AddedItems {
+                    rows: inserted_rows,
+                    zeny: Some(zeny),
+                })
             } else {
                 tx.rollback().await?;
                 Err(PersistenceError::new("Rollbacking buy: not enough zeny".to_string()).into())
             }
         } else {
-            tx.commit().await.map(|_| inserted_rows)
+            tx.commit().await.map(|_| AddedItems {
+                rows: inserted_rows,
+                zeny: None,
+            })
         }
     }
 
     async fn character_inventory_update_remove(
         &self,
-        inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-        sell_zeny: Option<i32>,
-    ) -> Result<(), Error> {
-        if inventory_update_items.is_empty() {
-            return Ok(());
-        }
-        let item_to_delete = inventory_update_items
-            .iter()
-            .filter(|(item, _)| item.amount <= 0)
-            .map(|(item, _)| item.id)
-            .collect::<Vec<i32>>();
-        let item_to_update = inventory_update_items
-            .iter()
-            .filter(|(item, _)| item.amount > 0)
-            .map(|(item, _)| (item.id, item.amount))
-            .collect::<Vec<(i32, i16)>>();
-
-        let mut tx = self.pool.begin().await?;
-        let updated_rows = tx
-            .execute(
-                sqlx::query(
-                    "UPDATE inventory as inv SET amount = new.amount FROM (select unnest($1::int4[]) as id,unnest($2::int2[]) as amount) \
-                     as new WHERE inv.id = new.id ",
-                )
-                .bind(item_to_update.iter().map(|(id, _)| *id).collect::<Vec<i32>>())
-                .bind(item_to_update.iter().map(|(_, amount)| *amount).collect::<Vec<i16>>()),
-            )
-            .await?
-            .rows_affected();
-        let deleted_rows = tx
-            .execute(
-                sqlx::query("DELETE FROM inventory as inv WHERE inv.id IN (SELECT * FROM UNNEST($1::int4[])) and inv.equip = 0")
-                    .bind(&item_to_delete),
-            )
-            .await?
-            .rows_affected();
-        if updated_rows != item_to_update.len() as u64 || deleted_rows != item_to_delete.len() as u64 {
-            tx.rollback().await?;
-            return Err(PersistenceError::new(format!(
-                "inventory remove: row mismatch, updated {updated_rows}/{} deleted {deleted_rows}/{}",
-                item_to_update.len(),
-                item_to_delete.len()
-            ))
-            .into());
-        }
-        if let Some(zeny) = sell_zeny {
-            tx.execute(
-                sqlx::query("UPDATE char set zeny = zeny + $1 WHERE char_id = $2")
-                    .bind(zeny)
-                    .bind(inventory_update_items[0].1.char_id as i32),
-            )
-            .await?;
-        }
-        tx.commit().await
+        _char_id: i32,
+        _removals: &[(i32, i16)],
+        _sell_zeny: Option<i32>,
+    ) -> Result<Option<i32>, Error> {
+        todo!()
     }
 
-    async fn character_inventory_delete(&self, delete_items: DeleteItems) -> Result<PgQueryResult, Error> {
-        let result = if delete_items.amount > 0 && delete_items.unique_id == 0 {
-            sqlx::query("UPDATE inventory SET amount = $1 WHERE char_id = $2 AND id = $3 ")
-                .bind(delete_items.amount)
-                .bind(delete_items.char_id)
-                .bind(delete_items.item_inventory_id)
-                .execute(&self.pool)
-                .await?
-        } else {
-            sqlx::query("DELETE FROM inventory WHERE char_id = $1 AND id = $2")
-                .bind(delete_items.char_id)
-                .bind(delete_items.item_inventory_id)
-                .execute(&self.pool)
-                .await?
-        };
-        if result.rows_affected() == 0 {
-            warn!(
-                "No inventory row matched for char {} row {} amount {}",
-                delete_items.char_id, delete_items.item_inventory_id, delete_items.amount
-            );
-        }
-        Ok(result)
+    async fn character_inventory_consume(&self, _consume: DeleteItems) -> Result<(), Error> {
+        todo!()
     }
 
     async fn character_inventory_fetch(&self, char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
@@ -190,7 +126,11 @@ impl InventoryRepository for PgRepository {
         .await
     }
 
-    async fn character_inventory_wearable_item_update(&self, items: Vec<InventoryItemModel>) -> Result<PgQueryResult, Error> {
+    async fn character_inventory_wearable_item_update(
+        &self,
+        _char_id: i32,
+        items: Vec<InventoryItemModel>,
+    ) -> Result<PgQueryResult, Error> {
         sqlx::query(
             "UPDATE inventory as inv SET equip = new.equip FROM (select unnest($1::int4[]) as id,unnest($2::int4[]) as equip) as new \
              WHERE inv.id = new.id",

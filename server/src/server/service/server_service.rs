@@ -711,7 +711,7 @@ impl ServerService {
             CharacterAddItems {
                 char_id: character.char_id,
                 should_perform_check: true,
-                buy: false,
+                buy_cost: None,
                 items: vec![InventoryItemModel::from_item_model(
                     item,
                     dropped_item.amount as i16,

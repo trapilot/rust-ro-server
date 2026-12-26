@@ -399,7 +399,7 @@ impl PlayerScriptHandler {
             "Zeny" => {
                 self.server.add_to_next_tick(CharacterUpdateZeny(CharacterZeny {
                     char_id,
-                    zeny: Some(value.number_value().unwrap() as u32),
+                    zeny: value.number_value().unwrap() as u32,
                 }));
                 true
             }

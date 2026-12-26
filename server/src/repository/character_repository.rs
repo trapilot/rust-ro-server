@@ -170,6 +170,10 @@ impl CharacterRepository for PgRepository {
             .map(|row| Ok(row.get::<i32, _>(0)))?
     }
 
+    async fn character_zeny_add(&self, _char_id: i32, _delta: i32) -> Result<Option<i32>, Error> {
+        todo!()
+    }
+
     async fn character_allocated_skill_points(&self, char_id: u32) -> Result<i32, Error> {
         sqlx::query("SELECT sum(lv) FROM skill WHERE char_id = $1")
             .bind(char_id as i32)

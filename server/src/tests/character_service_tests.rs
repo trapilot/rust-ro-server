@@ -402,7 +402,7 @@ mod tests {
         let mut character = create_character();
         let character_zeny = CharacterZeny {
             char_id: character.char_id,
-            zeny: Some(100),
+            zeny: 100,
         };
         // When
         context
@@ -467,7 +467,7 @@ mod tests {
         let mut character = create_character();
         let character_zeny = CharacterZeny {
             char_id: character.char_id,
-            zeny: None,
+            zeny: 50,
         };
         // When
         context

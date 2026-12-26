@@ -38,7 +38,7 @@ impl ScriptService {
         }
     }
 
-    pub fn schedule_get_items(&self, char_id: u32, runtime: &Runtime, item_ids_amounts: Vec<(Value, i16)>, buy: bool) {
+    pub fn schedule_get_items(&self, char_id: u32, runtime: &Runtime, item_ids_amounts: Vec<(Value, i16)>, unit_prices: Option<Vec<i32>>) {
         let items = match runtime.block_on(async {
             self.repository
                 .get_items(item_ids_amounts.iter().map(|(v, _)| v.clone()).collect())
@@ -70,7 +70,7 @@ impl ScriptService {
             .add_to_first_index(GameEvent::CharacterAddItems(CharacterAddItems {
                 char_id,
                 should_perform_check: true,
-                buy,
+                buy_cost: unit_prices.map(|_| 0),
                 items: expand_non_stackable(inventory_items),
             }));
     }

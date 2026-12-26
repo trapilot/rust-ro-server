@@ -241,7 +241,7 @@ pub fn handle_item(server: &Server, session: Arc<Session>, args: Vec<&str>) -> S
                 .unwrap_or(Value::String(args[0].to_string())),
             args.get(1).unwrap_or(&"1").parse::<i16>().unwrap_or(1),
         )],
-        false,
+        None,
     );
 
     String::new()

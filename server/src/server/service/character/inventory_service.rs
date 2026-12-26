@@ -20,13 +20,13 @@ use crate::Server;
 use crate::repository::InventoryRepository;
 use crate::repository::model::item_model::{InventoryItemModel, ItemModel};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
-use crate::server::model::events::game_event::GameEvent::{CharacterUpdateWeight, CharacterUpdateZeny};
+use crate::server::model::events::game_event::GameEvent::CharacterUpdateWeight;
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterRequestCardCompositionList,
-    CharacterSlotCard, CharacterZeny, GameEvent,
+    CharacterSlotCard, GameEvent,
 };
 use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
-use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
+use crate::server::model::events::persistence_event::{EquippedItems, InventoryItemUpdate, PersistenceEvent};
 use crate::server::model::item::{AddItemFailure, MAX_ITEM_STACK};
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::tasks_queue::TasksQueue;
@@ -98,7 +98,7 @@ impl InventoryService {
     }
 
     fn notify_add_items_failure(&self, char_id: u32, add_items: &CharacterAddItems, failure: AddItemFailure) {
-        let raw = if add_items.buy {
+        let raw = if add_items.buy_cost.is_some() {
             let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
             packet_zc_pc_purchase_result.set_result(failure.purchase_result());
             packet_zc_pc_purchase_result.fill_raw();
@@ -153,10 +153,11 @@ impl InventoryService {
 
         let result = runtime.block_on(async {
             self.repository
-                .character_inventory_update_add(&inventory_item_updates, add_items.buy)
+                .character_inventory_update_add(&inventory_item_updates, add_items.buy_cost)
                 .await
         });
-        if let Ok(inserted_rows) = &result {
+        if let Ok(added) = &result {
+            let inserted_rows = &added.rows;
             let mut needs_reload = false;
             for item in add_items.items.iter_mut() {
                 let Some(row) = inserted_rows
@@ -203,18 +204,11 @@ impl InventoryService {
                 packets.push(packet_zc_item_pickup_ack3)
             });
             let mut packets_raws_by_value = chain_packets_raws_by_value(packets.iter().map(|packet| packet.raw.clone()).collect());
-            if add_items.buy {
+            if add_items.buy_cost.is_some() {
                 let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
                 packet_zc_pc_purchase_result.set_result(0);
                 packet_zc_pc_purchase_result.fill_raw();
                 packets_raws_by_value.extend(packet_zc_pc_purchase_result.raw);
-                // Zeny amount have been updated in database in a single transaction with
-                // inventory update, so we need to fetch db value, then update in memory and
-                // send notification to client
-                self.server_task_queue.add_to_first_index(CharacterUpdateZeny(CharacterZeny {
-                    char_id: character.char_id,
-                    zeny: None,
-                }));
             }
             self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
             self.client_notification_sender
@@ -339,8 +333,10 @@ impl InventoryService {
             return Err(format!("Invalid item removal: {err:?}"));
         }
         let mut items = Vec::with_capacity(remove_items.items.len());
+        let mut removals = Vec::with_capacity(remove_items.items.len());
         for remove_item in remove_items.items.iter() {
             if let Some(item) = character.get_item_from_inventory(remove_item.index) {
+                removals.push((item.id, remove_item.amount));
                 let mut item = item.clone();
                 item.amount -= remove_item.amount;
                 items.push((item, *remove_item));
@@ -357,9 +353,13 @@ impl InventoryService {
             None
         };
         let result = if items.is_empty() {
-            Ok(())
+            Ok(None)
         } else {
-            runtime.block_on(async { self.repository.character_inventory_update_remove(&items, sell_zeny).await })
+            runtime.block_on(async {
+                self.repository
+                    .character_inventory_update_remove(character.char_id as i32, &removals, sell_zeny)
+                    .await
+            })
         };
 
         if result.is_ok() {
@@ -380,10 +380,6 @@ impl InventoryService {
                 packet_zc_pc_sell_result.set_result(0);
                 packet_zc_pc_sell_result.fill_raw();
                 packets.push(packet_zc_pc_sell_result.raw);
-                self.server_task_queue.add_to_first_index(CharacterUpdateZeny(CharacterZeny {
-                    char_id: character.char_id,
-                    zeny: None,
-                }));
             }
             self.client_notification_sender
                 .send(Notification::Char(CharNotification::new(
@@ -751,14 +747,15 @@ impl InventoryService {
             )))
             .unwrap_or_else(|_| error!("Failed to send notification equip item to client"));
         self.persistence_event_sender
-            .send(PersistenceEvent::UpdateEquippedItems(
-                character
+            .send(PersistenceEvent::UpdateEquippedItems(EquippedItems {
+                char_id: character.char_id as i32,
+                items: character
                     .inventory_wearable()
                     .iter()
                     .cloned()
                     .map(|(_m, item)| item.clone())
                     .collect::<Vec<InventoryItemModel>>(),
-            ))
+            }))
             .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.server_task_queue
             .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
@@ -804,14 +801,15 @@ impl InventoryService {
             )))
             .unwrap_or_else(|_| error!("Failed to send notification takeoff item to client"));
         self.persistence_event_sender
-            .send(PersistenceEvent::UpdateEquippedItems(
-                character
+            .send(PersistenceEvent::UpdateEquippedItems(EquippedItems {
+                char_id: character.char_id as i32,
+                items: character
                     .inventory_wearable()
                     .iter()
                     .cloned()
                     .map(|(_m, item)| item.clone())
                     .collect::<Vec<InventoryItemModel>>(),
-            ))
+            }))
             .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
         self.server_task_queue
             .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));

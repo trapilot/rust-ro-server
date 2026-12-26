@@ -53,8 +53,7 @@ fn delete_items() -> PersistenceEvent {
     PersistenceEvent::DeleteItemsFromInventory(DeleteItems {
         char_id: CHAR_ID as i32,
         item_inventory_id: 1,
-        unique_id: 0,
-        amount: 1,
+        consumed: 1,
     })
 }
 
@@ -145,7 +144,7 @@ fn persistence_keeps_order_of_ordered_writes() {
         vec![
             format!("reset_skills:{CHAR_ID}"),
             format!("skill_up:{CHAR_ID}:{}", SkillEnum::NvBasic.id()),
-            format!("inventory_delete:{CHAR_ID}"),
+            format!("inventory_consume:{CHAR_ID}"),
         ]
     );
 }

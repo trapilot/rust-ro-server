@@ -165,7 +165,7 @@ impl PlayerInteractionScriptHandler {
                 execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
                 &self.runtime,
                 items_ids_amount,
-                true,
+                Some(vec![]),
             );
             return true;
         } else if native.name.eq("sellitems") {
