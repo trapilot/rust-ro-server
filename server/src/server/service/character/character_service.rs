@@ -575,6 +575,11 @@ impl CharacterService {
             self.update_skill_point(character, skill_points, true);
         }
         self.send_status_update_and_defer_db_update(character.char_id, StatusTypes::Joblevel, new_job_level);
+        self.send_status_update(
+            character.char_id,
+            StatusTypes::Nextjobexp,
+            self.next_job_level_required_exp(&character.status) as i32,
+        );
         let mut packet_zc_notify_effect = PacketZcNotifyEffect::new();
         packet_zc_notify_effect.set_effect_id(Effect::JobLevelUp.value() as i32);
         packet_zc_notify_effect.set_aid(character.char_id);
@@ -1201,6 +1206,14 @@ impl CharacterService {
         packet_speed.set_var_id(StatusTypes::Speed.value() as u16);
         packet_speed.set_count(character_status.speed() as i32);
         packet_speed.fill_raw();
+        let mut packet_base_exp = PacketZcParChange::new();
+        packet_base_exp.set_var_id(StatusTypes::Baseexp.value() as u16);
+        packet_base_exp.set_count(character.status.base_exp as i32);
+        packet_base_exp.fill_raw();
+        let mut packet_job_exp = PacketZcParChange::new();
+        packet_job_exp.set_var_id(StatusTypes::Jobexp.value() as u16);
+        packet_job_exp.set_count(character.status.job_exp as i32);
+        packet_job_exp.fill_raw();
         let mut packet_exp_required_to_reach_next_base_level = PacketZcParChange::new();
         packet_exp_required_to_reach_next_base_level.set_var_id(StatusTypes::Nextbaseexp.value() as u16);
         packet_exp_required_to_reach_next_base_level.set_count(self.next_base_level_required_exp(&character.status) as i32);
@@ -1242,6 +1255,8 @@ impl CharacterService {
             &packet_hp,
             &packet_sp,
             &packet_speed,
+            &packet_base_exp,
+            &packet_job_exp,
             &packet_exp_required_to_reach_next_base_level,
             &packet_exp_required_to_reach_next_job_level,
         ]);
@@ -1512,9 +1527,13 @@ impl CharacterService {
                 value: new_value,
             }))
             .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
+        self.send_status_update(char_id, status_type, new_value as i32);
+    }
+
+    fn send_status_update(&self, char_id: u32, status_type: StatusTypes, value: i32) {
         let mut packet_status_change = PacketZcParChange::new();
         packet_status_change.set_var_id(status_type.value() as u16);
-        packet_status_change.set_count(new_value as i32);
+        packet_status_change.set_count(value);
         packet_status_change.fill_raw();
         self.client_notification_sender
             .send(Notification::Char(CharNotification::new(char_id, packet_status_change.raw)))
