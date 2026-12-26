@@ -753,6 +753,18 @@ impl Server {
                     .server_service
                     .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
             }
+            GameEvent::CharacterUseSkillToGround(use_skill_to_ground) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&use_skill_to_ground.char_id) else {
+                    debug!(
+                        "Skipping event for character {} who is no longer in game",
+                        use_skill_to_ground.char_id
+                    );
+                    return;
+                };
+                server_ref
+                    .server_service
+                    .character_start_use_skill_to_ground(server_ref.state(), character, use_skill_to_ground, tick);
+            }
             GameEvent::CharacterCancelAttack(char_id) => {
                 if let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) {
                     character.cancel_lockon();

@@ -415,6 +415,10 @@ impl OffensiveSkillBase for Sightrasher {
         None
     }
     #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        Some(7)
+    }
+    #[inline(always)]
     fn _element(&self) -> Element {
         Element::Fire
     }
@@ -1881,6 +1885,10 @@ impl OffensiveSkillBase for FrostNova {
             return Some(133.330)
         }
         None
+    }
+    #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        Some(3)
     }
     #[inline(always)]
     fn _element(&self) -> Element {

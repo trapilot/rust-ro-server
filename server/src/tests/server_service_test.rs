@@ -2108,16 +2108,21 @@ mod fov_game_loop_tests {
 #[cfg(not(feature = "integration_tests"))]
 mod skill_use_tests {
     use models::enums::EnumWithNumberValue;
+    use models::enums::action::ActionType;
     use models::enums::bonus::BonusType;
     use models::enums::skill::UseSkillFailure;
     use models::enums::skill_enums::SkillEnum;
     use models::enums::status::StatusTypes;
     use models::status::KnownSkill;
     use models::status_bonus::{TemporaryStatusBonus, TemporaryStatusBonuses};
-    use packets::packets::{Packet, PacketZcAckToUseSkill, PacketZcNotifySkill, PacketZcParChange, PacketZcUseSkillAck};
+    use packets::packets::{
+        Packet, PacketZcAckToUseSkill, PacketZcNotifyGroundSkill, PacketZcNotifySkill, PacketZcParChange, PacketZcUseSkillAck,
+    };
 
-    use crate::server::model::events::game_event::CharacterUseSkill;
+    use crate::server::model::events::game_event::{CharacterUseSkill, CharacterUseSkillToGround};
+    use crate::server::state::character::CharacterAction;
     use crate::tests::action_harness::*;
+    use crate::tests::common::character_helper::equip_item_from_name;
 
     const FIREBOLT: SkillEnum = SkillEnum::MgFirebolt;
     const FIREBOLT_ID: u32 = 19;
@@ -2171,6 +2176,221 @@ mod skill_use_tests {
 
     fn firebolt_sp_cost(level: u8) -> u32 {
         skills::skill_enums::to_object(FIREBOLT, level).unwrap().sp_cost() as u32
+    }
+
+    const SHOWER: SkillEnum = SkillEnum::AcShower;
+    const SHOWER_SP: u32 = 15;
+    const SP_BEFORE: u32 = 1000;
+
+    fn archer(world: &World) -> u32 {
+        let id = add_char(world, 10, 10);
+        with(world, id, |c| {
+            c.status.hp = 100;
+            c.status.sp = SP_BEFORE;
+            equip_item_from_name(c, "Arrow");
+            equip_item_from_name(c, "Bow");
+            c.status.known_skills.push(KnownSkill { value: SHOWER, level: 1 });
+        });
+        id
+    }
+
+    fn cast_ground_id(world: &World, id: u32, skill_id: u32, level: u8, (x, y): (u16, u16), tick: u128) {
+        let mut state = world.ctx.server.state_mut();
+        let character = state.characters_mut().get_mut(&id).unwrap();
+        world.ctx.server.server_service().character_start_use_skill_to_ground(
+            world.ctx.server.state(),
+            character,
+            CharacterUseSkillToGround {
+                char_id: id,
+                skill_id,
+                skill_level: level,
+                x,
+                y,
+                requested_at: tick,
+            },
+            tick,
+        );
+    }
+
+    fn cast_ground(world: &World, id: u32, target: (u16, u16), tick: u128) {
+        cast_ground_id(world, id, SHOWER.id(), 1, target, tick);
+    }
+
+    fn ground_notifications(world: &World) -> Vec<PacketZcNotifyGroundSkill> {
+        sent_packets::<PacketZcNotifyGroundSkill>(world, PacketZcNotifyGroundSkill::PACKET_ID)
+            .into_iter()
+            .map(|(_, packet)| packet)
+            .collect()
+    }
+
+    fn cast_acks(world: &World) -> Vec<PacketZcUseSkillAck> {
+        sent_packets::<PacketZcUseSkillAck>(world, PacketZcUseSkillAck::PACKET_ID)
+            .into_iter()
+            .map(|(_, packet)| packet)
+            .collect()
+    }
+
+    fn splash_hits(world: &World) -> Vec<PacketZcNotifySkill> {
+        sent_packets::<PacketZcNotifySkill>(world, PacketZcNotifySkill::PACKET_ID)
+            .into_iter()
+            .map(|(_, packet)| packet)
+            .collect()
+    }
+
+    fn sp_of(world: &World, id: u32) -> u32 {
+        with(world, id, |c| c.status.sp())
+    }
+
+    fn assert_nothing_happened(world: &World, id: u32) {
+        assert!(cast_acks(world).is_empty());
+        assert!(ground_notifications(world).is_empty());
+        assert!(mob_damages(world).is_empty());
+        assert_eq!(sp_of(world, id), SP_BEFORE);
+    }
+
+    #[test]
+    fn ground_skill_hits_every_mob_in_square() {
+        let world = world(&[], None);
+        let id = archer(&world);
+        add_mob(&world, 90_010, 14, 10);
+        add_mob(&world, 90_011, 12, 8);
+        add_mob(&world, 90_012, 16, 12);
+        add_mob(&world, 90_013, 17, 10);
+
+        cast_ground(&world, id, (14, 10), T0);
+
+        assert_eq!(ground_notifications(&world).len(), 1);
+        let hits = splash_hits(&world);
+        assert_eq!(hits.len(), 3);
+        assert!(hits.iter().all(|hit| hit.action == ActionType::Splash.value() as u8));
+        let mut damaged: Vec<u32> = mob_damages(&world).iter().map(|damage| damage.target_id).collect();
+        damaged.sort();
+        assert_eq!(damaged, vec![90_010, 90_011, 90_012]);
+        assert_eq!(sp_of(&world, id), SP_BEFORE - SHOWER_SP);
+    }
+
+    #[test]
+    fn ground_skill_via_target_packet_is_ignored() {
+        let world = world(&[], Some((12, 10)));
+        let id = archer(&world);
+
+        cast_id(&world, id, SHOWER.id(), 1, T0);
+
+        assert_nothing_happened(&world, id);
+        assert_eq!(fired(&world), 0);
+    }
+
+    #[test]
+    fn unsupported_skill_via_ground_packet_is_ignored() {
+        let world = world(&[], None);
+        let id = archer(&world);
+        learn(&world, id, FIREBOLT, 1);
+        learn(&world, id, SkillEnum::WzStormgust, 1);
+        add_mob(&world, 90_010, 14, 10);
+
+        cast_ground_id(&world, id, FIREBOLT_ID, 1, (14, 10), T0);
+        cast_ground_id(&world, id, SkillEnum::WzStormgust.id(), 1, (14, 10), T0 + 40);
+
+        assert_nothing_happened(&world, id);
+    }
+
+    #[test]
+    fn ground_skill_on_unwalkable_cell_is_ignored() {
+        let world = world(&[(14, 10)], None);
+        let id = archer(&world);
+
+        cast_ground(&world, id, (14, 10), T0);
+        cast_ground(&world, id, (SIZE as u16, 10), T0 + 40);
+        cast_ground(&world, id, (10, SIZE as u16), T0 + 80);
+
+        assert_nothing_happened(&world, id);
+        assert!(with(&world, id, |c| !c.has_pending_skill()));
+    }
+
+    #[test]
+    fn ground_skill_level_above_known_is_rejected() {
+        let world = world(&[], None);
+        let id = archer(&world);
+
+        cast_ground_id(&world, id, SHOWER.id(), 5, (14, 10), T0);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8]);
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert!(with(&world, id, |c| c.skill_in_use.is_none()));
+    }
+
+    #[test]
+    fn ground_skill_while_sitting_dead_or_casting_is_ignored() {
+        let world = world(&[], None);
+        let id = archer(&world);
+        add_mob(&world, 90_010, 14, 10);
+
+        with(&world, id, |c| c.action = CharacterAction::Sitting);
+        cast_ground(&world, id, (14, 10), T0);
+        with(&world, id, |c| c.action = CharacterAction::Dead);
+        cast_ground(&world, id, (14, 10), T0 + 40);
+        with(&world, id, |c| {
+            c.action = CharacterAction::Idle;
+            c.set_ground_skill_in_use(14, 10, T0, skills::skill_enums::to_object(SHOWER, 1).unwrap());
+        });
+        cast_ground(&world, id, (14, 10), T0 + 80);
+
+        assert_nothing_happened(&world, id);
+    }
+
+    #[test]
+    fn ground_skill_fails_when_sp_dropped_during_cast() {
+        let world = world(&[], None);
+        let id = archer(&world);
+        add_mob(&world, 90_010, 14, 10);
+        with(&world, id, |c| {
+            c.set_ground_skill_in_use(14, 10, T0, skills::skill_enums::to_object(SHOWER, 1).unwrap());
+            c.status.sp = SHOWER_SP - 1;
+        });
+
+        {
+            let mut state = world.ctx.server.state_mut();
+            let character = state.characters_mut().get_mut(&id).unwrap();
+            world
+                .ctx
+                .server
+                .server_service()
+                .character_use_skill(world.ctx.server.state(), T0 + 40, character);
+        }
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::SpInsufficient.value() as u8]);
+        assert!(mob_damages(&world).is_empty());
+        assert!(ground_notifications(&world).is_empty());
+        assert!(with(&world, id, |c| c.skill_in_use.is_none()));
+    }
+
+    #[test]
+    fn ground_skill_on_empty_area_consumes_sp() {
+        let world = world(&[], None);
+        let id = archer(&world);
+        add_mob(&world, 90_010, 20, 10);
+
+        cast_ground(&world, id, (14, 10), T0);
+
+        assert_eq!(ground_notifications(&world).len(), 1);
+        assert!(splash_hits(&world).is_empty());
+        assert!(mob_damages(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE - SHOWER_SP);
+    }
+
+    #[test]
+    fn ground_skill_ack_carries_position() {
+        let world = world(&[], None);
+        let id = archer(&world);
+
+        cast_ground(&world, id, (14, 11), T0);
+
+        let acks = cast_acks(&world);
+        assert_eq!(acks.len(), 1);
+        assert_eq!(acks[0].target_id, 0);
+        assert_eq!((acks[0].x_pos, acks[0].y_pos), (14, 11));
+        assert_eq!(acks[0].skid as u32, SHOWER.id());
+        assert_eq!(acks[0].aid, id);
     }
 
     #[test]

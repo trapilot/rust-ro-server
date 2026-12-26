@@ -1780,6 +1780,25 @@ impl OffensiveSkillBase for HammerFall {
        1
     }
     #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        if self.level == 1 {
+            return Some(2);
+        }
+        if self.level == 2 {
+            return Some(2);
+        }
+        if self.level == 3 {
+            return Some(2);
+        }
+        if self.level == 4 {
+            return Some(2);
+        }
+        if self.level == 5 {
+            return Some(2);
+        }
+        None
+    }
+    #[inline(always)]
     fn _element(&self) -> Element {
         Element::Neutral
     }

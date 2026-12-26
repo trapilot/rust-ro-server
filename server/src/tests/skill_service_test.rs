@@ -1206,4 +1206,31 @@ mod act_start_time_tests {
             tick_before_call
         );
     }
+
+    #[test]
+    fn arrow_shower_splash_radius_is_two() {
+        let radius = |skill: SkillEnum, level: u8| {
+            skills::skill_enums::to_object(skill, level)
+                .unwrap()
+                .as_offensive_skill()
+                .and_then(|offensive| offensive.splash_radius())
+        };
+
+        assert_eq!(radius(SkillEnum::AcShower, 1), Some(2));
+        assert_eq!(radius(SkillEnum::WzStormgust, 1), None);
+        assert_eq!(radius(SkillEnum::BaFrostjoker, 1), None);
+    }
+
+    #[test]
+    fn per_level_splash_radius_is_generated() {
+        let radius = |level: u8| {
+            skills::skill_enums::to_object(SkillEnum::SmMagnum, level)
+                .unwrap()
+                .as_offensive_skill()
+                .and_then(|offensive| offensive.splash_radius())
+        };
+
+        assert_eq!(radius(1), Some(2));
+        assert_eq!(radius(10), Some(2));
+    }
 }

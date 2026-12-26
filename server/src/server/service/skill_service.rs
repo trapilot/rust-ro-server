@@ -2,6 +2,7 @@ use std::mem;
 use std::sync::mpsc::SyncSender;
 
 use models::enums::EnumWithNumberValue;
+use models::enums::action::ActionType;
 use models::enums::client_effect_icon::ClientEffectIcon;
 use models::enums::skill::{SkillTargetType, SkillType, UseSkillFailure, UseSkillFailureClientSideType};
 use models::enums::skill_enums::SkillEnum;
@@ -9,12 +10,13 @@ use models::item::NormalInventoryItem;
 use models::status::StatusSnapshot;
 use models::status_bonus::TemporaryStatusBonuses;
 use packets::packets::{
-    PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcMsgStateChange2, PacketZcNotifySkill, PacketZcUseSkill, PacketZcUseSkillAck,
+    PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcMsgStateChange2, PacketZcNotifyGroundSkill, PacketZcNotifySkill,
+    PacketZcUseSkill, PacketZcUseSkillAck,
 };
-use skills::OffensiveSkill;
+use skills::{OffensiveSkill, Skill};
 
 use crate::packets::packets::Packet;
-use crate::server::model::action::{SkillCasted, SkillUsed};
+use crate::server::model::action::{Damage, GroundSkillTarget, GroundSkillUsed, SkillCasted, SkillUsed};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
@@ -78,15 +80,39 @@ impl SkillService {
             return SkillCasted::invalid();
         };
 
+        if !self.validate_cast_requirements(character, skill.as_ref(), source_status) {
+            return SkillCasted::invalid();
+        }
+
+        if !character.is_idle() {
+            return SkillCasted::invalid();
+        }
+
+        // TODO use char stats
+        skill.update_cast_time((skill.base_cast_time() as f32 * self.status_service.cast_time_reduction(source_status)).ceil() as u32);
+        skill.update_after_cast_act_delay(skill.base_after_cast_act_delay());
+        skill.update_after_cast_walk_delay(skill.base_after_cast_walk_delay());
+        self.send_cast_ack(character, target_snapshot.map_item().id(), 0, 0, skill.as_ref());
+        let no_delay = self.force_no_delay || skill.cast_time() == 0;
+        character.set_skill_in_use(target.map(|target| target.map_item().id()), tick, skill);
+        let mut skill_usage_response = SkillCasted::valid();
+        if no_delay {
+            skill_usage_response = SkillCasted::no_delay();
+        }
+
+        skill_usage_response
+    }
+
+    fn validate_cast_requirements(&self, character: &mut Character, skill: &dyn Skill, source_status: &StatusSnapshot) -> bool {
         let validate_sp = skill.validate_sp(source_status);
         if validate_sp.is_err() {
             self.send_skill_fail_packet(character, UseSkillFailure::SpInsufficient);
-            return SkillCasted::invalid();
+            return false;
         }
         let validate_hp = skill.validate_hp(source_status);
         if validate_hp.is_err() {
             self.send_skill_fail_packet(character, UseSkillFailure::HpInsufficient);
-            return SkillCasted::invalid();
+            return false;
         }
         let maybe_ammo = character.status.ammo.map(|ammo| {
             (
@@ -107,18 +133,18 @@ impl SkillService {
                     mem::take(packet_zc_action_failure.raw_mut()),
                 )))
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_action_failure to client"));
-            return SkillCasted::invalid();
+            return false;
         }
 
         let validate_weapon = skill.validate_weapon(source_status);
         if validate_weapon.is_err() {
             self.send_skill_fail_packet(character, UseSkillFailure::ThisWeapon);
-            return SkillCasted::invalid();
+            return false;
         }
         let validate_zeny = skill.validate_zeny(source_status);
         if validate_zeny.is_err() {
             self.send_skill_fail_packet(character, UseSkillFailure::Money);
-            return SkillCasted::invalid();
+            return false;
         }
 
         let validate_items = skill.validate_item(
@@ -130,20 +156,17 @@ impl SkillService {
         );
         if validate_items.is_err() {
             self.send_skill_fail_packet(character, validate_items.err().unwrap());
-            return SkillCasted::invalid();
+            return false;
         }
+        true
+    }
 
-        if !character.is_idle() {
-            return SkillCasted::invalid();
-        }
-
-        // TODO use char stats
-        skill.update_cast_time((skill.base_cast_time() as f32 * self.status_service.cast_time_reduction(source_status)).ceil() as u32);
-        skill.update_after_cast_act_delay(skill.base_after_cast_act_delay());
-        skill.update_after_cast_walk_delay(skill.base_after_cast_walk_delay());
+    fn send_cast_ack(&self, character: &Character, target_id: u32, x: i16, y: i16, skill: &dyn Skill) {
         let mut packet_zc_useskill_ack2 = PacketZcUseSkillAck::new();
-        packet_zc_useskill_ack2.set_target_id(target_snapshot.map_item().id());
-        packet_zc_useskill_ack2.set_skid(skill_id as u16);
+        packet_zc_useskill_ack2.set_target_id(target_id);
+        packet_zc_useskill_ack2.set_x_pos(x);
+        packet_zc_useskill_ack2.set_y_pos(y);
+        packet_zc_useskill_ack2.set_skid(skill.id() as u16);
         packet_zc_useskill_ack2.set_property(12); // element
         packet_zc_useskill_ack2.set_delay_time(skill.cast_time()); // cast time
         packet_zc_useskill_ack2.set_aid(character.char_id);
@@ -160,15 +183,6 @@ impl SkillService {
                 mem::take(packet_zc_useskill_ack2.raw_mut()),
             )))
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_useskill_ack2 to client"));
-
-        let no_delay = self.force_no_delay || skill.cast_time() == 0;
-        character.set_skill_in_use(target.map(|target| target.map_item().id()), tick, skill);
-        let mut skill_usage_response = SkillCasted::valid();
-        if no_delay {
-            skill_usage_response = SkillCasted::no_delay();
-        }
-
-        skill_usage_response
     }
 
     pub fn do_use_skill(
@@ -184,7 +198,7 @@ impl SkillService {
             return None;
         }
 
-        if !self.force_no_delay && tick < character.skill_in_use().start_skill_tick + character.skill_in_use().skill.cast_time() as u128 {
+        if !self.is_cast_finished(character, tick) {
             return None;
         }
         let skill = &character.skill_in_use().skill;
@@ -277,21 +291,7 @@ impl SkillService {
                 .unwrap_or_else(|_| error!("Failed to send notification packet_zc_use_skill to client"));
         }
 
-        let after_cast_delay = character.skill_in_use().skill.after_cast_act_delay();
-        if after_cast_delay > 0 {
-            let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new();
-            packet_zc_msg_state_change.set_aid(character.char_id);
-            packet_zc_msg_state_change.set_index(ClientEffectIcon::PostDelay as i16);
-            packet_zc_msg_state_change.set_remain_ms(after_cast_delay);
-            packet_zc_msg_state_change.set_state(true);
-            packet_zc_msg_state_change.fill_raw();
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    mem::take(packet_zc_msg_state_change.raw_mut()),
-                )))
-                .unwrap_or_else(|_| error!("Failed to send EFST_POSTDELAY to client"));
-        }
+        self.send_post_delay(character);
 
         Some(SkillUsed {
             skill_type,
@@ -307,6 +307,143 @@ impl SkillService {
             sp_cost,
             hp_cost,
         })
+    }
+
+    pub fn is_cast_finished(&self, character: &Character, tick: u128) -> bool {
+        self.force_no_delay || tick >= character.skill_in_use().start_skill_tick + character.skill_in_use().skill.cast_time() as u128
+    }
+
+    fn send_post_delay(&self, character: &Character) {
+        let after_cast_delay = character.skill_in_use().skill.after_cast_act_delay();
+        if after_cast_delay > 0 {
+            let mut packet_zc_msg_state_change = PacketZcMsgStateChange2::new();
+            packet_zc_msg_state_change.set_aid(character.char_id);
+            packet_zc_msg_state_change.set_index(ClientEffectIcon::PostDelay as i16);
+            packet_zc_msg_state_change.set_remain_ms(after_cast_delay);
+            packet_zc_msg_state_change.set_state(true);
+            packet_zc_msg_state_change.fill_raw();
+            self.client_notification_sender
+                .send(Notification::Char(CharNotification::new(
+                    character.char_id,
+                    mem::take(packet_zc_msg_state_change.raw_mut()),
+                )))
+                .unwrap_or_else(|_| error!("Failed to send EFST_POSTDELAY to client"));
+        }
+    }
+
+    pub fn start_use_ground_skill(
+        &self,
+        character: &mut Character,
+        source_status: &StatusSnapshot,
+        skill_id: u32,
+        skill_level: u8,
+        x: u16,
+        y: u16,
+        tick: u128,
+    ) -> SkillCasted {
+        let Ok(skill) = SkillEnum::try_from_value(skill_id) else {
+            return SkillCasted::invalid();
+        };
+        let Some(mut skill) = skills::skill_enums::to_object(skill, skill_level) else {
+            return SkillCasted::invalid();
+        };
+        if !self.validate_cast_requirements(character, skill.as_ref(), source_status) {
+            return SkillCasted::invalid();
+        }
+        if !character.is_idle() {
+            return SkillCasted::invalid();
+        }
+
+        skill.update_cast_time((skill.base_cast_time() as f32 * self.status_service.cast_time_reduction(source_status)).ceil() as u32);
+        skill.update_after_cast_act_delay(skill.base_after_cast_act_delay());
+        skill.update_after_cast_walk_delay(skill.base_after_cast_walk_delay());
+        self.send_cast_ack(character, 0, x as i16, y as i16, skill.as_ref());
+
+        let no_delay = self.force_no_delay || skill.cast_time() == 0;
+        character.set_ground_skill_in_use(x, y, tick, skill);
+        if no_delay { SkillCasted::no_delay() } else { SkillCasted::valid() }
+    }
+
+    pub fn do_use_ground_skill(
+        &self,
+        character: &mut Character,
+        source_status: &StatusSnapshot,
+        targets: &[GroundSkillTarget],
+        tick: u128,
+    ) -> Option<GroundSkillUsed> {
+        let (x, y) = character.skill_in_use().ground?;
+        let skill = &character.skill_in_use().skill;
+        let (sp_requirement, hp_requirement) = (skill.validate_sp(source_status), skill.validate_hp(source_status));
+        let (Ok(sp_cost), Ok(hp_cost)) = (sp_requirement.as_ref(), hp_requirement.as_ref()) else {
+            let cause = if sp_requirement.is_err() {
+                UseSkillFailure::SpInsufficient
+            } else {
+                UseSkillFailure::HpInsufficient
+            };
+            character.clear_skill_in_use();
+            self.send_skill_fail_packet(character, cause);
+            return None;
+        };
+        let (sp_cost, hp_cost) = (*sp_cost, *hp_cost);
+        let Some(offensive) = skill.as_offensive_skill() else {
+            character.clear_skill_in_use();
+            return None;
+        };
+
+        let start_time = get_tick_client();
+        let attack_motion = self.status_service.attack_motion(source_status) as i32;
+        let mut ground_packet = PacketZcNotifyGroundSkill::new();
+        ground_packet.set_skid(offensive.id() as u16);
+        ground_packet.set_aid(character.char_id);
+        ground_packet.set_level(offensive.level() as i16);
+        ground_packet.set_x_pos(x as i16);
+        ground_packet.set_y_pos(y as i16);
+        ground_packet.set_start_time(start_time);
+        ground_packet.fill_raw();
+        let mut packets = mem::take(ground_packet.raw_mut());
+
+        let mut damages = Vec::with_capacity(targets.len());
+        for target in targets {
+            let damage = self.calculate_damage(source_status, &target.status, offensive);
+            let damage_motion = self.configuration_service.get_mob(target.mob_class).damage_motion;
+            let mut hit_packet = PacketZcNotifySkill::new();
+            hit_packet.set_skid(offensive.id() as u16);
+            hit_packet.set_aid(character.char_id);
+            hit_packet.set_target_id(target.mob_id);
+            hit_packet.set_start_time(start_time);
+            hit_packet.set_attack_mt(attack_motion);
+            hit_packet.set_attacked_mt(damage_motion);
+            hit_packet.set_damage(damage);
+            hit_packet.set_level(offensive.level() as i16);
+            hit_packet.set_count(offensive.hit_count().abs() as i16);
+            hit_packet.set_action(ActionType::Splash.value() as u8);
+            hit_packet.fill_raw();
+            packets.extend(hit_packet.raw_mut().iter());
+            damages.push(Damage {
+                target_id: target.mob_id,
+                attacker_id: character.char_id,
+                damage: u32::try_from(damage).unwrap_or(0),
+                attacked_at: tick + attack_motion as u128,
+                damage_motion: damage_motion as u32,
+            });
+        }
+        self.client_notification_sender
+            .send(Notification::Area(AreaNotification::new(
+                character.current_map_name().clone(),
+                character.current_map_instance(),
+                AreaNotificationRangeType::Fov {
+                    x: character.x,
+                    y: character.y,
+                    exclude_id: None,
+                },
+                packets,
+            )))
+            .unwrap_or_else(|_| error!("Failed to send ground skill notification to client"));
+
+        character.update_skill_used_at_tick(tick);
+        self.send_post_delay(character);
+
+        Some(GroundSkillUsed { sp_cost, hp_cost, damages })
     }
 
     pub fn after_skill_used(&self, character: &mut Character, tick: u128) {

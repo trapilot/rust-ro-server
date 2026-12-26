@@ -568,6 +568,10 @@ impl OffensiveSkillBase for ThrowHuumaShuriken {
         None
     }
     #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        Some(1)
+    }
+    #[inline(always)]
     fn _element(&self) -> Element {
         Element::Ammo
     }
@@ -3523,6 +3527,10 @@ impl OffensiveSkillBase for Kamaitachi {
             return Some(6.000)
         }
         None
+    }
+    #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        Some(1)
     }
     #[inline(always)]
     fn _element(&self) -> Element {

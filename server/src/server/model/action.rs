@@ -1,5 +1,6 @@
 use models::enums::skill::SkillType;
 use models::enums::status::StatusEffect;
+use models::status::StatusSnapshot;
 use models::status_bonus::TemporaryStatusBonuses;
 use skills::Skill;
 
@@ -16,6 +17,7 @@ pub struct Attack {
 #[derive(Clone, Copy, Debug)]
 pub struct PendingSkill {
     pub target_id: u32,
+    pub ground: Option<(u16, u16)>,
     pub skill_id: u32,
     pub skill_level: u8,
     pub requested_at: u128,
@@ -40,9 +42,22 @@ pub struct AddBonuses {
 
 pub struct SkillInUse {
     pub target: Option<u32>,
+    pub ground: Option<(u16, u16)>,
     pub start_skill_tick: u128,
     pub skill: Box<dyn Skill>,
     pub used_at_tick: Option<u128>, // when the skill was actually used
+}
+
+pub struct GroundSkillTarget {
+    pub mob_id: u32,
+    pub mob_class: i32,
+    pub status: StatusSnapshot,
+}
+
+pub struct GroundSkillUsed {
+    pub sp_cost: u32,
+    pub hp_cost: u32,
+    pub damages: Vec<Damage>,
 }
 
 pub struct SkillCasted {

@@ -181,6 +181,26 @@ impl FovGrid {
         }
     }
 
+    pub fn for_each_in_square(&self, x: u16, y: u16, radius: u16, mut f: impl FnMut(&MapItem, Position)) {
+        if self.buckets.is_empty() {
+            return;
+        }
+        let (first_col, last_col) = (
+            self.column_of(x.saturating_sub(radius)),
+            self.column_of(x.saturating_add(radius)),
+        );
+        let (first_row, last_row) = (self.row_of(y.saturating_sub(radius)), self.row_of(y.saturating_add(radius)));
+        for row in first_row..=last_row {
+            for col in first_col..=last_col {
+                for (item, position) in self.buckets[self.bucket_index(col, row)].iter() {
+                    if position.x.abs_diff(x).max(position.y.abs_diff(y)) <= radius {
+                        f(item, *position);
+                    }
+                }
+            }
+        }
+    }
+
     #[inline]
     fn column_of(&self, x: u16) -> u16 {
         (x / self.cell).min(self.cols - 1)

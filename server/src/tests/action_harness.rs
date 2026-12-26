@@ -9,14 +9,16 @@ use packets::packets::Packet;
 use std::sync::Arc;
 
 use crate::server::Server;
-use crate::server::model::action::{Attack, PendingSkill};
+use crate::server::model::action::{Attack, Damage, PendingSkill};
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{CharacterAttack, CharacterMovement, GameEvent, MovementKind};
+use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::map::Map;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{MapItems, ToMapItem};
 use crate::server::model::tasks_queue::TasksQueue;
 use crate::server::model::warp::Warp;
+use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::{Character, CharacterAction};
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::map_instance_helper::{create_named_map_instance_with_cells, create_named_map_instance_with_warps};
@@ -187,10 +189,36 @@ pub(crate) fn give_attack(world: &World, char_id: u32, requested_at: u128) {
     });
 }
 
+pub(crate) fn add_mob(world: &World, id: u32, x: u16, y: u16) {
+    world.instance.state_mut().insert_mob(create_mob_at_position(id, "PORING", x, y));
+    world.instance.publish_view();
+    rebuild_fov_grid(world);
+}
+
+pub(crate) fn rebuild_fov_grid(world: &World) {
+    let mut state = world.ctx.server.state_mut();
+    let generation = state.advance_fov_generation();
+    let view = world.instance.view();
+    let cell = GlobalConfigService::instance().config().game.player_fov.max(1);
+    state.rebuild_fov_grid(&world.instance, &view, cell, generation);
+}
+
+pub(crate) fn mob_damages(world: &World) -> Vec<Damage> {
+    let mut damages = vec![];
+    while let Some(events) = world.instance.pop_task() {
+        damages.extend(events.into_iter().filter_map(|event| match event {
+            MapEvent::MobDamage(damage) => Some(damage),
+            _ => None,
+        }));
+    }
+    damages
+}
+
 pub(crate) fn give_pending_skill(world: &World, char_id: u32, requested_at: u128) {
     with(world, char_id, |c| {
         c.pending_skill = Some(PendingSkill {
             target_id: MOB_ID,
+            ground: None,
             skill_id: 19,
             skill_level: 1,
             requested_at,

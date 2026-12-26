@@ -941,6 +941,40 @@ impl OffensiveSkillBase for MagnumBreak {
         None
     }
     #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        if self.level == 1 {
+            return Some(2);
+        }
+        if self.level == 2 {
+            return Some(2);
+        }
+        if self.level == 3 {
+            return Some(2);
+        }
+        if self.level == 4 {
+            return Some(2);
+        }
+        if self.level == 5 {
+            return Some(2);
+        }
+        if self.level == 6 {
+            return Some(2);
+        }
+        if self.level == 7 {
+            return Some(2);
+        }
+        if self.level == 8 {
+            return Some(2);
+        }
+        if self.level == 9 {
+            return Some(2);
+        }
+        if self.level == 10 {
+            return Some(2);
+        }
+        None
+    }
+    #[inline(always)]
     fn _element(&self) -> Element {
         Element::Fire
     }

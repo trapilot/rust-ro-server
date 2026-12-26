@@ -35,6 +35,7 @@ pub enum GameEvent {
     CharacterCancelAttack(u32),
     CharacterStand(u32),
     CharacterUseSkill(CharacterUseSkill),
+    CharacterUseSkillToGround(CharacterUseSkillToGround),
     CharacterDamage(Damage),
     CharacterUpdateClientSideStats(u32),
     CharacterApplyTemporaryBonuses(CharacterApplyTemporaryBonuses),
@@ -102,6 +103,7 @@ impl GameEvent {
             | GameEvent::CharacterCancelAttack(_)
             | GameEvent::CharacterStand(_)
             | GameEvent::CharacterUseSkill(_)
+            | GameEvent::CharacterUseSkillToGround(_)
             | GameEvent::CharacterDamage(_)
             | GameEvent::CharacterUpdateClientSideStats(_)
             | GameEvent::CharacterApplyTemporaryBonuses(_)
@@ -239,6 +241,16 @@ pub struct CharacterUseSkill {
     pub target_id: u32,
     pub skill_id: u32,
     pub skill_level: u8,
+    pub requested_at: u128,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct CharacterUseSkillToGround {
+    pub char_id: u32,
+    pub skill_id: u32,
+    pub skill_level: u8,
+    pub x: u16,
+    pub y: u16,
     pub requested_at: u128,
 }
 
