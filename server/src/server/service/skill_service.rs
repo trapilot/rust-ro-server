@@ -34,6 +34,8 @@ pub enum OffensiveRoute {
     Unsupported,
 }
 
+const MAX_BASE_SKILL_RANGE: i32 = 14;
+
 const SELF_AREA_SKILLS: [SkillEnum; 3] = [SkillEnum::SmMagnum, SkillEnum::WzFrostnova, SkillEnum::AscMeteorassault];
 
 pub enum AreaHeader {
@@ -86,12 +88,18 @@ impl SkillService {
 
     pub fn effective_skill_range(character: &Character, skill: &dyn Skill) -> i32 {
         if matches!(skill.target_type(), SkillTargetType::MySelf | SkillTargetType::Party) {
-            0
-        } else if skill.range() < 0 {
-            character.status.attack_range() as i32
-        } else {
-            skill.range() as i32
+            return 0;
         }
+        let base = (skill.range() as i32).abs().min(MAX_BASE_SKILL_RANGE);
+        let bonus = skill.range_bonus_skill().map_or(0, |bonus_skill| {
+            character
+                .status
+                .known_skills
+                .iter()
+                .find(|known| known.value == bonus_skill)
+                .map_or(0, |known| known.level as i32)
+        });
+        base + bonus
     }
 
     pub fn offensive_route(skill: &dyn Skill) -> OffensiveRoute {

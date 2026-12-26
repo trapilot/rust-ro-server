@@ -494,6 +494,9 @@ impl SkillBase for DoubleStrafe {
     fn _range(&self) -> i8 {
        -9
     }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::AcVulture)
+    }
     fn _is_ranged(&self) -> bool {
         true
     }
@@ -642,6 +645,9 @@ impl SkillBase for ArrowShower {
     #[inline(always)]
     fn _range(&self) -> i8 {
        -9
+    }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::AcVulture)
     }
     fn _is_ranged(&self) -> bool {
         true
@@ -901,6 +907,9 @@ impl SkillBase for ArrowRepel {
     #[inline(always)]
     fn _range(&self) -> i8 {
        -9
+    }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::AcVulture)
     }
     fn _is_ranged(&self) -> bool {
         true

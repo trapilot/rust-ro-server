@@ -9,6 +9,7 @@ use packets::packets::{Packet, PacketZcSkillInfoList, SkillInfo};
 
 use crate::server::model::events::client_notification::{CharNotification, Notification};
 use crate::server::service::global_config_service::GlobalConfigService;
+use crate::server::service::skill_service::SkillService;
 use crate::server::state::character::Character;
 use crate::util::string::StringUtil;
 
@@ -73,7 +74,7 @@ impl SkillTreeService {
                     skill_info.set_level(skill.level() as i16);
 
                     skill_info.set_spcost(skill.sp_cost() as i16);
-                    skill_info.set_attack_range(skill.range().abs() as i16);
+                    skill_info.set_attack_range(SkillService::effective_skill_range(character, skill.as_ref()) as i16);
                     let mut skill_name: [char; 24] = [0 as char; 24];
                     skill_enum.to_name().fill_char_array(&mut skill_name);
                     skill_info.set_skill_name(skill_name);
