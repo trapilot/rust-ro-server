@@ -26,7 +26,7 @@ use crate::server::model::db_job::{AddItemsOrigin, DbJobOutcome, PendingAddItems
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterApplyTemporaryBonuses, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill,
-    ChasePurpose, GameEvent, MovementKind,
+    CharacterUseSkillToGround, ChasePurpose, GameEvent, MovementKind,
 };
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::item::PICKUP_RANGE;
@@ -486,6 +486,16 @@ impl ServerService {
         if skill_use_response.is_valid() && skill_use_response.has_no_delay() {
             self.character_use_skill(server_state, tick, character);
         }
+    }
+
+    pub fn character_start_use_skill_to_ground(
+        &self,
+        _server_state: &ServerState,
+        _character: &mut Character,
+        _event: CharacterUseSkillToGround,
+        _tick: u128,
+    ) {
+        todo!()
     }
 
     pub fn character_pending_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character) {

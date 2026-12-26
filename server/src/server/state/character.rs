@@ -336,6 +336,7 @@ impl Character {
         let skill_id = skill.id();
         self.skill_in_use = Some(SkillInUse {
             target: target_id,
+            ground: None,
             start_skill_tick,
             skill,
             used_at_tick: None,
@@ -346,6 +347,20 @@ impl Character {
                 self.action = CharacterAction::UsingSkill { target_id, skill_id };
             }
             _ => {}
+        }
+    }
+
+    pub fn set_ground_skill_in_use(&mut self, x: u16, y: u16, start_skill_tick: u128, skill: Box<dyn Skill>) {
+        let skill_id = skill.id();
+        self.skill_in_use = Some(SkillInUse {
+            target: None,
+            ground: Some((x, y)),
+            start_skill_tick,
+            skill,
+            used_at_tick: None,
+        });
+        if matches!(self.action, CharacterAction::Idle) {
+            self.action = CharacterAction::UsingSkill { target_id: None, skill_id };
         }
     }
 
@@ -378,6 +393,17 @@ impl Character {
     pub fn set_pending_skill(&mut self, target_id: u32, skill_id: u32, skill_level: u8, requested_at: u128) {
         self.pending_skill = Some(PendingSkill {
             target_id,
+            ground: None,
+            skill_id,
+            skill_level,
+            requested_at,
+        });
+    }
+
+    pub fn set_pending_ground_skill(&mut self, x: u16, y: u16, skill_id: u32, skill_level: u8, requested_at: u128) {
+        self.pending_skill = Some(PendingSkill {
+            target_id: 0,
+            ground: Some((x, y)),
             skill_id,
             skill_level,
             requested_at,

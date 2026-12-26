@@ -10,23 +10,26 @@ use movement::path::in_attack_range;
 use movement::position::Position;
 use packets::packets::{
     Packet, PacketCzRequestAct, PacketCzRequestMove, PacketCzStatusChange, PacketCzUpgradeSkillLevel, PacketCzUseSkill,
-    PacketZcAttackFailureForDistance, PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct, PacketZcNotifyMove,
-    PacketZcNotifyStandEntry, PacketZcStopMove,
+    PacketCzUseSkillToGround, PacketZcAttackFailureForDistance, PacketZcMsgStateChange, PacketZcMsgStateChange2, PacketZcNotifyAct,
+    PacketZcNotifyMove, PacketZcNotifyStandEntry, PacketZcStopMove, PacketZcUseSkillAck,
 };
 
 use crate::server::model::action::Damage;
 use crate::server::model::connection::Connection;
-use crate::server::model::events::game_event::{CharacterAttack, CharacterUseSkill, ChasePurpose, GameEvent, MovementKind};
+use crate::server::model::events::game_event::{
+    CharacterAttack, CharacterUseSkill, CharacterUseSkillToGround, ChasePurpose, GameEvent, MovementKind,
+};
 use crate::server::model::request::Request;
 use crate::server::model::session::Session;
 use crate::server::model::warp::Warp;
 use crate::server::request_handler::action::action::handle_action;
 use crate::server::request_handler::action::character::{handle_player_skill_allocation, handle_player_status_change};
-use crate::server::request_handler::action::skill::handle_use_skill;
+use crate::server::request_handler::action::skill::{handle_use_skill, handle_use_skill_to_ground};
 use crate::server::request_handler::movement::handle_char_move;
 use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::state::character::CharacterAction;
 use crate::tests::action_harness::*;
+use crate::tests::common::character_helper::equip_item_from_name;
 use crate::tests::common::create_mpsc;
 
 fn request_for<'a>(char_id: u32, packet: &'a dyn Packet) -> Request<'static, 'a> {
@@ -798,6 +801,135 @@ fn use_skill_packet_with_unknown_skid_or_bad_level_is_dropped() {
             ..
         })]
     ));
+}
+
+fn ground_skill_packet(skid: u16, selected_level: i16, x: i16, y: i16) -> PacketCzUseSkillToGround {
+    let mut packet = PacketCzUseSkillToGround::new();
+    packet.set_skid(skid);
+    packet.set_selected_level(selected_level);
+    packet.set_x_pos(x);
+    packet.set_y_pos(y);
+    packet.fill_raw();
+    packet
+}
+
+#[test]
+fn ground_skill_packet_is_routed() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+
+    handle_use_skill_to_ground(&world.ctx.server, request_for(id, &ground_skill_packet(47, 3, 14, 11)));
+
+    let queued = drain_server_events(&world);
+    assert!(matches!(
+        queued.as_slice(),
+        [GameEvent::CharacterUseSkillToGround(CharacterUseSkillToGround {
+            char_id,
+            skill_id: 47,
+            skill_level: 3,
+            x: 14,
+            y: 11,
+            ..
+        })] if *char_id == id
+    ));
+}
+
+#[test]
+fn ground_skill_packet_with_bad_fields_is_dropped() {
+    let world = world(&[], None);
+    let id = add_char(&world, 10, 10);
+
+    for (skid, level, x, y) in [(47, 1, -1, 5), (47, 1, 5, -1), (47, 0, 5, 5), (47, 257, 5, 5), (60000, 1, 5, 5)] {
+        handle_use_skill_to_ground(&world.ctx.server, request_for(id, &ground_skill_packet(skid, level, x, y)));
+        assert!(
+            drain_server_events(&world).is_empty(),
+            "skid {skid} level {level} at ({x}, {y}) was queued"
+        );
+    }
+}
+
+fn archer_with_shower(world: &World, x: u16, y: u16) -> u32 {
+    let id = add_char(world, x, y);
+    with(world, id, |c| {
+        c.status.hp = 100;
+        c.status.sp = 1000;
+        equip_item_from_name(c, "Arrow");
+        equip_item_from_name(c, "Bow");
+        c.status.known_skills.push(KnownSkill {
+            value: SkillEnum::AcShower,
+            level: 1,
+        });
+    });
+    id
+}
+
+fn queue_ground_shower(world: &World, id: u32, requested_at: u128, (x, y): (u16, u16)) {
+    world
+        .ctx
+        .server
+        .add_to_next_tick(GameEvent::CharacterUseSkillToGround(CharacterUseSkillToGround {
+            char_id: id,
+            skill_id: SkillEnum::AcShower.id(),
+            skill_level: 1,
+            x,
+            y,
+            requested_at,
+        }));
+}
+
+#[test]
+fn ground_skill_out_of_range_walks_then_casts() {
+    let world = world(&[], None);
+    let id = archer_with_shower(&world, 10, 10);
+    add_mob(&world, 90_010, 30, 10);
+    let range = with(&world, id, |c| c.status.attack_range()) as i32;
+    queue_ground_shower(&world, id, T0, (30, 10));
+
+    let forwarded = game_tick(&world, T0);
+    move_tick(&world, T0);
+
+    assert!(matches!(
+        chases(&forwarded).first(),
+        Some(MovementKind::Chase { target_id: 0, target_x: 30, target_y: 10, range: chase_range, purpose: ChasePurpose::Skill })
+            if *chase_range == range
+    ));
+    assert_eq!(with(&world, id, |c| c.pending_skill().ground), Some((30, 10)));
+    assert_eq!(sp_of_char(&world, id), 1000);
+
+    run_ticks(&world, T0 + 20, 150, 2);
+
+    let acks = sent_packets::<PacketZcUseSkillAck>(&world, PacketZcUseSkillAck::PACKET_ID);
+    assert_eq!(acks.len(), 1);
+    assert_eq!((acks[0].1.x_pos, acks[0].1.y_pos), (30, 10));
+    assert!(with(&world, id, |c| !c.has_pending_skill()));
+    assert!(in_attack_range(
+        position(&world, id).0 as i32,
+        position(&world, id).1 as i32,
+        30,
+        10,
+        range
+    ));
+}
+
+#[test]
+fn walk_cancels_pending_ground_skill() {
+    let world = world(&[], None);
+    let id = archer_with_shower(&world, 10, 10);
+    queue_ground_shower(&world, id, T0, (30, 10));
+    game_tick(&world, T0);
+    move_tick(&world, T0);
+    assert!(with(&world, id, |c| c.has_pending_skill()));
+
+    request_walk(&world, id, T0 + 100, 10, 30);
+    move_tick(&world, T0 + 120);
+
+    assert!(with(&world, id, |c| !c.has_pending_skill()));
+    run_ticks(&world, T0 + 140, 100, 2);
+    assert!(sent_packets::<PacketZcUseSkillAck>(&world, PacketZcUseSkillAck::PACKET_ID).is_empty());
+}
+
+fn sp_of_char(world: &World, id: u32) -> u32 {
+    with(world, id, |c| c.status.sp())
 }
 
 #[test]

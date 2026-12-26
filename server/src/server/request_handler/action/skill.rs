@@ -1,9 +1,9 @@
 use log::debug;
 use models::enums::skill_enums::SkillEnum;
-use packets::packets::PacketCzUseSkill;
+use packets::packets::{PacketCzUseSkill, PacketCzUseSkillToGround};
 
 use crate::Server;
-use crate::server::model::events::game_event::{CharacterUseSkill, GameEvent};
+use crate::server::model::events::game_event::{CharacterUseSkill, CharacterUseSkillToGround, GameEvent};
 use crate::server::model::request::Request;
 use crate::util::tick::get_tick;
 
@@ -28,4 +28,9 @@ pub fn handle_use_skill(server: &Server, context: Request) {
         skill_level,
         requested_at: get_tick(),
     }));
+}
+
+pub fn handle_use_skill_to_ground(_server: &Server, context: Request) {
+    let _packet = cast!(context.packet(), PacketCzUseSkillToGround);
+    todo!()
 }

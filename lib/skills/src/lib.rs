@@ -410,6 +410,10 @@ pub trait OffensiveSkillBase: Skill {
     fn _dmg_matk(&self) -> Option<f32> {
         None
     }
+    #[inline(always)]
+    fn _splash_radius(&self) -> Option<u8> {
+        None
+    }
     fn _element(&self) -> Element;
     #[inline(always)]
     fn _inflict_status_effect_to_target(
@@ -440,6 +444,10 @@ pub trait OffensiveSkill: OffensiveSkillBase {
     #[inline(always)]
     fn dmg_matk(&self) -> Option<f32> {
         self._dmg_matk()
+    }
+    #[inline(always)]
+    fn splash_radius(&self) -> Option<u8> {
+        self._splash_radius()
     }
     #[inline(always)]
     fn element(&self) -> Element {

@@ -181,6 +181,10 @@ impl FovGrid {
         }
     }
 
+    pub fn for_each_in_square(&self, _x: u16, _y: u16, _radius: u16, _f: impl FnMut(&MapItem, Position)) {
+        todo!()
+    }
+
     #[inline]
     fn column_of(&self, x: u16) -> u16 {
         (x / self.cell).min(self.cols - 1)

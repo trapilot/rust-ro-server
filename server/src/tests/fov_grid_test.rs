@@ -541,3 +541,32 @@ mod incremental_fov {
         }
     }
 }
+
+#[test]
+fn square_query_matches_brute_force() {
+    let mut rng = Lcg(0xA5A5);
+    let items = random_items(&mut rng, 400);
+    for cell in [1, 7, 20] {
+        let grid = grid_of(&items, cell);
+        for (x, y, radius) in [
+            (0, 0, 2),
+            (1, 98, 2),
+            (99, 99, 3),
+            (50, 50, 2),
+            (19, 20, 2),
+            (21, 40, 5),
+            (60, 1, 0),
+        ] {
+            let mut found = HashSet::new();
+            grid.for_each_in_square(x, y, radius, |item, _| {
+                assert!(found.insert(item.id()), "item {} visited twice", item.id());
+            });
+            let expected: HashSet<u32> = items
+                .iter()
+                .filter(|(_, position)| (position.x as i32 - x as i32).abs().max((position.y as i32 - y as i32).abs()) <= radius as i32)
+                .map(|(item, _)| item.id())
+                .collect();
+            assert_eq!(found, expected, "cell {cell} center ({x}, {y}) radius {radius}");
+        }
+    }
+}
