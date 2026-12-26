@@ -103,6 +103,9 @@ impl SkillBase for Indulge {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -240,6 +243,9 @@ impl SkillBase for SoulExhale {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -346,6 +352,9 @@ impl SkillBase for SoulSiphon {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         false
@@ -472,6 +481,9 @@ impl SkillBase for MindBreaker {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -610,6 +622,9 @@ impl SkillBase for Foresight {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -700,6 +715,9 @@ impl SkillBase for BlindingMist {
         SkillTargetType::Ground
     }
     fn _is_magic(&self) -> bool {
+        true
+    }
+    fn _is_no_damage(&self) -> bool {
         true
     }
     fn _is_physical(&self) -> bool {
@@ -828,6 +846,9 @@ impl SkillBase for FiberLock {
     fn _is_magic(&self) -> bool {
         true
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -950,6 +971,9 @@ impl SkillBase for DoubleCasting {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false

@@ -88,6 +88,9 @@ impl SkillBase for DanceLessons {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -239,6 +242,9 @@ impl SkillBase for SlingingArrow {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -406,6 +412,9 @@ impl SkillBase for HipShaker {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -526,6 +535,9 @@ impl SkillBase for Dazzler {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -700,6 +712,9 @@ impl SkillBase for FocusBallet {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -851,6 +866,9 @@ impl SkillBase for SlowGrace {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -1062,6 +1080,9 @@ impl SkillBase for LadyLuck {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1262,6 +1283,9 @@ impl SkillBase for GypsysKiss {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1430,6 +1454,9 @@ impl SkillBase for WinkofCharm {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {

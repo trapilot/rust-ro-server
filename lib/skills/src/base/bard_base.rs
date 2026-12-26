@@ -88,6 +88,9 @@ impl SkillBase for MusicLessons {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -239,6 +242,9 @@ impl SkillBase for MelodyStrike {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -406,6 +412,9 @@ impl SkillBase for UnchainedSerenade {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -526,6 +535,9 @@ impl SkillBase for UnbarringOctave {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -699,6 +711,9 @@ impl SkillBase for PerfectTablature {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -910,6 +925,9 @@ impl SkillBase for ImpressiveRiff {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1110,6 +1128,9 @@ impl SkillBase for MagicStrings {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1261,6 +1282,9 @@ impl SkillBase for SongofLutie {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -1432,6 +1456,9 @@ impl SkillBase for Amp {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1514,6 +1541,9 @@ impl SkillBase for Encore {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -1608,6 +1638,9 @@ impl SkillBase for Lullaby {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1700,6 +1733,9 @@ impl SkillBase for MentalSensing {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -1791,6 +1827,9 @@ impl SkillBase for DownTempo {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -1910,6 +1949,9 @@ impl SkillBase for BattleTheme {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -2066,6 +2108,9 @@ impl SkillBase for HarmonicLick {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -2201,6 +2246,9 @@ impl SkillBase for ClassicalPluck {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -2293,6 +2341,9 @@ impl SkillBase for PowerChord {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -2384,6 +2435,9 @@ impl SkillBase for AcousticRhythm {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -2503,6 +2557,9 @@ impl SkillBase for PangVoice {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {

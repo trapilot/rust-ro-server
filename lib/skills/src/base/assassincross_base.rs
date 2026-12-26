@@ -88,6 +88,9 @@ impl SkillBase for AdvancedKatarMastery {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -210,6 +213,9 @@ impl SkillBase for EnchantDeadlyPoison {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -388,6 +394,9 @@ impl SkillBase for SoulDestroyer {
     }
     fn _is_magic(&self) -> bool {
         true
+    }
+    fn _is_no_damage(&self) -> bool {
+        false
     }
     fn _is_physical(&self) -> bool {
         true
@@ -649,6 +658,9 @@ impl SkillBase for MeteorAssault {
         SkillTargetType::MySelf
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -976,6 +988,9 @@ impl SkillBase for CreateDeadlyPoison {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false

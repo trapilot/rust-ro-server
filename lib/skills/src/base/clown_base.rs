@@ -118,6 +118,9 @@ impl SkillBase for VulcanArrow {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -411,6 +414,9 @@ impl SkillBase for ShelteringBliss {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -518,6 +524,9 @@ impl SkillBase for MarionetteControl {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -605,6 +614,9 @@ impl SkillBase for LongingforFreedom {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false
@@ -750,6 +762,9 @@ impl SkillBase for WandofHermode {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -855,6 +870,9 @@ impl SkillBase for TarotCardofFate {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        true
+    }
+    fn _is_no_damage(&self) -> bool {
         true
     }
     fn _is_physical(&self) -> bool {

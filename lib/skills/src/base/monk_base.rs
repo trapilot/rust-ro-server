@@ -88,6 +88,9 @@ impl SkillBase for IronFists {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -216,6 +219,9 @@ impl SkillBase for SpiritualCadence {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -339,6 +345,9 @@ impl SkillBase for SummonSpiritSphere {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -427,6 +436,9 @@ impl SkillBase for AbsorbSpiritSphere {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
@@ -513,6 +525,9 @@ impl SkillBase for RagingTrifectaBlow {
         SkillTargetType::Passive
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -643,12 +658,19 @@ impl SkillBase for Snap {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 14 { Ok(14) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn is_interactive_skill(&self) -> bool {
@@ -735,6 +757,9 @@ impl SkillBase for Dodge {
         SkillTargetType::Passive
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {
@@ -880,6 +905,9 @@ impl SkillBase for OccultImpaction {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -900,6 +928,10 @@ impl SkillBase for OccultImpaction {
         if self.level == 5 {
             if status.sp() >= 20 { return Ok(20) } else {return Err(())}
         }
+        Err(())
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         Err(())
     }
     #[inline(always)]
@@ -1018,12 +1050,19 @@ impl SkillBase for ThrowSpiritSphere {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 10 { Ok(10) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {
@@ -1156,12 +1195,19 @@ impl SkillBase for MentalStrength {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 200 { Ok(200) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {
@@ -1281,12 +1327,19 @@ impl SkillBase for Root {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 10 { Ok(10) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -1374,12 +1427,19 @@ impl SkillBase for Fury {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         false
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 15 { Ok(15) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _has_bonuses_to_self(&self) -> bool {
@@ -1486,6 +1546,9 @@ impl SkillBase for AsuraStrike {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -1501,6 +1564,10 @@ impl SkillBase for AsuraStrike {
         } else {
             Err(())
         }
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -1691,6 +1758,9 @@ impl SkillBase for RagingQuadrupleBlow {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -1845,6 +1915,9 @@ impl SkillBase for RagingThrust {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -1865,6 +1938,10 @@ impl SkillBase for RagingThrust {
         if self.level == 5 {
             if status.sp() >= 15 { return Ok(15) } else {return Err(())}
         }
+        Err(())
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         Err(())
     }
     #[inline(always)]
@@ -1988,12 +2065,19 @@ impl SkillBase for KiTranslation {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        true
+    }
     fn _is_physical(&self) -> bool {
         false
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         if status.sp() >= 40 { Ok(40) } else {Err(())}
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
+        Err(())
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {
@@ -2082,6 +2166,9 @@ impl SkillBase for KiExplosion {
         SkillTargetType::Target
     }
     fn _is_magic(&self) -> bool {
+        false
+    }
+    fn _is_no_damage(&self) -> bool {
         false
     }
     fn _is_physical(&self) -> bool {

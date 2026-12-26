@@ -103,6 +103,9 @@ impl SkillBase for RagingPalmStrike {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -261,6 +264,9 @@ impl SkillBase for GlacierFist {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -281,6 +287,10 @@ impl SkillBase for GlacierFist {
         if self.level == 5 {
             if status.sp() >= 12 { return Ok(12) } else {return Err(())}
         }
+        Err(())
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         Err(())
     }
     #[inline(always)]
@@ -402,6 +412,9 @@ impl SkillBase for ChainCrushCombo {
     fn _is_magic(&self) -> bool {
         false
     }
+    fn _is_no_damage(&self) -> bool {
+        false
+    }
     fn _is_physical(&self) -> bool {
         true
     }
@@ -437,6 +450,10 @@ impl SkillBase for ChainCrushCombo {
         if self.level == 10 {
             if status.sp() >= 22 { return Ok(22) } else {return Err(())}
         }
+        Err(())
+    }
+    #[inline(always)]
+    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {
         Err(())
     }
     #[inline(always)]
@@ -591,6 +608,9 @@ impl SkillBase for Zen {
     }
     fn _is_magic(&self) -> bool {
         false
+    }
+    fn _is_no_damage(&self) -> bool {
+        true
     }
     fn _is_physical(&self) -> bool {
         false

@@ -11977,7 +11977,7 @@
       "id": 88,
       "maxLevel": 10,
       "name": "WZ_FROSTNOVA",
-      "splashArea": 3,
+      "splashArea": 2,
       "targetType": "Self",
       "type": "Offensive",
       "castTimePerLevel": [
@@ -38100,7 +38100,7 @@
           ]
         }
       ],
-      "bonusToSelf": [
+      "bonusToTarget": [
         {
           "level": 1,
           "value": {
@@ -38197,7 +38197,7 @@
           ]
         }
       ],
-      "bonusToSelf": [
+      "bonusToTarget": [
         {
           "level": 1,
           "value": {
@@ -38293,7 +38293,7 @@
           ]
         }
       ],
-      "bonusToSelf": [
+      "bonusToTarget": [
         {
           "level": 1,
           "value": {

@@ -349,6 +349,7 @@ fn write_skills(job_skills_file: &mut File, skill_config: &SkillConfig, item_nam
     generate_validate_ammo(job_skills_file, skill_config);
     generate_validate_state(job_skills_file, skill_config);
     generate_validate_zeny(job_skills_file, skill_config);
+    generate_validate_spirit_sphere(job_skills_file, skill_config);
     generate_validate_item(job_skills_file, skill_config, item_name_ids);
     generate_validate_weapon(job_skills_file, skill_config);
     generate_skip_validation_item(job_skills_file, skill_config);
@@ -581,6 +582,17 @@ fn generate_getters(job_skills_file: &mut File, skill_config: &SkillConfig) {
         )
         .unwrap();
     job_skills_file.write_all(b"    }\n").unwrap();
+    job_skills_file.write_all(b"    fn _is_no_damage(&self) -> bool {\n").unwrap();
+    job_skills_file
+        .write_all(
+            format!(
+                "        {}\n",
+                skill_config.damage_flags().unwrap_or(0) & SkillDamageFlags::Nodamage.as_flag() > 0
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+    job_skills_file.write_all(b"    }\n").unwrap();
     job_skills_file.write_all(b"    fn _is_physical(&self) -> bool {\n").unwrap();
     job_skills_file
         .write_all(
@@ -699,6 +711,26 @@ fn generate_validate_state(job_skills_file: &mut File, skill_config: &SkillConfi
             job_skills_file.write_all(b"    }\n").unwrap();
         }
     }
+}
+
+fn generate_validate_spirit_sphere(job_skills_file: &mut File, skill_config: &SkillConfig) {
+    let Some(requirements) = skill_config.requires().as_ref() else {
+        return;
+    };
+    let costs_spheres = requirements.sphere_cost().is_some_and(|cost| cost > 0)
+        || requirements
+            .sphere_cost_per_level()
+            .as_ref()
+            .is_some_and(|per_level| per_level.iter().any(|cost| *cost > 0));
+    if !costs_spheres {
+        return;
+    }
+    job_skills_file.write_all(b"    #[inline(always)]\n").unwrap();
+    job_skills_file
+        .write_all(b"    fn _validate_spirit_sphere(&self, _status: &StatusSnapshot) -> SkillRequirementResult<u32> {\n")
+        .unwrap();
+    job_skills_file.write_all(b"        Err(())\n").unwrap();
+    job_skills_file.write_all(b"    }\n").unwrap();
 }
 
 fn generate_validate_zeny(job_skills_file: &mut File, skill_config: &SkillConfig) {

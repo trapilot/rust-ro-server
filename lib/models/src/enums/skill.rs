@@ -66,7 +66,7 @@ pub enum SkillTargetType {
 
 #[derive(WithMaskValueU64, WithStringValue, Debug, Copy, Clone, PartialEq, Eq)]
 pub enum SkillDamageFlags {
-    #[mask_value = 0]
+    #[mask_value = 1]
     Nodamage,
     Splash,
     Splashsplit,
