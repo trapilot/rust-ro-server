@@ -688,7 +688,10 @@ mod tests {
                 .test_context
                 .increment_latch()
                 .wait_expected_count_with_timeout(1, Duration::from_millis(200));
-            character.status.temporary_bonuses.merge(skill_use_response.bonuses_to_target.clone());
+            character
+                .status
+                .temporary_bonuses
+                .merge(skill_use_response.bonuses_to_target.clone());
             assert_vec_equals!(skill_use_response.bonuses_to_target.to_vec(), scenarii.expected_bonuses.into());
             assert_sent_packet_in_current_packetver!(
                 context,

@@ -936,7 +936,14 @@ mod tests {
 
     fn temporary_bonus_count(context: &ServerServiceTestContext, char_id: u32) -> usize {
         let server_state = context.server.state();
-        server_state.characters().get(&char_id).unwrap().status.temporary_bonuses.iter().count()
+        server_state
+            .characters()
+            .get(&char_id)
+            .unwrap()
+            .status
+            .temporary_bonuses
+            .iter()
+            .count()
     }
 
     #[test]
@@ -973,7 +980,10 @@ mod tests {
         // Given
         let context = before_each();
         insert_character_with_id(&context, CASTER_ID, 156, 179);
-        equip_item_from_name(context.server.state_mut().characters_mut().get_mut(&CASTER_ID).unwrap(), "Knife");
+        equip_item_from_name(
+            context.server.state_mut().characters_mut().get_mut(&CASTER_ID).unwrap(),
+            "Knife",
+        );
         let skill = skills::skill_enums::to_object(SkillEnum::BsOverthrust, 5).unwrap();
         let expected = skill.as_supportive_skill().unwrap().bonuses_to_self(0).to_vec();
         assert!(!expected.is_empty());
@@ -981,13 +991,7 @@ mod tests {
         cast_support_skill(&context, CASTER_ID, CASTER_ID, SkillEnum::BsOverthrust, 5);
         // Then
         let server_state = context.server.state();
-        let applied = server_state
-            .characters()
-            .get(&CASTER_ID)
-            .unwrap()
-            .status
-            .temporary_bonuses
-            .to_vec();
+        let applied = server_state.characters().get(&CASTER_ID).unwrap().status.temporary_bonuses.to_vec();
         assert_eq!(format!("{applied:?}"), format!("{expected:?}"));
     }
 
@@ -1025,9 +1029,10 @@ mod tests {
         assert_eq!(temporary_bonus_count(&context, CASTER_ID), 0);
         let events = drain(&context.server_task_queue);
         assert!(
-            !events
-                .iter()
-                .any(|event| matches!(event, GameEvent::CharacterApplyTemporaryBonuses(_) | GameEvent::CharacterUpdateClientSideStats(_))),
+            !events.iter().any(|event| matches!(
+                event,
+                GameEvent::CharacterApplyTemporaryBonuses(_) | GameEvent::CharacterUpdateClientSideStats(_)
+            )),
             "unexpected events {events:?}"
         );
     }
