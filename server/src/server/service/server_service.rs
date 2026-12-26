@@ -498,7 +498,8 @@ impl ServerService {
         if skill.target_type() == SkillTargetType::Target && !matches!(target.map_item().object_type(), MapItemType::Mob) {
             return Err(UseSkillFailure::Level);
         }
-        if skill.skill_type() == SkillType::Offensive && SkillService::offensive_route(skill) == OffensiveRoute::Unsupported {
+        let target_is_character = matches!(target.map_item().object_type(), MapItemType::Character);
+        if !SkillService::has_server_effect(skill, target_is_character) {
             return Err(UseSkillFailure::Level);
         }
         Ok(())
@@ -527,11 +528,11 @@ impl ServerService {
             );
             return;
         }
-        let Some(offensive) = skill.as_offensive_skill() else {
-            return;
-        };
-        if offensive.splash_radius().is_none() || (offensive.dmg_atk().is_none() && offensive.dmg_matk().is_none()) {
-            debug!("Ground skill {:?} is not supported yet, ignored", skill_enum);
+        let supported = skill.as_offensive_skill().is_some_and(|offensive| {
+            offensive.splash_radius().is_some() && (offensive.dmg_atk().is_some() || offensive.dmg_matk().is_some())
+        });
+        if !supported {
+            self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
             return;
         }
         let source_status = self.get_status_snapshot(&character.status, tick);

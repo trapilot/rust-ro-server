@@ -70,7 +70,6 @@ mod offensive_route_tests {
 
     #[test]
     fn offensive_route_table() {
-        assert_eq!(route(SkillEnum::TkDodge), OffensiveRoute::SelfBuff);
         assert_eq!(route(SkillEnum::CgLongingfreedom), OffensiveRoute::SelfBuff);
         assert_eq!(
             route(SkillEnum::SmMagnum),
@@ -94,6 +93,8 @@ mod offensive_route_tests {
             SkillEnum::MoCombofinish,
             SkillEnum::CrGrandcross,
             SkillEnum::HwSouldrain,
+            SkillEnum::TkDodge,
+            SkillEnum::SmProvoke,
         ] {
             assert_eq!(route(unsupported), OffensiveRoute::Unsupported, "{unsupported:?}");
         }

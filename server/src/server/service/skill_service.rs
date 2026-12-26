@@ -105,14 +105,17 @@ impl SkillService {
     pub fn offensive_route(skill: &dyn Skill) -> OffensiveRoute {
         let target_type = skill.target_type();
         if skill.is_no_damage() {
-            return if target_type == SkillTargetType::MySelf && skill.has_bonuses_to_self() {
+            return if target_type == SkillTargetType::MySelf && !skill.bonuses_to_self(0).is_empty() {
                 OffensiveRoute::SelfBuff
             } else {
                 OffensiveRoute::Unsupported
             };
         }
         match target_type {
-            SkillTargetType::Target => OffensiveRoute::SingleTarget,
+            SkillTargetType::Target => match skill.as_offensive_skill() {
+                Some(offensive) if offensive.dmg_atk().is_some() || offensive.dmg_matk().is_some() => OffensiveRoute::SingleTarget,
+                _ => OffensiveRoute::Unsupported,
+            },
             SkillTargetType::MySelf => {
                 let skill_enum = SkillEnum::try_from_value(skill.id()).ok();
                 let radius = skill.as_offensive_skill().and_then(|offensive| offensive.splash_radius());
@@ -128,8 +131,16 @@ impl SkillService {
         }
     }
 
-    pub fn has_server_effect(_skill: &dyn Skill, _target_is_character: bool) -> bool {
-        true
+    pub fn has_server_effect(skill: &dyn Skill, target_is_character: bool) -> bool {
+        match skill.skill_type() {
+            SkillType::Offensive => Self::offensive_route(skill) != OffensiveRoute::Unsupported,
+            SkillType::Support => match skill.target_type() {
+                SkillTargetType::MySelf => !skill.bonuses_to_self(0).is_empty(),
+                SkillTargetType::Party => !skill.bonuses_to_self(0).is_empty() || !skill.bonuses_to_party(0).is_empty(),
+                _ => target_is_character && !skill.bonuses_to_target(0).is_empty(),
+            },
+            SkillType::Interactive | SkillType::Performance | SkillType::Passive => false,
+        }
     }
 
     fn use_skill_packet(source_id: u32, target_id: u32, skill: &dyn Skill) -> Vec<u8> {
@@ -358,9 +369,16 @@ impl SkillService {
                     return None;
                 }
             },
-            SkillType::Interactive => {}
-            SkillType::Performance => {}
+            SkillType::Interactive | SkillType::Performance | SkillType::Passive => {
+                character.clear_skill_in_use();
+                return None;
+            }
             SkillType::Support => {
+                let target_is_character = matches!(target.as_ref().unwrap().map_item().object_type(), MapItemType::Character);
+                if !Self::has_server_effect(skill.as_ref(), target_is_character) {
+                    character.clear_skill_in_use();
+                    return None;
+                }
                 let skill = skill.as_supportive_skill().unwrap();
                 if skill.target_type() == SkillTargetType::MySelf {
                     bonuses_to_self = skill.bonuses_to_self(tick);
@@ -375,7 +393,6 @@ impl SkillService {
                 }
                 packets = Self::use_skill_packet(character.char_id, target_id, skill);
             }
-            SkillType::Passive => {}
         }
         character.update_skill_used_at_tick(tick);
         if !packets.is_empty() {
