@@ -360,7 +360,7 @@ impl Server {
                     .change_map(map_instance.key(), event.new_position.unwrap(), character);
                 let char_map_item = character.to_map_item();
                 map_instance.add_to_next_tick(MapEvent::InsertCharToMap(char_map_item));
-                server_ref.add_to_next_tick(GameEvent::CharacterInitInventory(character.char_id));
+                server_ref.add_to_next_tick(GameEvent::CharacterResendInventory(character.char_id));
                 let account_id = character.account_id;
                 server_state_mut.insert_map_item(account_id, char_map_item);
             }
@@ -455,7 +455,13 @@ impl Server {
                 server_ref.character_service().reload_client_side_hotkeys(character);
                 server_ref.character_service().reload_client_side_camera_view(character);
             }
-            GameEvent::CharacterResendInventory(_) => todo!(),
+            GameEvent::CharacterResendInventory(char_id) => {
+                let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
+                    debug!("Skipping event for character {} who is no longer in game", char_id);
+                    return;
+                };
+                server_ref.server_service.resend_inventory(character);
+            }
             GameEvent::CharacterUpdateWeight(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
                     debug!("Skipping event for character {} who is no longer in game", char_id);

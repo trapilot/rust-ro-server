@@ -745,6 +745,14 @@ impl ServerService {
         Some(pending)
     }
 
+    pub fn resend_inventory(&self, character: &Character) {
+        self.inventory_service.send_inventory_list(character);
+        self.inventory_service.reload_equipped_item_sprites(character);
+        self.character_service.reload_client_side_status(character);
+        self.character_service.reload_client_side_hotkeys(character);
+        self.character_service.reload_client_side_camera_view(character);
+    }
+
     pub fn apply_db_job_outcome(
         &self,
         character: Option<&mut Character>,

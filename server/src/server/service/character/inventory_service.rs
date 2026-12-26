@@ -458,7 +458,31 @@ impl InventoryService {
         character.inventory = vec![];
         character.status.takeoff_all_equipment();
         character.add_items(items);
-        //PacketZcNormalItemList
+        self.wear_inventory(character);
+        self.send_inventory_list(character);
+        Ok(())
+    }
+
+    fn wear_inventory(&self, character: &mut Character) {
+        let ammo = character
+            .inventory_wearable()
+            .iter()
+            .find(|(_, item)| matches!(item.item_type(), ItemType::Ammo))
+            .map(|(index, item)| (*index, item.item_id, item.equip as u64));
+        if let Some((index, item_id, equip)) = ammo {
+            character.wear_equip_item(index, equip, self.configuration_service.get_item(item_id));
+        }
+        let equipments: Vec<(usize, i32, u64)> = character
+            .inventory_equip()
+            .iter()
+            .map(|(index, item)| (*index, item.item_id, item.equip as u16 as u64))
+            .collect();
+        for (index, item_id, equip) in equipments {
+            character.wear_equip_item(index, equip, self.configuration_service.get_item(item_id));
+        }
+    }
+
+    pub fn send_inventory_list(&self, character: &Character) {
         let mut packet_zc_equipment_itemlist3 = PacketZcEquipmentItemList::new();
         let mut equipments = vec![];
         for (index, item) in character.inventory_equip().iter() {
@@ -481,26 +505,16 @@ impl InventoryService {
             equipmentitem_extrainfo301.fill_raw();
             equipments.push(equipmentitem_extrainfo301);
         }
-        let mut ammo: Option<(usize, &InventoryItemModel)> = None;
-        for (index, item) in character.inventory_wearable().iter() {
-            if matches!(item.item_type(), ItemType::Ammo) {
-                ammo = Some((*index, item));
-                break;
-            }
-        }
-        let mut maybe_packet_zc_equip_arrow = None;
-        if let Some((index, ammo)) = ammo {
-            let mut packet_zc_equip_arrow = PacketZcEquipArrow::new();
-            let item_info = self.configuration_service.get_item(ammo.item_id);
-            character.wear_equip_item(index, ammo.equip as u64, item_info);
-            packet_zc_equip_arrow.set_index(index as i16);
-            packet_zc_equip_arrow.fill_raw();
-            maybe_packet_zc_equip_arrow = Some(packet_zc_equip_arrow.raw);
-        }
-        for item in equipments.iter() {
-            let item_info = self.configuration_service.get_item(item.itid as i32);
-            character.wear_equip_item(item.index as usize, item.wear_state as u64, item_info);
-        }
+        let maybe_packet_zc_equip_arrow = character
+            .inventory_wearable()
+            .iter()
+            .find(|(_, item)| matches!(item.item_type(), ItemType::Ammo))
+            .map(|(index, _)| {
+                let mut packet_zc_equip_arrow = PacketZcEquipArrow::new();
+                packet_zc_equip_arrow.set_index(*index as i16);
+                packet_zc_equip_arrow.fill_raw();
+                packet_zc_equip_arrow.raw
+            });
         packet_zc_equipment_itemlist3
             .set_packet_length((PacketZcEquipmentItemList::BASE_LEN + equipments.len() * EquipmentItemExtraInfo::BASE_LEN) as i16);
         packet_zc_equipment_itemlist3.set_item_info(equipments);
@@ -545,10 +559,9 @@ impl InventoryService {
                 .send(Notification::Char(CharNotification::new(character.char_id, packet)))
                 .unwrap_or_else(|_| error!("Failed to send notification equip arrow to client"));
         }
-        Ok(())
     }
 
-    fn packet_attack_range(&self, character: &mut Character) -> PacketZcAttackRange {
+    fn packet_attack_range(&self, character: &Character) -> PacketZcAttackRange {
         let mut packet_zc_attack_range = PacketZcAttackRange::new();
         packet_zc_attack_range.set_current_att_range(character.status.attack_range() as i16);
         packet_zc_attack_range.fill_raw();
