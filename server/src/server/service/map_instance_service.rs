@@ -298,7 +298,7 @@ impl MapInstanceService {
                     }),
                     delay,
                 );
-                self.mob_die(map_instance_state, id, delay / 2, tick);
+                self.mob_die(map_instance_state, id, delay, tick);
             }
         }
     }

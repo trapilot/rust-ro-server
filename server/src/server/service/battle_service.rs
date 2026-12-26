@@ -365,11 +365,12 @@ impl BattleService {
             character.update_last_attack_tick(tick);
             character.update_last_attack_motion(attack_motion);
         }
+        let hit_delay = attack_motion / 2;
         let mut packet_zc_notify_act3 = PacketZcNotifyAct::new();
         packet_zc_notify_act3.set_target_gid(attack.target);
         packet_zc_notify_act3.set_action(ActionType::Attack.value() as u8);
         packet_zc_notify_act3.set_gid(character.char_id);
-        packet_zc_notify_act3.set_attack_mt(attack_motion as i32 / 2);
+        packet_zc_notify_act3.set_attack_mt(hit_delay as i32);
         let (damage, target_damage_motion) = if matches!(target.map_item.object_type(), MapItemType::Mob) {
             let mob = self.configuration_service.get_mob(target.map_item.client_item_class() as i32);
             packet_zc_notify_act3.set_attacked_mt(mob.damage_motion);
@@ -404,7 +405,7 @@ impl BattleService {
                 target_id: attack.target,
                 attacker_id: character.char_id,
                 damage: damage as u32,
-                attacked_at: tick + attack_motion as u128,
+                attacked_at: tick + hit_delay as u128,
                 damage_motion: target_damage_motion,
             })
         } else {
