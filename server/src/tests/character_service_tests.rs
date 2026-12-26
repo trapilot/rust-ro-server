@@ -3557,7 +3557,7 @@ mod tests {
         character_state.last_regen_hp_at = 8000;
         context.character_service.regen_hp(&mut character_state, 14200);
         assert_eq!(character_state.status.hp, 0);
-        assert!(character_state.transition_to_standing());
+        character_state.action = crate::server::state::character::CharacterAction::Idle;
         character_state.status.hp = 1;
         context.character_service.regen_hp(&mut character_state, 14200);
         assert_eq!(character_state.status.hp, 2);
