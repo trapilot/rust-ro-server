@@ -243,7 +243,7 @@ pub fn handle_select_char(server: &Server, context: Request) {
     let already_in_game = server
         .on_game_thread({
             let char_id = char_model.char_id as u32;
-            move |_, state| state.get_character(char_id).is_some()
+            move |_, state| state.character_present(char_id)
         })
         .unwrap_or(false);
     if already_in_game {

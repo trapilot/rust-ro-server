@@ -1090,7 +1090,7 @@ impl Server {
 }
 
 pub(crate) fn final_save_characters(state: &ServerState) -> Vec<&Character> {
-    state.characters().values().collect()
+    state.characters().values().chain(state.leaving_characters()).collect()
 }
 
 fn coalesce_movement_requests(tasks: Vec<GameEvent>) -> Vec<CharacterMovement> {
