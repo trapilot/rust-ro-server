@@ -543,6 +543,7 @@ impl Server {
                 };
                 server_ref.character_service().reload_client_side_status(character);
             }
+            GameEvent::CharacterApplyTemporaryBonuses(_) => todo!(),
             GameEvent::CharacterChangeLevel(character_change_level) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&character_change_level.char_id) else {
                     debug!(
