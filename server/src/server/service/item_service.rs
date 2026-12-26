@@ -11,7 +11,6 @@ use rathena_script_lang_interpreter::lang::chunk::OpCode::{CallNative, LoadConst
 use rathena_script_lang_interpreter::lang::compiler::Compiler;
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use tokio::runtime::Runtime;
-use tokio::sync::mpsc;
 
 use crate::repository::ItemRepository;
 use crate::repository::model::item_model::ItemModel;
@@ -73,7 +72,7 @@ impl ItemService {
     }
 
     #[metrics::elapsed]
-    pub fn use_item(&self, server_ref: &Server, _runtime: &Runtime, character_user_item: CharacterUseItem, character: &mut Character) {
+    pub fn use_item(&self, _server_ref: &Server, _runtime: &Runtime, character_user_item: CharacterUseItem, character: &mut Character) {
         if let Some(item) = character.get_item_from_inventory(character_user_item.index) {
             if item.item_type().is_consumable() {
                 // TODO check if char can use (class restriction, level restriction)
@@ -81,11 +80,6 @@ impl ItemService {
                 let maybe_script_ref = self.get_item_script(item.item_id);
                 if maybe_script_ref.is_some() {
                     let script = maybe_script_ref.as_ref().unwrap();
-                    let (tx, _rx) = mpsc::channel(1);
-                    let session = server_ref
-                        .get_session(character.account_id)
-                        .expect("character in game must have a session");
-                    session.set_script_handler_channel_sender(tx);
                     let script_result = Vm::repl(
                         self.item_script_vm.clone(),
                         script,

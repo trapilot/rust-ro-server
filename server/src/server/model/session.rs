@@ -375,10 +375,6 @@ impl Session {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     }
 
-    pub fn set_script_handler_channel_sender(&self, script_handler_channel_sender: Sender<Vec<u8>>) {
-        *self.script_handler_channel_sender.lock().unwrap() = Some(script_handler_channel_sender);
-    }
-
     pub fn char_id(&self) -> u32 {
         self.char_id.expect("Expect char_id to be set in the session, but was not")
     }
