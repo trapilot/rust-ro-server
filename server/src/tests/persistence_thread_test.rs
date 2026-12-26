@@ -130,6 +130,25 @@ fn persistence_does_not_retry_increment_after_ambiguous_error() {
 }
 
 #[test]
+fn consume_is_not_retried_on_ambiguous() {
+    let repository = MockedRepository {
+        ambiguous_failures: true,
+        transient_write_failures: 1.into(),
+        ..Default::default()
+    };
+    let (server, sender, handle) = start(repository);
+
+    let _ = sender.send(delete_items());
+    let _ = sender.send(reset_skills());
+    let _ = sender.send(PersistenceEvent::Shutdown);
+
+    assert_eq!(join_within(handle, JOIN_LIMIT), HandlerOutcome::Completed);
+    let log = server.repository.write_log();
+    assert!(!log.iter().any(|entry| entry.starts_with("inventory_consume:")), "{log:?}");
+    assert!(log.contains(&format!("reset_skills:{CHAR_ID}")), "{log:?}");
+}
+
+#[test]
 fn persistence_keeps_order_of_ordered_writes() {
     let (server, sender, handle) = start(MockedRepository::with_transient_write_failures(1));
 
