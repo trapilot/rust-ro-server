@@ -2120,7 +2120,7 @@ mod skill_use_tests {
         PacketZcUseSkillAck,
     };
 
-    use crate::server::model::events::game_event::{CharacterUseSkill, CharacterUseSkillToGround, GameEvent};
+    use crate::server::model::events::game_event::{CharacterUseSkill, CharacterUseSkillToGround, ChasePurpose, GameEvent, MovementKind};
     use crate::server::state::character::CharacterAction;
     use crate::tests::action_harness::*;
     use crate::tests::common::character_helper::equip_item_from_name;
@@ -2799,5 +2799,83 @@ mod skill_use_tests {
         assert_eq!(fired(&world), 0);
         assert!(mob_damages(&world).is_empty());
         assert_eq!(sp_of(&world, id), SP_BEFORE);
+    }
+
+    fn skill_chases(world: &World) -> Vec<MovementKind> {
+        forward_movement_events(world)
+            .into_iter()
+            .filter_map(|event| match event {
+                GameEvent::CharacterMove(movement) => Some(movement.kind),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn assert_cast_started(world: &World) {
+        assert_eq!(cast_acks(world).len(), 1);
+        assert!(skill_chases(world).is_empty());
+    }
+
+    fn assert_chasing_with_range(world: &World, expected_range: i32) {
+        assert!(cast_acks(world).is_empty());
+        let chases = skill_chases(world);
+        assert_eq!(chases.len(), 1);
+        match &chases[0] {
+            MovementKind::Chase { range, purpose, .. } => {
+                assert_eq!(*range, expected_range);
+                assert_eq!(*purpose, ChasePurpose::Skill);
+            }
+            other => panic!("expected a skill chase, got {other:?}"),
+        }
+    }
+
+    fn spearman(world: &World) -> u32 {
+        let id = add_char(world, 10, 10);
+        with(world, id, |c| {
+            c.status.hp = 100;
+            c.status.sp = SP_BEFORE;
+            equip_item_from_name(c, "Spear");
+        });
+        assert!(with(world, id, |c| c.status.attack_range()) > 1);
+        id
+    }
+
+    #[test]
+    fn melee_skill_ignores_bow_range() {
+        let world = world(&[], Some((13, 10)));
+        let id = spearman(&world);
+        learn(&world, id, SkillEnum::SmBash, 1);
+
+        cast_id(&world, id, SkillEnum::SmBash.id(), 1, T0);
+
+        assert_chasing_with_range(&world, 1);
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+    }
+
+    #[test]
+    fn bow_skill_uses_database_range() {
+        let in_range = world(&[], Some((20, 10)));
+        let id = archer(&in_range);
+        learn(&in_range, id, SkillEnum::AcDouble, 1);
+        cast_id(&in_range, id, SkillEnum::AcDouble.id(), 1, T0);
+        assert_cast_started(&in_range);
+
+        let out_of_range = world(&[], Some((21, 10)));
+        let id = archer(&out_of_range);
+        learn(&out_of_range, id, SkillEnum::AcDouble, 1);
+        cast_id(&out_of_range, id, SkillEnum::AcDouble.id(), 1, T0);
+        assert_chasing_with_range(&out_of_range, 9);
+    }
+
+    #[test]
+    fn vultures_eye_extends_bow_skill_range() {
+        let world = world(&[], Some((23, 10)));
+        let id = archer(&world);
+        learn(&world, id, SkillEnum::AcDouble, 1);
+        learn(&world, id, SkillEnum::AcVulture, 3);
+
+        cast_id(&world, id, SkillEnum::AcDouble.id(), 1, T0);
+
+        assert_cast_started(&world);
     }
 }

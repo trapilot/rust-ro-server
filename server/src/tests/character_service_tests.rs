@@ -4148,3 +4148,68 @@ mod flinch_and_attack_order_tests {
         assert!(!character.accepts_move_request());
     }
 }
+
+#[cfg(test)]
+#[cfg(not(feature = "integration_tests"))]
+mod skill_range_resend_tests {
+    use models::enums::EnumWithNumberValue;
+    use models::enums::class::JobName;
+    use models::enums::skill_enums::SkillEnum;
+    use models::status::KnownSkill;
+    use packets::packets::{Packet, PacketZcSkillInfoList};
+
+    use crate::tests::action_harness::split_packets;
+    use crate::tests::character_service_tests::{CharacterServiceTestContext, before_each};
+    use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::mocked_repository;
+
+    fn last_double_strafe_range(context: &CharacterServiceTestContext) -> i16 {
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        let received = context.test_context.received_notification();
+        let guard = received.lock().unwrap();
+        guard
+            .iter()
+            .flat_map(split_packets)
+            .filter_map(|packet| packet.as_any().downcast_ref::<PacketZcSkillInfoList>().cloned())
+            .last()
+            .expect("no skill list sent")
+            .skill_list
+            .iter()
+            .find(|info| info.skid as u32 == SkillEnum::AcDouble.id())
+            .expect("AC_DOUBLE missing from skill list")
+            .attack_range
+    }
+
+    #[test]
+    fn vulture_level_up_resends_bow_skill_range() {
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.job = JobName::Archer.value() as u32;
+        character.status.job_level = 50;
+        character.status.skill_point = 2;
+        character.status.known_skills = vec![
+            KnownSkill {
+                value: SkillEnum::NvBasic,
+                level: 9,
+            },
+            KnownSkill {
+                value: SkillEnum::AcOwl,
+                level: 3,
+            },
+            KnownSkill {
+                value: SkillEnum::AcDouble,
+                level: 1,
+            },
+            KnownSkill {
+                value: SkillEnum::AcVulture,
+                level: 1,
+            },
+        ];
+
+        assert!(context.character_service.allocate_skill_point(&mut character, SkillEnum::AcVulture));
+        assert_eq!(last_double_strafe_range(&context), 11);
+
+        assert!(context.character_service.allocate_skill_point(&mut character, SkillEnum::AcVulture));
+        assert_eq!(last_double_strafe_range(&context), 12);
+    }
+}

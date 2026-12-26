@@ -1841,6 +1841,9 @@ impl SkillBase for PiercingShot {
     fn _range(&self) -> i8 {
        -9
     }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::GsSnakeeye)
+    }
     fn _is_ranged(&self) -> bool {
         true
     }
@@ -2035,6 +2038,9 @@ impl SkillBase for RapidShower {
     #[inline(always)]
     fn _range(&self) -> i8 {
        -9
+    }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::GsSnakeeye)
     }
     fn _is_ranged(&self) -> bool {
         true
@@ -2924,6 +2930,9 @@ impl SkillBase for FullBuster {
     fn _range(&self) -> i8 {
        -9
     }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::GsSnakeeye)
+    }
     fn _is_ranged(&self) -> bool {
         true
     }
@@ -3193,6 +3202,9 @@ impl SkillBase for SpreadAttack {
     fn _range(&self) -> i8 {
        -9
     }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::GsSnakeeye)
+    }
     fn _is_ranged(&self) -> bool {
         true
     }
@@ -3435,6 +3447,9 @@ impl SkillBase for GroundDrift {
     #[inline(always)]
     fn _range(&self) -> i8 {
        -9
+    }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::GsSnakeeye)
     }
     fn _is_ranged(&self) -> bool {
         true

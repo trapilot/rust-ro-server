@@ -1723,6 +1723,9 @@ impl SkillBase for BlitzBeat {
     fn _range(&self) -> i8 {
        5
     }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::AcVulture)
+    }
     fn _is_ranged(&self) -> bool {
         true
     }
@@ -2181,6 +2184,9 @@ impl SkillBase for BeastStrafing {
     #[inline(always)]
     fn _range(&self) -> i8 {
        -9
+    }
+    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {
+        Some(models::enums::skill_enums::SkillEnum::AcVulture)
     }
     fn _is_ranged(&self) -> bool {
         true

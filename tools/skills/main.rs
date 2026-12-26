@@ -529,6 +529,23 @@ fn generate_getters(job_skills_file: &mut File, skill_config: &SkillConfig) {
         generate_return_per_level_i32(job_skills_file, skill_config.range(), skill_config.range_per_level());
     }
     job_skills_file.write_all(b"    }\n").unwrap();
+    let skill_flags = skill_config.flags.unwrap_or(0);
+    let range_bonus_skill = if skill_flags & SkillFlags::Alterrangevulture.as_flag() != 0 {
+        Some("AcVulture")
+    } else if skill_flags & SkillFlags::AlterRangeSnakeEye.as_flag() != 0 {
+        Some("GsSnakeeye")
+    } else {
+        None
+    };
+    if let Some(bonus_skill) = range_bonus_skill {
+        job_skills_file
+            .write_all(b"    fn _range_bonus_skill(&self) -> Option<models::enums::skill_enums::SkillEnum> {\n")
+            .unwrap();
+        job_skills_file
+            .write_all(format!("        Some(models::enums::skill_enums::SkillEnum::{})\n", bonus_skill).as_bytes())
+            .unwrap();
+        job_skills_file.write_all(b"    }\n").unwrap();
+    }
     job_skills_file.write_all(b"    fn _is_ranged(&self) -> bool {\n").unwrap();
     if skill_config.range().is_none() {
         job_skills_file.write_all(b"        false\n").unwrap();
