@@ -241,7 +241,7 @@ impl SkillBase for Sight {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 10 { Ok(10) } else {Err(())}
+        if status.sp() >= 10 { Ok(10) } else {Err(())}
     }
     #[inline(always)]
     fn is_offensive_skill(&self) -> bool {
@@ -1889,7 +1889,7 @@ impl SkillBase for FireBall {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 25 { Ok(25) } else {Err(())}
+        if status.sp() >= 25 { Ok(25) } else {Err(())}
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {
@@ -2121,7 +2121,7 @@ impl SkillBase for FireWall {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 40 { Ok(40) } else {Err(())}
+        if status.sp() >= 40 { Ok(40) } else {Err(())}
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {
@@ -3177,7 +3177,7 @@ impl SkillBase for EnergyCoat {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 30 { Ok(30) } else {Err(())}
+        if status.sp() >= 30 { Ok(30) } else {Err(())}
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {

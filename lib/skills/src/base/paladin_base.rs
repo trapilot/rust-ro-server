@@ -295,7 +295,7 @@ impl SkillBase for MartyrsReckoning {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 100 { Ok(100) } else {Err(())}
+        if status.sp() >= 100 { Ok(100) } else {Err(())}
     }
     #[inline(always)]
     fn _base_after_cast_act_delay(&self) -> u32 {

@@ -1437,7 +1437,7 @@ impl SkillBase for Amp {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 1 { Ok(1) } else {Err(())}
+        if status.sp() >= 1 { Ok(1) } else {Err(())}
     }
     #[inline(always)]
     fn is_interactive_skill(&self) -> bool {
@@ -1521,7 +1521,7 @@ impl SkillBase for Encore {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 1 { Ok(1) } else {Err(())}
+        if status.sp() >= 1 { Ok(1) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -1613,7 +1613,7 @@ impl SkillBase for Lullaby {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 20 { Ok(20) } else {Err(())}
+        if status.sp() >= 20 { Ok(20) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -1705,7 +1705,7 @@ impl SkillBase for MentalSensing {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 20 { Ok(20) } else {Err(())}
+        if status.sp() >= 20 { Ok(20) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -1797,7 +1797,7 @@ impl SkillBase for DownTempo {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 30 { Ok(30) } else {Err(())}
+        if status.sp() >= 30 { Ok(30) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -2206,7 +2206,7 @@ impl SkillBase for ClassicalPluck {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 15 { Ok(15) } else {Err(())}
+        if status.sp() >= 15 { Ok(15) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -2298,7 +2298,7 @@ impl SkillBase for PowerChord {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 10 { Ok(10) } else {Err(())}
+        if status.sp() >= 10 { Ok(10) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -2390,7 +2390,7 @@ impl SkillBase for AcousticRhythm {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 20 { Ok(20) } else {Err(())}
+        if status.sp() >= 20 { Ok(20) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -2510,7 +2510,7 @@ impl SkillBase for PangVoice {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 20 { Ok(20) } else {Err(())}
+        if status.sp() >= 20 { Ok(20) } else {Err(())}
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {

@@ -610,6 +610,7 @@ fn generate_validate_sp(job_skills_file: &mut File, skill_config: &SkillConfig) 
     generate_validate_per_level(
         job_skills_file,
         "status.sp()",
+        CostCheck::AtLeast,
         requirements.map(|c| c.sp_cost()).unwrap_or(&None),
         requirements.map(|c| c.sp_cost_per_level()).unwrap_or(&None),
     );
@@ -629,6 +630,7 @@ fn generate_validate_hp(job_skills_file: &mut File, skill_config: &SkillConfig) 
     generate_validate_per_level(
         job_skills_file,
         "status.hp()",
+        CostCheck::MoreThan,
         requirements.map(|c| c.hp_cost()).unwrap_or(&None),
         requirements.map(|c| c.hp_cost_per_level()).unwrap_or(&None),
     );
@@ -710,6 +712,7 @@ fn generate_validate_zeny(job_skills_file: &mut File, skill_config: &SkillConfig
     generate_validate_per_level(
         job_skills_file,
         "status.zeny()",
+        CostCheck::AtLeast,
         requirements.map(|c| c.zeny_cost()).unwrap_or(&None),
         requirements.map(|c| c.zeny_cost_per_level()).unwrap_or(&None),
     );
@@ -1534,10 +1537,31 @@ generate_return_per_level!(generate_return_per_level_option_f32, f32, true);
 generate_return_per_level!(generate_return_per_level_option_u32, u32, true);
 generate_return_per_level!(generate_return_per_level_option_i32, i32, true);
 
-fn generate_validate_per_level(job_skills_file: &mut File, field_name: &str, value: &Option<u32>, value_per_level: &Option<Vec<u32>>) {
+#[derive(Clone, Copy)]
+enum CostCheck {
+    AtLeast,
+    MoreThan,
+}
+
+impl CostCheck {
+    fn operator(self) -> &'static str {
+        match self {
+            CostCheck::AtLeast => ">=",
+            CostCheck::MoreThan => ">",
+        }
+    }
+}
+
+fn generate_validate_per_level(
+    job_skills_file: &mut File,
+    field_name: &str,
+    check: CostCheck,
+    value: &Option<u32>,
+    value_per_level: &Option<Vec<u32>>,
+) {
     if let Some(value) = value {
         job_skills_file
-            .write_all(format!("        if {} > {} {{ Ok({}) }} else {{Err(())}}\n", field_name, value, value).as_bytes())
+            .write_all(format!("        if {} {} {} {{ Ok({}) }} else {{Err(())}}\n", field_name, check.operator(), value, value).as_bytes())
             .unwrap();
     } else if let Some(value_per_level) = value_per_level {
         for (level, value_per_level) in value_per_level.iter().enumerate() {
@@ -1550,8 +1574,11 @@ fn generate_validate_per_level(job_skills_file: &mut File, field_name: &str, val
             job_skills_file
                 .write_all(
                     format!(
-                        "            if {} >= {} {{ return Ok({}) }} else {{return Err(())}}\n",
-                        field_name, value_per_level, value_per_level
+                        "            if {} {} {} {{ return Ok({}) }} else {{return Err(())}}\n",
+                        field_name,
+                        check.operator(),
+                        value_per_level,
+                        value_per_level
                     )
                     .as_bytes(),
                 )

@@ -93,7 +93,7 @@ impl SkillBase for FirePillar {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 75 { Ok(75) } else {Err(())}
+        if status.sp() >= 75 { Ok(75) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_item(&self, inventory: &Vec<NormalInventoryItem>) -> Result<Option<Vec<NormalInventoryItem>>, UseSkillFailure> {
@@ -1628,7 +1628,7 @@ impl SkillBase for IceWall {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 20 { Ok(20) } else {Err(())}
+        if status.sp() >= 20 { Ok(20) } else {Err(())}
     }
     #[inline(always)]
     fn is_offensive_skill(&self) -> bool {
@@ -2014,7 +2014,7 @@ impl SkillBase for StormGust {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 78 { Ok(78) } else {Err(())}
+        if status.sp() >= 78 { Ok(78) } else {Err(())}
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {
@@ -2760,7 +2760,7 @@ impl SkillBase for Sense {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 10 { Ok(10) } else {Err(())}
+        if status.sp() >= 10 { Ok(10) } else {Err(())}
     }
     #[inline(always)]
     fn is_interactive_skill(&self) -> bool {
@@ -2844,7 +2844,7 @@ impl SkillBase for SightBlaster {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 40 { Ok(40) } else {Err(())}
+        if status.sp() >= 40 { Ok(40) } else {Err(())}
     }
     #[inline(always)]
     fn _base_cast_time(&self) -> u32 {

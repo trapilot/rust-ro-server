@@ -10,12 +10,12 @@ use crate::tests::common;
 use crate::tests::common::sync_helper::CountDownLatch;
 use crate::tests::common::{TestContext, create_mpsc, test_script_vm};
 
-struct SkillServiceTestContext {
+pub struct SkillServiceTestContext {
     test_context: TestContext,
     skill_service: SkillService,
     skill_min_service: SkillService,
     skill_max_service: SkillService,
-    status_service: &'static StatusService,
+    pub status_service: &'static StatusService,
 }
 
 fn before_each() -> SkillServiceTestContext {
@@ -94,6 +94,7 @@ mod tests {
     use models::status_bonus::{StatusBonus, StatusBonuses};
     use movement::position::Position;
     use packets::packets::{PacketZcAckToUseSkill, PacketZcActionFailure, PacketZcUseSkill, PacketZcUseSkillAck};
+    use skills::Skill;
 
     use crate::server::model::map_item::{MapItemSnapshot, ToMapItem, ToMapItemSnapshot};
     use crate::tests::common;
@@ -186,6 +187,108 @@ mod tests {
         let packets = context.test_context.get_sent_packet(vec![PacketZcAckToUseSkill::PACKET_ID]);
         let packet = cast!(packets[0], PacketZcAckToUseSkill);
         assert_eq!(packet.cause, UseSkillFailure::SpInsufficient.value() as u8);
+    }
+
+    fn status_with(
+        context: &crate::tests::skill_service_test::SkillServiceTestContext,
+        hp: u32,
+        sp: u32,
+    ) -> models::status::StatusSnapshot {
+        let mut character = create_character();
+        character.status.hp = hp;
+        character.status.sp = sp;
+        context.status_service.to_snapshot(&character.status)
+    }
+
+    #[test]
+    fn fixed_sp_cost_accepts_exact_sp() {
+        let context = before_each();
+        let skill = skills::skill_enums::to_object(SkillEnum::TfHiding, 1).unwrap();
+        assert_eq!(skill.validate_sp(&status_with(&context, 100, 10)), Ok(10));
+    }
+
+    #[test]
+    fn fixed_sp_cost_rejects_less_sp() {
+        let context = before_each();
+        let skill = skills::skill_enums::to_object(SkillEnum::TfHiding, 1).unwrap();
+        assert_eq!(skill.validate_sp(&status_with(&context, 100, 9)), Err(()));
+    }
+
+    #[test]
+    fn per_level_sp_cost_accepts_exact_sp() {
+        let context = before_each();
+        let skill = skills::skill_enums::to_object(SkillEnum::SmBash, 10).unwrap();
+        let cost = skill.validate_sp(&status_with(&context, 100, 1000)).unwrap();
+        assert_eq!(skill.validate_sp(&status_with(&context, 100, cost)), Ok(cost));
+        assert_eq!(skill.validate_sp(&status_with(&context, 100, cost - 1)), Err(()));
+    }
+
+    #[test]
+    fn per_level_hp_cost_requires_more_than_cost() {
+        let context = before_each();
+        let skill = skills::skill_enums::to_object(SkillEnum::SmMagnum, 1).unwrap();
+        assert_eq!(skill.validate_hp(&status_with(&context, 20, 100)), Err(()));
+        assert_eq!(skill.validate_hp(&status_with(&context, 21, 100)), Ok(20));
+    }
+
+    #[test]
+    fn fixed_hp_cost_requires_more_than_cost() {
+        let context = before_each();
+        let skill = skills::skill_enums::to_object(SkillEnum::AlIncagi, 1).unwrap();
+        assert_eq!(skill.validate_hp(&status_with(&context, 15, 100)), Err(()));
+        assert_eq!(skill.validate_hp(&status_with(&context, 16, 100)), Ok(15));
+    }
+
+    #[test]
+    fn start_use_skill_accepts_sp_equal_to_fixed_cost() {
+        let mut context = before_each();
+        let mut character = create_character();
+        let known_skill = KnownSkill {
+            value: SkillEnum::AcDouble,
+            level: 1,
+        };
+        character.status.known_skills.push(known_skill);
+        character.status.sp = 12;
+        let _arrow_inventory_item_index = equip_item_from_name(&mut character, "Arrow");
+        let _bow_inventory_item_index = equip_item_from_name(&mut character, "Bow");
+        let mob_item_id = 82322;
+        let mob = create_mob(mob_item_id, "PORING");
+        let target = MapItemSnapshot {
+            map_item: mob.to_map_item(),
+            position: Position {
+                x: character.x + 1,
+                y: character.y + 1,
+                dir: 0,
+            },
+        };
+        let character_status = status_snapshot!(context, character);
+        context.skill_service.start_use_skill(
+            &mut character,
+            Some(target),
+            character_status,
+            Some(&mob.status),
+            known_skill.value.id(),
+            known_skill.level,
+            0,
+        );
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
+        assert_sent_packet_in_current_packetver!(
+            context,
+            NotificationExpectation::of_fov(
+                character.x,
+                character.y,
+                vec![SentPacket::with_count(PacketZcUseSkillAck::PACKET_ID, 1)]
+            )
+        );
+        assert!(
+            context
+                .test_context
+                .get_sent_packet(vec![PacketZcAckToUseSkill::PACKET_ID])
+                .is_empty()
+        );
     }
 
     #[test]

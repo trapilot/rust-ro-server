@@ -247,7 +247,7 @@ impl SkillBase for Parrying {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 50 { Ok(50) } else {Err(())}
+        if status.sp() >= 50 { Ok(50) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_weapon(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -542,7 +542,7 @@ impl SkillBase for Relax {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 15 { Ok(15) } else {Err(())}
+        if status.sp() >= 15 { Ok(15) } else {Err(())}
     }
     #[inline(always)]
     fn is_supportive_skill(&self) -> bool {
@@ -630,7 +630,7 @@ impl SkillBase for Frenzy {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 200 { Ok(200) } else {Err(())}
+        if status.sp() >= 200 { Ok(200) } else {Err(())}
     }
     #[inline(always)]
     fn is_supportive_skill(&self) -> bool {
@@ -932,7 +932,7 @@ impl SkillBase for TraumaticBlow {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 23 { Ok(23) } else {Err(())}
+        if status.sp() >= 23 { Ok(23) } else {Err(())}
     }
     #[inline(always)]
     fn _base_after_cast_act_delay(&self) -> u32 {
