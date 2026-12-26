@@ -26,6 +26,8 @@ pub(crate) enum PassiveBonusRule {
 pub(crate) fn passive_bonus_rule(skill: SkillEnum) -> Option<PassiveBonusRule> {
     match skill {
         SkillEnum::AcOwl
+        | SkillEnum::AcVulture
+        | SkillEnum::TfMiss
         | SkillEnum::MoDodge
         | SkillEnum::SmSword
         | SkillEnum::SmTwohand
@@ -89,11 +91,12 @@ impl StatusService {
         let _ = SERVICE_INSTANCE.set(StatusService::new(configuration_service, item_script_vm));
     }
 
-    fn collect_passive_skill_bonuses(status: &Status, bonuses: &mut Vec<BonusType>) {
+    fn collect_passive_skill_bonuses(&self, status: &Status, bonuses: &mut Vec<BonusType>) {
         let right_hand_weapon_type = status
             .right_hand_weapon()
             .map(|weapon| *weapon.weapon_type())
             .unwrap_or(WeaponType::Fist);
+        let job = JobName::from_value(status.job as usize);
         for known_skill in status.known_skills.iter() {
             let Some(rule) = passive_bonus_rule(known_skill.value) else {
                 continue;
@@ -104,13 +107,38 @@ impl StatusService {
             let skill_bonuses = skill.bonuses_to_self(0);
             let skill_bonuses = skill_bonuses.iter().map(|bonus| *bonus.bonus());
             match rule {
-                PassiveBonusRule::Always => bonuses.extend(skill_bonuses),
+                PassiveBonusRule::Always => {
+                    bonuses.extend(skill_bonuses);
+                    self.collect_job_bonuses(&job, known_skill.value.id(), known_skill.level, bonuses);
+                }
                 PassiveBonusRule::WithRightHandWeapon(weapon_type) if weapon_type == right_hand_weapon_type => {
-                    bonuses.extend(skill_bonuses)
+                    bonuses.extend(skill_bonuses);
+                    self.collect_job_bonuses(&job, known_skill.value.id(), known_skill.level, bonuses);
                 }
                 PassiveBonusRule::WithRightHandWeapon(_) => {}
                 PassiveBonusRule::MasteryOnly => {
                     bonuses.extend(skill_bonuses.filter(|bonus| matches!(bonus, BonusType::MasteryDamageUsingWeaponType(..))))
+                }
+            }
+        }
+    }
+
+    fn collect_job_bonuses(&self, job: &JobName, skill_id: u32, skill_level: u8, bonuses: &mut Vec<BonusType>) {
+        let Some(skill_config) = self.configuration_service.find_skill_config(skill_id) else {
+            return;
+        };
+        for job_bonus in skill_config.bonus_to_self_by_job() {
+            let applies = job_bonus
+                .jobs()
+                .iter()
+                .filter_map(|name| JobName::try_from_string(name).ok())
+                .any(|candidate| candidate == *job);
+            if !applies {
+                continue;
+            }
+            for bonus in job_bonus.bonuses() {
+                if bonus.level.is_none() || bonus.level == Some(skill_level) {
+                    bonuses.push(bonus.value.0);
                 }
             }
         }
@@ -177,7 +205,7 @@ impl StatusService {
 
         // TODO card and item combo
 
-        Self::collect_passive_skill_bonuses(status, &mut bonuses);
+        self.collect_passive_skill_bonuses(status, &mut bonuses);
 
         // Apply skills bonuses
         for temporary_bonus in status.temporary_bonuses.iter() {

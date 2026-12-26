@@ -226,6 +226,54 @@ impl SkillBase for VulturesEye {
         false
     }
     #[inline(always)]
+    fn _has_bonuses_to_self(&self) -> bool {
+        true
+    }
+    #[inline(always)]
+    fn _bonuses_to_self(&self, tick: u128) -> TemporaryStatusBonuses {
+        if self.level == 1 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(1), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        if self.level == 2 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(2), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        if self.level == 3 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(3), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        if self.level == 4 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(4), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        if self.level == 5 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(5), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        if self.level == 6 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(6), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        if self.level == 7 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(7), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        if self.level == 8 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(8), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        if self.level == 9 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(9), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        if self.level == 10 {
+            return TemporaryStatusBonuses::new(vec![
+                TemporaryStatusBonus::with_passive_skill(BonusType::Hit(10), StatusBonusFlag::Default.as_flag(), 44),]);
+        }
+        TemporaryStatusBonuses::default()
+    }
+    #[inline(always)]
     fn is_passive_skill(&self) -> bool {
         true
     }

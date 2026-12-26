@@ -6366,7 +6366,79 @@
       "id": 44,
       "maxLevel": 10,
       "name": "AC_VULTURE",
-      "type": "Passive"
+      "type": "Passive",
+      "bonusToSelf": [
+        {
+          "level": 1,
+          "value": {
+            "bonus": "Hit",
+            "value": 1
+          }
+        },
+        {
+          "level": 2,
+          "value": {
+            "bonus": "Hit",
+            "value": 2
+          }
+        },
+        {
+          "level": 3,
+          "value": {
+            "bonus": "Hit",
+            "value": 3
+          }
+        },
+        {
+          "level": 4,
+          "value": {
+            "bonus": "Hit",
+            "value": 4
+          }
+        },
+        {
+          "level": 5,
+          "value": {
+            "bonus": "Hit",
+            "value": 5
+          }
+        },
+        {
+          "level": 6,
+          "value": {
+            "bonus": "Hit",
+            "value": 6
+          }
+        },
+        {
+          "level": 7,
+          "value": {
+            "bonus": "Hit",
+            "value": 7
+          }
+        },
+        {
+          "level": 8,
+          "value": {
+            "bonus": "Hit",
+            "value": 8
+          }
+        },
+        {
+          "level": 9,
+          "value": {
+            "bonus": "Hit",
+            "value": 9
+          }
+        },
+        {
+          "level": 10,
+          "value": {
+            "bonus": "Hit",
+            "value": 10
+          }
+        }
+      ]
     },
 {
       "description": "Improve Concentration",
@@ -7035,72 +7107,224 @@
         {
           "level": 1,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 1
+            "bonus": "Flee",
+            "value": 3
           }
         },
         {
           "level": 2,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 2
+            "bonus": "Flee",
+            "value": 6
           }
         },
         {
           "level": 3,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 3
+            "bonus": "Flee",
+            "value": 9
           }
         },
         {
           "level": 4,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 4
+            "bonus": "Flee",
+            "value": 12
           }
         },
         {
           "level": 5,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 5
+            "bonus": "Flee",
+            "value": 15
           }
         },
         {
           "level": 6,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 6
+            "bonus": "Flee",
+            "value": 18
           }
         },
         {
           "level": 7,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 7
+            "bonus": "Flee",
+            "value": 21
           }
         },
         {
           "level": 8,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 8
+            "bonus": "Flee",
+            "value": 24
           }
         },
         {
           "level": 9,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 9
+            "bonus": "Flee",
+            "value": 27
           }
         },
         {
           "level": 10,
           "value": {
-            "bonus": "SpeedPercentage",
-            "value": 10
+            "bonus": "Flee",
+            "value": 30
           }
+        }
+      ],
+      "bonusToSelfByJob": [
+        {
+          "jobs": ["Assassin", "AssassinCross", "BabyAssassin", "Rogue", "Stalker", "BabyRogue"],
+          "bonuses": [
+            {
+              "level": 1,
+              "value": {
+                "bonus": "Flee",
+                "value": 1
+              }
+            },
+            {
+              "level": 2,
+              "value": {
+                "bonus": "Flee",
+                "value": 2
+              }
+            },
+            {
+              "level": 3,
+              "value": {
+                "bonus": "Flee",
+                "value": 3
+              }
+            },
+            {
+              "level": 4,
+              "value": {
+                "bonus": "Flee",
+                "value": 4
+              }
+            },
+            {
+              "level": 5,
+              "value": {
+                "bonus": "Flee",
+                "value": 5
+              }
+            },
+            {
+              "level": 6,
+              "value": {
+                "bonus": "Flee",
+                "value": 6
+              }
+            },
+            {
+              "level": 7,
+              "value": {
+                "bonus": "Flee",
+                "value": 7
+              }
+            },
+            {
+              "level": 8,
+              "value": {
+                "bonus": "Flee",
+                "value": 8
+              }
+            },
+            {
+              "level": 9,
+              "value": {
+                "bonus": "Flee",
+                "value": 9
+              }
+            },
+            {
+              "level": 10,
+              "value": {
+                "bonus": "Flee",
+                "value": 10
+              }
+            }
+          ]
+        },
+        {
+          "jobs": ["Assassin", "AssassinCross", "BabyAssassin"],
+          "bonuses": [
+            {
+              "level": 1,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 1
+              }
+            },
+            {
+              "level": 2,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 2
+              }
+            },
+            {
+              "level": 3,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 3
+              }
+            },
+            {
+              "level": 4,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 4
+              }
+            },
+            {
+              "level": 5,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 5
+              }
+            },
+            {
+              "level": 6,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 6
+              }
+            },
+            {
+              "level": 7,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 7
+              }
+            },
+            {
+              "level": 8,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 8
+              }
+            },
+            {
+              "level": 9,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 9
+              }
+            },
+            {
+              "level": 10,
+              "value": {
+                "bonus": "SpeedPercentage",
+                "value": 10
+              }
+            }
+          ]
         }
       ]
     },

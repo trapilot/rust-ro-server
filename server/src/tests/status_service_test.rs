@@ -761,11 +761,130 @@ mod tests {
         character.status.known_skills.push(known(SkillEnum::SmAutoberserk, 1));
         character.status.known_skills.push(known(SkillEnum::SaFreecast, 1));
         character.status.known_skills.push(known(SkillEnum::AsLeft, 1));
-        character.status.known_skills.push(known(SkillEnum::TfMiss, 10));
         // When
         let status_snapshot = status_snapshot!(context, character);
         // Then
         assert_eq!(fingerprint(status_snapshot), baseline);
+    }
+
+    fn character_with_job(job: JobName) -> Character {
+        let mut character = create_character();
+        character.status.job = job.value() as u32;
+        character
+    }
+
+    #[test]
+    fn test_vultures_eye_adds_hit_per_level() {
+        // Given
+        let context = before_each();
+        let mut character = create_character();
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::AcVulture, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.hit(), baseline.hit() + 10);
+        character.status.known_skills.clear();
+        character.status.known_skills.push(known(SkillEnum::AcVulture, 3));
+        assert_eq!(status_snapshot!(context, character).hit(), baseline.hit() + 3);
+    }
+
+    #[test]
+    fn test_improve_dodge_first_class_adds_three_flee_per_level() {
+        // Given
+        let context = before_each();
+        let mut character = character_with_job(JobName::Thief);
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::TfMiss, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.flee(), baseline.flee() + 30);
+        assert_eq!(status_snapshot.speed(), baseline.speed());
+    }
+
+    #[test]
+    fn test_improve_dodge_rogue_adds_four_flee_no_speed() {
+        // Given
+        let context = before_each();
+        let mut character = character_with_job(JobName::Rogue);
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::TfMiss, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.flee(), baseline.flee() + 40);
+        assert_eq!(status_snapshot.speed(), baseline.speed());
+    }
+
+    #[test]
+    fn test_improve_dodge_assassin_adds_flee_and_speed() {
+        // Given
+        let context = before_each();
+        let mut character = character_with_job(JobName::Assassin);
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::TfMiss, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        let speed_gain = (baseline.base_speed() as f32 * 0.10).ceil() as u16;
+        assert_eq!(status_snapshot.flee(), baseline.flee() + 40);
+        assert!(speed_gain > 0);
+        assert_eq!(status_snapshot.speed(), baseline.speed() - speed_gain);
+    }
+
+    #[test]
+    fn test_improve_dodge_transcendent_assassin_level_five() {
+        // Given
+        let context = before_each();
+        let mut character = character_with_job(JobName::AssassinCross);
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::TfMiss, 5));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.flee(), baseline.flee() + 20);
+    }
+
+    #[test]
+    fn test_improve_dodge_invalid_level_is_ignored() {
+        // Given
+        let context = before_each();
+        let mut character = character_with_job(JobName::Assassin);
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::TfMiss, 11));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.flee(), baseline.flee());
+        assert_eq!(status_snapshot.speed(), baseline.speed());
+    }
+
+    #[test]
+    fn test_bonus_to_self_by_job_jobs_are_valid() {
+        let config = GlobalConfigService::instance();
+        let mut skills_with_job_bonuses = 0;
+        for id in 1..=10015_u32 {
+            let Some(skill_config) = config.find_skill_config(id) else {
+                continue;
+            };
+            if skill_config.bonus_to_self_by_job().is_empty() {
+                continue;
+            }
+            skills_with_job_bonuses += 1;
+            let skill_enum = SkillEnum::try_from_value(id).unwrap_or_else(|_| panic!("skill {id} is not a known SkillEnum"));
+            assert!(
+                passive_bonus_rule(skill_enum).is_some(),
+                "{skill_enum:?} has bonusToSelfByJob but no passive rule"
+            );
+            for job_bonus in skill_config.bonus_to_self_by_job() {
+                assert!(!job_bonus.jobs().is_empty(), "{skill_enum:?} has an empty jobs list");
+                for job in job_bonus.jobs() {
+                    assert!(JobName::try_from_string(job).is_ok(), "{skill_enum:?}: unknown job {job}");
+                }
+            }
+        }
+        assert!(skills_with_job_bonuses >= 1, "no skill defines bonusToSelfByJob");
     }
 
     #[test]

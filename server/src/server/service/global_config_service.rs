@@ -103,6 +103,10 @@ impl GlobalConfigService {
             .unwrap_or_else(|| panic!("Expected to find skill config for id {id} but found none"))
     }
 
+    pub fn find_skill_config(&self, id: u32) -> Option<&SkillConfig> {
+        self.skills.get(&id)
+    }
+
     pub fn get_item(&self, id: i32) -> &ItemModel {
         self.items
             .get(&(id as u32))
