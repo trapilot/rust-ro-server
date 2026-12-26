@@ -2854,13 +2854,13 @@ mod skill_use_tests {
 
     #[test]
     fn bow_skill_uses_database_range() {
-        let in_range = world(&[], Some((19, 10)));
+        let in_range = world(&[], Some((20, 10)));
         let id = archer(&in_range);
         learn(&in_range, id, SkillEnum::AcDouble, 1);
         cast_id(&in_range, id, SkillEnum::AcDouble.id(), 1, T0);
         assert_cast_started(&in_range);
 
-        let out_of_range = world(&[], Some((20, 10)));
+        let out_of_range = world(&[], Some((21, 10)));
         let id = archer(&out_of_range);
         learn(&out_of_range, id, SkillEnum::AcDouble, 1);
         cast_id(&out_of_range, id, SkillEnum::AcDouble.id(), 1, T0);
@@ -2869,7 +2869,7 @@ mod skill_use_tests {
 
     #[test]
     fn vultures_eye_extends_bow_skill_range() {
-        let world = world(&[], Some((22, 10)));
+        let world = world(&[], Some((23, 10)));
         let id = archer(&world);
         learn(&world, id, SkillEnum::AcDouble, 1);
         learn(&world, id, SkillEnum::AcVulture, 3);

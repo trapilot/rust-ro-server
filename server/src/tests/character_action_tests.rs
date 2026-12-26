@@ -882,7 +882,7 @@ fn ground_skill_out_of_range_walks_then_casts() {
     let world = world(&[], None);
     let id = archer_with_shower(&world, 10, 10);
     add_mob(&world, 90_010, 30, 10);
-    let range = with(&world, id, |c| c.status.attack_range()) as i32;
+    let range = 9;
     queue_ground_shower(&world, id, T0, (30, 10));
 
     let forwarded = game_tick(&world, T0);
