@@ -1116,4 +1116,28 @@ mod db_jobs {
         assert_eq!(fixture.item_amount(CHAR_ID, index), Some(10));
         assert!(fixture.drain_map_events().is_empty());
     }
+
+    #[test]
+    fn two_pickups_same_tick_add_item_once() {
+        let fixture = fixture(slow_inventory(200));
+        fixture.join(player(CHAR_ID));
+        fixture.join(player(OTHER_CHAR_ID));
+        fixture.put_item_on_ground(&[CHAR_ID, OTHER_CHAR_ID]);
+        fixture.queue(pickup_event(CHAR_ID));
+        fixture.queue(pickup_event(OTHER_CHAR_ID));
+
+        fixture.step();
+
+        assert!(fixture.is_locked(), "ground item must be locked while the db job runs");
+        assert_eq!(
+            fixture.inventory_count(CHAR_ID),
+            0,
+            "item must not be granted before the db job is applied"
+        );
+        fixture.settle(|fixture| fixture.inventory_count(CHAR_ID) == 1);
+        fixture.step();
+        assert_eq!(fixture.add_calls(), 1);
+        assert_eq!(fixture.inventory_count(OTHER_CHAR_ID), 0);
+        assert!(fixture.is_locked());
+    }
 }
