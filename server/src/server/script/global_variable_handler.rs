@@ -397,10 +397,10 @@ impl PlayerScriptHandler {
     pub(crate) fn store_special_char_variable(&self, char_id: u32, special_variable_name: &str, value: &Value) -> bool {
         match special_variable_name {
             "Zeny" => {
-                self.server.add_to_next_tick(CharacterUpdateZeny(CharacterZeny {
-                    char_id,
-                    zeny: value.number_value().unwrap() as u32,
-                }));
+                match value.number_value().ok().and_then(|number| u32::try_from(number).ok()) {
+                    Some(zeny) => self.server.add_to_next_tick(CharacterUpdateZeny(CharacterZeny { char_id, zeny })),
+                    None => warn!("Rejected script assignment of {value:?} to Zeny of char {char_id}"),
+                }
                 true
             }
             &_ => false,

@@ -294,10 +294,6 @@ impl CharacterRepository for MockedRepository {
         Ok(())
     }
 
-    async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {
-        Ok(Default::default())
-    }
-
     async fn character_zeny_add(&self, _char_id: i32, delta: i32) -> Result<Option<i32>, Error> {
         let current = self.stored_zeny.load(Ordering::SeqCst);
         if (current as i64 + delta as i64) < 0 {

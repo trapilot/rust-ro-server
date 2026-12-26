@@ -162,16 +162,13 @@ impl CharacterRepository for PgRepository {
         transaction.commit().await
     }
 
-    async fn character_zeny_fetch(&self, char_id: u32) -> Result<i32, Error> {
-        sqlx::query("SELECT zeny FROM char WHERE char_id = $1")
-            .bind(char_id as i32)
-            .fetch_one(&self.pool)
+    async fn character_zeny_add(&self, char_id: i32, delta: i32) -> Result<Option<i32>, Error> {
+        sqlx::query("UPDATE char SET zeny = zeny + $1 WHERE char_id = $2 AND zeny + $1 >= 0 RETURNING zeny")
+            .bind(delta)
+            .bind(char_id)
+            .fetch_optional(&self.pool)
             .await
-            .map(|row| Ok(row.get::<i32, _>(0)))?
-    }
-
-    async fn character_zeny_add(&self, _char_id: i32, _delta: i32) -> Result<Option<i32>, Error> {
-        todo!()
+            .map(|row| row.map(|row| row.get::<i32, _>(0)))
     }
 
     async fn character_allocated_skill_points(&self, char_id: u32) -> Result<i32, Error> {

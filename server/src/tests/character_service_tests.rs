@@ -91,7 +91,7 @@ mod tests {
     use crate::repository::CharacterRepository;
     use crate::server::model::camera_view::CameraView;
     use crate::server::model::events::client_notification::Notification;
-    use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny};
+    use crate::server::model::events::game_event::{CharacterKillMonster, CharacterLook, CharacterUpdateStat};
     use crate::server::model::events::map_event::{MapEvent, MobDropItems};
     use crate::server::model::events::persistence_event::{
         IncreaseSkillLevel, PersistenceEvent, ResetSkills, SavePositionUpdate, StatusUpdate,
@@ -396,37 +396,38 @@ mod tests {
     }
 
     #[test]
-    fn test_update_zeny_should_defer_update_in_db() {
+    fn test_script_zeny_should_follow_db_result_and_notify_client() {
         // Given
         let context = before_each(mocked_repository());
         let mut character = create_character();
-        let character_zeny = CharacterZeny {
-            char_id: character.char_id,
-            zeny: 100,
-        };
         // When
-        context
-            .character_service
-            .update_zeny(context.runtime(), character_zeny, &mut character);
+        context.character_service.set_zeny_from_script(context.runtime(), &mut character, 100);
         // Then
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(2, Duration::from_millis(200));
+            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
         assert_eq!(character.status.zeny, 100);
-        assert_sent_persistence_event!(
-            context,
-            PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
-                char_id: character.char_id,
-                db_column: "zeny".to_string(),
-                value: 100,
-            })
-        );
         assert_sent_packet_in_current_packetver!(
             context,
             NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcLongParChange::PACKET_ID)])
         );
     }
+
+    #[test]
+    fn test_script_zeny_above_maximum_should_be_skipped() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        let zeny_before = character.status.zeny;
+        // When
+        context
+            .character_service
+            .set_zeny_from_script(context.runtime(), &mut character, i32::MAX as u32 + 1);
+        // Then
+        assert_eq!(character.status.zeny, zeny_before);
+    }
+
     #[test]
     fn test_update_hp_and_sp_should_update_and_notify_client() {
         // Given
@@ -445,41 +446,6 @@ mod tests {
             context,
             NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_count(PacketZcParChange::PACKET_ID, 2)])
         );
-    }
-
-    #[test]
-    fn test_update_zeny_should_fetch_zeny_when_zeny_amount_is_not_specified() {
-        // Given
-        struct MockedCharacterRepository {
-            called_fetch_zeny: AtomicBool,
-        }
-        #[async_trait]
-        impl CharacterRepository for MockedCharacterRepository {
-            async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {
-                self.called_fetch_zeny.store(true, Relaxed);
-                Ok(50)
-            }
-        }
-        let mocked_character_repository = Arc::new(MockedCharacterRepository {
-            called_fetch_zeny: AtomicBool::new(false),
-        });
-        let context = before_each(mocked_character_repository.clone());
-        let mut character = create_character();
-        let character_zeny = CharacterZeny {
-            char_id: character.char_id,
-            zeny: 50,
-        };
-        // When
-        context
-            .character_service
-            .update_zeny(context.runtime(), character_zeny, &mut character);
-        // Then
-        context
-            .test_context
-            .increment_latch()
-            .wait_expected_count_with_timeout(1, Duration::from_millis(200));
-        assert_eq!(character.status.zeny, 50);
-        assert!(mocked_character_repository.called_fetch_zeny.load(Relaxed));
     }
 
     #[test]

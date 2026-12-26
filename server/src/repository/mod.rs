@@ -124,9 +124,6 @@ pub trait CharacterRepository {
     async fn characters_apply_updates(&self, _positions: &[SavePositionUpdate], _statuses: &[StatusUpdate<u32>]) -> Result<(), Error> {
         todo!()
     }
-    async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {
-        todo!()
-    }
     async fn character_zeny_add(&self, _char_id: i32, _delta: i32) -> Result<Option<i32>, Error> {
         todo!()
     }

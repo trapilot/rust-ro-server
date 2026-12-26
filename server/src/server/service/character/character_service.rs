@@ -30,7 +30,7 @@ use crate::server::model::action::Damage;
 use crate::server::model::camera_view::CameraView;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{
-    CharacterAttack, CharacterKillMonster, CharacterLook, CharacterUpdateStat, CharacterZeny, GameEvent,
+    CharacterAttack, CharacterKillMonster, CharacterLook, CharacterUpdateStat, GameEvent,
 };
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
 use crate::server::model::events::persistence_event::PersistenceEvent::SaveCharacterPosition;
@@ -260,27 +260,28 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send ZC_NOTIFY_PLAYERCHAT to sender"));
     }
 
-    pub fn update_zeny(&self, _runtime: &Runtime, zeny_update: CharacterZeny, character: &mut Character) {
-        let zeny = zeny_update.zeny;
-        self.persistence_event_sender
-            .send(PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
-                char_id: zeny_update.char_id,
-                value: zeny,
-                db_column: "zeny".to_string(),
-            }))
-            .unwrap_or_else(|_| error!("Failed to send event to persistence thread"));
-        character.change_zeny(zeny);
-
-        self.client_notification_sender
-            .send(Notification::Char(CharNotification::new(
-                character.char_id,
-                zeny_change_packet(character.get_zeny()),
-            )))
-            .unwrap_or_else(|_| error!("Failed to send notification packet_zc_longpar_change(update zeny) to client"));
-    }
-
-    pub fn set_zeny_from_script(&self, _runtime: &Runtime, _character: &mut Character, _target: u32) {
-        todo!()
+    pub fn set_zeny_from_script(&self, runtime: &Runtime, character: &mut Character, target: u32) {
+        let Ok(target) = i32::try_from(target) else {
+            warn!("Script tried to set zeny of char {} to {target}, above the maximum", character.char_id);
+            return;
+        };
+        let Ok(delta) = i32::try_from(target as i64 - character.get_zeny() as i64) else {
+            warn!("Script zeny change of char {} does not fit a single write", character.char_id);
+            return;
+        };
+        match runtime.block_on(self.repository.character_zeny_add(character.char_id as i32, delta)) {
+            Ok(Some(zeny)) => {
+                character.change_zeny(zeny as u32);
+                self.client_notification_sender
+                    .send(Notification::Char(CharNotification::new(
+                        character.char_id,
+                        zeny_change_packet(character.get_zeny()),
+                    )))
+                    .unwrap_or_else(|_| error!("Failed to send notification packet_zc_longpar_change(update zeny) to client"));
+            }
+            Ok(None) => warn!("Script zeny change of {delta} refused for char {}: not enough zeny", character.char_id),
+            Err(err) => warn!("Script zeny change of char {} failed: {err}", character.char_id),
+        }
     }
 
     pub fn update_hp_sp(&self, character: &mut Character, hp: u32, sp: u32) {
