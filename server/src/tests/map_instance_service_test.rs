@@ -616,6 +616,7 @@ mod mob_status_request_tests {
 
     use packets::packets::PacketZcMobStatus;
 
+    use crate::server::game_loop::GAME_TICK_RATE;
     use crate::server::map_instance_loop::MAP_LOOP_TICK_RATE;
     use crate::server::model::action::Damage;
     use crate::server::model::events::client_notification::Notification;
@@ -746,6 +747,53 @@ mod mob_status_request_tests {
             notifications
                 .iter()
                 .all(|notification| matches!(notification, Notification::Char(_)))
+        );
+    }
+
+    #[test]
+    fn lethal_damage_kill_event_not_before_vanish() {
+        let context = before_each();
+        let mut state = state_with_mob(63, 63, true);
+        let queue = Arc::new(<TasksQueue<MapEvent>>::new());
+        let mob = state.get_mob(MOB_GID).unwrap();
+        let (mob_x, mob_y, mob_id) = (mob.x, mob.y, mob.mob_id);
+        let tick = get_tick();
+
+        context.map_instance_service.mob_being_attacked(
+            &mut state,
+            Damage {
+                target_id: MOB_GID,
+                attacker_id: REQUESTER,
+                damage: 1000,
+                attacked_at: tick + 480,
+                damage_motion: 480,
+            },
+            queue.clone(),
+            tick,
+        );
+
+        task_queue_contains_event_at_tick(
+            queue,
+            MapEvent::MobDeathClientNotification(MobLocation {
+                mob_id: MOB_GID,
+                x: mob_x,
+                y: mob_y,
+            }),
+            delayed_tick(480, MAP_LOOP_TICK_RATE),
+        );
+        let mob_model = GlobalConfigService::instance().get_mob(mob_id as i32);
+        task_queue_contains_event_at_tick(
+            context.server_task_queue.clone(),
+            GameEvent::CharacterKillMonster(CharacterKillMonster {
+                char_id: REQUESTER,
+                mob_id,
+                mob_x,
+                mob_y,
+                map_instance_key: state.key().clone(),
+                mob_base_exp: mob_model.exp as u32,
+                mob_job_exp: mob_model.job_exp as u32,
+            }),
+            delayed_tick(480, GAME_TICK_RATE),
         );
     }
 
