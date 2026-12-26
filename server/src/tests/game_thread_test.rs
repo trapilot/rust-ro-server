@@ -1140,4 +1140,32 @@ mod db_jobs {
         assert_eq!(fixture.inventory_count(OTHER_CHAR_ID), 0);
         assert!(fixture.is_locked());
     }
+
+    #[test]
+    fn sell_then_drop_same_item_runs_in_order() {
+        let fixture = fixture(slow_inventory(200));
+        let mut character = player(CHAR_ID);
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        fixture.join(character);
+        fixture.queue(sell_event(CHAR_ID, index, 10, 5));
+        fixture.queue(drop_event(CHAR_ID, index, 10));
+
+        fixture.step();
+
+        assert_eq!(
+            fixture.item_amount(CHAR_ID, index),
+            Some(10),
+            "sell must not be applied before its db job ends"
+        );
+        fixture.settle(|fixture| fixture.item_amount(CHAR_ID, index).is_none());
+        assert_eq!(fixture.server.repository.stored_zeny.load(Ordering::SeqCst), 50);
+        assert_eq!(fixture.on_character(CHAR_ID, |character| character.get_zeny()), 50);
+        assert!(
+            !fixture
+                .drain_map_events()
+                .iter()
+                .any(|event| matches!(event, MapEvent::CharDropItems(_))),
+            "the deferred drop must be rejected once the stack is sold"
+        );
+    }
 }
