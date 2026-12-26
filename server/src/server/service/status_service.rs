@@ -5,6 +5,7 @@ use base64::engine::general_purpose;
 use models::enums::bonus::BonusType;
 use models::enums::class::JobName;
 use models::enums::skill_enums::SkillEnum;
+use models::enums::weapon::WeaponType;
 use models::enums::{EnumStackable, EnumWithNumberValue, EnumWithStringValue};
 use models::item::Wearable;
 use models::status::{Status, StatusSnapshot};
@@ -17,6 +18,18 @@ use crate::server::script::item_script_handler::DynamicItemScriptHandler;
 use crate::server::service::global_config_service::GlobalConfigService;
 
 const PASSIVE_SKILLS_WITH_UNCONDITIONAL_BONUSES: [SkillEnum; 2] = [SkillEnum::AcOwl, SkillEnum::MoDodge];
+
+#[allow(dead_code)]
+pub(crate) enum PassiveBonusRule {
+    Always,
+    WithRightHandWeapon(WeaponType),
+    MasteryOnly,
+}
+
+#[allow(dead_code)]
+pub(crate) fn passive_bonus_rule(_skill: SkillEnum) -> Option<PassiveBonusRule> {
+    todo!()
+}
 
 static SERVICE_INSTANCE: OnceLock<StatusService> = OnceLock::new();
 

@@ -76,12 +76,14 @@ mod tests {
     use std::time::Duration;
 
     use async_trait::async_trait;
+    use models::enums::bonus::BonusType;
     use models::enums::class::JobName;
     use models::enums::look::LookType;
     use models::enums::skill_enums::SkillEnum;
     use models::enums::status::StatusTypes;
-    use models::enums::{EnumWithNumberValue, EnumWithStringValue};
+    use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use models::status::KnownSkill;
+    use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus};
     use movement::position::Position;
     use packets::packets::{
         PacketZcCameraView, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyStandEntry, PacketZcParChange,
@@ -102,6 +104,7 @@ mod tests {
     use crate::server::model::movement::Movement;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::status_service::StatusService;
     use crate::tests::character_service_tests::{GameEvent, before_each, before_each_with_latch};
     use crate::tests::common::assert_helper::{
         NotificationExpectation, SentPacket, has_sent_notification, has_sent_persistence_event, task_queue_contains_event,
@@ -2733,6 +2736,29 @@ mod tests {
     }
 
     #[test]
+    fn test_allocate_non_archer_passive_refreshes_client_stats() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.job = JobName::Swordsman.value() as u32;
+        character.status.job_level = 2;
+        character.status.known_skills.push(KnownSkill {
+            value: SkillEnum::NvBasic,
+            level: 9,
+        });
+        character.status.skill_point = 1;
+        // When
+        let result = context.character_service.allocate_skill_point(&mut character, SkillEnum::SmSword);
+        // Then
+        assert!(result);
+        assert_task_queue_contains_event_at_tick!(
+            context.server_task_queue,
+            GameEvent::CharacterUpdateClientSideStats(character.char_id),
+            0
+        );
+    }
+
+    #[test]
     fn test_allocate_skill_point_without_skill_point_should_not_refresh_client_side_stats() {
         // Given
         let context = before_each(mocked_repository());
@@ -3478,6 +3504,54 @@ mod tests {
         character_state.last_regen_sp_at = 8000;
         context.character_service.regen_sp(&mut character_state, 12200);
         assert_eq!(character_state.status.sp, 100);
+    }
+
+    #[test]
+    fn test_regen_never_exceeds_max_hp_and_sp() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.vit = 10;
+        character.status.int = 12;
+        let snapshot = StatusService::instance().to_snapshot(&character.status);
+        let (max_hp, max_sp) = (snapshot.max_hp(), snapshot.max_sp());
+        character.status.hp = max_hp - 1;
+        character.status.sp = max_sp - 1;
+        character.last_moved_at = 1000;
+        character.last_regen_hp_at = 1000;
+        character.last_regen_sp_at = 1000;
+        // When
+        context.character_service.regen_hp(&mut character, 20000);
+        context.character_service.regen_sp(&mut character, 20000);
+        // Then
+        assert_eq!(character.status.hp, max_hp);
+        assert_eq!(character.status.sp, max_sp);
+        let par_changes = sent_par_changes(&context, character.char_id);
+        assert_eq!(values_of(&par_changes, StatusTypes::Hp), vec![max_hp as i32]);
+        assert_eq!(values_of(&par_changes, StatusTypes::Sp), vec![max_sp as i32]);
+    }
+
+    #[test]
+    fn test_regen_with_flat_max_hp_bonus_adds_only_regen() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.hp = 100;
+        character.status.temporary_bonuses.add(TemporaryStatusBonus::with_duration(
+            BonusType::Maxhp(500),
+            StatusBonusFlag::Default.as_flag(),
+            0,
+            10000,
+            SkillEnum::AlBlessing.id() as u16,
+        ));
+        let snapshot = StatusService::instance().to_snapshot(&character.status);
+        let regen = StatusService::instance().character_regen_hp(&snapshot);
+        character.last_moved_at = 1000;
+        character.last_regen_hp_at = 1000;
+        // When
+        context.character_service.regen_hp(&mut character, 20000);
+        // Then
+        assert_eq!(character.status.hp, 100 + regen);
     }
 
     fn sample_camera_view() -> CameraView {

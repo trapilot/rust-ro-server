@@ -54,12 +54,14 @@ mod tests {
     use models::enums::element::Element;
     use models::enums::skill_enums::SkillEnum;
     use models::enums::weapon::WeaponType;
-    use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
+    use models::enums::{EnumStackable, EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use models::item::{WearGear, WearWeapon};
     use models::status::{KnownSkill, StatusSnapshot};
     use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus};
 
     use super::*;
+    use crate::server::service::status_service::passive_bonus_rule;
+    use crate::server::state::character::Character;
     use crate::tests::common::character_helper::{
         create_character, equip_item_from_id_with_cards, equip_item_from_name, equip_item_from_name_with_cards,
         equip_item_with_cards_and_refinement,
@@ -608,6 +610,245 @@ mod tests {
         let status_snapshot = status_snapshot!(context, character);
         // Then
         assert_eq!(status_snapshot.bonus_dex(), baseline.bonus_dex());
+    }
+
+    fn high_level_character() -> Character {
+        let mut character = create_character();
+        character.status.base_level = 99;
+        character
+    }
+
+    fn temporary_bonus(bonus: BonusType) -> TemporaryStatusBonus {
+        TemporaryStatusBonus::with_duration(
+            bonus,
+            StatusBonusFlag::Default.as_flag(),
+            0,
+            10000,
+            SkillEnum::AlBlessing.id() as u16,
+        )
+    }
+
+    fn fingerprint(snapshot: &StatusSnapshot) -> String {
+        format!(
+            "speed={} aspd={} flee={} hit={} max_hp={} max_sp={} bonus_atk={} bonuses={}",
+            snapshot.speed(),
+            snapshot.aspd(),
+            snapshot.flee(),
+            snapshot.hit(),
+            snapshot.max_hp(),
+            snapshot.max_sp(),
+            snapshot.bonus_atk(),
+            snapshot.bonuses().len()
+        )
+    }
+
+    #[test]
+    fn test_unconditional_passives_add_stats() {
+        // Given
+        let context = before_each();
+        let mut character = high_level_character();
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::BsHiltbinding, 1));
+        character.status.known_skills.push(known(SkillEnum::SaDragonology, 5));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.bonus_str(), baseline.bonus_str() + 1);
+        assert_eq!(status_snapshot.bonus_atk(), baseline.bonus_atk() + 4);
+        assert_eq!(status_snapshot.bonus_int(), baseline.bonus_int() + 3);
+        // Given
+        let mut meditating_character = high_level_character();
+        let meditating_baseline = status_snapshot!(context, meditating_character).clone();
+        meditating_character.status.known_skills.push(known(SkillEnum::HpMeditatio, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, meditating_character);
+        // Then
+        assert!(status_snapshot.max_sp() > meditating_baseline.max_sp());
+        assert_eq!(
+            status_snapshot.max_sp(),
+            (meditating_baseline.max_sp() as f32 * (1.0 + 10.0 / 100.0)).floor() as u32
+        );
+    }
+
+    #[test]
+    fn test_faith_adds_flat_max_hp() {
+        for (level, flat_max_hp) in [(10, 2000), (2, 400)] {
+            // Given
+            let context = before_each();
+            let mut character = high_level_character();
+            let baseline = status_snapshot!(context, character).clone();
+            character.status.known_skills.push(known(SkillEnum::CrTrust, level));
+            // When
+            let status_snapshot = status_snapshot!(context, character);
+            // Then
+            assert_eq!(status_snapshot.max_hp(), baseline.max_hp() + flat_max_hp, "faith level {level}");
+            assert!(status_snapshot.max_hp() > 0, "faith level {level}");
+        }
+    }
+
+    #[test]
+    fn test_weaponry_research_adds_atk_and_hit() {
+        // Given
+        let context = before_each();
+        let mut character = high_level_character();
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::BsWeaponresearch, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.bonus_atk(), baseline.bonus_atk() + 20);
+        assert_eq!(status_snapshot.hit(), baseline.hit() + 20);
+    }
+
+    #[test]
+    fn test_weapon_bound_passives_need_matching_weapon() {
+        let context = before_each();
+        // Advanced Book needs a Book
+        let mut with_book = high_level_character();
+        equip_item_from_name(&mut with_book, "Book");
+        let baseline_with_book = status_snapshot!(context, with_book).clone();
+        with_book.status.known_skills.push(known(SkillEnum::SaAdvancedbook, 10));
+        assert_ne!(status_snapshot!(context, with_book).aspd(), baseline_with_book.aspd());
+        let mut without_book = high_level_character();
+        let baseline_without_book = status_snapshot!(context, without_book).clone();
+        without_book.status.known_skills.push(known(SkillEnum::SaAdvancedbook, 10));
+        assert_eq!(status_snapshot!(context, without_book).aspd(), baseline_without_book.aspd());
+        // Advanced Katar Mastery needs a Katar
+        let mut with_katar = high_level_character();
+        equip_item_from_name(&mut with_katar, "Katar");
+        with_katar.status.temporary_bonuses.add(temporary_bonus(BonusType::Atk(50)));
+        let baseline_with_katar = status_snapshot!(context, with_katar).clone();
+        with_katar.status.known_skills.push(known(SkillEnum::AscKatar, 5));
+        assert!(status_snapshot!(context, with_katar).bonus_atk() > baseline_with_katar.bonus_atk());
+        let mut without_katar = high_level_character();
+        without_katar.status.temporary_bonuses.add(temporary_bonus(BonusType::Atk(50)));
+        let baseline_without_katar = status_snapshot!(context, without_katar).clone();
+        without_katar.status.known_skills.push(known(SkillEnum::AscKatar, 5));
+        assert_eq!(
+            status_snapshot!(context, without_katar).bonus_atk(),
+            baseline_without_katar.bonus_atk()
+        );
+    }
+
+    #[test]
+    fn test_music_lessons_apply_mastery_but_not_speed() {
+        // Given
+        let context = before_each();
+        let mut character = high_level_character();
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.known_skills.push(known(SkillEnum::BaMusicallesson, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.speed(), baseline.speed());
+        assert_eq!(
+            BonusType::get_enum_value(
+                &BonusType::MasteryDamageUsingWeaponType(WeaponType::Musical, 0),
+                &status_snapshot.bonuses_raw()
+            ),
+            Some(30.0)
+        );
+    }
+
+    #[test]
+    fn test_conditional_passives_are_not_applied() {
+        // Given
+        let context = before_each();
+        let mut character = high_level_character();
+        let baseline = fingerprint(status_snapshot!(context, character));
+        character.status.known_skills.push(known(SkillEnum::McPushcart, 1));
+        character.status.known_skills.push(known(SkillEnum::KnCavaliermastery, 1));
+        character.status.known_skills.push(known(SkillEnum::SmAutoberserk, 1));
+        character.status.known_skills.push(known(SkillEnum::SaFreecast, 1));
+        character.status.known_skills.push(known(SkillEnum::AsLeft, 1));
+        character.status.known_skills.push(known(SkillEnum::TfMiss, 10));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(fingerprint(status_snapshot), baseline);
+    }
+
+    #[test]
+    fn test_passive_rule_table_lists_only_passive_skills() {
+        let mut listed = 0;
+        for id in 1..=10015_u32 {
+            let Ok(skill_enum) = SkillEnum::try_from_value(id) else {
+                continue;
+            };
+            if passive_bonus_rule(skill_enum).is_none() {
+                continue;
+            }
+            listed += 1;
+            let skill = skills::skill_enums::to_object(skill_enum, 1).unwrap_or_else(|| panic!("{skill_enum:?} has no level 1"));
+            assert!(skill.is_passive_skill(), "{skill_enum:?} is listed but is not a passive skill");
+        }
+        assert!(listed >= 37, "only {listed} skills listed");
+    }
+
+    #[test]
+    fn test_flat_max_hp_and_sp_bonus_raises_max_not_current() {
+        // Given
+        let context = before_each();
+        let mut character = high_level_character();
+        character.status.hp = 300;
+        character.status.sp = 50;
+        let baseline = status_snapshot!(context, character).clone();
+        character.status.temporary_bonuses.add(temporary_bonus(BonusType::Maxhp(500)));
+        character.status.temporary_bonuses.add(temporary_bonus(BonusType::Maxsp(100)));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.max_hp(), baseline.max_hp() + 500);
+        assert_eq!(status_snapshot.max_sp(), baseline.max_sp() + 100);
+        assert_eq!(status_snapshot.hp(), 300);
+        assert_eq!(status_snapshot.sp(), 50);
+    }
+
+    #[test]
+    fn test_negative_flat_max_hp_does_not_panic_and_keeps_max_positive() {
+        // Given
+        let context = before_each();
+        let mut character = high_level_character();
+        character.status.hp = 300;
+        character.status.sp = 150;
+        let baseline = status_snapshot!(context, character).clone();
+        assert!(baseline.max_hp() > 200 && baseline.max_sp() > 100);
+        character.status.temporary_bonuses.add(temporary_bonus(BonusType::Maxhp(-200)));
+        character.status.temporary_bonuses.add(temporary_bonus(BonusType::Maxsp(-100)));
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.max_hp(), baseline.max_hp() - 200);
+        assert_eq!(status_snapshot.max_sp(), baseline.max_sp() - 100);
+        assert_eq!(status_snapshot.hp(), 300);
+        assert_eq!(status_snapshot.sp(), 150);
+        // Given
+        let mut crushed = high_level_character();
+        crushed.status.temporary_bonuses.add(temporary_bonus(BonusType::Maxhp(-1_000_000)));
+        crushed.status.temporary_bonuses.add(temporary_bonus(BonusType::Maxsp(-1_000_000)));
+        // When
+        let status_snapshot = status_snapshot!(context, crushed);
+        // Then
+        assert_eq!(status_snapshot.max_hp(), 1);
+        assert_eq!(status_snapshot.max_sp(), 1);
+    }
+
+    #[test]
+    fn test_refined_dead_tree_cane_penalty_does_not_panic() {
+        // Given
+        let context = before_each();
+        let mut character = high_level_character();
+        character.status.hp = 300;
+        character.status.sp = 150;
+        let baseline = status_snapshot!(context, character).clone();
+        let cane = GlobalConfigService::instance().get_item_by_name("Dead_Tree_Cane");
+        equip_item_with_cards_and_refinement(&mut character, cane, vec![], 6);
+        // When
+        let status_snapshot = status_snapshot!(context, character);
+        // Then
+        assert_eq!(status_snapshot.max_hp(), baseline.max_hp() - 200);
+        assert_eq!(status_snapshot.max_sp(), baseline.max_sp() - 100);
+        assert_eq!(status_snapshot.hp(), 300);
     }
 
     #[test]
