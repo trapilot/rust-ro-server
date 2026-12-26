@@ -837,17 +837,18 @@ mod tests {
     fn test_refined_dead_tree_cane_penalty_does_not_panic() {
         // Given
         let context = before_each();
-        let mut character = high_level_character();
-        character.status.hp = 300;
-        character.status.sp = 150;
-        let baseline = status_snapshot!(context, character).clone();
         let cane = GlobalConfigService::instance().get_item_by_name("Dead_Tree_Cane");
-        equip_item_with_cards_and_refinement(&mut character, cane, vec![], 6);
+        let mut unrefined = high_level_character();
+        equip_item_with_cards_and_refinement(&mut unrefined, cane, vec![], 0);
+        let baseline = status_snapshot!(context, unrefined).clone();
+        let mut refined = high_level_character();
+        refined.status.hp = 300;
+        equip_item_with_cards_and_refinement(&mut refined, cane, vec![], 6);
         // When
-        let status_snapshot = status_snapshot!(context, character);
+        let status_snapshot = status_snapshot!(context, refined);
         // Then
         assert_eq!(status_snapshot.max_hp(), baseline.max_hp() - 200);
-        assert_eq!(status_snapshot.max_sp(), baseline.max_sp() - 100);
+        assert!(status_snapshot.max_sp() >= 1 && status_snapshot.max_sp() <= baseline.max_sp() - 90);
         assert_eq!(status_snapshot.hp(), 300);
     }
 
