@@ -34,6 +34,8 @@ mod item_service_test;
 #[cfg(test)]
 mod login_repository_integration_test;
 #[cfg(test)]
+mod login_test;
+#[cfg(test)]
 mod map_instance_loop_integration_test;
 #[cfg(test)]
 mod map_instance_owner_thread_test;
