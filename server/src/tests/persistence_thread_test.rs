@@ -365,3 +365,24 @@ fn disconnect_removes_character_when_hotkey_save_fails() {
 
     assert!(server.server.state().get_character(CHAR_ID).is_none());
 }
+
+#[test]
+fn disconnect_character_removes_character_when_save_fails() {
+    let repository = MockedRepository {
+        fail_characters_update: true,
+        ..Default::default()
+    };
+    let server = create_test_server(repository);
+    {
+        let mut state = server.server.state_mut();
+        let mut character = create_character();
+        character.char_id = CHAR_ID;
+        character.account_id = CHAR_ID;
+        character.set_current_map("unmapped_test_map".to_string(), 0);
+        state.insert_character(character);
+    }
+
+    server.server.disconnect_character(CHAR_ID);
+
+    assert!(server.server.state().get_character(CHAR_ID).is_none());
+}
