@@ -117,4 +117,33 @@ mod tests {
             ("prt_fild08", 12, 34, 777)
         );
     }
+
+    const SCRIPT_ZENY_CHAR_NUM: i16 = 10;
+
+    #[tokio::test]
+    async fn script_zeny_writes_delta() {
+        // Given DB and memory zeny 1000
+        before_all().await;
+        let (db_zeny, memory_zeny) = on_server_runtime(move |runtime| {
+            let server = server();
+            let repository = &server.repository;
+            let _ = runtime.block_on(repository.character_insert(&CharInsertModel {
+                zeny: 1000,
+                ..test_char(SCRIPT_ZENY_CHAR_NUM, "ScriptZeny")
+            }));
+            let char_model = runtime
+                .block_on(repository.character_fetch(TEST_ACCOUNT_ID as u32, SCRIPT_ZENY_CHAR_NUM as u8))
+                .unwrap();
+            let char_id = char_model.char_id as u32;
+            let skills = runtime.block_on(repository.character_skills(char_id)).unwrap();
+            let mut character = character_from_model(&server, &char_model, skills);
+            // When a script assigns 980
+            server.character_service().set_zeny_from_script(runtime, &mut character, 980);
+            let saved = runtime.block_on(repository.character_with_id_fetch(char_id)).unwrap();
+            runtime.block_on(repository.character_delete(char_id)).unwrap();
+            (saved.zeny, character.get_zeny())
+        });
+        // Then
+        assert_eq!((db_zeny, memory_zeny), (980, 980));
+    }
 }

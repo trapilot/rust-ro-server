@@ -5,7 +5,7 @@ use rathena_script_lang_interpreter::lang::vm::Vm;
 use tokio::runtime::Runtime;
 
 use crate::repository::ItemRepository;
-use crate::repository::model::item_model::InventoryItemModel;
+use crate::repository::model::item_model::{GetItemModel, InventoryItemModel};
 use crate::server::model::events::client_notification::Notification;
 use crate::server::model::events::game_event::{CharacterAddItems, GameEvent};
 use crate::server::model::tasks_queue::TasksQueue;
@@ -38,7 +38,13 @@ impl ScriptService {
         }
     }
 
-    pub fn schedule_get_items(&self, char_id: u32, runtime: &Runtime, item_ids_amounts: Vec<(Value, i16)>, buy: bool) {
+    pub fn schedule_get_items(&self, char_id: u32, runtime: &Runtime, item_ids_amounts: Vec<(Value, i16)>, unit_prices: Option<Vec<i32>>) {
+        if let Some(prices) = &unit_prices {
+            if prices.len() != item_ids_amounts.len() || prices.iter().any(|price| *price < 0) {
+                warn!("Rejected purchase of char {char_id}: shop prices {prices:?} do not match the purchased items");
+                return;
+            }
+        }
         let items = match runtime.block_on(async {
             self.repository
                 .get_items(item_ids_amounts.iter().map(|(v, _)| v.clone()).collect())
@@ -50,15 +56,40 @@ impl ScriptService {
                 return;
             }
         };
+        let is_requested = |requested: &Value, item: &GetItemModel| match requested {
+            Value::Number(v) => *v == item.id,
+            Value::String(v) => v.to_lowercase() == item.name_aegis.to_lowercase(),
+        };
+        let buy_cost = match &unit_prices {
+            Some(prices) => {
+                let all_resolved = item_ids_amounts
+                    .iter()
+                    .all(|(requested, _)| items.iter().any(|item| is_requested(requested, item)));
+                let amounts_by_position: Vec<(i32, i16)> = item_ids_amounts
+                    .iter()
+                    .enumerate()
+                    .map(|(position, (_, amount))| (position as i32, *amount))
+                    .collect();
+                let prices_by_position: Vec<(i32, i32)> = prices
+                    .iter()
+                    .enumerate()
+                    .map(|(position, price)| (position as i32, *price))
+                    .collect();
+                let cost = all_resolved.then(|| buy_cost(&amounts_by_position, &prices_by_position)).flatten();
+                let Some(cost) = cost else {
+                    warn!("Rejected purchase of char {char_id}: unresolved item, invalid amount or total out of bounds");
+                    return;
+                };
+                Some(cost)
+            }
+            None => None,
+        };
         let inventory_items: Vec<InventoryItemModel> = items
             .iter()
             .filter_map(|item| {
                 let amount = item_ids_amounts
                     .iter()
-                    .find(|(id, _amount)| match id {
-                        Value::Number(v) => *v == item.id,
-                        Value::String(v) => v.to_lowercase() == item.name_aegis.to_lowercase(),
-                    })
+                    .find(|(requested, _amount)| is_requested(requested, item))
                     .map(|(_, amount)| *amount);
                 if amount.is_none() {
                     warn!("Item {} was returned without a matching requested amount, ignored", item.id);
@@ -70,10 +101,22 @@ impl ScriptService {
             .add_to_first_index(GameEvent::CharacterAddItems(CharacterAddItems {
                 char_id,
                 should_perform_check: true,
-                buy,
+                buy_cost,
                 items: expand_non_stackable(inventory_items),
             }));
     }
+}
+
+pub(crate) fn buy_cost(items: &[(i32, i16)], prices: &[(i32, i32)]) -> Option<i32> {
+    let mut total: i64 = 0;
+    for (id, amount) in items {
+        if *amount < 1 {
+            return None;
+        }
+        let price = prices.iter().find(|(price_id, _)| price_id == id).map(|(_, price)| *price)?;
+        total += *amount as i64 * price as i64;
+    }
+    i32::try_from(total).ok()
 }
 
 pub(crate) fn expand_non_stackable(items: Vec<InventoryItemModel>) -> Vec<InventoryItemModel> {

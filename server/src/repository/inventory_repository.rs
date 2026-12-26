@@ -2,10 +2,9 @@ use async_trait::async_trait;
 use sqlx::postgres::PgQueryResult;
 use sqlx::{Error, Executor, Row};
 
-use crate::repository::model::item_model::{InsertedInventoryRow, InventoryItemModel};
+use crate::repository::model::item_model::{AddedItems, InsertedInventoryRow, InventoryItemModel};
 use crate::repository::persistence_error::PersistenceError;
 use crate::repository::{InventoryRepository, PgRepository};
-use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate};
 
 #[async_trait]
@@ -13,10 +12,13 @@ impl InventoryRepository for PgRepository {
     async fn character_inventory_update_add(
         &self,
         inventory_update_items: &[InventoryItemUpdate],
-        buy: bool,
-    ) -> Result<Vec<InsertedInventoryRow>, Error> {
+        buy_cost: Option<i32>,
+    ) -> Result<AddedItems, Error> {
         if inventory_update_items.is_empty() {
-            return Ok(vec![]);
+            return Ok(AddedItems { rows: vec![], zeny: None });
+        }
+        if buy_cost.is_some_and(|cost| cost < 0) || (buy_cost.is_some() && inventory_update_items.iter().any(|item| item.amount < 1)) {
+            return Err(PersistenceError::new("Rejecting buy: invalid amount or cost".to_string()).into());
         }
         let stackable_items = inventory_update_items
             .iter()
@@ -27,7 +29,6 @@ impl InventoryRepository for PgRepository {
             .filter(|item| !item.stackable)
             .collect::<Vec<&InventoryItemUpdate>>();
         let mut tx = self.pool.begin().await?;
-        let updated_item_ids_amounts: Vec<(i32, i16)> = inventory_update_items.iter().map(|item| (item.item_id, item.amount)).collect();
         let stackable_rows = tx
             .fetch_all(
                 sqlx::query(
@@ -63,120 +64,115 @@ impl InventoryRepository for PgRepository {
                 unique_id: row.get(2),
             })
             .collect();
-        if buy {
-            let item_ids_prices = tx
-                .fetch_all(
-                    sqlx::query("SELECT DISTINCT id, price_buy FROM item_db WHERE id IN (SELECT * FROM UNNEST($1::int4[]))")
-                        .bind(updated_item_ids_amounts.iter().map(|(id, _amount)| *id).collect::<Vec<i32>>()),
-                )
-                .await?;
-            let prices: Vec<(i32, i32)> = item_ids_prices
-                .iter()
-                .filter_map(|item_price| Some((item_price.get::<i32, _>(0), item_price.try_get::<Option<i32>, _>(1).ok()??)))
-                .collect();
-            let Some(cost) = buy_cost(&updated_item_ids_amounts, &prices) else {
-                tx.rollback().await?;
-                return Err(PersistenceError::new("Rollbacking buy: invalid amount or cost".to_string()).into());
-            };
-            let updated_zeny = tx
-                .fetch_one(
-                    sqlx::query("UPDATE char set zeny = zeny - $1 WHERE char_id = $2 RETURNING zeny;")
-                        .bind(cost)
-                        .bind(inventory_update_items[0].char_id),
-                )
-                .await?;
-            let zeny: i32 = updated_zeny.get(0);
-            if zeny >= 0 {
-                tx.commit().await.map(|_| inserted_rows)
-            } else {
-                tx.rollback().await?;
-                Err(PersistenceError::new("Rollbacking buy: not enough zeny".to_string()).into())
-            }
-        } else {
-            tx.commit().await.map(|_| inserted_rows)
-        }
+        let Some(cost) = buy_cost else {
+            return tx.commit().await.map(|_| AddedItems {
+                rows: inserted_rows,
+                zeny: None,
+            });
+        };
+        let updated_zeny = tx
+            .fetch_optional(
+                sqlx::query("UPDATE char SET zeny = zeny - $1 WHERE char_id = $2 AND zeny >= $1 RETURNING zeny")
+                    .bind(cost)
+                    .bind(inventory_update_items[0].char_id),
+            )
+            .await?;
+        let Some(updated_zeny) = updated_zeny else {
+            tx.rollback().await?;
+            return Err(PersistenceError::new("Rollbacking buy: not enough zeny".to_string()).into());
+        };
+        let zeny: i32 = updated_zeny.get(0);
+        tx.commit().await.map(|_| AddedItems {
+            rows: inserted_rows,
+            zeny: Some(zeny),
+        })
     }
 
     async fn character_inventory_update_remove(
         &self,
-        inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
+        char_id: i32,
+        removals: &[(i32, i16)],
         sell_zeny: Option<i32>,
-    ) -> Result<(), Error> {
-        if inventory_update_items.is_empty() {
-            return Ok(());
-        }
-        let item_to_delete = inventory_update_items
-            .iter()
-            .filter(|(item, _)| item.amount <= 0)
-            .map(|(item, _)| item.id)
-            .collect::<Vec<i32>>();
-        let item_to_update = inventory_update_items
-            .iter()
-            .filter(|(item, _)| item.amount > 0)
-            .map(|(item, _)| (item.id, item.amount))
-            .collect::<Vec<(i32, i16)>>();
-
+    ) -> Result<Option<i32>, Error> {
+        let row_ids: Vec<i32> = removals.iter().map(|(row_id, _)| *row_id).collect();
+        let removed: Vec<i16> = removals.iter().map(|(_, amount)| *amount).collect();
         let mut tx = self.pool.begin().await?;
-        let updated_rows = tx
+        // Delete before decrementing: a decremented row could otherwise match the delete condition.
+        let deleted = tx
             .execute(
                 sqlx::query(
-                    "UPDATE inventory as inv SET amount = new.amount FROM (select unnest($1::int4[]) as id,unnest($2::int2[]) as amount) \
-                     as new WHERE inv.id = new.id ",
+                    "DELETE FROM inventory AS inv USING (SELECT unnest($2::int4[]) AS id, unnest($3::int2[]) AS removed) AS r \
+                     WHERE inv.id = r.id AND inv.char_id = $1 AND inv.amount = r.removed AND inv.equip = 0",
                 )
-                .bind(item_to_update.iter().map(|(id, _)| *id).collect::<Vec<i32>>())
-                .bind(item_to_update.iter().map(|(_, amount)| *amount).collect::<Vec<i16>>()),
+                .bind(char_id)
+                .bind(&row_ids)
+                .bind(&removed),
             )
             .await?
             .rows_affected();
-        let deleted_rows = tx
+        let decremented = tx
             .execute(
-                sqlx::query("DELETE FROM inventory as inv WHERE inv.id IN (SELECT * FROM UNNEST($1::int4[])) and inv.equip = 0")
-                    .bind(&item_to_delete),
+                sqlx::query(
+                    "UPDATE inventory AS inv SET amount = inv.amount - r.removed \
+                     FROM (SELECT unnest($2::int4[]) AS id, unnest($3::int2[]) AS removed) AS r \
+                     WHERE inv.id = r.id AND inv.char_id = $1 AND inv.amount > r.removed",
+                )
+                .bind(char_id)
+                .bind(&row_ids)
+                .bind(&removed),
             )
             .await?
             .rows_affected();
-        if updated_rows != item_to_update.len() as u64 || deleted_rows != item_to_delete.len() as u64 {
+        if (deleted + decremented) as usize != removals.len() {
             tx.rollback().await?;
-            return Err(PersistenceError::new(format!(
-                "inventory remove: row mismatch, updated {updated_rows}/{} deleted {deleted_rows}/{}",
-                item_to_update.len(),
-                item_to_delete.len()
-            ))
-            .into());
+            return Err(PersistenceError::new(format!("Rollbacking remove: rows of char {char_id} do not match the removal")).into());
         }
-        if let Some(zeny) = sell_zeny {
-            tx.execute(
-                sqlx::query("UPDATE char set zeny = zeny + $1 WHERE char_id = $2")
-                    .bind(zeny)
-                    .bind(inventory_update_items[0].1.char_id as i32),
-            )
-            .await?;
-        }
-        tx.commit().await
+        let zeny = match sell_zeny {
+            Some(sell_zeny) => {
+                let row = tx
+                    .fetch_one(
+                        sqlx::query("UPDATE char SET zeny = zeny + $1 WHERE char_id = $2 RETURNING zeny")
+                            .bind(sell_zeny)
+                            .bind(char_id),
+                    )
+                    .await?;
+                Some(row.get::<i32, _>(0))
+            }
+            None => None,
+        };
+        tx.commit().await?;
+        Ok(zeny)
     }
 
-    async fn character_inventory_delete(&self, delete_items: DeleteItems) -> Result<PgQueryResult, Error> {
-        let result = if delete_items.amount > 0 && delete_items.unique_id == 0 {
-            sqlx::query("UPDATE inventory SET amount = $1 WHERE char_id = $2 AND id = $3 ")
-                .bind(delete_items.amount)
-                .bind(delete_items.char_id)
-                .bind(delete_items.item_inventory_id)
-                .execute(&self.pool)
+    async fn character_inventory_consume(&self, consume: DeleteItems) -> Result<(), Error> {
+        let mut tx = self.pool.begin().await?;
+        let decremented = tx
+            .execute(
+                sqlx::query("UPDATE inventory SET amount = amount - $3 WHERE char_id = $1 AND id = $2 AND amount > $3")
+                    .bind(consume.char_id)
+                    .bind(consume.item_inventory_id)
+                    .bind(consume.consumed),
+            )
+            .await?
+            .rows_affected();
+        if decremented == 0 {
+            let deleted = tx
+                .execute(
+                    sqlx::query("DELETE FROM inventory WHERE char_id = $1 AND id = $2 AND amount = $3 AND equip = 0")
+                        .bind(consume.char_id)
+                        .bind(consume.item_inventory_id)
+                        .bind(consume.consumed),
+                )
                 .await?
-        } else {
-            sqlx::query("DELETE FROM inventory WHERE char_id = $1 AND id = $2")
-                .bind(delete_items.char_id)
-                .bind(delete_items.item_inventory_id)
-                .execute(&self.pool)
-                .await?
-        };
-        if result.rows_affected() == 0 {
-            warn!(
-                "No inventory row matched for char {} row {} amount {}",
-                delete_items.char_id, delete_items.item_inventory_id, delete_items.amount
-            );
+                .rows_affected();
+            if deleted == 0 {
+                warn!(
+                    "Consuming {} from inventory row {} of char {} matched nothing",
+                    consume.consumed, consume.item_inventory_id, consume.char_id
+                );
+            }
         }
-        Ok(result)
+        tx.commit().await
     }
 
     async fn character_inventory_fetch(&self, char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
@@ -190,13 +186,14 @@ impl InventoryRepository for PgRepository {
         .await
     }
 
-    async fn character_inventory_wearable_item_update(&self, items: Vec<InventoryItemModel>) -> Result<PgQueryResult, Error> {
+    async fn character_inventory_wearable_item_update(&self, char_id: i32, items: Vec<InventoryItemModel>) -> Result<PgQueryResult, Error> {
         sqlx::query(
             "UPDATE inventory as inv SET equip = new.equip FROM (select unnest($1::int4[]) as id,unnest($2::int4[]) as equip) as new \
-             WHERE inv.id = new.id",
+             WHERE inv.id = new.id AND inv.char_id = $3",
         )
         .bind(items.iter().map(|i| i.id).collect::<Vec<i32>>())
         .bind(items.iter().map(|i| i.equip).collect::<Vec<i32>>())
+        .bind(char_id)
         .execute(&self.pool)
         .await
     }
@@ -282,16 +279,4 @@ impl InventoryRepository for PgRepository {
             }
         }
     }
-}
-
-pub(crate) fn buy_cost(items: &[(i32, i16)], prices: &[(i32, i32)]) -> Option<i32> {
-    let mut total: i64 = 0;
-    for (id, amount) in items {
-        if *amount < 1 {
-            return None;
-        }
-        let price = prices.iter().find(|(price_id, _)| price_id == id).map(|(_, price)| *price)?;
-        total += *amount as i64 * price as i64;
-    }
-    i32::try_from(total).ok()
 }

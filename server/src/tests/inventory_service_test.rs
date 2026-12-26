@@ -73,20 +73,21 @@ mod tests {
     use packets::framing::{FrameLen, frame_len};
     use packets::packets::{
         Packet, PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
-        PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
+        PacketZcLongParChange, PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck,
+        PacketZcSpriteChange,
     };
     use packets::{Direction, parse_server_packet};
     use sqlx::Error;
 
     use crate::repository::InventoryRepository;
-    use crate::repository::model::item_model::{InsertedInventoryRow, InventoryItemModel};
+    use crate::repository::model::item_model::{AddedItems, InventoryItemModel};
     use crate::repository::persistence_error::PersistenceError;
     use crate::server::model::events::client_notification::Notification;
     use crate::server::model::events::game_event::{
         CharacterAddItems, CharacterEquipItem, CharacterRemoveItem, CharacterRemoveItems, CharacterSlotCard, CharacterZeny,
     };
     use crate::server::model::events::map_event::{CharacterDropItems, MapEvent};
-    use crate::server::model::events::persistence_event::{InventoryItemUpdate, PersistenceEvent};
+    use crate::server::model::events::persistence_event::{EquippedItems, InventoryItemUpdate, PersistenceEvent};
     use crate::server::model::item::AddItemFailure;
     use crate::server::model::tasks_queue::TasksQueue;
     use crate::server::service::global_config_service::GlobalConfigService;
@@ -116,14 +117,14 @@ mod tests {
             async fn character_inventory_update_add(
                 &self,
                 inventory_update_items: &[InventoryItemUpdate],
-                _buy: bool,
-            ) -> Result<Vec<InsertedInventoryRow>, Error> {
+                _buy_cost: Option<i32>,
+            ) -> Result<AddedItems, Error> {
                 let mut guard = self.inventory_update_items.lock().unwrap();
                 guard.extend(inventory_update_items.to_vec());
-                Ok(mocked_repository::mocked_inserted_rows(
-                    &AtomicI32::new(0),
-                    inventory_update_items,
-                ))
+                Ok(AddedItems {
+                    rows: mocked_repository::mocked_inserted_rows(&AtomicI32::new(0), inventory_update_items),
+                    zeny: None,
+                })
             }
         }
         let inventory_repository = Arc::new(MockedInventoryRepository {
@@ -134,7 +135,7 @@ mod tests {
         let character_add_items = CharacterAddItems {
             char_id: character.char_id,
             should_perform_check: false,
-            buy: false,
+            buy_cost: None,
             items: vec![
                 create_inventory_item("Blade", 1),
                 create_inventory_item("Red_Potion", 10),
@@ -195,32 +196,6 @@ mod tests {
     }
 
     #[test]
-    fn test_add_items_in_inventory_should_trigger_update_zeny_if_it_is_a_buy() {
-        // Given
-        let context = before_each(mocked_repository());
-        let mut character = create_character();
-        let character_add_items = CharacterAddItems {
-            char_id: character.char_id,
-            should_perform_check: false,
-            buy: true,
-            items: vec![create_inventory_item("Red_Potion", 10)],
-        };
-        // When
-        context
-            .inventory_service
-            .add_items_in_inventory(context.runtime(), character_add_items, &mut character);
-        // Then
-        assert_task_queue_contains_event_at_tick!(
-            context.server_task_queue,
-            GameEvent::CharacterUpdateZeny(CharacterZeny {
-                char_id: character.char_id,
-                zeny: None
-            }),
-            0
-        );
-    }
-
-    #[test]
     fn add_items_in_inventory_should_reject_buy_when_inventory_full() {
         // Given
         #[derive(Default)]
@@ -233,13 +208,13 @@ mod tests {
             async fn character_inventory_update_add(
                 &self,
                 inventory_update_items: &[InventoryItemUpdate],
-                _buy: bool,
-            ) -> Result<Vec<InsertedInventoryRow>, Error> {
+                _buy_cost: Option<i32>,
+            ) -> Result<AddedItems, Error> {
                 self.update_add_calls.fetch_add(1, Ordering::SeqCst);
-                Ok(mocked_repository::mocked_inserted_rows(
-                    &AtomicI32::new(0),
-                    inventory_update_items,
-                ))
+                Ok(AddedItems {
+                    rows: mocked_repository::mocked_inserted_rows(&AtomicI32::new(0), inventory_update_items),
+                    zeny: None,
+                })
             }
         }
         let repository = Arc::new(CountingInventoryRepository::default());
@@ -251,7 +226,7 @@ mod tests {
         let character_add_items = CharacterAddItems {
             char_id: character.char_id,
             should_perform_check: true,
-            buy: true,
+            buy_cost: Some(0),
             items: vec![create_inventory_item("Red_Potion", 10)],
         };
         // When
@@ -277,7 +252,7 @@ mod tests {
         let character_add_items = CharacterAddItems {
             char_id: character.char_id,
             should_perform_check: false,
-            buy: false,
+            buy_cost: None,
             items: vec![create_inventory_item("Red_Potion", 10)],
         };
         // When
@@ -304,12 +279,12 @@ mod tests {
             async fn character_inventory_update_add(
                 &self,
                 inventory_update_items: &[InventoryItemUpdate],
-                _buy: bool,
-            ) -> Result<Vec<InsertedInventoryRow>, Error> {
-                Ok(mocked_repository::mocked_inserted_rows(
-                    &AtomicI32::new(0),
-                    inventory_update_items,
-                ))
+                _buy_cost: Option<i32>,
+            ) -> Result<AddedItems, Error> {
+                Ok(AddedItems {
+                    rows: mocked_repository::mocked_inserted_rows(&AtomicI32::new(0), inventory_update_items),
+                    zeny: None,
+                })
             }
 
             async fn character_inventory_fetch(&self, _char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
@@ -331,7 +306,7 @@ mod tests {
         let character_add_items = CharacterAddItems {
             char_id: character.char_id,
             should_perform_check: false,
-            buy: false,
+            buy_cost: None,
             items: vec![create_inventory_item("Red_Potion", 10)],
         };
         context
@@ -430,7 +405,13 @@ mod tests {
             context,
             NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcReqWearEquipAck::PACKET_ID)])
         );
-        assert_sent_persistence_event!(context, PersistenceEvent::UpdateEquippedItems(vec![]));
+        assert_sent_persistence_event!(
+            context,
+            PersistenceEvent::UpdateEquippedItems(EquippedItems {
+                char_id: character.char_id as i32,
+                items: vec![]
+            })
+        );
     }
 
     #[test]
@@ -466,7 +447,10 @@ mod tests {
         );
         assert_sent_persistence_event!(
             context,
-            PersistenceEvent::UpdateEquippedItems(vec![character.inventory[inventory_index].as_ref().unwrap().clone()])
+            PersistenceEvent::UpdateEquippedItems(EquippedItems {
+                char_id: character.char_id as i32,
+                items: vec![character.inventory[inventory_index].as_ref().unwrap().clone()]
+            })
         );
     }
 
@@ -496,7 +480,10 @@ mod tests {
         );
         assert_sent_persistence_event!(
             context,
-            PersistenceEvent::UpdateEquippedItems(vec![character.inventory[inventory_index].as_ref().unwrap().clone()])
+            PersistenceEvent::UpdateEquippedItems(EquippedItems {
+                char_id: character.char_id as i32,
+                items: vec![character.inventory[inventory_index].as_ref().unwrap().clone()]
+            })
         );
     }
 
@@ -608,7 +595,10 @@ mod tests {
         );
         assert_sent_persistence_event!(
             context,
-            PersistenceEvent::UpdateEquippedItems(vec![character.inventory[inventory_index].as_ref().unwrap().clone()])
+            PersistenceEvent::UpdateEquippedItems(EquippedItems {
+                char_id: character.char_id as i32,
+                items: vec![character.inventory[inventory_index].as_ref().unwrap().clone()]
+            })
         );
     }
 
@@ -638,7 +628,10 @@ mod tests {
         );
         assert_sent_persistence_event!(
             context,
-            PersistenceEvent::UpdateEquippedItems(vec![character.inventory[inventory_index].as_ref().unwrap().clone()])
+            PersistenceEvent::UpdateEquippedItems(EquippedItems {
+                char_id: character.char_id as i32,
+                items: vec![character.inventory[inventory_index].as_ref().unwrap().clone()]
+            })
         );
     }
 
@@ -686,7 +679,10 @@ mod tests {
         );
         assert_sent_persistence_event!(
             context,
-            PersistenceEvent::UpdateEquippedItems(vec![character.inventory[inventory_index].as_ref().unwrap().clone()])
+            PersistenceEvent::UpdateEquippedItems(EquippedItems {
+                char_id: character.char_id as i32,
+                items: vec![character.inventory[inventory_index].as_ref().unwrap().clone()]
+            })
         );
     }
 
@@ -1040,33 +1036,30 @@ mod tests {
     fn test_remove_item_from_inventory_should_remove_it_from_inventory_and_save_in_db() {
         // Given
         struct MockedInventoryRepository {
-            inventory_update_items: Mutex<Vec<InventoryItemModel>>,
+            removals: Mutex<Vec<(i32, i16)>>,
         }
 
         #[async_trait]
         impl InventoryRepository for MockedInventoryRepository {
             async fn character_inventory_update_remove(
                 &self,
-                inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
+                _char_id: i32,
+                removals: &[(i32, i16)],
                 _sell_zeny: Option<i32>,
-            ) -> Result<(), Error> {
-                let mut guard = self.inventory_update_items.lock().unwrap();
-                guard.extend(
-                    inventory_update_items
-                        .iter()
-                        .map(|(item, _)| (*item).clone())
-                        .collect::<Vec<InventoryItemModel>>(),
-                );
-                Ok(())
+            ) -> Result<Option<i32>, Error> {
+                self.removals.lock().unwrap().extend_from_slice(removals);
+                Ok(None)
             }
         }
         let inventory_repository = Arc::new(MockedInventoryRepository {
-            inventory_update_items: Mutex::new(vec![]),
+            removals: Mutex::new(vec![]),
         });
         let context = before_each(inventory_repository.clone());
         let mut character = create_character();
         add_items_in_inventory(&mut character, "Jellopy", 10);
         add_items_in_inventory(&mut character, "Knife", 1);
+        let jellopy_row_id = character.get_item_from_inventory(0).unwrap().id;
+        let knife_row_id = character.get_item_from_inventory(1).unwrap().id;
         // When
         context.inventory_service.remove_item_from_inventory(
             context.runtime(),
@@ -1101,12 +1094,10 @@ mod tests {
         );
         assert_eq!(character.get_item_from_inventory(0).unwrap().amount, 3);
         assert!(character.get_item_from_inventory(1).is_none());
-        let repository_guard = inventory_repository.inventory_update_items.lock().unwrap();
-        assert_eq!(repository_guard.len(), 2);
-        assert_eq!(repository_guard[0].name_english, "Jellopy");
-        assert_eq!(repository_guard[0].amount, 3);
-        assert_eq!(repository_guard[1].name_english, "Knife");
-        assert_eq!(repository_guard[1].amount, 0);
+        assert_eq!(
+            *inventory_repository.removals.lock().unwrap(),
+            vec![(jellopy_row_id, 7), (knife_row_id, 1)]
+        );
     }
 
     #[test]
@@ -1286,9 +1277,10 @@ mod tests {
         impl InventoryRepository for MockedInventoryRepository {
             async fn character_inventory_update_remove(
                 &self,
-                _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
+                _char_id: i32,
+                _removals: &[(i32, i16)],
                 _sell_zeny: Option<i32>,
-            ) -> Result<(), Error> {
+            ) -> Result<Option<i32>, Error> {
                 Err(Error::Database(Box::new(PersistenceError::new("mocked error".to_string()))))
             }
         }
@@ -1676,14 +1668,15 @@ mod tests {
     impl InventoryRepository for RecordingInventoryRepository {
         async fn character_inventory_update_remove(
             &self,
-            _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
+            _char_id: i32,
+            _removals: &[(i32, i16)],
             sell_zeny: Option<i32>,
-        ) -> Result<(), Error> {
+        ) -> Result<Option<i32>, Error> {
             self.remove_calls.lock().unwrap().push(sell_zeny);
             if self.fail_remove.load(Ordering::SeqCst) {
                 return Err(Error::Database(Box::new(PersistenceError::new("mocked error".to_string()))));
             }
-            Ok(())
+            Ok(sell_zeny)
         }
 
         async fn character_slot_card(
@@ -2253,15 +2246,15 @@ mod tests {
         async fn character_inventory_update_add(
             &self,
             inventory_update_items: &[InventoryItemUpdate],
-            _buy: bool,
-        ) -> Result<Vec<InsertedInventoryRow>, Error> {
+            _buy_cost: Option<i32>,
+        ) -> Result<AddedItems, Error> {
             self.sent_updates.lock().unwrap().extend(inventory_update_items.to_vec());
             if self.reply_with_no_rows {
-                return Ok(vec![]);
+                return Ok(AddedItems { rows: vec![], zeny: None });
             }
             let mut rows = mocked_repository::mocked_inserted_rows(&AtomicI32::new(0), inventory_update_items);
             rows.reverse();
-            Ok(rows)
+            Ok(AddedItems { rows, zeny: None })
         }
     }
 
@@ -2274,7 +2267,7 @@ mod tests {
         let add_items = CharacterAddItems {
             char_id: character.char_id,
             should_perform_check: false,
-            buy: false,
+            buy_cost: None,
             items: vec![new_pickup("Knife", 1), new_pickup("Red_Potion", 3)],
         };
         // When
@@ -2312,7 +2305,7 @@ mod tests {
         let add_items = CharacterAddItems {
             char_id,
             should_perform_check: false,
-            buy: false,
+            buy_cost: None,
             items: vec![new_pickup("Knife", 1)],
         };
         // When
@@ -2323,5 +2316,87 @@ mod tests {
         assert!(result.is_ok());
         assert_eq!(character.inventory.iter().flatten().count(), 1);
         assert_task_queue_contains_event!(context.server_task_queue, GameEvent::CharacterInitInventory(char_id));
+    }
+
+    fn queued_events(context: &crate::tests::inventory_service_test::InventoryServiceTestContext) -> Vec<GameEvent> {
+        let queue = context.server_task_queue.duplicate();
+        let mut events = vec![];
+        while let Some(tasks) = queue.pop() {
+            events.extend(tasks);
+        }
+        events
+    }
+
+    fn zeny_amounts_sent(context: &crate::tests::inventory_service_test::InventoryServiceTestContext) -> Vec<i32> {
+        sent_packets_with_id(context, PacketZcLongParChange::PACKET_ID)
+            .iter()
+            .map(|packet| cast!(packet, PacketZcLongParChange).amount)
+            .collect()
+    }
+
+    #[test]
+    fn buy_sets_memory_zeny_same_tick() {
+        // Given the DB will answer 50000 zeny left after the purchase
+        let repository = Arc::new(mocked_repository::MockedRepository {
+            stored_zeny: AtomicI32::new(200_000),
+            ..Default::default()
+        });
+        let context = before_each_with_latch(repository, 1000);
+        let mut character = create_character();
+        character.status.zeny = 200_000;
+        // When
+        context
+            .inventory_service
+            .add_items_in_inventory(
+                context.runtime(),
+                CharacterAddItems {
+                    char_id: character.char_id,
+                    should_perform_check: false,
+                    buy_cost: Some(150_000),
+                    items: vec![create_inventory_item("Red_Potion", 1)],
+                },
+                &mut character,
+            )
+            .unwrap();
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(300));
+        assert_eq!(character.get_zeny(), 50_000);
+        assert_eq!(zeny_amounts_sent(&context), vec![50_000]);
+        assert!(
+            !queued_events(&context)
+                .iter()
+                .any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
+            "zeny must not be re-written through the queue"
+        );
+    }
+
+    #[test]
+    fn sell_sets_memory_zeny_same_tick() {
+        // Given the DB will answer 50000 zeny after the sale
+        let repository = Arc::new(mocked_repository::MockedRepository {
+            stored_zeny: AtomicI32::new(49_000),
+            ..Default::default()
+        });
+        let context = before_each_with_latch(repository, 1000);
+        let mut character = create_character();
+        character.status.zeny = 49_000;
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        // When
+        context.inventory_service.character_sell_items(
+            context.runtime(),
+            &mut character,
+            remove_request(char_id, true, vec![(index, 1, 1000)]),
+        );
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(300));
+        assert_eq!(character.get_zeny(), 50_000);
+        assert_eq!(zeny_amounts_sent(&context), vec![50_000]);
+        assert!(
+            !queued_events(&context)
+                .iter()
+                .any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
+            "zeny must not be re-written through the queue"
+        );
     }
 }

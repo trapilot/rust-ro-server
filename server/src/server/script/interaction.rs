@@ -136,11 +136,25 @@ impl PlayerInteractionScriptHandler {
                 .map_err(|err| execution_thread.new_runtime_from_temporary(err, "purchaseitems second argument should be array reference"))
                 .unwrap();
             let items_amount_array = execution_thread.vm.array_from_heap_reference(owner_reference, reference).unwrap();
+            let (owner_reference, reference) = params[2]
+                .reference_value()
+                .map_err(|err| execution_thread.new_runtime_from_temporary(err, "purchaseitems third argument should be array reference"))
+                .unwrap();
+            let items_price_array = execution_thread.vm.array_from_heap_reference(owner_reference, reference).unwrap();
             let raw_amounts: Vec<i32> = execution_thread
                 .array_constants(items_amount_array)
                 .iter()
                 .filter_map(|constant| constant.value().number_value().ok())
                 .collect();
+            let unit_prices: Vec<i32> = execution_thread
+                .array_constants(items_price_array)
+                .iter()
+                .filter_map(|constant| constant.value().number_value().ok())
+                .collect();
+            if unit_prices.len() != raw_amounts.len() || unit_prices.iter().any(|price| *price < 0) {
+                warn!("purchaseitems rejected: unit prices do not match the purchased items");
+                return true;
+            }
             let mut items_ids_amount: Vec<(crate::server::script::Value, i16)> = vec![];
             for (i, constant) in execution_thread.array_constants(items_ids_array).iter().enumerate() {
                 let Some(amount) = raw_amounts.get(i).copied().and_then(checked_stack_amount) else {
@@ -165,7 +179,7 @@ impl PlayerInteractionScriptHandler {
                 execution_thread.get_constant(VM_THREAD_CONSTANT_INDEX_CHAR_ID),
                 &self.runtime,
                 items_ids_amount,
-                true,
+                Some(unit_prices),
             );
             return true;
         } else if native.name.eq("sellitems") {

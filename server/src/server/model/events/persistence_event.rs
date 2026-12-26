@@ -10,7 +10,7 @@ pub enum PersistenceEvent {
     SaveCharacterPosition(SavePositionUpdate),
     UpdateCharacterStatusU32(StatusUpdate<u32>),
     DeleteItemsFromInventory(DeleteItems),
-    UpdateEquippedItems(Vec<InventoryItemModel>),
+    UpdateEquippedItems(EquippedItems),
     ResetSkills(ResetSkills),
     IncreaseSkillLevel(IncreaseSkillLevel),
     SaveCameraView { char_id: u32, view: CameraView },
@@ -45,8 +45,13 @@ pub struct InventoryItemUpdate {
 pub struct DeleteItems {
     pub char_id: i32,
     pub item_inventory_id: i32,
-    pub unique_id: i64,
-    pub amount: i16,
+    pub consumed: i16,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EquippedItems {
+    pub char_id: i32,
+    pub items: Vec<InventoryItemModel>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

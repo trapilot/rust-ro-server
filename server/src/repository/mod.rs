@@ -21,10 +21,9 @@ use tokio::runtime::Runtime;
 
 use crate::repository::login_repository::LoginAccount;
 use crate::repository::model::char_model::{CharDeleteInfo, CharInsertModel, CharSelectModel, CharacterInfoNeoUnionWrapped};
-use crate::repository::model::item_model::{GetItemModel, InsertedInventoryRow, InventoryItemModel, ItemBuySellModel, ItemModel};
+use crate::repository::model::item_model::{AddedItems, GetItemModel, InventoryItemModel, ItemBuySellModel, ItemModel};
 use crate::repository::model::mob_model::MobModel;
 use crate::server::model::camera_view::CameraView;
-use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate, SavePositionUpdate, StatusUpdate};
 use crate::server::model::hotkey::Hotkey;
 use crate::server::script::Value;
@@ -125,7 +124,7 @@ pub trait CharacterRepository {
     async fn characters_apply_updates(&self, _positions: &[SavePositionUpdate], _statuses: &[StatusUpdate<u32>]) -> Result<(), Error> {
         todo!()
     }
-    async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {
+    async fn character_zeny_add(&self, _char_id: i32, _delta: i32) -> Result<Option<i32>, Error> {
         todo!()
     }
     async fn character_allocated_skill_points(&self, _char_id: u32) -> Result<i32, Error> {
@@ -179,24 +178,29 @@ pub trait InventoryRepository {
     async fn character_inventory_update_add(
         &self,
         _inventory_update_items: &[InventoryItemUpdate],
-        _buy: bool,
-    ) -> Result<Vec<InsertedInventoryRow>, Error> {
+        _buy_cost: Option<i32>,
+    ) -> Result<AddedItems, Error> {
         todo!()
     }
     async fn character_inventory_update_remove(
         &self,
-        _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
+        _char_id: i32,
+        _removals: &[(i32, i16)],
         _sell_zeny: Option<i32>,
-    ) -> Result<(), Error> {
+    ) -> Result<Option<i32>, Error> {
         todo!()
     }
-    async fn character_inventory_delete(&self, _delete_items: DeleteItems) -> Result<PgQueryResult, Error> {
+    async fn character_inventory_consume(&self, _consume: DeleteItems) -> Result<(), Error> {
         todo!()
     }
     async fn character_inventory_fetch(&self, _char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
         todo!()
     }
-    async fn character_inventory_wearable_item_update(&self, _items: Vec<InventoryItemModel>) -> Result<PgQueryResult, Error> {
+    async fn character_inventory_wearable_item_update(
+        &self,
+        _char_id: i32,
+        _items: Vec<InventoryItemModel>,
+    ) -> Result<PgQueryResult, Error> {
         todo!()
     }
     async fn character_slot_card(

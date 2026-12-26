@@ -232,17 +232,19 @@ fn wait_for_next_write(shared: &SharedWrites, retry: &Retry, flush_deadline: &mu
 }
 
 fn is_idempotent(event: &PersistenceEvent) -> bool {
-    !matches!(event, PersistenceEvent::IncreaseSkillLevel(_))
+    !matches!(
+        event,
+        PersistenceEvent::IncreaseSkillLevel(_) | PersistenceEvent::DeleteItemsFromInventory(_)
+    )
 }
 
 async fn write_ordered(repository: &dyn Repository, event: &PersistenceEvent) -> Result<(), Error> {
     match event {
-        PersistenceEvent::DeleteItemsFromInventory(delete_items) => {
-            repository.character_inventory_delete(delete_items.clone()).await.map(|_| ())
-        }
-        PersistenceEvent::UpdateEquippedItems(items) => {
-            repository.character_inventory_wearable_item_update(items.clone()).await.map(|_| ())
-        }
+        PersistenceEvent::DeleteItemsFromInventory(delete_items) => repository.character_inventory_consume(delete_items.clone()).await,
+        PersistenceEvent::UpdateEquippedItems(equipped) => repository
+            .character_inventory_wearable_item_update(equipped.char_id, equipped.items.clone())
+            .await
+            .map(|_| ()),
         PersistenceEvent::ResetSkills(reset_skills) => {
             repository
                 .character_reset_skills(reset_skills.char_id, reset_skills.skills.clone())

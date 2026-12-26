@@ -106,14 +106,14 @@ pub struct CharacterLook {
 #[derive(Debug, PartialEq, Clone)]
 pub struct CharacterZeny {
     pub char_id: u32,
-    pub zeny: Option<u32>,
+    pub zeny: u32,
 }
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct CharacterAddItems {
     pub char_id: u32,
     pub should_perform_check: bool, // indicate if we should perform checks before adding items to user
-    pub buy: bool,                  // indicate zeny should be used to buy item (zeny will be updated)
+    pub buy_cost: Option<i32>,
     pub items: Vec<InventoryItemModel>,
 }
 #[derive(Debug, PartialEq, Clone)]

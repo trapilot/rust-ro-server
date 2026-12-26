@@ -8,13 +8,12 @@ use sqlx::Error;
 use sqlx::postgres::PgQueryResult;
 
 use crate::repository::model::char_model::{CharInsertModel, CharSelectModel};
-use crate::repository::model::item_model::{InsertedInventoryRow, InventoryItemModel};
+use crate::repository::model::item_model::{AddedItems, InsertedInventoryRow, InventoryItemModel};
 use crate::repository::{
     CameraViewRepository, CharacterRepository, HotKeyRepository, InventoryRepository, ItemRepository, LoginRepository, MobRepository,
     Repository, ScriptVariableRepository,
 };
 use crate::server::model::camera_view::CameraView;
-use crate::server::model::events::game_event::CharacterRemoveItem;
 use crate::server::model::events::persistence_event::{DeleteItems, InventoryItemUpdate, SavePositionUpdate, StatusUpdate};
 use crate::server::model::hotkey::Hotkey;
 
@@ -37,6 +36,7 @@ pub struct MockedRepository {
     pub writes_started: AtomicUsize,
     pub fail_hotkeys_save: bool,
     pub write_log: Mutex<Vec<String>>,
+    pub stored_zeny: AtomicI32,
 }
 
 pub const FIRST_MOCKED_INVENTORY_ROW_ID: i32 = 1000;
@@ -193,33 +193,50 @@ impl InventoryRepository for MockedRepository {
     async fn character_inventory_update_add(
         &self,
         inventory_update_items: &[InventoryItemUpdate],
-        _buy: bool,
-    ) -> Result<Vec<InsertedInventoryRow>, Error> {
+        buy_cost: Option<i32>,
+    ) -> Result<AddedItems, Error> {
         if self.fail_inventory_add {
             return Err(Error::RowNotFound);
         }
-        Ok(mocked_inserted_rows(&self.next_inventory_row_id, inventory_update_items))
+        let zeny = match buy_cost {
+            Some(cost) => {
+                if self.stored_zeny.load(Ordering::SeqCst) < cost {
+                    return Err(Error::RowNotFound);
+                }
+                Some(self.stored_zeny.fetch_sub(cost, Ordering::SeqCst) - cost)
+            }
+            None => None,
+        };
+        Ok(AddedItems {
+            rows: mocked_inserted_rows(&self.next_inventory_row_id, inventory_update_items),
+            zeny,
+        })
     }
 
     async fn character_inventory_update_remove(
         &self,
-        _inventory_update_items: &Vec<(InventoryItemModel, CharacterRemoveItem)>,
-        _sell_zeny: Option<i32>,
-    ) -> Result<(), Error> {
-        Ok(())
+        _char_id: i32,
+        _removals: &[(i32, i16)],
+        sell_zeny: Option<i32>,
+    ) -> Result<Option<i32>, Error> {
+        Ok(sell_zeny.map(|zeny| self.stored_zeny.fetch_add(zeny, Ordering::SeqCst) + zeny))
     }
 
-    async fn character_inventory_delete(&self, delete_items: DeleteItems) -> Result<PgQueryResult, Error> {
+    async fn character_inventory_consume(&self, consume: DeleteItems) -> Result<(), Error> {
         self.begin_write().await?;
-        self.log_write(format!("inventory_delete:{}", delete_items.char_id));
-        Ok(Default::default())
+        self.log_write(format!("inventory_consume:{}", consume.char_id));
+        Ok(())
     }
 
     async fn character_inventory_fetch(&self, _char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
         Ok(Default::default())
     }
 
-    async fn character_inventory_wearable_item_update(&self, _items: Vec<InventoryItemModel>) -> Result<PgQueryResult, Error> {
+    async fn character_inventory_wearable_item_update(
+        &self,
+        _char_id: i32,
+        _items: Vec<InventoryItemModel>,
+    ) -> Result<PgQueryResult, Error> {
         self.begin_write().await?;
         self.log_write("equipped_update".to_string());
         Ok(Default::default())
@@ -277,8 +294,12 @@ impl CharacterRepository for MockedRepository {
         Ok(())
     }
 
-    async fn character_zeny_fetch(&self, _char_id: u32) -> Result<i32, Error> {
-        Ok(Default::default())
+    async fn character_zeny_add(&self, _char_id: i32, delta: i32) -> Result<Option<i32>, Error> {
+        let current = self.stored_zeny.load(Ordering::SeqCst);
+        if (current as i64 + delta as i64) < 0 {
+            return Ok(None);
+        }
+        Ok(Some(self.stored_zeny.fetch_add(delta, Ordering::SeqCst) + delta))
     }
 
     async fn character_fetch(&self, _account_id: u32, _char_num: u8) -> Result<CharSelectModel, Error> {

@@ -855,6 +855,12 @@ pub struct InventoryItemModel {
     pub weight: i32,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddedItems {
+    pub rows: Vec<InsertedInventoryRow>,
+    pub zeny: Option<i32>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InsertedInventoryRow {
     pub id: i32,

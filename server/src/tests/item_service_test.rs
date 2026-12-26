@@ -41,7 +41,7 @@ mod tests {
         let add_items = CharacterAddItems {
             char_id: CHAR_ID,
             should_perform_check: false,
-            buy: false,
+            buy_cost: None,
             items: vec![item],
         };
         server
@@ -72,12 +72,11 @@ mod tests {
         );
     }
 
-    fn delete_event(item_inventory_id: i32, amount: i16) -> PersistenceEvent {
+    fn delete_event(item_inventory_id: i32, consumed: i16) -> PersistenceEvent {
         PersistenceEvent::DeleteItemsFromInventory(DeleteItems {
             char_id: CHAR_ID as i32,
             item_inventory_id,
-            unique_id: 0,
-            amount,
+            consumed,
         })
     }
 
@@ -94,7 +93,7 @@ mod tests {
         use_item(&server, &mut character, index);
         // Then
         server.test_context.wait_for_persistence_event(&delete_event(db_id, 1));
-        server.test_context.wait_for_persistence_event(&delete_event(db_id, 0));
+        server.test_context.wait_for_persistence_event(&delete_event(db_id, 1));
         let acks = server.test_context.get_sent_packet(vec![PacketZcUseItemAck::PACKET_ID]);
         assert_eq!(acks.len(), 2);
         for ack in acks {

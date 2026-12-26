@@ -323,7 +323,7 @@ impl Server {
                 };
                 server_ref
                     .character_service()
-                    .update_zeny(server_ref.runtime.as_ref(), zeny_update, character);
+                    .set_zeny_from_script(server_ref.runtime.as_ref(), character, zeny_update.zeny);
             }
             GameEvent::CharacterAddItems(add_items) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&add_items.char_id) else {
