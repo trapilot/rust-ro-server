@@ -880,7 +880,7 @@ mod tests {
         context
             .test_context
             .increment_latch()
-            .wait_expected_count_with_timeout(5, Duration::from_millis(200));
+            .wait_expected_count_with_timeout(6, Duration::from_millis(200));
         assert_sent_persistence_event!(
             context,
             PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate {
