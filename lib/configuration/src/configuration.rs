@@ -660,6 +660,8 @@ pub struct SkillConfig {
     dmg_range_per_level: Option<Vec<(f32, f32)>>,
     #[serde(rename = "bonusToSelf", default)]
     bonus_to_self: Vec<BonusPerLevel>,
+    #[serde(rename = "bonusToSelfByJob", default)]
+    bonus_to_self_by_job: Vec<JobBonusPerLevel>,
     #[serde(rename = "bonusToTarget", default)]
     bonus_to_target: Vec<BonusPerLevel>,
     #[serde(rename = "bonusToParty", default)]
@@ -676,6 +678,12 @@ pub struct SkillConfig {
 pub struct BonusPerLevel {
     pub value: BonusTypeWrapper,
     pub level: Option<u8>,
+}
+
+#[derive(Deserialize, Debug, Clone, GettersAll)]
+pub struct JobBonusPerLevel {
+    jobs: Vec<String>,
+    bonuses: Vec<BonusPerLevel>,
 }
 
 #[derive(Deserialize, Debug, Clone, GettersAll)]
