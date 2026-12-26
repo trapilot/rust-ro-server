@@ -29,7 +29,7 @@ use crate::server::service::global_config_service::GlobalConfigService;
 use crate::server::service::status_service::StatusService;
 use crate::server::state::character::Character;
 use crate::server::state::map_instance_view::FovScratch;
-use crate::server::state::server::{ServerState, map_name_without_ext};
+use crate::server::state::server::{MAX_DEFERRED_CLIENT_REQUESTS, ServerState, map_name_without_ext};
 use crate::server::{STATE_JOB_QUEUE_LEN, Server, StateJob};
 use crate::util::cell::MyRefMut;
 use crate::util::tick::get_tick;
@@ -246,7 +246,15 @@ impl Server {
         if let Some(char_id) = task.gated_char_id()
             && server_state_mut.db_gate_holds(char_id)
         {
-            server_state_mut.defer_on_db_gate(char_id, task);
+            if !server_state_mut.defer_on_db_gate(char_id, task) {
+                if server_state_mut.first_overflow_on_db_gate(char_id) {
+                    warn!(
+                        "Dropping client requests of char {char_id}: {MAX_DEFERRED_CLIENT_REQUESTS} are already deferred behind a db job"
+                    );
+                } else {
+                    debug!("Dropped a client request of char {char_id}: deferred queue is full");
+                }
+            }
             return;
         }
         Self::dispatch_game_event(server_ref, server_state_mut, task, tick)

@@ -49,6 +49,8 @@ pub const MAX_DEFERRED_CLIENT_REQUESTS: usize = 32;
 pub struct DbGate {
     job_id: Option<u64>,
     deferred: VecDeque<GameEvent>,
+    deferred_client_requests: usize,
+    overflow_logged: bool,
 }
 
 pub struct ServerState {
@@ -166,8 +168,21 @@ impl ServerState {
     }
 
     pub fn defer_on_db_gate(&mut self, char_id: u32, event: GameEvent) -> bool {
-        self.db_gates.entry(char_id).or_default().deferred.push_back(event);
+        let gate = self.db_gates.entry(char_id).or_default();
+        if event.is_client_request() {
+            if gate.deferred_client_requests >= MAX_DEFERRED_CLIENT_REQUESTS {
+                return false;
+            }
+            gate.deferred_client_requests += 1;
+        }
+        gate.deferred.push_back(event);
         true
+    }
+
+    pub fn first_overflow_on_db_gate(&mut self, char_id: u32) -> bool {
+        self.db_gates
+            .get_mut(&char_id)
+            .is_some_and(|gate| !std::mem::replace(&mut gate.overflow_logged, true))
     }
 
     pub fn finish_db_job(&mut self, char_id: u32, job_id: u64) -> bool {
@@ -190,6 +205,9 @@ impl ServerState {
             return None;
         }
         let event = gate.deferred.pop_front();
+        if event.as_ref().is_some_and(GameEvent::is_client_request) {
+            gate.deferred_client_requests -= 1;
+        }
         if gate.deferred.is_empty() {
             self.db_gates.remove(&char_id);
         }
