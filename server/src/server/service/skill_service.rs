@@ -4,6 +4,7 @@ use std::sync::mpsc::SyncSender;
 use models::enums::EnumWithNumberValue;
 use models::enums::action::ActionType;
 use models::enums::client_effect_icon::ClientEffectIcon;
+use models::enums::element::Element;
 use models::enums::skill::{SkillTargetType, SkillType, UseSkillFailure, UseSkillFailureClientSideType};
 use models::enums::skill_enums::SkillEnum;
 use models::item::NormalInventoryItem;
@@ -40,6 +41,15 @@ const MAX_BASE_SKILL_RANGE: i32 = 14;
 const SELF_AREA_SKILLS: [SkillEnum; 3] = [SkillEnum::SmMagnum, SkillEnum::WzFrostnova, SkillEnum::AscMeteorassault];
 
 pub(crate) const HEAL_SKILLS: [SkillEnum; 2] = [SkillEnum::AlHeal, SkillEnum::NvFirstaid];
+
+struct HealEffect {
+    packets: Vec<u8>,
+    target_id: u32,
+    damage: i32,
+    heal: u32,
+    attack_motion: i32,
+    damage_motion: u32,
+}
 
 pub enum AreaHeader {
     Ground { x: u16, y: u16 },
@@ -106,12 +116,34 @@ impl SkillService {
     }
 
     pub fn heal_amount(&self, skill_id: u32, level: u8, base_level: u32, int: u16) -> u32 {
-        let _ = (skill_id, level, base_level, int);
-        todo!()
+        let Some(config) = self.configuration_service.find_skill_config(skill_id) else {
+            return 0;
+        };
+        if level == 0 {
+            return 0;
+        }
+        if let Some(healbase_per_level) = config.healbase_per_level() {
+            return match healbase_per_level.get(level as usize) {
+                Some(&healbase) if healbase != f32::MAX => ((base_level + int as u32) / 8) * healbase as u32,
+                _ => 0,
+            };
+        }
+        (*config.healhp()).unwrap_or(0).max(0) as u32
+    }
+
+    fn is_heal_skill(skill: &dyn Skill) -> bool {
+        SkillEnum::try_from_value(skill.id()).is_ok_and(|skill_enum| HEAL_SKILLS.contains(&skill_enum))
+    }
+
+    pub fn heal_target_accepted(skill: &dyn Skill, target_is_character: bool, target_status: &StatusSnapshot) -> bool {
+        !Self::is_heal_skill(skill) || target_is_character || matches!(target_status.element(), Element::Undead)
     }
 
     pub fn offensive_route(skill: &dyn Skill) -> OffensiveRoute {
         let target_type = skill.target_type();
+        if Self::is_heal_skill(skill) {
+            return OffensiveRoute::Heal;
+        }
         if skill.is_no_damage() {
             return if target_type == SkillTargetType::MySelf && !skill.bonuses_to_self(0).is_empty() {
                 OffensiveRoute::SelfBuff
@@ -143,7 +175,7 @@ impl SkillService {
         match skill.skill_type() {
             SkillType::Offensive => Self::offensive_route(skill) != OffensiveRoute::Unsupported,
             SkillType::Support => match skill.target_type() {
-                SkillTargetType::MySelf => !skill.bonuses_to_self(0).is_empty(),
+                SkillTargetType::MySelf => !skill.bonuses_to_self(0).is_empty() || Self::is_heal_skill(skill),
                 SkillTargetType::Party => !skill.bonuses_to_self(0).is_empty() || !skill.bonuses_to_party(0).is_empty(),
                 _ => target_is_character && !skill.bonuses_to_target(0).is_empty(),
             },
@@ -152,11 +184,15 @@ impl SkillService {
     }
 
     fn use_skill_packet(source_id: u32, target_id: u32, skill: &dyn Skill) -> Vec<u8> {
+        Self::use_skill_packet_with_level(source_id, target_id, skill, skill.level() as i16)
+    }
+
+    fn use_skill_packet_with_level(source_id: u32, target_id: u32, skill: &dyn Skill, level: i16) -> Vec<u8> {
         let mut packet = PacketZcUseSkill::new();
         packet.set_src_aid(source_id);
         packet.set_target_aid(target_id);
         packet.set_skid(skill.id() as u16);
-        packet.set_level(skill.level() as i16);
+        packet.set_level(level);
         packet.set_result(true);
         packet.fill_raw();
         mem::take(packet.raw_mut())
@@ -298,6 +334,85 @@ impl SkillService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_useskill_ack2 to client"));
     }
 
+    fn notify_skill_packet(
+        &self,
+        source_id: u32,
+        source_status: &StatusSnapshot,
+        skill: &dyn OffensiveSkill,
+        damage: i32,
+        target: &MapItemSnapshot,
+    ) -> (Vec<u8>, i32, u32) {
+        let mut packet_zc_notify_skill2 = PacketZcNotifySkill::new();
+        packet_zc_notify_skill2.set_skid(skill.id() as u16);
+        packet_zc_notify_skill2.set_target_id(target.map_item().id());
+        packet_zc_notify_skill2.set_damage(damage);
+        packet_zc_notify_skill2.set_start_time(get_tick_client());
+
+        let attack_motion = self.status_service.attack_motion(source_status) as i32;
+        packet_zc_notify_skill2.set_attack_mt(attack_motion);
+        let target_damage_motion;
+        if matches!(target.map_item.object_type(), MapItemType::Mob) {
+            let mob = self.configuration_service.get_mob(target.map_item.client_item_class() as i32);
+            target_damage_motion = mob.damage_motion as u32;
+            packet_zc_notify_skill2.set_attacked_mt(mob.damage_motion);
+        } else {
+            const PLAYER_DAMAGE_MOTION: u32 = 480;
+            target_damage_motion = PLAYER_DAMAGE_MOTION;
+            packet_zc_notify_skill2.set_attacked_mt(PLAYER_DAMAGE_MOTION as i32);
+        }
+        packet_zc_notify_skill2.set_level(skill.level() as i16);
+
+        packet_zc_notify_skill2.set_count(skill.hit_count().abs() as i16);
+        packet_zc_notify_skill2.set_aid(source_id);
+        packet_zc_notify_skill2.set_action(6); // TODO
+        packet_zc_notify_skill2.fill_raw();
+        (
+            mem::take(packet_zc_notify_skill2.raw_mut()),
+            attack_motion,
+            target_damage_motion,
+        )
+    }
+
+    fn heal_or_holy(
+        &self,
+        character: &Character,
+        skill: &dyn Skill,
+        source_status: &StatusSnapshot,
+        target_status: &StatusSnapshot,
+        target: &MapItemSnapshot,
+    ) -> Option<HealEffect> {
+        let heal = self.heal_amount(skill.id(), skill.level(), character.status.base_level, source_status.int());
+        if heal == 0 {
+            return None;
+        }
+        let target_id = target.map_item().id();
+        match target.map_item().object_type() {
+            MapItemType::Character => Some(HealEffect {
+                packets: Self::use_skill_packet_with_level(character.char_id, target_id, skill, heal.min(i16::MAX as u32) as i16),
+                target_id,
+                damage: 0,
+                heal,
+                attack_motion: 0,
+                damage_motion: 0,
+            }),
+            MapItemType::Mob if matches!(target_status.element(), Element::Undead) => {
+                let offensive = skill.as_offensive_skill()?;
+                let damage = (heal as f32 / 2.0 * BattleService::element_modifier(&offensive.element(), target_status)).floor() as i32;
+                let (packets, attack_motion, damage_motion) =
+                    self.notify_skill_packet(character.char_id, source_status, offensive, damage, target);
+                Some(HealEffect {
+                    packets,
+                    target_id,
+                    damage,
+                    heal: 0,
+                    attack_motion,
+                    damage_motion,
+                })
+            }
+            _ => None,
+        }
+    }
+
     pub fn do_use_skill(
         &self,
         character: &mut Character,
@@ -328,7 +443,8 @@ impl SkillService {
         };
         let (sp_cost, hp_cost) = (*sp_cost, *hp_cost);
         let skill = &character.skill_in_use().skill;
-        let skill_type = skill.skill_type();
+        let mut skill_type = skill.skill_type();
+        let mut heal_to_target: u32 = 0;
         let mut damage: i32 = 0;
         let mut packets: Vec<u8> = vec![];
         let mut attack_motion: i32 = 0;
@@ -345,34 +461,30 @@ impl SkillService {
                 OffensiveRoute::SingleTarget => {
                     let skill = skill.as_offensive_skill().unwrap();
                     damage = self.calculate_damage(source_status, target_status.as_ref().unwrap(), skill);
-                    let mut packet_zc_notify_skill2 = PacketZcNotifySkill::new();
-                    packet_zc_notify_skill2.set_skid(skill.id() as u16);
                     let target = target.as_ref().unwrap();
                     target_id = target.map_item().id();
-                    packet_zc_notify_skill2.set_target_id(target_id);
-                    packet_zc_notify_skill2.set_damage(damage);
-                    packet_zc_notify_skill2.set_start_time(get_tick_client());
-
-                    attack_motion = self.status_service.attack_motion(source_status) as i32;
-                    packet_zc_notify_skill2.set_attack_mt(attack_motion);
-                    if matches!(target.map_item.object_type(), MapItemType::Mob) {
-                        let mob = self.configuration_service.get_mob(target.map_item.client_item_class() as i32);
-                        target_damage_motion = mob.damage_motion as u32;
-                        packet_zc_notify_skill2.set_attacked_mt(mob.damage_motion);
-                    } else {
-                        const PLAYER_DAMAGE_MOTION: u32 = 480;
-                        target_damage_motion = PLAYER_DAMAGE_MOTION;
-                        packet_zc_notify_skill2.set_attacked_mt(PLAYER_DAMAGE_MOTION as i32);
-                    }
-                    packet_zc_notify_skill2.set_level(skill.level() as i16);
-
-                    packet_zc_notify_skill2.set_count(skill.hit_count().abs() as i16);
-                    packet_zc_notify_skill2.set_aid(character.char_id);
-                    packet_zc_notify_skill2.set_action(6); // TODO
-                    packet_zc_notify_skill2.fill_raw();
-                    packets = mem::take(packet_zc_notify_skill2.raw_mut());
+                    (packets, attack_motion, target_damage_motion) =
+                        self.notify_skill_packet(character.char_id, source_status, skill, damage, target);
                 }
-                OffensiveRoute::SelfArea { .. } | OffensiveRoute::Heal | OffensiveRoute::Unsupported => {
+                OffensiveRoute::Heal => {
+                    let Some(effect) = self.heal_or_holy(
+                        character,
+                        skill.as_ref(),
+                        source_status,
+                        target_status.as_ref().unwrap(),
+                        target.as_ref().unwrap(),
+                    ) else {
+                        character.clear_skill_in_use();
+                        self.send_skill_fail_packet(character, UseSkillFailure::Level);
+                        return None;
+                    };
+                    if effect.heal > 0 {
+                        skill_type = SkillType::Support;
+                    }
+                    (packets, target_id, damage, heal_to_target) = (effect.packets, effect.target_id, effect.damage, effect.heal);
+                    (attack_motion, target_damage_motion) = (effect.attack_motion, effect.damage_motion);
+                }
+                OffensiveRoute::SelfArea { .. } | OffensiveRoute::Unsupported => {
                     character.clear_skill_in_use();
                     return None;
                 }
@@ -387,19 +499,34 @@ impl SkillService {
                     character.clear_skill_in_use();
                     return None;
                 }
-                let skill = skill.as_supportive_skill().unwrap();
-                if skill.target_type() == SkillTargetType::MySelf {
-                    bonuses_to_self = skill.bonuses_to_self(tick);
-                } else if skill.target_type() == SkillTargetType::Party {
-                    bonuses_to_self = skill.bonuses_to_self(tick);
-                    if bonuses_to_self.is_empty() {
-                        bonuses_to_self = skill.bonuses_to_party(tick);
-                    }
+                if Self::is_heal_skill(skill.as_ref()) {
+                    let Some(effect) = self.heal_or_holy(
+                        character,
+                        skill.as_ref(),
+                        source_status,
+                        target_status.as_ref().unwrap(),
+                        target.as_ref().unwrap(),
+                    ) else {
+                        character.clear_skill_in_use();
+                        self.send_skill_fail_packet(character, UseSkillFailure::Level);
+                        return None;
+                    };
+                    (packets, target_id, heal_to_target) = (effect.packets, effect.target_id, effect.heal);
                 } else {
-                    bonuses_to_target = skill.bonuses_to_target(tick);
-                    target_id = target.as_ref().unwrap().map_item().id();
+                    let skill = skill.as_supportive_skill().unwrap();
+                    if skill.target_type() == SkillTargetType::MySelf {
+                        bonuses_to_self = skill.bonuses_to_self(tick);
+                    } else if skill.target_type() == SkillTargetType::Party {
+                        bonuses_to_self = skill.bonuses_to_self(tick);
+                        if bonuses_to_self.is_empty() {
+                            bonuses_to_self = skill.bonuses_to_party(tick);
+                        }
+                    } else {
+                        bonuses_to_target = skill.bonuses_to_target(tick);
+                        target_id = target.as_ref().unwrap().map_item().id();
+                    }
+                    packets = Self::use_skill_packet(character.char_id, target_id, skill);
                 }
-                packets = Self::use_skill_packet(character.char_id, target_id, skill);
             }
         }
         character.update_skill_used_at_tick(tick);
@@ -433,6 +560,7 @@ impl SkillService {
             damage_motion: target_damage_motion,
             sp_cost,
             hp_cost,
+            heal_to_target,
         })
     }
 

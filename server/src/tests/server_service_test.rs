@@ -2809,9 +2809,23 @@ mod skill_use_tests {
     }
 
     #[test]
-    fn first_aid_restores_five_hp() {
+    fn heal_with_zero_amount_is_rejected_without_sp_cost() {
         let world = world(&[], None);
         let id = caster(&world, 11);
+
+        learn_and_cast_on(&world, id, SkillEnum::AlHeal, 1, id, T0);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Level.value() as u8]);
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert_eq!(hp_of(&world, id), 100);
+        assert!(use_skill_packets(&world).is_empty());
+        assert!(heal_events(&drain_server_events(&world)).is_empty());
+    }
+
+    #[test]
+    fn first_aid_restores_five_hp() {
+        let world = world(&[], None);
+        let id = healer(&world);
 
         learn_and_cast_on(&world, id, SkillEnum::NvFirstaid, 1, id, T0);
 
