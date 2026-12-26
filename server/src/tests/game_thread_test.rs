@@ -1268,6 +1268,20 @@ mod db_jobs {
             self.server.server.state().get_character(char_id).is_some()
         }
 
+        fn on_leaving_character<R>(&self, char_id: u32, read: impl FnOnce(&Character) -> R) -> R {
+            let state = self.server.server.state();
+            read(
+                state
+                    .leaving_characters()
+                    .find(|character| character.char_id == char_id)
+                    .expect("character is leaving"),
+            )
+        }
+
+        fn character_present(&self, char_id: u32) -> bool {
+            self.server.server.state().character_present(char_id)
+        }
+
         fn run(&self, event: GameEvent) {
             self.queue(event);
             self.step();
@@ -1347,9 +1361,9 @@ mod db_jobs {
         let elapsed = fixture.step();
 
         assert!(elapsed < STEP_BUDGET, "game step blocked for {elapsed:?}");
-        assert!(fixture.has_character(CHAR_ID));
-        assert!(!fixture.on_character(CHAR_ID, |character| character.loaded_from_client_side));
-        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        assert!(fixture.character_present(CHAR_ID));
+        assert!(!fixture.on_leaving_character(CHAR_ID, |character| character.loaded_from_client_side));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
         assert_eq!(fixture.server.repository.saved_char_batches(), vec![vec![CHAR_ID as i32]]);
     }
 
@@ -1361,11 +1375,11 @@ mod db_jobs {
         fixture.join(character);
         fixture.queue(leave_event(CHAR_ID));
         fixture.step();
-        assert!(fixture.has_character(CHAR_ID), "the character stays until the save is done");
+        assert!(fixture.character_present(CHAR_ID), "the character stays until the save is done");
         fixture.queue(drop_event(CHAR_ID, index, 4));
         fixture.step();
 
-        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
 
         fixture.step();
         assert!(!fixture.gate_holds(CHAR_ID));
@@ -1384,8 +1398,8 @@ mod db_jobs {
         fixture.queue(leave_event(CHAR_ID));
 
         fixture.step();
-        assert!(fixture.has_character(CHAR_ID), "the character stays until the save is done");
-        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        assert!(fixture.character_present(CHAR_ID), "the character stays until the save is done");
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
 
         assert!(!fixture.gate_holds(CHAR_ID));
         assert!(fixture.server.server.state_mut().next_deferred(CHAR_ID).is_none());
@@ -1499,12 +1513,111 @@ mod db_jobs {
 
         assert_eq!(during_save, HandlerOutcome::Completed);
         assert!(refused(&fixture), "HC_REFUSE_ENTER expected while the leave save is running");
-        assert!(fixture.has_character(CHAR_ID));
-        fixture.settle(|fixture| !fixture.has_character(CHAR_ID));
+        assert!(fixture.character_present(CHAR_ID));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
         let after_save = join_within(fixture.server.dispatch(&char_connection, ch_select_char), HANDLER_TIME_LIMIT);
         assert_eq!(after_save, HandlerOutcome::Completed);
         assert!(!refused(&fixture), "select must succeed once the save is done");
         assert!(fixture.has_character(CHAR_ID));
         assert_eq!(fixture.server.repository.saves_completed_at_char_fetch().last(), Some(&1));
+    }
+
+    #[test]
+    fn change_map_during_leave_save_does_not_reinsert() {
+        let fixture = fixture(MockedRepository::with_slow_save(LEAVE_SAVE_MILLIS));
+        fixture.join(player(CHAR_ID));
+        fixture.queue(leave_event(CHAR_ID));
+        fixture.step();
+        fixture.drain_map_events();
+
+        fixture.queue(change_map_event(CHAR_ID, DB_MAP));
+        fixture.step();
+
+        let map_events = fixture.drain_map_events();
+        assert!(
+            !map_events.iter().any(|event| matches!(event, MapEvent::InsertCharToMap(_))),
+            "leaving character was inserted into a map: {map_events:?}"
+        );
+        assert!(!fixture.has_character(CHAR_ID));
+        assert!(fixture.character_present(CHAR_ID));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
+    }
+
+    #[test]
+    fn events_during_leave_save_do_not_touch_character() {
+        let fixture = fixture(MockedRepository::with_slow_save(LEAVE_SAVE_MILLIS));
+        fixture.join(player(CHAR_ID));
+        let exp_before = fixture.on_character(CHAR_ID, |character| character.status.base_exp);
+        fixture.queue(leave_event(CHAR_ID));
+        fixture.step();
+        let persistence_events = fixture.server.test_context.received_persistence_events();
+        let events_before = persistence_events.lock().unwrap().len();
+
+        fixture.queue(GameEvent::CharacterKillMonster(CharacterKillMonster {
+            char_id: CHAR_ID,
+            mob_id: 1002,
+            mob_x: SPOT_X,
+            mob_y: SPOT_Y,
+            map_instance_key: fixture.map_instance.key().clone(),
+            mob_base_exp: 100,
+            mob_job_exp: 100,
+        }));
+        fixture.queue(GameEvent::CharacterHotkeyAdd(
+            CHAR_ID,
+            crate::server::model::hotkey::Hotkey {
+                index: 1,
+                is_skill: 0,
+                itemskill_id: 501,
+                skill_lvl: 0,
+            },
+        ));
+        fixture.step();
+
+        assert_eq!(
+            persistence_events.lock().unwrap().len(),
+            events_before,
+            "events after the snapshot reached persistence"
+        );
+        let (parked_exp, parked_hotkeys) = {
+            let state = fixture.server.server.state();
+            let parked = state.leaving_characters().next().expect("leaving character is parked");
+            (parked.status.base_exp, parked.hotkeys.len())
+        };
+        assert_eq!((parked_exp, parked_hotkeys), (exp_before, 0));
+        fixture.settle(|fixture| !fixture.character_present(CHAR_ID));
+        assert_eq!(fixture.server.repository.saved_char_batches(), vec![vec![CHAR_ID as i32]]);
+    }
+
+    #[test]
+    fn deferred_replay_is_bounded() {
+        crate::tests::common::before_all();
+        let fixture = fixture(MockedRepository {
+            inventory_delay_millis: 300,
+            ..Default::default()
+        });
+        crate::server::script::PlayerScriptHandler::init(GlobalConfigService::instance(), fixture.server.server.clone());
+        fixture
+            .server
+            .add_session(Session::create_empty(ACCOUNT_ID, 0, 0, 0).recreate_with_character(CHAR_ID));
+        let mut character = player(CHAR_ID);
+        let index = add_items_in_inventory(&mut character, "Red_Potion", 1000);
+        fixture.join(character);
+        fixture.queue(drop_event(CHAR_ID, index, 1));
+        for _ in 0..750 {
+            fixture.queue(GameEvent::CharacterUseItem(
+                crate::server::model::events::game_event::CharacterUseItem {
+                    char_id: CHAR_ID,
+                    target_char_id: CHAR_ID,
+                    index,
+                },
+            ));
+        }
+
+        fixture.step();
+        fixture.settle(|fixture| !fixture.gate_holds(CHAR_ID));
+        fixture.step();
+
+        assert_eq!(fixture.item_amount(CHAR_ID, index), Some(967));
+        assert_eq!(fixture.server.server.game_thread_panics(), 0);
     }
 }

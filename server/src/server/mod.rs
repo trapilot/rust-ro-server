@@ -509,11 +509,11 @@ impl Server {
     }
 
     pub(crate) fn leave_save_job(&self, state: &mut ServerState, char_id: u32) -> Option<DbJob> {
-        let character = state.characters_mut().get_mut(&char_id)?;
-        character.loaded_from_client_side = false;
+        state.characters_mut().get_mut(&char_id)?.loaded_from_client_side = false;
+        let character = state.park_leaving_character(char_id)?;
         Some(DbJob::SaveOnLeave {
             char_id,
-            save: self.character_service().build_characters_save(&[&*character], get_tick()),
+            save: self.character_service().build_characters_save(&[character], get_tick()),
             hotkeys: character.hotkeys.clone(),
         })
     }
@@ -527,7 +527,7 @@ impl Server {
                 error!("Failed to save hotkeys of char {char_id}: {error}");
             }
         }
-        state.remove_character(char_id);
+        state.take_leaving_character(char_id);
         state.finish_db_job(char_id, job_id);
         while let Some(event) = state.next_deferred(char_id) {
             debug!("Dropping {event:?} deferred for char {char_id} who left the game");

@@ -43,10 +43,14 @@ impl CharacterDirectory {
     }
 }
 
+pub const MAX_DEFERRED_CLIENT_REQUESTS: usize = 32;
+
 #[derive(Default)]
 pub struct DbGate {
     job_id: Option<u64>,
     deferred: VecDeque<GameEvent>,
+    deferred_client_requests: usize,
+    overflow_logged: bool,
 }
 
 pub struct ServerState {
@@ -55,6 +59,7 @@ pub struct ServerState {
     map_instances_count: AtomicI8,
     sessions: Arc<RwLock<Sessions>>,
     characters: HashMap<u32, Character, NoopHasherU32>,
+    leaving_characters: HashMap<u32, Character, NoopHasherU32>,
     fov_grids: HashMap<String, Vec<FovGrid>>,
     fov_generation: u64,
     mobs_fov_groups: HashMap<String, Vec<Vec<MapItemSnapshot>>>,
@@ -76,6 +81,7 @@ impl ServerState {
             map_instances_count: Default::default(),
             sessions: Arc::new(RwLock::new(Sessions::default())),
             characters: Default::default(),
+            leaving_characters: Default::default(),
             fov_grids: Default::default(),
             fov_generation: 0,
             mobs_fov_groups: Default::default(),
@@ -137,7 +143,7 @@ impl ServerState {
 
     #[allow(clippy::result_large_err)]
     pub fn insert_character(&mut self, character: Character) -> Result<(), Character> {
-        if self.characters.contains_key(&character.char_id) {
+        if self.character_present(character.char_id) {
             return Err(character);
         }
         self.map_items.insert(character.char_id, character.to_map_item());
@@ -161,8 +167,22 @@ impl ServerState {
         self.db_gates.get(&char_id).and_then(|gate| gate.job_id)
     }
 
-    pub fn defer_on_db_gate(&mut self, char_id: u32, event: GameEvent) {
-        self.db_gates.entry(char_id).or_default().deferred.push_back(event);
+    pub fn defer_on_db_gate(&mut self, char_id: u32, event: GameEvent) -> bool {
+        let gate = self.db_gates.entry(char_id).or_default();
+        if event.is_client_request() {
+            if gate.deferred_client_requests >= MAX_DEFERRED_CLIENT_REQUESTS {
+                return false;
+            }
+            gate.deferred_client_requests += 1;
+        }
+        gate.deferred.push_back(event);
+        true
+    }
+
+    pub fn first_overflow_on_db_gate(&mut self, char_id: u32) -> bool {
+        self.db_gates
+            .get_mut(&char_id)
+            .is_some_and(|gate| !std::mem::replace(&mut gate.overflow_logged, true))
     }
 
     pub fn finish_db_job(&mut self, char_id: u32, job_id: u64) -> bool {
@@ -185,10 +205,31 @@ impl ServerState {
             return None;
         }
         let event = gate.deferred.pop_front();
+        if event.as_ref().is_some_and(GameEvent::is_client_request) {
+            gate.deferred_client_requests -= 1;
+        }
         if gate.deferred.is_empty() {
             self.db_gates.remove(&char_id);
         }
         event
+    }
+
+    pub fn park_leaving_character(&mut self, char_id: u32) -> Option<&Character> {
+        let character = self.characters.remove(&char_id)?;
+        self.characters_dirty = true;
+        Some(&*self.leaving_characters.entry(char_id).or_insert(character))
+    }
+
+    pub fn take_leaving_character(&mut self, char_id: u32) -> Option<Character> {
+        self.leaving_characters.remove(&char_id)
+    }
+
+    pub fn character_present(&self, char_id: u32) -> bool {
+        self.characters.contains_key(&char_id) || self.leaving_characters.contains_key(&char_id)
+    }
+
+    pub fn leaving_characters(&self) -> impl Iterator<Item = &Character> {
+        self.leaving_characters.values()
     }
 
     pub fn remove_character(&mut self, char_id: u32) -> Option<Character> {

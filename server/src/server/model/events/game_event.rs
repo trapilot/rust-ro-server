@@ -58,6 +58,19 @@ pub enum GameEvent {
 }
 
 impl GameEvent {
+    pub fn is_client_request(&self) -> bool {
+        matches!(
+            self,
+            GameEvent::CharacterUseItem(_)
+                | GameEvent::CharacterEquipItem(_)
+                | GameEvent::CharacterTakeoffEquipItem(_)
+                | GameEvent::CharacterPickUpItem(_)
+                | GameEvent::CharacterDropItem(_)
+                | GameEvent::CharacterRequestCardCompositionList(_)
+                | GameEvent::CharacterSlotCard(_)
+        )
+    }
+
     pub fn gated_char_id(&self) -> Option<u32> {
         match self {
             GameEvent::CharacterLeaveGame((char_id, _)) => Some(*char_id),

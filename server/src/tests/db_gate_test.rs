@@ -1,7 +1,9 @@
+use crate::server::game_loop::final_save_characters;
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterEquipItem, CharacterMovement, CharacterPickUpItem, CharacterRemoveItem, CharacterRemoveItems,
     CharacterSlotCard, CharacterTakeoffEquipItem, CharacterUseItem, CharacterZeny, GameEvent, MovementKind,
 };
+use crate::server::state::server::MAX_DEFERRED_CLIENT_REQUESTS;
 use crate::tests::common::character_helper::create_character;
 use crate::tests::common::server_helper::create_empty_server_state;
 use movement::position::Position;
@@ -180,4 +182,74 @@ fn insert_character_refuses_duplicate() {
 
     assert_eq!(refused.x, 99);
     assert_eq!(state.get_character(CHAR_ID).unwrap().x, 33);
+}
+
+#[test]
+fn deferred_client_requests_are_capped() {
+    let mut state = create_empty_server_state();
+    state.open_db_gate(CHAR_ID);
+    let use_item = |index: usize| {
+        GameEvent::CharacterUseItem(CharacterUseItem {
+            char_id: CHAR_ID,
+            target_char_id: CHAR_ID,
+            index,
+        })
+    };
+    let add_items = GameEvent::CharacterAddItems(CharacterAddItems {
+        char_id: CHAR_ID,
+        should_perform_check: false,
+        buy_cost: None,
+        items: vec![],
+    });
+    let accepted: Vec<bool> = (0..40).map(|index| state.defer_on_db_gate(CHAR_ID, use_item(index))).collect();
+    assert!(state.defer_on_db_gate(CHAR_ID, GameEvent::CharacterLeaveGame((CHAR_ID, 0))));
+    assert!(state.defer_on_db_gate(CHAR_ID, add_items.clone()));
+
+    assert_eq!(
+        accepted.iter().filter(|accepted| **accepted).count(),
+        MAX_DEFERRED_CLIENT_REQUESTS
+    );
+    assert!(accepted[..MAX_DEFERRED_CLIENT_REQUESTS].iter().all(|accepted| *accepted));
+    let job_id = state.db_gate_job_id(CHAR_ID).unwrap();
+    assert!(state.finish_db_job(CHAR_ID, job_id));
+    let mut expected: Vec<GameEvent> = (0..MAX_DEFERRED_CLIENT_REQUESTS).map(use_item).collect();
+    expected.push(GameEvent::CharacterLeaveGame((CHAR_ID, 0)));
+    expected.push(add_items);
+    assert_eq!(drained(&mut state, CHAR_ID), expected);
+}
+
+#[test]
+fn insert_character_refuses_leaving_character() {
+    let mut state = create_empty_server_state();
+    let mut original = create_character();
+    original.char_id = CHAR_ID;
+    original.x = 33;
+    assert!(state.insert_character(original).is_ok());
+    assert!(state.park_leaving_character(CHAR_ID).is_some());
+    let mut duplicate = create_character();
+    duplicate.char_id = CHAR_ID;
+    duplicate.x = 99;
+
+    let refused = state.insert_character(duplicate).expect_err("a leaving char_id is refused");
+
+    assert_eq!(refused.x, 99);
+    assert!(state.character_present(CHAR_ID));
+    assert!(state.get_character(CHAR_ID).is_none());
+}
+
+#[test]
+fn final_save_includes_leaving_characters() {
+    let mut state = create_empty_server_state();
+    let mut staying = create_character();
+    staying.char_id = CHAR_ID;
+    let mut leaving = create_character();
+    leaving.char_id = OTHER_CHAR_ID;
+    assert!(state.insert_character(staying).is_ok());
+    assert!(state.insert_character(leaving).is_ok());
+    state.park_leaving_character(OTHER_CHAR_ID);
+
+    let mut saved: Vec<u32> = final_save_characters(&state).iter().map(|character| character.char_id).collect();
+    saved.sort();
+
+    assert_eq!(saved, vec![CHAR_ID, OTHER_CHAR_ID]);
 }
