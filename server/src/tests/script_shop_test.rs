@@ -4,11 +4,23 @@ mod tests {
     use std::thread;
     use std::time::Duration;
 
+    use std::sync::Arc;
+
+    use async_trait::async_trait;
     use packets::packets::{CzPurchaseItem, CzSellItem, PurchaseItem, SellItem};
+    use rathena_script_lang_interpreter::lang::value::Value as ScriptValue;
+    use sqlx::Error;
+    use tokio::runtime::Runtime;
     use tokio::sync::mpsc as tokio_mpsc;
 
     use crate::repository::inventory_repository::buy_cost;
-    use crate::server::model::events::game_event::CharacterRemoveItem;
+    use crate::repository::ItemRepository;
+    use crate::repository::model::item_model::GetItemModel;
+    use crate::server::model::events::game_event::{CharacterRemoveItem, GameEvent};
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::server::script::{PlayerScriptHandler, Value};
+    use crate::server::service::global_config_service::GlobalConfigService;
+    use crate::server::service::script_service::ScriptService;
     use crate::server::model::item::MAX_ITEM_STACK;
     use crate::server::model::session::Session;
     use crate::server::request_handler::action::npc::send_to_script;
@@ -16,6 +28,8 @@ mod tests {
     use crate::server::script::shop::{parse_entries, validate_purchase_entries, validate_sell_entries};
     use crate::server::service::script_service::expand_non_stackable;
     use crate::tests::common;
+    use crate::tests::common::mocked_repository::MockedRepository;
+    use crate::tests::common::server_helper::create_test_server;
     use crate::tests::common::item_helper::create_inventory_item;
 
     const RED_POTION: u16 = 501;
@@ -212,5 +226,86 @@ mod tests {
         assert!(session.try_begin_script(tx));
         assert!(send_to_script(&session, vec![5]));
         assert_eq!(rx.try_recv().unwrap(), vec![5]);
+    }
+
+    struct RedPotionOnly;
+
+    #[async_trait]
+    impl ItemRepository for RedPotionOnly {
+        async fn get_items(&self, ids_or_names: Vec<Value>) -> Result<Vec<GetItemModel>, Error> {
+            Ok(ids_or_names
+                .into_iter()
+                .filter(|value| matches!(value, Value::Number(501)))
+                .map(|_| GetItemModel {
+                    id: 501,
+                    item_type: "Healing".to_string(),
+                    amount: 0,
+                    weight: 70,
+                    name_english: "Red Potion".to_string(),
+                    name_aegis: "Red_Potion".to_string(),
+                })
+                .collect())
+        }
+    }
+
+    fn scheduled_buy_costs(items: Vec<(Value, i16)>, unit_prices: Option<Vec<i32>>) -> Vec<Option<i32>> {
+        common::before_all();
+        let (sender, _receiver) = mpsc::sync_channel(16);
+        let queue = Arc::new(TasksQueue::new());
+        let service = ScriptService::new(
+            sender,
+            GlobalConfigService::instance(),
+            Arc::new(RedPotionOnly),
+            queue.clone(),
+            common::test_script_vm(),
+        );
+        let runtime = Runtime::new().unwrap();
+        service.schedule_get_items(150000, &runtime, items, unit_prices);
+        queue
+            .pop()
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|event| match event {
+                GameEvent::CharacterAddItems(add) => Some(add.buy_cost),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn purchase_uses_shop_prices() {
+        let costs = scheduled_buy_costs(vec![(Value::Number(501), 2)], Some(vec![150_000]));
+        assert_eq!(costs, vec![Some(300_000)]);
+    }
+
+    #[test]
+    fn purchase_rejected_on_bad_prices() {
+        let missing_price = scheduled_buy_costs(vec![(Value::Number(501), 1)], Some(vec![]));
+        let negative_price = scheduled_buy_costs(vec![(Value::Number(501), 1)], Some(vec![-5]));
+        let overflow = scheduled_buy_costs(vec![(Value::Number(501), 30_000)], Some(vec![100_000]));
+        let unresolved_item = scheduled_buy_costs(vec![(Value::Number(501), 1), (Value::Number(502), 1)], Some(vec![50, 50]));
+        assert_eq!(
+            (missing_price, negative_price, overflow, unresolved_item),
+            (vec![], vec![], vec![], vec![])
+        );
+    }
+
+    #[test]
+    fn script_negative_zeny_rejected() {
+        let server = create_test_server(MockedRepository::default());
+        let handler = PlayerScriptHandler {
+            server: server.server.clone(),
+            configuration_service: GlobalConfigService::instance(),
+        };
+        let handled = handler.store_special_char_variable(150000, "Zeny", &ScriptValue::new_number(-5));
+        let mut queued = vec![];
+        while let Some(tasks) = server.tasks_queue.pop() {
+            queued.extend(tasks);
+        }
+        assert!(handled, "a rejected Zeny assignment must still be consumed");
+        assert!(
+            !queued.iter().any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
+            "negative zeny must not reach the game loop, got {queued:?}"
+        );
     }
 }

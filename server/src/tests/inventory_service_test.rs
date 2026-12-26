@@ -73,6 +73,7 @@ mod tests {
     use packets::framing::{FrameLen, frame_len};
     use packets::packets::{
         Packet, PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
+        PacketZcLongParChange,
         PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
     };
     use packets::{Direction, parse_server_packet};
@@ -2315,5 +2316,81 @@ mod tests {
         assert!(result.is_ok());
         assert_eq!(character.inventory.iter().flatten().count(), 1);
         assert_task_queue_contains_event!(context.server_task_queue, GameEvent::CharacterInitInventory(char_id));
+    }
+
+    fn queued_events(context: &crate::tests::inventory_service_test::InventoryServiceTestContext) -> Vec<GameEvent> {
+        let queue = context.server_task_queue.duplicate();
+        let mut events = vec![];
+        while let Some(tasks) = queue.pop() {
+            events.extend(tasks);
+        }
+        events
+    }
+
+    fn zeny_amounts_sent(context: &crate::tests::inventory_service_test::InventoryServiceTestContext) -> Vec<i32> {
+        sent_packets_with_id(context, PacketZcLongParChange::PACKET_ID)
+            .iter()
+            .map(|packet| cast!(packet, PacketZcLongParChange).amount)
+            .collect()
+    }
+
+    #[test]
+    fn buy_sets_memory_zeny_same_tick() {
+        // Given the DB will answer 50000 zeny left after the purchase
+        let repository = Arc::new(mocked_repository::MockedRepository {
+            stored_zeny: AtomicI32::new(200_000),
+            ..Default::default()
+        });
+        let context = before_each_with_latch(repository, 1000);
+        let mut character = create_character();
+        character.status.zeny = 200_000;
+        // When
+        context
+            .inventory_service
+            .add_items_in_inventory(
+                context.runtime(),
+                CharacterAddItems {
+                    char_id: character.char_id,
+                    should_perform_check: false,
+                    buy_cost: Some(150_000),
+                    items: vec![create_inventory_item("Red_Potion", 1)],
+                },
+                &mut character,
+            )
+            .unwrap();
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(300));
+        assert_eq!(character.get_zeny(), 50_000);
+        assert_eq!(zeny_amounts_sent(&context), vec![50_000]);
+        assert!(
+            !queued_events(&context).iter().any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
+            "zeny must not be re-written through the queue"
+        );
+    }
+
+    #[test]
+    fn sell_sets_memory_zeny_same_tick() {
+        // Given the DB will answer 50000 zeny after the sale
+        let repository = Arc::new(mocked_repository::MockedRepository {
+            stored_zeny: AtomicI32::new(49_000),
+            ..Default::default()
+        });
+        let context = before_each_with_latch(repository, 1000);
+        let mut character = create_character();
+        character.status.zeny = 49_000;
+        let char_id = character.char_id;
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        // When
+        context
+            .inventory_service
+            .character_sell_items(context.runtime(), &mut character, remove_request(char_id, true, vec![(index, 1, 1000)]));
+        // Then
+        context.test_context.countdown_latch().wait_with_timeout(Duration::from_millis(300));
+        assert_eq!(character.get_zeny(), 50_000);
+        assert_eq!(zeny_amounts_sent(&context), vec![50_000]);
+        assert!(
+            !queued_events(&context).iter().any(|event| matches!(event, GameEvent::CharacterUpdateZeny(_))),
+            "zeny must not be re-written through the queue"
+        );
     }
 }

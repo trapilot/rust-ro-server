@@ -608,4 +608,136 @@ mod tests {
             assert_eq!(after.iter().map(|row| row.equip).collect::<Vec<_>>(), vec![0]);
         });
     }
+
+    async fn throwaway_char_id(repository: &PgRepository, char_num: i16, name: &str, zeny: i32) -> i32 {
+        let _ = repository.character_insert(&throwaway_char(char_num, name, zeny)).await;
+        repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, char_num as u8).await.unwrap().char_id
+    }
+
+    async fn zeny_of(repository: &PgRepository, char_id: i32) -> i32 {
+        repository.character_with_id_fetch(char_id as u32).await.unwrap().zeny
+    }
+
+    fn update_for(char_id: i32, item_id: i32, amount: i16) -> InventoryItemUpdate {
+        InventoryItemUpdate {
+            char_id,
+            ..stackable_update(item_id, amount)
+        }
+    }
+
+    #[tokio::test]
+    async fn consume_last_unit_deletes_row() {
+        // Given a stack of 1
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
+            runtime.block_on(delete_char_rows(&repository, &[RED_POTION]));
+            let row = runtime
+                .block_on(repository.character_inventory_update_add(&[stackable_update(RED_POTION, 1)], None))
+                .unwrap()
+                .rows[0];
+            // When
+            let result = runtime.block_on(repository.character_inventory_consume(DeleteItems {
+                char_id: CHAR_ID,
+                item_inventory_id: row.id,
+                consumed: 1,
+            }));
+            // Then
+            assert!(result.is_ok());
+            assert_eq!(runtime.block_on(count_char_rows(&repository, RED_POTION)), 0);
+        });
+    }
+
+    #[tokio::test]
+    async fn consume_more_than_stack_is_noop() {
+        // Given a stack of 3
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let _exclusive = exclusive_char_inventory();
+            runtime.block_on(delete_char_rows(&repository, &[RED_POTION]));
+            let row = runtime
+                .block_on(repository.character_inventory_update_add(&[stackable_update(RED_POTION, 3)], None))
+                .unwrap()
+                .rows[0];
+            // When 5 are consumed
+            let result = runtime.block_on(repository.character_inventory_consume(DeleteItems {
+                char_id: CHAR_ID,
+                item_inventory_id: row.id,
+                consumed: 5,
+            }));
+            // Then
+            assert!(result.is_ok());
+            assert_eq!(runtime.block_on(db_potion_amount(&repository)), 3);
+        });
+    }
+
+    #[tokio::test]
+    async fn buy_charges_given_cost_and_returns_zeny() {
+        // Given 200000 zeny
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let char_id = runtime.block_on(throwaway_char_id(&repository, 4, "BuyCost", 200_000));
+            // When buying with a cost of 150000
+            let added = runtime.block_on(repository.character_inventory_update_add(&[update_for(char_id, RED_POTION, 1)], Some(150_000)));
+            let zeny = runtime.block_on(zeny_of(&repository, char_id));
+            runtime.block_on(repository.character_delete(char_id as u32)).unwrap();
+            // Then
+            assert_eq!(added.unwrap().zeny, Some(50_000));
+            assert_eq!(zeny, 50_000);
+        });
+    }
+
+    #[tokio::test]
+    async fn buy_without_enough_zeny_rolls_back() {
+        // Given 100 zeny
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let char_id = runtime.block_on(throwaway_char_id(&repository, 3, "BuyPoor", 100));
+            // When buying with a cost of 150000
+            let result = runtime.block_on(repository.character_inventory_update_add(&[update_for(char_id, RED_POTION, 1)], Some(150_000)));
+            let zeny = runtime.block_on(zeny_of(&repository, char_id));
+            let rows = runtime.block_on(repository.character_inventory_fetch(char_id)).unwrap().len();
+            runtime.block_on(repository.character_delete(char_id as u32)).unwrap();
+            // Then
+            assert!(result.is_err());
+            assert_eq!((zeny, rows), (100, 0));
+        });
+    }
+
+    const GUILDSMAN_RECRUITER: i32 = 5336;
+
+    #[tokio::test]
+    async fn buy_item_without_db_price_uses_shop_price() {
+        // Given an item whose item_db price_buy is NULL
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let char_id = runtime.block_on(throwaway_char_id(&repository, 2, "BuyNoDbPrice", 100_000));
+            // When buying at the shop price
+            let added =
+                runtime.block_on(repository.character_inventory_update_add(&[update_for(char_id, GUILDSMAN_RECRUITER, 1)], Some(50_000)));
+            runtime.block_on(repository.character_delete(char_id as u32)).unwrap();
+            // Then
+            assert_eq!(added.unwrap().zeny, Some(50_000));
+        });
+    }
+
+    #[tokio::test]
+    async fn logout_save_does_not_write_zeny() {
+        // Given DB zeny 500 and memory zeny 900
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let server = server();
+            let char_id = runtime.block_on(throwaway_char_id(&repository, 1, "LogoutZeny", 500));
+            let char_model = runtime.block_on(repository.character_fetch(THROWAWAY_ACCOUNT_ID as u32, 1)).unwrap();
+            let skills = runtime.block_on(repository.character_skills(char_id as u32)).unwrap();
+            let mut character = character_from_model(&server, &char_model, skills);
+            character.status.zeny = 900;
+            // When the logout save runs
+            runtime.block_on(server.character_service().save_characters_state(vec![&character], get_tick()));
+            let zeny = runtime.block_on(zeny_of(&repository, char_id));
+            runtime.block_on(repository.character_delete(char_id as u32)).unwrap();
+            // Then
+            assert_eq!(zeny, 500);
+        });
+    }
 }

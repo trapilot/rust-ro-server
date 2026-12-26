@@ -283,6 +283,10 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_longpar_change(update zeny) to client"));
     }
 
+    pub fn set_zeny_from_script(&self, _runtime: &Runtime, _character: &mut Character, _target: u32) {
+        todo!()
+    }
+
     pub fn update_hp_sp(&self, character: &mut Character, hp: u32, sp: u32) {
         character.status.set_hp(hp);
         character.status.set_sp(sp);

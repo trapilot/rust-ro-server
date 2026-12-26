@@ -394,7 +394,7 @@ impl PlayerScriptHandler {
         }
     }
 
-    fn store_special_char_variable(&self, char_id: u32, special_variable_name: &str, value: &Value) -> bool {
+    pub(crate) fn store_special_char_variable(&self, char_id: u32, special_variable_name: &str, value: &Value) -> bool {
         match special_variable_name {
             "Zeny" => {
                 self.server.add_to_next_tick(CharacterUpdateZeny(CharacterZeny {
