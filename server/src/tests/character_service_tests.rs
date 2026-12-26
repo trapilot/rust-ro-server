@@ -3417,6 +3417,92 @@ mod tests {
             .wait_expected_count_with_timeout(1, Duration::from_millis(100));
         assert!(context.test_context.received_notification().lock().unwrap().is_empty());
     }
+
+    fn sent_par_changes(context: &super::CharacterServiceTestContext, char_id: u32) -> Vec<(u16, i32)> {
+        std::thread::sleep(Duration::from_millis(100));
+        let notifications = context.test_context.received_notification();
+        let notifications = notifications.lock().unwrap();
+        notifications
+            .iter()
+            .filter(|notification| matches!(notification, Notification::Char(n) if n.char_id() == char_id))
+            .flat_map(crate::tests::action_harness::split_packets)
+            .filter_map(|packet| {
+                packet
+                    .as_any()
+                    .downcast_ref::<PacketZcParChange>()
+                    .map(|par_change| (par_change.var_id, par_change.count))
+            })
+            .collect()
+    }
+
+    fn values_of(par_changes: &[(u16, i32)], status_type: StatusTypes) -> Vec<i32> {
+        par_changes
+            .iter()
+            .filter(|(var_id, _)| *var_id == status_type.value() as u16)
+            .map(|(_, count)| *count)
+            .collect()
+    }
+
+    #[test]
+    fn test_reload_client_side_status_should_send_current_base_and_job_exp() {
+        for (base_exp, job_exp) in [(1234, 56), (0, 0)] {
+            // Given
+            let context = before_each(mocked_repository());
+            let mut character = create_character();
+            character.status.base_exp = base_exp;
+            character.status.job_exp = job_exp;
+            // When
+            context.character_service.reload_client_side_status(&character);
+            // Then
+            let par_changes = sent_par_changes(&context, character.char_id);
+            assert_eq!(values_of(&par_changes, StatusTypes::Baseexp), vec![base_exp as i32]);
+            assert_eq!(values_of(&par_changes, StatusTypes::Jobexp), vec![job_exp as i32]);
+            assert!(context.test_context.received_persistence_events().lock().unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn test_update_job_level_should_send_next_job_exp_of_new_level() {
+        for (job_level, delta) in [(1, 1), (5, -2)] {
+            // Given
+            let context = before_each(mocked_repository());
+            let mut character = create_character();
+            character.status.job = JobName::Novice.value() as u32;
+            character.status.job_level = job_level;
+            // When
+            context.character_service.update_job_level(&mut character, None, Some(delta));
+            // Then
+            let expected_next_job_exp = context.character_service.next_job_level_required_exp(&character.status) as i32;
+            let par_changes = sent_par_changes(&context, character.char_id);
+            assert_eq!(character.status.job_level as i32, job_level as i32 + delta);
+            assert_eq!(values_of(&par_changes, StatusTypes::Nextjobexp), vec![expected_next_job_exp]);
+            let persisted = context.test_context.received_persistence_events();
+            let persisted = persisted.lock().unwrap();
+            assert!(persisted.iter().all(|event| !matches!(
+                event,
+                PersistenceEvent::UpdateCharacterStatusU32(StatusUpdate { db_column, .. }) if db_column.contains("next")
+            )));
+        }
+    }
+
+    #[test]
+    fn test_gain_job_exp_should_send_next_job_exp_when_job_level_up() {
+        // Given
+        let context = before_each(mocked_repository());
+        let mut character = create_character();
+        character.status.job = JobName::Novice.value() as u32;
+        character.status.job_level = 1;
+        character.status.job_exp = 0;
+        let level_1_requirement = context.character_service.next_job_level_required_exp(&character.status);
+        // When
+        context.character_service.gain_job_exp(&mut character, level_1_requirement + 1);
+        // Then
+        let par_changes = sent_par_changes(&context, character.char_id);
+        let level_2_requirement = context.character_service.next_job_level_required_exp(&character.status) as i32;
+        assert_eq!(values_of(&par_changes, StatusTypes::Joblevel), vec![2]);
+        assert_eq!(values_of(&par_changes, StatusTypes::Nextjobexp), vec![level_2_requirement]);
+        assert_eq!(values_of(&par_changes, StatusTypes::Jobexp), vec![1]);
+    }
 }
 
 #[cfg(test)]
