@@ -6,7 +6,7 @@ mod tests {
     use std::thread::{self, JoinHandle};
     use std::time::{Duration, Instant};
 
-    use packets::packets::{Packet, PacketZcOpenEditDlg, PacketZcSayDialog, PacketZcWaitDialog};
+    use packets::packets::{Packet, PacketZcMenuList, PacketZcOpenEditDlg, PacketZcSayDialog, PacketZcWaitDialog};
     use rathena_script_lang_interpreter::lang::compiler::{Compiler, DebugFlag};
     use rathena_script_lang_interpreter::lang::vm::Vm;
     use tokio::sync::mpsc as tokio_mpsc;
@@ -133,5 +133,80 @@ mod tests {
         assert_eq!(started.load(Ordering::SeqCst), 1);
         assert!(send_to_script(&session, vec![1]), "first script must still own the session channel");
         release_tx.send(()).unwrap();
+    }
+
+    fn answer_and_join(server: &TestServer, source: &'static str, prompt_packet: u16, answer: Vec<u8>) {
+        let (tx, rx) = tokio_mpsc::channel::<Vec<u8>>(1);
+        let handle = run_script(server, source, rx, Duration::from_secs(30));
+        wait_for_packet(server, prompt_packet);
+        tx.try_send(answer).unwrap();
+        assert_eq!(join_within(handle, WAIT), HandlerOutcome::Completed);
+        assert_eq!(sent_count(server, PacketZcSayDialog::PACKET_ID), 0, "script kept running after a malformed answer");
+    }
+
+    #[test]
+    fn input_with_short_answer_aborts() {
+        let (server, _session) = server_with_session();
+        answer_and_join(&server, "input .@n; mes \"after\";", PacketZcOpenEditDlg::PACKET_ID, vec![1]);
+    }
+
+    #[test]
+    fn menu_with_empty_answer_aborts() {
+        let (server, _session) = server_with_session();
+        answer_and_join(&server, ".@s = select(\"a:b\"); mes \"after\";", PacketZcMenuList::PACKET_ID, vec![]);
+    }
+
+    #[test]
+    fn next_aborts_on_closed_channel() {
+        // Given
+        let (server, _session) = server_with_session();
+        let (tx, rx) = tokio_mpsc::channel::<Vec<u8>>(1);
+        drop(tx);
+        // When
+        let handle = run_script(&server, "next; mes \"after\";", rx, Duration::from_secs(30));
+        // Then
+        assert_eq!(join_within(handle, WAIT), HandlerOutcome::Completed);
+        assert_eq!(sent_count(&server, PacketZcWaitDialog::PACKET_ID), 1);
+        assert_eq!(sent_count(&server, PacketZcSayDialog::PACKET_ID), 0);
+    }
+
+    #[test]
+    fn script_input_times_out() {
+        // Given
+        let (server, session) = server_with_session();
+        let (tx, rx) = tokio_mpsc::channel::<Vec<u8>>(1);
+        assert!(session.try_begin_script(tx));
+        let started = Instant::now();
+        // When
+        let handle = run_script(&server, "next; mes \"after\";", rx, Duration::from_secs(1));
+        // Then
+        assert_eq!(join_within(handle, WAIT), HandlerOutcome::Completed);
+        assert!(started.elapsed() >= Duration::from_millis(900), "timed out too early: {:?}", started.elapsed());
+        assert_eq!(sent_count(&server, PacketZcSayDialog::PACKET_ID), 0);
+        let (next_tx, _next_rx) = tokio_mpsc::channel::<Vec<u8>>(1);
+        assert!(session.try_begin_script(next_tx), "a new contact must be allowed once the script ended");
+    }
+
+    #[test]
+    fn contact_npc_out_of_range_rejected() {
+        assert_eq!(check_contact(false, (100, 100), Some((116, 100)), 15), Err(ContactRejection::OutOfRange));
+        assert_eq!(check_contact(false, (100, 100), Some((115, 116)), 15), Err(ContactRejection::OutOfRange));
+    }
+
+    #[test]
+    fn contact_npc_in_range_runs() {
+        assert_eq!(check_contact(false, (100, 100), Some((115, 100)), 15), Ok(()));
+        assert_eq!(check_contact(false, (100, 100), Some((85, 115)), 15), Ok(()));
+        assert_eq!(check_contact(false, (100, 100), Some((100, 100)), 15), Ok(()));
+    }
+
+    #[test]
+    fn contact_npc_when_dead_rejected() {
+        assert_eq!(check_contact(true, (100, 100), Some((100, 101)), 15), Err(ContactRejection::Dead));
+    }
+
+    #[test]
+    fn contact_npc_without_script_rejected() {
+        assert_eq!(check_contact(false, (100, 100), None, 15), Err(ContactRejection::NotScript));
     }
 }

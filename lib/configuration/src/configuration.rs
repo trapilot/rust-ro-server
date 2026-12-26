@@ -1241,6 +1241,14 @@ mod tests {
     }
 
     #[test]
+    fn game_config_defaults_npc_contact() {
+        let config: GameConfig = serde_json::from_str(&game_config_json("")).unwrap();
+
+        assert_eq!(config.npc_contact_range, 15);
+        assert_eq!(config.script_input_timeout_secs, 180);
+    }
+
+    #[test]
     fn game_config_reads_new_keys() {
         let extra = r#", "player_fov": 15, "atcommand_symbol": "!",
             "new_char": {"zeny": 500, "start": {"map": "prontera", "x": 150, "y": 151}, "save": {"map": "izlude", "x": 10, "y": 20}}"#;

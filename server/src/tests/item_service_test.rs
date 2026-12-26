@@ -8,6 +8,7 @@ mod tests {
     use crate::server::model::events::game_event::{CharacterAddItems, CharacterUseItem};
     use crate::server::model::events::persistence_event::{DeleteItems, PersistenceEvent};
     use crate::server::model::session::Session;
+    use crate::server::request_handler::action::npc::send_to_script;
     use crate::server::script::PlayerScriptHandler;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::server::service::item_service::decode_item_script;
@@ -99,6 +100,22 @@ mod tests {
         for ack in acks {
             assert!(ack.as_any().downcast_ref::<PacketZcUseItemAck>().unwrap().result);
         }
+    }
+
+    #[test]
+    fn use_item_keeps_npc_dialog_channel() {
+        // Given
+        let (server, mut character) = server_with_character();
+        let session = server.session(ACCOUNT_ID).unwrap();
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<u8>>(1);
+        assert!(session.try_begin_script(tx));
+        pick_up(&server, &mut character, "Red_Potion", 1);
+        let index = inventory_index(&character, RED_POTION);
+        // When
+        use_item(&server, &mut character, index);
+        // Then
+        assert!(send_to_script(&session, vec![7]), "using an item closed the open NPC dialog");
+        assert_eq!(rx.try_recv().unwrap(), vec![7]);
     }
 
     #[test]
