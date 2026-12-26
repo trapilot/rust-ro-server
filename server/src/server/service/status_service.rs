@@ -4,6 +4,7 @@ use base64::Engine;
 use base64::engine::general_purpose;
 use models::enums::bonus::BonusType;
 use models::enums::class::JobName;
+use models::enums::skill_enums::SkillEnum;
 use models::enums::{EnumStackable, EnumWithNumberValue, EnumWithStringValue};
 use models::item::Wearable;
 use models::status::{Status, StatusSnapshot};
@@ -14,6 +15,8 @@ use rathena_script_lang_interpreter::lang::vm::Vm;
 use crate::repository::model::item_model::ItemModel;
 use crate::server::script::item_script_handler::DynamicItemScriptHandler;
 use crate::server::service::global_config_service::GlobalConfigService;
+
+const PASSIVE_SKILLS_WITH_UNCONDITIONAL_BONUSES: [SkillEnum; 2] = [SkillEnum::AcOwl, SkillEnum::MoDodge];
 
 static SERVICE_INSTANCE: OnceLock<StatusService> = OnceLock::new();
 
@@ -37,6 +40,18 @@ impl StatusService {
 
     pub fn init(configuration_service: &'static GlobalConfigService, item_script_vm: Arc<Vm>) {
         let _ = SERVICE_INSTANCE.set(StatusService::new(configuration_service, item_script_vm));
+    }
+
+    fn collect_passive_skill_bonuses(status: &Status, bonuses: &mut Vec<BonusType>) {
+        for known_skill in status.known_skills.iter() {
+            if !PASSIVE_SKILLS_WITH_UNCONDITIONAL_BONUSES.contains(&known_skill.value) {
+                continue;
+            }
+            let Some(skill) = skills::skill_enums::to_object(known_skill.value, known_skill.level) else {
+                continue;
+            };
+            bonuses.extend(skill.bonuses_to_self(0).iter().map(|bonus| *bonus.bonus()));
+        }
     }
 
     #[inline(always)]
@@ -99,6 +114,8 @@ impl StatusService {
         }
 
         // TODO card and item combo
+
+        Self::collect_passive_skill_bonuses(status, &mut bonuses);
 
         // Apply skills bonuses
         for temporary_bonus in status.temporary_bonuses.iter() {
