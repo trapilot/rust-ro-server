@@ -140,8 +140,16 @@ impl BattleService {
 
         // MOB vit def: VIT + rnd(0,[VIT/20]^2-1).
         let vitdef: f32 = self.mob_vitdef(target_status); // TODO set to 0 if critical hit
-        let bane_skill: f32 = 0.0; // TODO Beast Bane, Daemon Bane, Draconology
-        let mastery_skill: f32 = 0.0;
+        let bane_skill: f32 = BonusType::get_enum_value(
+            &BonusType::AtkBaneAgainstRace(*target_status.race(), 0),
+            &source_status.bonuses_raw(),
+        )
+        .unwrap_or(0.0);
+        let mastery_skill: f32 = BonusType::get_enum_value(
+            &BonusType::MasteryDamageUsingWeaponType(*source_status.right_hand_weapon_type(), 0),
+            &source_status.bonuses_raw(),
+        )
+        .unwrap_or(0.0);
         let weaponery_research_skill: f32 = 0.0;
         let evenom_skill: f32 = 0.0;
         let elemental_modifier: f32 = Self::element_modifier(element, target_status);

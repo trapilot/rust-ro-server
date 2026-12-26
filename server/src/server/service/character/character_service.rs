@@ -407,16 +407,18 @@ impl CharacterService {
     }
 
     pub fn regen_hp(&self, character: &mut Character, tick: u128) {
-        let character_status = self.status_service.to_snapshot_cached(&character.status, tick);
         let delay = if character.is_sitting() { 3000 } else { 6000 };
-        if tick > character.last_moved_at
-            && tick - character.last_moved_at >= delay
-            && tick > character.last_regen_hp_at
-            && tick - character.last_regen_hp_at >= delay
-            && character_status.hp() < character_status.max_hp()
+        if tick <= character.last_moved_at
+            || tick - character.last_moved_at < delay
+            || tick <= character.last_regen_hp_at
+            || tick - character.last_regen_hp_at < delay
         {
+            return;
+        }
+        let character_status = self.status_service.to_snapshot_cached(&character.status, tick);
+        if character.status.hp < character_status.max_hp() {
             let hp_regen = self.status_service.character_regen_hp(&character_status);
-            let hp = character_status.hp() + hp_regen;
+            let hp = (character.status.hp + hp_regen).min(character_status.max_hp());
             character.status.set_hp(hp);
             character.last_regen_hp_at = tick;
             let mut packet_status_hp_change = PacketZcParChange::new();
@@ -433,16 +435,18 @@ impl CharacterService {
     }
 
     pub fn regen_sp(&self, character: &mut Character, tick: u128) {
-        let character_status = self.status_service.to_snapshot_cached(&character.status, tick);
         let delay = if character.is_sitting() { 4000 } else { 8000 };
-        if tick > character.last_moved_at
-            && tick - character.last_moved_at >= delay
-            && tick > character.last_regen_sp_at
-            && tick - character.last_regen_sp_at >= delay
-            && character_status.sp() < character_status.max_sp()
+        if tick <= character.last_moved_at
+            || tick - character.last_moved_at < delay
+            || tick <= character.last_regen_sp_at
+            || tick - character.last_regen_sp_at < delay
         {
+            return;
+        }
+        let character_status = self.status_service.to_snapshot_cached(&character.status, tick);
+        if character.status.sp < character_status.max_sp() {
             let sp_regen = self.status_service.character_regen_sp(&character_status);
-            let sp = character_status.sp() + sp_regen;
+            let sp = (character.status.sp + sp_regen).min(character_status.max_sp());
             character.status.set_sp(sp);
             character.last_regen_sp_at = tick;
             let mut packet_status_sp_change = PacketZcParChange::new();

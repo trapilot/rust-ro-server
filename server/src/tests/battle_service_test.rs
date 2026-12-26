@@ -71,7 +71,7 @@ mod tests {
     use models::enums::skill_enums::SkillEnum;
     use models::enums::{EnumWithNumberValue, EnumWithStringValue};
     use models::item::{WearGear, WearWeapon};
-    use models::status::Status;
+    use models::status::{KnownSkill, Status};
     use skills::OffensiveSkill;
 
     use crate::server::model::map_item::ToMapItemSnapshot;
@@ -147,6 +147,42 @@ mod tests {
                 stat
             );
         }
+    }
+
+    fn max_damage_with_passive(weapon: &str, skill: Option<(SkillEnum, u8)>, mob_name: &str) -> i32 {
+        let context = before_each();
+        let mut character = create_character();
+        character.status.str = 50;
+        character.status.dex = 50;
+        equip_item_from_name(&mut character, weapon);
+        if let Some((value, level)) = skill {
+            character.status.known_skills.push(KnownSkill { value, level });
+        }
+        let mob = create_mob(1, mob_name);
+        context
+            .battle_max_service
+            .calculate_damage(status_snapshot!(context, character), &mob.status, None)
+    }
+
+    #[test]
+    fn test_sword_mastery_adds_damage_only_with_one_handed_sword() {
+        let sword_baseline = max_damage_with_passive("Sword", None, "LUNATIC");
+        let sword_mastered = max_damage_with_passive("Sword", Some((SkillEnum::SmSword, 10)), "LUNATIC");
+        assert_eq!(sword_mastered, sword_baseline + 40);
+        let dagger_baseline = max_damage_with_passive("Knife", None, "LUNATIC");
+        let dagger_mastered = max_damage_with_passive("Knife", Some((SkillEnum::SmSword, 10)), "LUNATIC");
+        assert_eq!(dagger_mastered, dagger_baseline);
+    }
+
+    #[test]
+    fn test_demon_bane_adds_damage_only_against_its_races() {
+        let bane = Some((SkillEnum::AlDemonbane, 10));
+        for mob in ["DEVIRUCHI", "ZOMBIE"] {
+            let baseline = max_damage_with_passive("Sword", None, mob);
+            assert_eq!(max_damage_with_passive("Sword", bane, mob), baseline + 30, "against {mob}");
+        }
+        let baseline = max_damage_with_passive("Sword", None, "LUNATIC");
+        assert_eq!(max_damage_with_passive("Sword", bane, "LUNATIC"), baseline);
     }
 
     #[test]

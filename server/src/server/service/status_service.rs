@@ -5,6 +5,7 @@ use base64::engine::general_purpose;
 use models::enums::bonus::BonusType;
 use models::enums::class::JobName;
 use models::enums::skill_enums::SkillEnum;
+use models::enums::weapon::WeaponType;
 use models::enums::{EnumStackable, EnumWithNumberValue, EnumWithStringValue};
 use models::item::Wearable;
 use models::status::{Status, StatusSnapshot};
@@ -16,7 +17,53 @@ use crate::repository::model::item_model::ItemModel;
 use crate::server::script::item_script_handler::DynamicItemScriptHandler;
 use crate::server::service::global_config_service::GlobalConfigService;
 
-const PASSIVE_SKILLS_WITH_UNCONDITIONAL_BONUSES: [SkillEnum; 2] = [SkillEnum::AcOwl, SkillEnum::MoDodge];
+pub(crate) enum PassiveBonusRule {
+    Always,
+    WithRightHandWeapon(WeaponType),
+    MasteryOnly,
+}
+
+pub(crate) fn passive_bonus_rule(skill: SkillEnum) -> Option<PassiveBonusRule> {
+    match skill {
+        SkillEnum::AcOwl
+        | SkillEnum::MoDodge
+        | SkillEnum::SmSword
+        | SkillEnum::SmTwohand
+        | SkillEnum::KnSpearmastery
+        | SkillEnum::PrMacemastery
+        | SkillEnum::AsKatar
+        | SkillEnum::AmAxemastery
+        | SkillEnum::MoIronhand
+        | SkillEnum::NjTobidougu
+        | SkillEnum::AlDemonbane
+        | SkillEnum::HtBeastbane
+        | SkillEnum::BsHiltbinding
+        | SkillEnum::BsWeaponresearch
+        | SkillEnum::BsSkintemper
+        | SkillEnum::SaDragonology
+        | SkillEnum::HpMeditatio
+        | SkillEnum::CrTrust
+        | SkillEnum::SmRecovery
+        | SkillEnum::MgSrecovery
+        | SkillEnum::MoSpiritsrecovery
+        | SkillEnum::AmLearningpotion
+        | SkillEnum::BsIron
+        | SkillEnum::BsSteel
+        | SkillEnum::BsEnchantedstone
+        | SkillEnum::BsOrideocon
+        | SkillEnum::BsDagger
+        | SkillEnum::BsSword
+        | SkillEnum::BsTwohandsword
+        | SkillEnum::BsAxe
+        | SkillEnum::BsMace
+        | SkillEnum::BsKnuckle
+        | SkillEnum::BsSpear => Some(PassiveBonusRule::Always),
+        SkillEnum::SaAdvancedbook => Some(PassiveBonusRule::WithRightHandWeapon(WeaponType::Book)),
+        SkillEnum::AscKatar => Some(PassiveBonusRule::WithRightHandWeapon(WeaponType::Katar)),
+        SkillEnum::BaMusicallesson | SkillEnum::DcDancinglesson => Some(PassiveBonusRule::MasteryOnly),
+        _ => None,
+    }
+}
 
 static SERVICE_INSTANCE: OnceLock<StatusService> = OnceLock::new();
 
@@ -43,14 +90,29 @@ impl StatusService {
     }
 
     fn collect_passive_skill_bonuses(status: &Status, bonuses: &mut Vec<BonusType>) {
+        let right_hand_weapon_type = status
+            .right_hand_weapon()
+            .map(|weapon| *weapon.weapon_type())
+            .unwrap_or(WeaponType::Fist);
         for known_skill in status.known_skills.iter() {
-            if !PASSIVE_SKILLS_WITH_UNCONDITIONAL_BONUSES.contains(&known_skill.value) {
+            let Some(rule) = passive_bonus_rule(known_skill.value) else {
                 continue;
-            }
+            };
             let Some(skill) = skills::skill_enums::to_object(known_skill.value, known_skill.level) else {
                 continue;
             };
-            bonuses.extend(skill.bonuses_to_self(0).iter().map(|bonus| *bonus.bonus()));
+            let skill_bonuses = skill.bonuses_to_self(0);
+            let skill_bonuses = skill_bonuses.iter().map(|bonus| *bonus.bonus());
+            match rule {
+                PassiveBonusRule::Always => bonuses.extend(skill_bonuses),
+                PassiveBonusRule::WithRightHandWeapon(weapon_type) if weapon_type == right_hand_weapon_type => {
+                    bonuses.extend(skill_bonuses)
+                }
+                PassiveBonusRule::WithRightHandWeapon(_) => {}
+                PassiveBonusRule::MasteryOnly => {
+                    bonuses.extend(skill_bonuses.filter(|bonus| matches!(bonus, BonusType::MasteryDamageUsingWeaponType(..))))
+                }
+            }
         }
     }
 
@@ -127,15 +189,14 @@ impl StatusService {
         bonuses.iter().for_each(|bonus| bonus.add_bonus_to_status(&mut snapshot));
         // TODO [([base_hp*(1 + VIT/100)* trans_mod]+HPAdditions)*ItemHPMultipliers] https://irowiki.org/classic/Max_HP
         let hp_rebirth_modifier: f32 = if job.is_rebirth() { 1.25 } else { 1.0 };
-        snapshot.set_max_hp(
-            (job_config.base_hp()[index_for_base_level] as f32 * (1.0 + snapshot.vit() as f32 / 100.0) * hp_rebirth_modifier).floor()
-                as u32,
-        );
+        let (flat_max_hp, flat_max_sp) = Self::flat_max_hp_and_sp(&bonuses);
+        let base_max_hp = (job_config.base_hp()[index_for_base_level] as f32 * (1.0 + snapshot.vit() as f32 / 100.0) * hp_rebirth_modifier)
+            .floor() as i64;
+        snapshot.set_max_hp((base_max_hp + flat_max_hp).clamp(1, u32::MAX as i64) as u32);
         // TODO https://irowiki.org/classic/Max_SP
-        snapshot.set_max_sp(
-            (job_config.base_sp()[index_for_base_level] as f32 * (1.0 + snapshot.int() as f32 / 100.0) * hp_rebirth_modifier).floor()
-                as u32,
-        );
+        let base_max_sp = (job_config.base_sp()[index_for_base_level] as f32 * (1.0 + snapshot.int() as f32 / 100.0) * hp_rebirth_modifier)
+            .floor() as i64;
+        snapshot.set_max_sp((base_max_sp + flat_max_sp).clamp(1, u32::MAX as i64) as u32);
         // TODO 1 + YourLUK*0.3 + Critical Increasing Cards)*CritModifier - TargetLUK/5
         snapshot.set_crit(Self::truncate(snapshot.crit() + (1.0 + snapshot.luk() as f32 * 0.3), 1));
         snapshot.set_hit((snapshot.hit() + status.base_level as i16 + snapshot.dex() as i16).max(0));
@@ -153,8 +214,23 @@ impl StatusService {
         snapshot.set_atk_left_side(self.status_atk_left_side(&snapshot));
         self.set_status_atk_right_side(&mut snapshot);
         bonuses.iter().for_each(|bonus| bonus.add_percentage_bonus_to_status(&mut snapshot));
+        snapshot.set_max_hp(snapshot.max_hp().max(1));
+        snapshot.set_max_sp(snapshot.max_sp().max(1));
         snapshot.set_bonuses(bonuses.iter().map(|b| StatusBonus::new(*b)).collect::<Vec<StatusBonus>>());
         snapshot
+    }
+
+    fn flat_max_hp_and_sp(bonuses: &[BonusType]) -> (i64, i64) {
+        let mut flat_max_hp = 0_i64;
+        let mut flat_max_sp = 0_i64;
+        for bonus in bonuses {
+            match bonus {
+                BonusType::Maxhp(value) => flat_max_hp += *value as i64,
+                BonusType::Maxsp(value) => flat_max_sp += *value as i64,
+                _ => {}
+            }
+        }
+        (flat_max_hp, flat_max_sp)
     }
 
     #[inline]
