@@ -1282,7 +1282,7 @@ pub fn load_constant(constant_name: &String) -> Option<Value> {
             "RC2_Golem" => Value::new_number(MobGroup::Golem.value() as i32),
             "RC2_Guardian" => Value::new_number(MobGroup::Guardian.value() as i32),
             "RC2_Ninja" => Value::new_number(MobGroup::Ninja.value() as i32),
-            "RC2_GVG" => Value::new_number(MobGroup::GVG.value() as i32),
+            "RC2_GVG" => Value::new_number(MobGroup::Gvg.value() as i32),
             "RC2_Battlefield" => Value::new_number(MobGroup::Battlefield.value() as i32),
             "RC2_Treasure" => Value::new_number(MobGroup::Treasure.value() as i32),
             "RC2_BioLab" => Value::new_number(MobGroup::BioLab.value() as i32),

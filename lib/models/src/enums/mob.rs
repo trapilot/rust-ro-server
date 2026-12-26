@@ -74,7 +74,7 @@ pub enum MobGroup {
     #[value_string = "RC2_Ninja"]
     Ninja,
     #[value_string = "RC2_GVG"]
-    GVG,
+    Gvg,
     #[value_string = "RC2_Battlefield"]
     Battlefield,
     #[value_string = "RC2_Treasure"]

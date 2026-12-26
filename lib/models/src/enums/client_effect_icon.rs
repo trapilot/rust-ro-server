@@ -9,7 +9,7 @@ pub enum ClientEffectIcon {
     #[value = 1]
     Endure,
     #[value = 2]
-    Twohandquicken,
+    TwoHandQuicken,
     #[value = 3]
     Concentration,
     #[value = 4]
@@ -17,9 +17,9 @@ pub enum ClientEffectIcon {
     #[value = 5]
     Cloaking,
     #[value = 6]
-    Enchantpoison,
+    EnchantPoison,
     #[value = 7]
-    Poisonreact,
+    PoisonReact,
     #[value = 8]
     Quagmire,
     #[value = 9]
@@ -33,7 +33,7 @@ pub enum ClientEffectIcon {
     #[value = 13]
     DecAgi,
     #[value = 14]
-    Slowpoison,
+    SlowPoison,
     #[value = 15]
     Impositio,
     #[value = 16]
@@ -49,31 +49,31 @@ pub enum ClientEffectIcon {
     #[value = 21]
     Gloria,
     #[value = 22]
-    Lexaeterna,
+    LexAeterna,
     #[value = 23]
     Adrenaline,
     #[value = 24]
-    Weaponperfect,
+    WeaponPerfect,
     #[value = 25]
-    Overthrust,
+    OverThrust,
     #[value = 26]
     Maximize,
     #[value = 29]
-    Trickdead,
+    TrickDead,
     #[value = 30]
     Shout,
     #[value = 31]
-    Energycoat,
+    EnergyCoat,
     #[value = 32]
-    Brokenarmor,
+    BrokenArmor,
     #[value = 33]
-    Brokenweapon,
+    BrokenWeapon,
     #[value = 34]
     Illusion,
     #[value = 35]
-    Weightover50,
+    WeightOver50,
     #[value = 36]
-    Weightover90,
+    WeightOver90,
     #[value = 37]
     AtthastePotion1,
     #[value = 38]
@@ -87,35 +87,35 @@ pub enum ClientEffectIcon {
     #[value = 42]
     MovhasteInfinity,
     #[value = 43]
-    Autocounter,
+    AutoCounter,
     #[value = 44]
     Splasher,
     #[value = 45]
-    Anklesnare,
+    AnkleSnare,
     #[value = 46]
     PostDelay,
     #[value = 49]
     Barrier,
     #[value = 50]
-    Noequipweapon,
+    NoEquipWeapon,
     #[value = 51]
-    Noequipshield,
+    NoEquipShield,
     #[value = 52]
-    Noequiparmor,
+    NoEquipArmor,
     #[value = 53]
-    Noequiphelm,
+    NoEquipHelm,
     #[value = 54]
-    Protectweapon,
+    ProtectWeapon,
     #[value = 55]
-    Protectshield,
+    ProtectShield,
     #[value = 56]
-    Protectarmor,
+    ProtectArmor,
     #[value = 57]
-    Protecthelm,
+    ProtectHelm,
     #[value = 58]
-    Autoguard,
+    AutoGuard,
     #[value = 59]
-    Reflectshield,
+    ReflectShield,
     #[value = 60]
     Devotion,
     #[value = 61]
@@ -123,71 +123,71 @@ pub enum ClientEffectIcon {
     #[value = 62]
     Defender,
     #[value = 63]
-    Magicrod,
+    MagicRod,
     #[value = 64]
-    Weaponproperty,
+    WeaponProperty,
     #[value = 65]
-    Autospell,
+    AutoSpell,
     #[value = 68]
-    Spearquicken,
+    SpearQuicken,
     #[value = 69]
     Bdplaying,
     #[value = 70]
     Whistle,
     #[value = 71]
-    Assassincross,
+    AssassinCross,
     #[value = 72]
-    Poembragi,
+    PoemBragi,
     #[value = 73]
-    Appleidun,
+    AppleIdun,
     #[value = 74]
     Humming,
     #[value = 75]
-    Dontforgetme,
+    DontForgetMe,
     #[value = 76]
-    Fortunekiss,
+    FortuneKiss,
     #[value = 77]
-    Serviceforyou,
+    ServiceForYou,
     #[value = 78]
-    Richmankim,
+    RichManKim,
     #[value = 79]
-    Eternalchaos,
+    EternalChaos,
     #[value = 80]
-    Drumbattlefield,
+    DrumBattlefield,
     #[value = 81]
     Ringnibelungen,
     #[value = 82]
     Rokisweil,
     #[value = 83]
-    Intoabyss,
+    IntoAbyss,
     #[value = 84]
     Siegfried,
     #[value = 85]
-    Bladestop,
+    BladeStop,
     #[value = 86]
-    Explosionspirits,
+    ExplosionSpirits,
     #[value = 87]
-    Steelbody,
+    SteelBody,
     #[value = 90]
-    Propertyfire,
+    PropertyFire,
     #[value = 91]
-    Propertywater,
+    PropertyWater,
     #[value = 92]
-    Propertywind,
+    PropertyWind,
     #[value = 93]
-    Propertyground,
+    PropertyGround,
     #[value = 95]
     Stop,
     #[value = 97]
-    Propertyundead,
+    PropertyUndead,
     #[value = 103]
-    Aurablade,
+    AuraBlade,
     #[value = 104]
     Parrying,
     #[value = 105]
     Lkconcentration,
     #[value = 106]
-    Tensionrelax,
+    TensionRelax,
     #[value = 107]
     Berserk,
     #[value = 109]
@@ -195,23 +195,23 @@ pub enum ClientEffectIcon {
     #[value = 110]
     Assumptio,
     #[value = 112]
-    Groundmagic,
+    GroundMagic,
     #[value = 113]
-    Magicpower,
+    MagicPower,
     #[value = 114]
     Edp,
     #[value = 115]
-    Truesight,
+    TrueSight,
     #[value = 116]
-    Windwalk,
+    WindWalk,
     #[value = 117]
     Meltdown,
     #[value = 118]
-    Cartboost,
+    CartBoost,
     #[value = 119]
-    Chasewalk,
+    ChaseWalk,
     #[value = 120]
-    Swordreject,
+    SwordReject,
     #[value = 121]
     MarionetteMaster,
     #[value = 122]
@@ -219,29 +219,29 @@ pub enum ClientEffectIcon {
     #[value = 124]
     Blooding,
     #[value = 125]
-    Jointbeat,
+    JointBeat,
     #[value = 126]
-    Mindbreaker,
+    MindBreaker,
     #[value = 127]
     Memorize,
     #[value = 128]
-    Fogwall,
+    FogWall,
     #[value = 129]
-    Spiderweb,
+    SpiderWeb,
     #[value = 130]
     Protectexp,
     #[value = 132]
-    Autoberserk,
+    AutoBerserk,
     #[value = 133]
     Run,
     #[value = 134]
     Ting,
     #[value = 135]
-    StormkickOn,
+    StormKickOn,
     #[value = 137]
-    DownkickOn,
+    DownKickOn,
     #[value = 139]
-    TurnkickOn,
+    TurnKickOn,
     #[value = 141]
     CounterOn,
     #[value = 143]
@@ -249,17 +249,17 @@ pub enum ClientEffectIcon {
     #[value = 145]
     Strup,
     #[value = 146]
-    Propertydark,
+    PropertyDark,
     #[value = 147]
     Adrenaline2,
     #[value = 148]
-    Propertytelekinesis,
+    PropertyTelekinesis,
     #[value = 149]
-    Soullink,
+    SoulLink,
     #[value = 150]
-    Plusattackpower,
+    PlusAttackPower,
     #[value = 151]
-    Plusmagicpower,
+    PlusMagicPower,
     #[value = 153]
     Kaite,
     #[value = 154]
@@ -273,7 +273,7 @@ pub enum ClientEffectIcon {
     #[value = 159]
     SmaReady,
     #[value = 161]
-    Onehandquicken,
+    OneHandQuicken,
     #[value = 165]
     SgSunWarm,
     #[value = 169]
@@ -283,7 +283,7 @@ pub enum ClientEffectIcon {
     #[value = 171]
     StarComfort,
     #[value = 173]
-    GdskillBattleorder,
+    GdskillBattleOrder,
     #[value = 174]
     GdskillRegeneration,
     #[value = 181]
@@ -291,11 +291,11 @@ pub enum ClientEffectIcon {
     #[value = 184]
     Clairvoyance,
     #[value = 186]
-    Doublecasting,
+    DoubleCasting,
     #[value = 187]
     Gravitation,
     #[value = 188]
-    Overthrustmax,
+    OverThrustMax,
     #[value = 189]
     Longing,
     #[value = 190]
@@ -303,19 +303,19 @@ pub enum ClientEffectIcon {
     #[value = 197]
     CrShrink,
     #[value = 198]
-    WzSightblaster,
+    WzSightBlaster,
     #[value = 199]
-    DcWinkcharm,
+    DcWinkCharm,
     #[value = 200]
     RgCconfineM,
     #[value = 201]
     RgCconfineS,
     #[value = 203]
-    GsMadnesscancel,
+    GsMadnessCancel,
     #[value = 204]
     GsGatlingfever,
     #[value = 205]
-    Earthscroll,
+    EarthScroll,
     #[value = 206]
     NjUtsusemi,
     #[value = 207]
@@ -341,15 +341,15 @@ pub enum ClientEffectIcon {
     #[value = 246]
     FoodLuk,
     #[value = 247]
-    FoodBasicavoidance,
+    FoodBasicAvoidance,
     #[value = 248]
-    FoodBasichit,
+    FoodBasicHit,
     #[value = 250]
     CashPlusexp,
     #[value = 251]
-    CashDeathpenalty,
+    CashDeathPenalty,
     #[value = 252]
-    CashReceiveitem,
+    CashReceiveItem,
     #[value = 253]
     CashBossAlarm,
     #[value = 271]
@@ -375,23 +375,23 @@ pub enum ClientEffectIcon {
     #[value = 281]
     MerHit,
     #[value = 282]
-    Slowcast,
+    SlowCast,
     #[value = 286]
-    Criticalwound,
+    CriticalWound,
     #[value = 290]
     ProtectDef,
     #[value = 291]
     ProtectMdef,
     #[value = 292]
-    Healplus,
+    HealPlus,
     #[value = 293]
-    SLifepotion,
+    SLifePotion,
     #[value = 294]
-    LLifepotion,
+    LLifePotion,
     #[value = 295]
-    Criticalpercent,
+    CriticalPercent,
     #[value = 296]
-    Plusavoidvalue,
+    PlusAvoidValue,
     #[value = 300]
     AtkerBlood,
     #[value = 301]
@@ -399,87 +399,87 @@ pub enum ClientEffectIcon {
     #[value = 302]
     ArmorProperty,
     #[value = 304]
-    Hellpower,
+    HellPower,
     #[value = 311]
     Invincible,
     #[value = 312]
     CashPlusonlyjobexp,
     #[value = 316]
-    Enchantblade,
+    EnchantBlade,
     #[value = 317]
-    Deathbound,
+    DeathBound,
     #[value = 318]
     Refresh,
     #[value = 319]
-    Giantgrowth,
+    GiantGrowth,
     #[value = 320]
-    Stonehardskin,
+    StoneHardSkin,
     #[value = 321]
-    Vitalityactivation,
+    VitalityActivation,
     #[value = 322]
-    Fightingspirit,
+    FightingSpirit,
     #[value = 323]
     Abundance,
     #[value = 324]
-    ReuseMillenniumshield,
+    ReuseMillenniumShield,
     #[value = 326]
     ReuseRefresh,
     #[value = 327]
-    ReuseStormblast,
+    ReuseStormBlast,
     #[value = 328]
-    Venomimpress,
+    VenomImpress,
     #[value = 329]
     Epiclesis,
     #[value = 330]
     Oratio,
     #[value = 331]
-    Laudaagnus,
+    LaudaAgnus,
     #[value = 332]
-    Laudaramus,
+    LaudaRamus,
     #[value = 333]
-    Cloakingexceed,
+    CloakingExceed,
     #[value = 334]
-    Hallucinationwalk,
+    HallucinationWalk,
     #[value = 335]
-    HallucinationwalkPostdelay,
+    HallucinationWalkPostDelay,
     #[value = 336]
     Renovatio,
     #[value = 337]
-    Weaponblocking,
+    WeaponBlocking,
     #[value = 339]
-    Rollingcutter,
+    RollingCutter,
     #[value = 340]
     Expiatio,
     #[value = 341]
-    Poisoningweapon,
+    PoisoningWeapon,
     #[value = 342]
     Toxin,
     #[value = 343]
     Paralyse,
     #[value = 344]
-    Venombleed,
+    VenomBleed,
     #[value = 345]
-    Magicmushroom,
+    MagicMushroom,
     #[value = 346]
-    Deathhurt,
+    DeathHurt,
     #[value = 347]
     Pyrexia,
     #[value = 348]
-    Oblivioncurse,
+    OblivionCurse,
     #[value = 349]
-    Leechesend,
+    LeechesEnd,
     #[value = 350]
     Duplelight,
     #[value = 351]
-    Frostmisty,
+    FrostMisty,
     #[value = 352]
-    Fearbreeze,
+    FearBreeze,
     #[value = 353]
-    Electricshocker,
+    ElectricShocker,
     #[value = 354]
-    Marshofabyss,
+    MarshOfAbyss,
     #[value = 355]
-    Recognizedspell,
+    RecognizedSpell,
     #[value = 356]
     Stasis,
     #[value = 358]
@@ -503,23 +503,23 @@ pub enum ClientEffectIcon {
     #[value = 367]
     Summon5,
     #[value = 372]
-    OverheatLimitpoint,
+    OverheatLimitPoint,
     #[value = 373]
     Overheat,
     #[value = 374]
-    Shapeshift,
+    ShapeShift,
     #[value = 375]
-    Infraredscan,
+    InfraredScan,
     #[value = 376]
-    Magneticfield,
+    MagneticField,
     #[value = 377]
-    Neutralbarrier,
+    NeutralBarrier,
     #[value = 378]
-    NeutralbarrierMaster,
+    NeutralBarrierMaster,
     #[value = 379]
-    Stealthfield,
+    StealthField,
     #[value = 380]
-    StealthfieldMaster,
+    StealthFieldMaster,
     #[value = 381]
     ManuAtk,
     #[value = 382]
@@ -533,15 +533,15 @@ pub enum ClientEffectIcon {
     #[value = 387]
     SplMatk,
     #[value = 390]
-    LgReflectdamage,
+    LgReflectDamage,
     #[value = 391]
-    Forceofvanguard,
+    ForceOfVanguard,
     #[value = 396]
-    ShieldspellDef,
+    ShieldSpellDef,
     #[value = 397]
-    ShieldspellMdef,
+    ShieldSpellMdef,
     #[value = 398]
-    ShieldspellRef,
+    ShieldSpellRef,
     #[value = 400]
     Exeedbreak,
     #[value = 401]
@@ -551,27 +551,27 @@ pub enum ClientEffectIcon {
     #[value = 405]
     Banding,
     #[value = 406]
-    Earthdrive,
+    EarthDrive,
     #[value = 407]
     Inspiration,
     #[value = 413]
-    Lightningwalk,
+    LightningWalk,
     #[value = 416]
-    CursedcircleAtker,
+    CursedCircleAtker,
     #[value = 417]
-    CursedcircleTarget,
+    CursedCircleTarget,
     #[value = 419]
-    Crescentelbow,
+    CrescentElbow,
     #[value = 429]
     Swing,
     #[value = 430]
     SymphonyLove,
     #[value = 431]
-    Propertywalk,
+    PropertyWalk,
     #[value = 432]
-    Spellfist,
+    SpellFist,
     #[value = 433]
-    Netherworld,
+    NetherWorld,
     #[value = 434]
     Siren,
     #[value = 436]
@@ -579,7 +579,7 @@ pub enum ClientEffectIcon {
     #[value = 437]
     Cold,
     #[value = 438]
-    Gloomyday,
+    GloomyDay,
     #[value = 439]
     SongOfMana,
     #[value = 441]
@@ -587,7 +587,7 @@ pub enum ClientEffectIcon {
     #[value = 442]
     RushWindmill,
     #[value = 443]
-    Echosong,
+    EchoSong,
     #[value = 444]
     Harmonize,
     #[value = 445]
@@ -603,9 +603,9 @@ pub enum ClientEffectIcon {
     #[value = 451]
     LeradsDew,
     #[value = 452]
-    Melodyofsink,
+    MelodyOfSink,
     #[value = 453]
-    BeyondOfWarcry,
+    BeyondOfWarCry,
     #[value = 454]
     UnlimitedHummingVoice,
     #[value = 458]
@@ -617,15 +617,15 @@ pub enum ClientEffectIcon {
     #[value = 505]
     BandingDefence,
     #[value = 620]
-    Crushstrike,
+    CrushStrike,
     #[value = 737]
     Burnt,
     #[value = 908]
     ResistPropertyWater,
     #[value = 182]
-    Chasewalk2,
+    ChaseWalk2,
     #[value = 249]
-    FoodCriticalsuccessvalue,
+    FoodCriticalSuccessValue,
     #[value = 297]
     AtkerAspd,
     #[value = 303]
@@ -641,29 +641,29 @@ pub enum ClientEffectIcon {
     #[value = 310]
     ReuseLimitF,
     #[value = 313]
-    Partyflee,
+    PartyFlee,
     #[value = 314]
     AngelProtect,
     #[value = 325]
-    ReuseCrushstrike,
+    ReuseCrushStrike,
     #[value = 385]
     Reproduce,
     #[value = 393]
-    Autoshadowspell,
+    AutoShadowSpell,
     #[value = 394]
-    Shadowform,
+    ShadowForm,
     #[value = 399]
-    Bodypaint,
+    BodyPaint,
     #[value = 403]
     Invisibility,
     #[value = 404]
-    Deadlyinfect,
+    DeadlyInfect,
     #[value = 408]
     Enervation,
     #[value = 409]
     Groomy,
     #[value = 410]
-    Raisingdragon,
+    RaisingDragon,
     #[value = 411]
     Ignorance,
     #[value = 412]
@@ -673,25 +673,25 @@ pub enum ClientEffectIcon {
     #[value = 418]
     Weakness,
     #[value = 421]
-    Stripaccessary,
+    StripAccessary,
     #[value = 422]
     Manhole,
     #[value = 425]
-    GentletouchEnergygain,
+    GentleTouchEnergyGain,
     #[value = 426]
-    GentletouchChange,
+    GentleTouchChange,
     #[value = 427]
-    GentletouchRevitalize,
+    GentleTouchRevitalize,
     #[value = 428]
-    Bloodylust,
+    BloodyLust,
     #[value = 455]
-    Spellbook1,
+    SpellBook1,
     #[value = 456]
-    Spellbook2,
+    SpellBook2,
     #[value = 457]
-    Spellbook3,
+    SpellBook3,
     #[value = 461]
-    GnCartboost,
+    GnCartBoost,
     #[value = 463]
     ThornsTrap,
     #[value = 464]
@@ -709,7 +709,7 @@ pub enum ClientEffectIcon {
     #[value = 478]
     MelonBomb,
     #[value = 479]
-    BananaBombSitdownPostdelay,
+    BananaBombSitDownPostDelay,
     #[value = 480]
     PromoteHealthReserch,
     #[value = 481]
@@ -745,13 +745,13 @@ pub enum ClientEffectIcon {
     #[value = 497]
     BananaBomb,
     #[value = 499]
-    Spellbook4,
+    SpellBook4,
     #[value = 500]
-    Spellbook5,
+    SpellBook5,
     #[value = 501]
-    Spellbook6,
+    SpellBook6,
     #[value = 502]
-    Spellbook7,
+    SpellBook7,
     #[value = 515]
     CircleOfFire,
     #[value = 516]
@@ -803,9 +803,9 @@ pub enum ClientEffectIcon {
     #[value = 544]
     TropicOption,
     #[value = 545]
-    Aquaplay,
+    AquaPlay,
     #[value = 546]
-    AquaplayOption,
+    AquaPlayOption,
     #[value = 547]
     Cooler,
     #[value = 548]
@@ -875,7 +875,7 @@ pub enum ClientEffectIcon {
     #[value = 600]
     TinderBreaker,
     #[value = 601]
-    TinderBreakerPostdelay,
+    TinderBreakerPostDelay,
     #[value = 602]
     Cbc,
     #[value = 604]
@@ -953,7 +953,7 @@ pub enum ClientEffectIcon {
     #[value = 712]
     ReuseLimitAspdPotion,
     #[value = 719]
-    Strangelights,
+    StrangeLights,
     #[value = 779]
     DecorationOfMusic,
     #[value = 793]
@@ -963,7 +963,7 @@ pub enum ClientEffectIcon {
     #[value = 795]
     MtfPumpkin,
     #[value = 796]
-    MtfHitflee,
+    MtfHitFlee,
     #[value = 818]
     MtfRangeatk2,
     #[value = 819]
@@ -971,13 +971,13 @@ pub enum ClientEffectIcon {
     #[value = 820]
     MtfMatk2,
     #[value = 191]
-    Tarotcard,
+    TarotCard,
     #[value = 299]
-    AtkerMovespeed,
+    AtkerMoveSpeed,
     #[value = 465]
     SporeExplosion,
     #[value = 637]
-    HandicapstateNorecover,
+    HandicapStateNoRecover,
     #[value = 665]
     ActiveMonsterTransform,
     #[value = 668]
@@ -999,7 +999,7 @@ pub enum ClientEffectIcon {
     #[value = 682]
     GlastheimItemdef,
     #[value = 683]
-    GlastheimHpsp,
+    GlastheimHpSp,
     #[value = 686]
     GvgGiant,
     #[value = 687]
@@ -1027,7 +1027,7 @@ pub enum ClientEffectIcon {
     #[value = 704]
     GeffenMagic3,
     #[value = 713]
-    Maxpain,
+    MaxPain,
     #[value = 715]
     FriggSong,
     #[value = 716]
@@ -1035,7 +1035,7 @@ pub enum ClientEffectIcon {
     #[value = 717]
     TelekinesisIntense,
     #[value = 718]
-    Moonstar,
+    MoonStar,
     #[value = 720]
     FullThrottle,
     #[value = 721]
@@ -1047,11 +1047,11 @@ pub enum ClientEffectIcon {
     #[value = 728]
     SuperStar,
     #[value = 730]
-    Darkcrow,
+    DarkCrow,
     #[value = 734]
-    Illusiondoping,
+    IllusionDoping,
     #[value = 740]
-    Flashcombo,
+    FlashCombo,
     #[value = 752]
     BTrap,
     #[value = 753]
@@ -1069,17 +1069,17 @@ pub enum ClientEffectIcon {
     #[value = 760]
     AntiMBlast,
     #[value = 762]
-    Swordclan,
+    SwordClan,
     #[value = 763]
-    Arcwandclan,
+    ArcWandClan,
     #[value = 764]
-    Goldenmaceclan,
+    GoldenMaceClan,
     #[value = 765]
-    Crossbowclan,
+    CrossbowClan,
     #[value = 815]
-    Jumpingclan,
+    JumpingClan,
     #[value = 822]
-    Flowersmoke,
+    FlowerSmoke,
     #[value = 823]
     Fstone,
     #[value = 824]
@@ -1101,9 +1101,9 @@ pub enum ClientEffectIcon {
     #[value = 893]
     SuStoop,
     #[value = 894]
-    Catnippowder,
+    CatnipPowder,
     #[value = 896]
-    SvRoottwist,
+    SvRootTwist,
     #[value = 909]
     ResistPropertyGround,
     #[value = 910]
@@ -1111,15 +1111,15 @@ pub enum ClientEffectIcon {
     #[value = 911]
     ResistPropertyWind,
     #[value = 917]
-    Bitescar,
+    BiteScar,
     #[value = 918]
-    Arclousedash,
+    ArcLouseDash,
     #[value = 919]
-    Tunaparty,
+    TunaParty,
     #[value = 920]
     Shrimp,
     #[value = 921]
-    Freshshrimp,
+    FreshShrimp,
     #[value = 933]
     Suhide,
     #[value = 935]
@@ -1137,7 +1137,7 @@ pub enum ClientEffectIcon {
     #[value = 961]
     Grooming,
     #[value = 962]
-    Protectionofshrimp,
+    ProtectionOfShrimp,
     #[value = 963]
     Ep162BuffSs,
     #[value = 964]
@@ -1145,7 +1145,7 @@ pub enum ClientEffectIcon {
     #[value = 965]
     Ep162BuffAc,
     #[value = 992]
-    Cheerup,
+    CheerUp,
     #[value = 1001]
     LhzDunN1,
     #[value = 1002]
@@ -1155,51 +1155,51 @@ pub enum ClientEffectIcon {
     #[value = 1004]
     LhzDunN4,
     #[value = 1035]
-    Lightofmoon,
+    LightOfMoon,
     #[value = 1036]
-    Lightofsun,
+    LightOfSun,
     #[value = 1037]
-    Lightofstar,
+    LightOfStar,
     #[value = 1038]
-    Lunarstance,
+    LunarStance,
     #[value = 1039]
-    Universestance,
+    UniverseStance,
     #[value = 1040]
-    Sunstance,
+    SunStance,
     #[value = 1041]
-    Flashkick,
+    FlashKick,
     #[value = 1042]
-    Newmoon,
+    NewMoon,
     #[value = 1043]
-    Starstance,
+    StarStance,
     #[value = 1044]
     Dimension,
     #[value = 1047]
-    Creatingstar,
+    CreatingStar,
     #[value = 1048]
-    Fallingstar,
+    FallingStar,
     #[value = 1049]
     Novaexplosing,
     #[value = 1050]
-    Gravitycontrol,
+    GravityControl,
     #[value = 1053]
-    Soulcollect,
+    SoulCollect,
     #[value = 1054]
-    Soulreaper,
+    SoulReaper,
     #[value = 1055]
-    Soulunity,
+    SoulUnity,
     #[value = 1056]
-    Soulshadow,
+    SoulShadow,
     #[value = 1057]
-    Soulfairy,
+    SoulFairy,
     #[value = 1058]
-    Soulfalcon,
+    SoulFalcon,
     #[value = 1059]
     Soulgolem,
     #[value = 1060]
-    Souldivision,
+    SoulDivision,
     #[value = 1061]
-    Soulenergy,
+    SoulEnergy,
     #[value = 1062]
     UseSkillSpSpa,
     #[value = 1063]
@@ -1207,13 +1207,13 @@ pub enum ClientEffectIcon {
     #[value = 1064]
     SpSha,
     #[value = 1088]
-    Ensemblefatigue,
+    EnsembleFatigue,
     #[value = 1095]
     Ancilla,
     #[value = 1107]
-    WeaponblockOn,
+    WeaponBlockOn,
     #[value = 1125]
-    Soulcurse,
+    SoulCurse,
     #[value = 1126]
     SoundOfDestruction,
     #[value = 1141]
