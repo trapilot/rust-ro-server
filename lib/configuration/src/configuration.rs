@@ -257,16 +257,36 @@ pub struct DatabaseConfig {
     pub username: String,
     #[set]
     pub password: Option<String>,
-    #[serde(default)]
+    #[serde(default = "default_max_connections")]
     pub max_connections: u32,
-    #[serde(default)]
+    #[serde(default = "default_acquire_timeout_ms")]
     pub acquire_timeout_ms: u64,
-    #[serde(default)]
+    #[serde(default = "default_game_max_connections")]
     pub game_max_connections: u32,
-    #[serde(default)]
+    #[serde(default = "default_game_acquire_timeout_ms")]
     pub game_acquire_timeout_ms: u64,
-    #[serde(default)]
+    #[serde(default = "default_game_statement_timeout_ms")]
     pub game_statement_timeout_ms: u64,
+}
+
+fn default_max_connections() -> u32 {
+    10
+}
+
+fn default_acquire_timeout_ms() -> u64 {
+    5000
+}
+
+fn default_game_max_connections() -> u32 {
+    2
+}
+
+fn default_game_acquire_timeout_ms() -> u64 {
+    500
+}
+
+fn default_game_statement_timeout_ms() -> u64 {
+    2000
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -920,6 +940,14 @@ impl Config {
             ));
         }
         let mut config: Config = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        for (key, size) in [
+            ("max_connections", config.database.max_connections),
+            ("game_max_connections", config.database.game_max_connections),
+        ] {
+            if size == 0 {
+                return Err(format!("database.{key} must be at least 1"));
+            }
+        }
         match env::var("DATABASE_PASSWORD") {
             Ok(password) => config.database.set_password(Some(password)),
             Err(_) => {
