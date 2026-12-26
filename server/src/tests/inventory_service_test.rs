@@ -148,7 +148,7 @@ mod tests {
             ],
         };
         // When
-        add_items_now(
+        let _ = add_items_now(
             &context.inventory_service,
             context.runtime(),
             character_add_items,
@@ -266,7 +266,7 @@ mod tests {
             items: vec![create_inventory_item("Red_Potion", 10)],
         };
         // When
-        add_items_now(
+        let _ = add_items_now(
             &context.inventory_service,
             context.runtime(),
             character_add_items,
@@ -322,7 +322,7 @@ mod tests {
             buy_cost: None,
             items: vec![create_inventory_item("Red_Potion", 10)],
         };
-        add_items_now(
+        let _ = add_items_now(
             &context.inventory_service,
             context.runtime(),
             character_add_items,
@@ -1103,7 +1103,7 @@ mod tests {
         let jellopy_row_id = character.get_item_from_inventory(0).unwrap().id;
         let knife_row_id = character.get_item_from_inventory(1).unwrap().id;
         // When
-        remove_items_now(
+        let _ = remove_items_now(
             &context.inventory_service,
             context.runtime(),
             CharacterRemoveItems {
@@ -1151,7 +1151,7 @@ mod tests {
         add_items_in_inventory(&mut character, "Jellopy", 10);
         add_items_in_inventory(&mut character, "Knife", 1);
         // When
-        remove_items_now(
+        let _ = remove_items_now(
             &context.inventory_service,
             context.runtime(),
             CharacterRemoveItems {

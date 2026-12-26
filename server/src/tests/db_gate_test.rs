@@ -176,7 +176,7 @@ fn insert_character_refuses_duplicate() {
     duplicate.x = 99;
     assert!(state.insert_character(original).is_ok());
 
-    let refused = state.insert_character(duplicate).err().expect("duplicate char_id is refused");
+    let refused = state.insert_character(duplicate).expect_err("duplicate char_id is refused");
 
     assert_eq!(refused.x, 99);
     assert_eq!(state.get_character(CHAR_ID).unwrap().x, 33);

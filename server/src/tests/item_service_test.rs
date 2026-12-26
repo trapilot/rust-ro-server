@@ -45,13 +45,7 @@ mod tests {
             buy_cost: None,
             items: vec![item],
         };
-        add_items_now(
-            &server.server.inventory_service(),
-            server.server.runtime(),
-            add_items,
-            character,
-        )
-        .unwrap();
+        add_items_now(server.server.inventory_service(), server.server.runtime(), add_items, character).unwrap();
     }
 
     fn inventory_index(character: &Character, item_id: i32) -> usize {

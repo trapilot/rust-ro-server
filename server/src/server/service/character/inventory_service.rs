@@ -81,11 +81,11 @@ impl InventoryService {
         mut add_items: CharacterAddItems,
         origin: AddItemsOrigin,
     ) -> Option<PendingAddItems> {
-        if add_items.should_perform_check {
-            if let Err(failure) = self.check_can_add(character, &add_items.items) {
-                self.notify_add_items_failure(character.char_id, &add_items, failure);
-                return None;
-            }
+        if add_items.should_perform_check
+            && let Err(failure) = self.check_can_add(character, &add_items.items)
+        {
+            self.notify_add_items_failure(character.char_id, &add_items, failure);
+            return None;
         }
         let mut rng = rand::thread_rng();
         for item in add_items.items.iter_mut() {

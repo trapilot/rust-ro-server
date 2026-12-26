@@ -135,6 +135,7 @@ impl ServerState {
         self.characters.get(&char_id).unwrap()
     }
 
+    #[allow(clippy::result_large_err)]
     pub fn insert_character(&mut self, character: Character) -> Result<(), Character> {
         if self.characters.contains_key(&character.char_id) {
             return Err(character);

@@ -751,7 +751,7 @@ mod db_jobs {
 
     use models::item::DroppedItem;
     use movement::position::Position;
-    use packets::packets::{Packet, PacketZcItemPickupAck};
+    use packets::packets::PacketZcItemPickupAck;
 
     use super::*;
     use crate::server::model::events::game_event::{CharacterAddItems, CharacterPickUpItem, CharacterRemoveItem, CharacterRemoveItems};
