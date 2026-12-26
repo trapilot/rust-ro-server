@@ -111,8 +111,35 @@ impl InventoryRepository for PgRepository {
         todo!()
     }
 
-    async fn character_inventory_consume(&self, _consume: DeleteItems) -> Result<(), Error> {
-        todo!()
+    async fn character_inventory_consume(&self, consume: DeleteItems) -> Result<(), Error> {
+        let mut tx = self.pool.begin().await?;
+        let decremented = tx
+            .execute(
+                sqlx::query("UPDATE inventory SET amount = amount - $3 WHERE char_id = $1 AND id = $2 AND amount > $3")
+                    .bind(consume.char_id)
+                    .bind(consume.item_inventory_id)
+                    .bind(consume.consumed),
+            )
+            .await?
+            .rows_affected();
+        if decremented == 0 {
+            let deleted = tx
+                .execute(
+                    sqlx::query("DELETE FROM inventory WHERE char_id = $1 AND id = $2 AND amount = $3 AND equip = 0")
+                        .bind(consume.char_id)
+                        .bind(consume.item_inventory_id)
+                        .bind(consume.consumed),
+                )
+                .await?
+                .rows_affected();
+            if deleted == 0 {
+                warn!(
+                    "Consuming {} from inventory row {} of char {} matched nothing",
+                    consume.consumed, consume.item_inventory_id, consume.char_id
+                );
+            }
+        }
+        tx.commit().await
     }
 
     async fn character_inventory_fetch(&self, char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
