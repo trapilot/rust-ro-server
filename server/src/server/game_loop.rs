@@ -346,9 +346,12 @@ impl Server {
                     debug!("Skipping event for character {} who is no longer in game", char_id);
                     return;
                 };
-                let _ = server_ref
+                if let Err(error) = server_ref
                     .inventory_service()
-                    .reload_inventory(server_ref.runtime.as_ref(), char_id, character);
+                    .reload_inventory(server_ref.runtime.as_ref(), char_id, character)
+                {
+                    error!("Inventory reload failed for char {char_id}: {error}");
+                }
                 server_ref.inventory_service().reload_equipped_item_sprites(character);
                 server_ref.character_service().reload_client_side_status(character);
                 server_ref.character_service().reload_client_side_hotkeys(character);
