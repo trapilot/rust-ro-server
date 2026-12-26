@@ -190,7 +190,7 @@ impl ScriptVariableRepository for PgRepository {
 
     fn script_variable_account_str_fetch_one(&self, account_id: u32, variable_name: String, index: u32) -> String {
         let account_reg_str: Result<AccountRegStr, Error> = self.runtime.block_on(async {
-            sqlx::query_as::<_, AccountRegStr>("SELECT * FROM account_reg_str WHERE char_id = $1 AND key = $2 AND index = $3")
+            sqlx::query_as::<_, AccountRegStr>("SELECT * FROM global_acc_reg_str WHERE account_id = $1 AND key = $2 AND index = $3")
                 .bind(account_id as i32)
                 .bind(variable_name.clone())
                 .bind(index as i32)
@@ -205,7 +205,7 @@ impl ScriptVariableRepository for PgRepository {
 
     fn script_variable_account_num_fetch_one(&self, account_id: u32, variable_name: String, index: u32) -> i32 {
         let account_reg_num: Result<AccountRegNum, Error> = self.runtime.block_on(async {
-            sqlx::query_as::<_, AccountRegNum>("SELECT * FROM account_reg_num WHERE char_id = $1 AND key = $2 AND index = $3")
+            sqlx::query_as::<_, AccountRegNum>("SELECT * FROM global_acc_reg_num WHERE account_id = $1 AND key = $2 AND index = $3")
                 .bind(account_id as i32)
                 .bind(variable_name.clone())
                 .bind(index as i32)
@@ -288,7 +288,7 @@ impl ScriptVariableRepository for PgRepository {
 
     fn script_variable_account_str_fetch_all(&self, account_id: u32, variable_name: String) -> Vec<(u32, String)> {
         let account_reg_str: Result<Vec<AccountRegStr>, Error> = self.runtime.block_on(async {
-            sqlx::query_as::<_, AccountRegStr>("SELECT * FROM acc_reg_str WHERE account_id = $1 AND key = $2")
+            sqlx::query_as::<_, AccountRegStr>("SELECT * FROM global_acc_reg_str WHERE account_id = $1 AND key = $2")
                 .bind(account_id as i32)
                 .bind(variable_name.clone())
                 .fetch_all(&self.pool)
@@ -308,7 +308,7 @@ impl ScriptVariableRepository for PgRepository {
 
     fn script_variable_account_num_fetch_all(&self, account_id: u32, variable_name: String) -> Vec<(u32, i32)> {
         let account_reg_num: Result<Vec<AccountRegNum>, Error> = self.runtime.block_on(async {
-            sqlx::query_as::<_, AccountRegNum>("SELECT * FROM acc_reg_num WHERE account_id = $1 AND key = $2")
+            sqlx::query_as::<_, AccountRegNum>("SELECT * FROM global_acc_reg_num WHERE account_id = $1 AND key = $2")
                 .bind(account_id as i32)
                 .bind(variable_name.clone())
                 .fetch_all(&self.pool)
