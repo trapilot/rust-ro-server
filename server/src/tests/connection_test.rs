@@ -1,11 +1,12 @@
 use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use configuration::configuration::{Config, NetLimits};
+use configuration::configuration::{Config, NetLimits, ProxyConfig};
 use packets::framing::{FrameLen, frame_len};
 use packets::packets::{
     Packet, PacketCaLogin, PacketChDeleteChar, PacketChDeleteCharCancel, PacketChDeleteCharReserved, PacketChEnter, PacketChMakeChar,
@@ -18,6 +19,8 @@ use packets::packets::{
 };
 use packets::{Direction, parse_client_packet};
 
+use crate::proxy::map::MapProxy;
+use crate::proxy::{Proxies, Proxy};
 use crate::server::Server;
 use crate::server::model::connection::{Connection, ConnectionLimiter, FrameOutcome, FrameRate, drain_frames};
 use crate::server::model::events::game_event::GameEvent;
@@ -590,4 +593,81 @@ fn proxy_unreachable_remote_refuses() {
     proxy_login_to(&server.server, login_request().as_ref(), &connection);
 
     assert_eq!(receiver.try_recv().unwrap(), refuse_bytes());
+}
+
+fn free_port() -> u16 {
+    TcpListener::bind("0.0.0.0:0").unwrap().local_addr().unwrap().port()
+}
+
+fn proxy_config(char_port: u16, map_port: u16) -> ProxyConfig {
+    ProxyConfig {
+        enabled: true,
+        remote_login_server_ip: "127.0.0.1".to_string(),
+        remote_login_server_port: 6900,
+        remote_char_server_ip: "127.0.0.1".to_string(),
+        remote_char_server_port: free_port(),
+        local_char_server_port: char_port,
+        remote_map_server_ip: "127.0.0.1".to_string(),
+        remote_map_server_port: free_port(),
+        local_map_server_port: map_port,
+    }
+}
+
+#[test]
+fn disabled_proxy_binds_nothing() {
+    let (char_port, map_port) = (free_port(), free_port());
+    let mut config = proxy_config(char_port, map_port);
+    config.enabled = false;
+
+    let proxies = Proxies::start(&config);
+
+    assert_eq!(proxies.running(), 0);
+    proxies.shutdown();
+    TcpListener::bind(("0.0.0.0", char_port)).expect("char port must stay free");
+    TcpListener::bind(("0.0.0.0", map_port)).expect("map port must stay free");
+}
+
+#[test]
+fn proxy_start_skips_busy_port() {
+    let busy = TcpListener::bind("0.0.0.0:0").unwrap();
+    let char_port = busy.local_addr().unwrap().port();
+
+    let proxies = Proxies::start(&proxy_config(char_port, free_port()));
+
+    assert_eq!(proxies.running(), 1);
+    proxies.shutdown();
+}
+
+#[test]
+fn proxy_start_skips_invalid_remote_ip() {
+    let mut config = proxy_config(free_port(), free_port());
+    config.remote_char_server_ip = "localhost".to_string();
+
+    let proxies = Proxies::start(&config);
+
+    assert_eq!(proxies.running(), 1);
+    proxies.shutdown();
+}
+
+#[test]
+fn proxy_forwards_one_byte_read() {
+    let target = TcpListener::bind("127.0.0.1:0").unwrap();
+    let target_address = target.local_addr().unwrap();
+    let proxy = Proxy {
+        name: "Map".to_string(),
+        local_port: 0,
+        target: target_address,
+        specific_proxy: MapProxy {},
+        is_alive: Arc::new(AtomicBool::new(true)),
+    };
+    let mut outgoing = TcpStream::connect(target_address).unwrap();
+    let (mut received, _) = target.accept().unwrap();
+    received.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let incoming = Arc::new(Mutex::new(outgoing.try_clone().unwrap()));
+
+    proxy.proxy_request(&mut outgoing, incoming, &[0x71], 1);
+
+    let mut buffer = [0u8; 8];
+    let read = received.read(&mut buffer).unwrap();
+    assert_eq!(&buffer[..read], &[0x71]);
 }

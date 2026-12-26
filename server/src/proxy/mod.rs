@@ -3,13 +3,16 @@ use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::{Arc, Mutex};
+use std::thread;
 use std::thread::{JoinHandle, spawn};
-use std::{panic, thread};
 
+use configuration::configuration::ProxyConfig;
 use packets::packets::Packet;
 use packets::parse_server_packet;
 use tokio::runtime::Runtime;
 
+use crate::proxy::char::CharProxy;
+use crate::proxy::map::MapProxy;
 use crate::util::packet::{PacketDirection, debug_packets};
 
 pub mod char;
@@ -28,12 +31,58 @@ pub trait PacketHandler {
     fn handle_packet(&self, tcp_stream: Arc<Mutex<TcpStream>>, packet: &mut dyn Packet);
 }
 
+pub struct Proxies {
+    running: Vec<RunningProxy>,
+}
+
+struct RunningProxy {
+    stop: Box<dyn Fn() + Send + Sync>,
+    _handle: JoinHandle<()>,
+}
+
+impl Proxies {
+    pub fn start(config: &ProxyConfig) -> Proxies {
+        let mut running = Vec::new();
+        if !config.enabled {
+            return Proxies { running };
+        }
+        let char_proxy = CharProxy::new(config).and_then(|proxy| RunningProxy::spawn(proxy));
+        let map_proxy = MapProxy::new(config).and_then(|proxy| RunningProxy::spawn(proxy));
+        for (name, result) in [("Char", char_proxy), ("Map", map_proxy)] {
+            match result {
+                Ok(proxy) => running.push(proxy),
+                Err(reason) => error!("Proxy {name} not started: {reason}"),
+            }
+        }
+        Proxies { running }
+    }
+
+    pub fn running(&self) -> usize {
+        self.running.len()
+    }
+
+    pub fn shutdown(&self) {
+        self.running.iter().for_each(|proxy| (proxy.stop)());
+    }
+}
+
+impl RunningProxy {
+    fn spawn<T: 'static + PacketHandler + Clone + Send + Sync>(proxy: Proxy<T>) -> Result<RunningProxy, String> {
+        let handle = proxy.proxy()?;
+        Ok(RunningProxy {
+            stop: Box::new(move || proxy.shutdown()),
+            _handle: handle,
+        })
+    }
+}
+
 impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
-    pub fn proxy(&self) -> JoinHandle<()> {
-        let listener = TcpListener::bind(format!("0.0.0.0:{}", self.local_port)).unwrap();
+    pub fn proxy(&self) -> Result<JoinHandle<()>, String> {
+        let listener =
+            TcpListener::bind(("0.0.0.0", self.local_port)).map_err(|error| format!("could not bind port {}: {error}", self.local_port))?;
         let immutable_self_ref = Arc::new(self.clone()); // make An Arc of self to be able to share it with other threads
         let server_ref = immutable_self_ref.clone(); // cloning the ref to use in thread below
-        spawn(move || {
+        Ok(spawn(move || {
             info!(
                 "Start proxy for {} proxy, {}:{}",
                 server_ref.name,
@@ -44,16 +93,23 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
                 if !server_ref.is_alive() {
                     break;
                 }
+                let tcp_stream = match tcp_stream {
+                    Ok(tcp_stream) => tcp_stream,
+                    Err(error) => {
+                        warn!("Proxy {} could not accept a connection: {error}", server_ref.name);
+                        continue;
+                    }
+                };
                 let server_ref = immutable_self_ref.clone(); // cloning the ref to use in thread below
                 // Receive new connection, starting new thread
                 spawn(move || {
                     // Use Arc to be able to share reference across thread.
                     // Arc are immutable, use a mutex to be able to mutate arc value.
-                    server_ref.proxy_connection(tcp_stream.unwrap());
+                    server_ref.proxy_connection(tcp_stream);
                 });
             }
             info!("shutdown proxy for {}", server_ref.name);
-        })
+        }))
     }
 
     pub fn shutdown(&self) {
@@ -75,8 +131,13 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
             incoming_stream.local_addr().unwrap()
         );
 
-        let mut forward_thread_outgoing =
-            TcpStream::connect(self.target).unwrap_or_else(|_| panic!("Could not establish connection to {}", self.target));
+        let mut forward_thread_outgoing = match TcpStream::connect(self.target) {
+            Ok(stream) => stream,
+            Err(error) => {
+                warn!("Proxy {} could not connect to {}: {error}", self.name, self.target);
+                return;
+            }
+        };
 
         let mut backward_thread_incoming_clone = incoming_stream.try_clone().expect("Unable to clone incoming tcp stream for proxy");
         let mut backward_thread_outgoing_clone = forward_thread_outgoing
@@ -142,7 +203,7 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
                         break;
                     }
                     let tcp_stream_ref = Arc::new(Mutex::new(incoming.try_clone().unwrap()));
-                    info!("Proxy: {:02X?}", buffer);
+                    trace!("Proxy: {:02X?}", &buffer[..bytes_read]);
                     self.proxy_request(outgoing, tcp_stream_ref, &buffer[..bytes_read], bytes_read);
                     debug_packets(
                         Some(outgoing.peer_addr().as_ref().unwrap()),
@@ -158,8 +219,8 @@ impl<T: 'static + PacketHandler + Clone + Send + Sync> Proxy<T> {
         Ok(())
     }
 
-    fn proxy_request(&self, outgoing: &mut TcpStream, tcp_stream_ref: Arc<Mutex<TcpStream>>, buffer: &[u8], bytes_read: usize) {
-        if (buffer[0] == 0x71 && buffer[1] == 0x0) || (buffer[0] == 0xC5 && buffer[1] == 0x0A) {
+    pub(crate) fn proxy_request(&self, outgoing: &mut TcpStream, tcp_stream_ref: Arc<Mutex<TcpStream>>, buffer: &[u8], bytes_read: usize) {
+        if matches!(buffer, [0x71, 0x00, ..] | [0xC5, 0x0A, ..]) {
             let payload = match parse_server_packet(&buffer[..bytes_read]) {
                 Ok(mut packet) => {
                     self.specific_proxy.handle_packet(tcp_stream_ref, packet.as_mut());

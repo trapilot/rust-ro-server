@@ -12,17 +12,16 @@ use crate::proxy::{PacketHandler, Proxy};
 pub struct MapProxy {}
 
 impl MapProxy {
-    pub(crate) fn new(config: &ProxyConfig) -> Proxy<MapProxy> {
-        Proxy {
+    pub(crate) fn new(config: &ProxyConfig) -> Result<Proxy<MapProxy>, String> {
+        let remote_ip = IpAddr::from_str(&config.remote_map_server_ip)
+            .map_err(|error| format!("invalid remote_map_server_ip '{}': {error}", config.remote_map_server_ip))?;
+        Ok(Proxy {
             name: "Map".to_string(),
             local_port: config.local_map_server_port,
-            target: SocketAddr::new(
-                IpAddr::from_str(&config.remote_map_server_ip).unwrap(),
-                config.remote_map_server_port,
-            ),
+            target: SocketAddr::new(remote_ip, config.remote_map_server_port),
             specific_proxy: MapProxy {},
             is_alive: Arc::new(AtomicBool::new(true)),
-        }
+        })
     }
 }
 
