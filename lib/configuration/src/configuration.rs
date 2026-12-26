@@ -939,7 +939,9 @@ impl Config {
                 env::current_dir().unwrap().join(path).to_str().unwrap()
             ));
         }
-        let mut config: Config = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        let path_display = path.display().to_string();
+        let content = fs::read_to_string(&path).map_err(|e| format!("{path_display}: {e}"))?;
+        let mut config: Config = serde_json::from_str(&content).map_err(|e| format!("{path_display}: {e}"))?;
         for (key, size) in [
             ("max_connections", config.database.max_connections),
             ("game_max_connections", config.database.game_max_connections),
