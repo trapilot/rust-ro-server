@@ -221,7 +221,7 @@ impl SkillBase for ThrowShuriken {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 2 { Ok(2) } else {Err(())}
+        if status.sp() >= 2 { Ok(2) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_ammo(&self, character_ammo: Option<(AmmoType, u32)>) -> SkillRequirementResult<u32> {
@@ -647,7 +647,7 @@ impl SkillBase for ThrowZeny {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 50 { Ok(50) } else {Err(())}
+        if status.sp() >= 50 { Ok(50) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_zeny(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
@@ -781,7 +781,7 @@ impl SkillBase for ImprovisedDefense {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 15 { Ok(15) } else {Err(())}
+        if status.sp() >= 15 { Ok(15) } else {Err(())}
     }
     #[inline(always)]
     fn _base_after_cast_act_delay(&self) -> u32 {
@@ -1067,7 +1067,7 @@ impl SkillBase for ShadowLeap {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 10 { Ok(10) } else {Err(())}
+        if status.sp() >= 10 { Ok(10) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_state(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -1652,7 +1652,7 @@ impl SkillBase for SpiritoftheBlade {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 10 { Ok(10) } else {Err(())}
+        if status.sp() >= 10 { Ok(10) } else {Err(())}
     }
     #[inline(always)]
     fn _has_bonuses_to_self(&self) -> bool {
@@ -2032,7 +2032,7 @@ impl SkillBase for CrimsonFireFormation {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 25 { Ok(25) } else {Err(())}
+        if status.sp() >= 25 { Ok(25) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_item(&self, inventory: &Vec<NormalInventoryItem>) -> Result<Option<Vec<NormalInventoryItem>>, UseSkillFailure> {

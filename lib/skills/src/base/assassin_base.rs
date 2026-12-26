@@ -437,7 +437,7 @@ impl SkillBase for Cloaking {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 15 { Ok(15) } else {Err(())}
+        if status.sp() >= 15 { Ok(15) } else {Err(())}
     }
     #[inline(always)]
     fn _has_bonuses_to_self(&self) -> bool {
@@ -823,7 +823,7 @@ impl SkillBase for Grimtooth {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 3 { Ok(3) } else {Err(())}
+        if status.sp() >= 3 { Ok(3) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_state(&self, status: &StatusSnapshot) -> SkillRequirementResult<()> {
@@ -978,7 +978,7 @@ impl SkillBase for EnchantPoison {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 20 { Ok(20) } else {Err(())}
+        if status.sp() >= 20 { Ok(20) } else {Err(())}
     }
     #[inline(always)]
     fn _has_bonuses_to_self(&self) -> bool {
@@ -1320,7 +1320,7 @@ impl SkillBase for VenomDust {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 20 { Ok(20) } else {Err(())}
+        if status.sp() >= 20 { Ok(20) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_item(&self, inventory: &Vec<NormalInventoryItem>) -> Result<Option<Vec<NormalInventoryItem>>, UseSkillFailure> {
@@ -1820,7 +1820,7 @@ impl SkillBase for ThrowVenomKnife {
     }
     #[inline(always)]
     fn _validate_sp(&self, status: &StatusSnapshot) -> SkillRequirementResult<u32> {
-        if status.sp() > 15 { Ok(15) } else {Err(())}
+        if status.sp() >= 15 { Ok(15) } else {Err(())}
     }
     #[inline(always)]
     fn _validate_ammo(&self, character_ammo: Option<(AmmoType, u32)>) -> SkillRequirementResult<u32> {
