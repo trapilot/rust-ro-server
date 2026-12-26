@@ -97,8 +97,12 @@ fn concurrent_first_entry_creates_one_map_instance() {
     let second_connection = server.connection();
     {
         let mut state = server.server.state_mut();
-        state.insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, REAL_MAP));
-        state.insert_character(character_on_map(second_char_id, second_account_id, REAL_MAP));
+        state
+            .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, REAL_MAP))
+            .unwrap_or_else(|_| panic!("character inserted"));
+        state
+            .insert_character(character_on_map(second_char_id, second_account_id, REAL_MAP))
+            .unwrap_or_else(|_| panic!("character inserted"));
     }
     server.add_session(
         Session::create_empty(ACCOUNT_ID, AUTH_CODE, USER_LEVEL, 0)
@@ -165,7 +169,8 @@ fn warp_paths_run_on_game_thread() {
     server
         .server
         .state_mut()
-        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, REAL_MAP));
+        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, REAL_MAP))
+        .unwrap_or_else(|_| panic!("character inserted"));
     let _driver = JobDriver::start(&server.server);
     let session = session_of(ACCOUNT_ID, CHAR_ID);
 
@@ -253,7 +258,8 @@ fn panic_in_step_does_not_stop_game_thread() {
     server
         .server
         .state_mut()
-        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"));
+        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"))
+        .unwrap_or_else(|_| panic!("character inserted"));
     server
         .tasks_queue
         .add_to_first_index(GameEvent::CharacterKillMonster(CharacterKillMonster {
@@ -336,7 +342,8 @@ fn panicking_event_does_not_drop_rest_of_batch() {
     server
         .server
         .state_mut()
-        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"));
+        .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"))
+        .unwrap_or_else(|_| panic!("character inserted"));
     server.tasks_queue.add_to_first_index(panicking_kill_event());
     server.tasks_queue.add_to_first_index(GameEvent::CharacterJoinGame(CHAR_ID));
 
@@ -354,8 +361,12 @@ fn two_panicking_events_are_counted_and_isolated() {
     let server = server_with_stored_char();
     {
         let mut state = server.server.state_mut();
-        state.insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"));
-        state.insert_character(character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map"));
+        state
+            .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"))
+            .unwrap_or_else(|_| panic!("character inserted"));
+        state
+            .insert_character(character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map"))
+            .unwrap_or_else(|_| panic!("character inserted"));
     }
     server.tasks_queue.add_to_first_index(panicking_kill_event());
     server.tasks_queue.add_to_first_index(GameEvent::CharacterJoinGame(CHAR_ID));
@@ -379,8 +390,8 @@ fn panicking_character_does_not_skip_others() {
         let mut second = character_on_map(OTHER_CHAR_ID, ACCOUNT_ID + 1, "unmapped_test_map");
         first.status.hp = 1;
         second.status.hp = 1;
-        state.insert_character(first);
-        state.insert_character(second);
+        state.insert_character(first).unwrap_or_else(|_| panic!("character inserted"));
+        state.insert_character(second).unwrap_or_else(|_| panic!("character inserted"));
     }
     let (panicking_id, healthy_id) = {
         let state = server.server.state();
@@ -413,7 +424,11 @@ fn skill_upgrade_with_unknown_id_is_ignored() {
     let server = server_with_stored_char();
     let mut character = character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map");
     character.status.skill_point = 5;
-    server.server.state_mut().insert_character(character);
+    server
+        .server
+        .state_mut()
+        .insert_character(character)
+        .unwrap_or_else(|_| panic!("character inserted"));
     server
         .tasks_queue
         .add_to_first_index(GameEvent::CharacterSkillUpgrade(CharacterSkillUpgrade {
@@ -516,7 +531,9 @@ fn shutdown_saves_after_last_step() {
     {
         let mut state = server.server.state_mut();
         for offset in 0..3 {
-            state.insert_character(character_on_map(CHAR_ID + offset, ACCOUNT_ID + offset, "unmapped_test_map"));
+            state
+                .insert_character(character_on_map(CHAR_ID + offset, ACCOUNT_ID + offset, "unmapped_test_map"))
+                .unwrap_or_else(|_| panic!("character inserted"));
         }
     }
     let receiver = server.server.take_state_jobs_receiver().unwrap();
@@ -587,7 +604,9 @@ fn state_jobs_stress_no_race() {
                             next_id += 1;
                             insert_attempts.fetch_add(1, Ordering::Relaxed);
                             let inserted = server_ref.on_game_thread(move |_, state| {
-                                state.insert_character(character_on_map(char_id, 5_000_000 + char_id, REAL_MAP));
+                                state
+                                    .insert_character(character_on_map(char_id, 5_000_000 + char_id, REAL_MAP))
+                                    .unwrap_or_else(|_| panic!("character inserted"));
                             });
                             if inserted.is_some() {
                                 inserted_ids.lock().unwrap().insert(char_id);
@@ -662,7 +681,11 @@ fn move_request_reads_character_on_game_thread() {
     let _driver = JobDriver::start(&server.server);
     server
         .server
-        .on_game_thread(|_, state| state.insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map")))
+        .on_game_thread(|_, state| {
+            state
+                .insert_character(character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map"))
+                .unwrap_or_else(|_| panic!("character inserted"))
+        })
         .unwrap();
 
     let handler = {
@@ -693,7 +716,9 @@ fn state_job_runs_while_every_step_is_late() {
     {
         let mut state = server.server.state_mut();
         for offset in 0..100 {
-            state.insert_character(character_on_map(CHAR_ID + offset, ACCOUNT_ID + offset, "unmapped_test_map"));
+            state
+                .insert_character(character_on_map(CHAR_ID + offset, ACCOUNT_ID + offset, "unmapped_test_map"))
+                .unwrap_or_else(|_| panic!("character inserted"));
             server
                 .tasks_queue
                 .add_to_index(GameEvent::CharacterLeaveGame((CHAR_ID + offset, 0)), offset as usize);
@@ -716,4 +741,466 @@ fn state_job_runs_while_every_step_is_late() {
     assert_eq!(join_within(game_thread, Duration::from_secs(10)), HandlerOutcome::Completed);
     assert_eq!(result, Some(7));
     assert!(waited < Duration::from_secs(1), "waited {waited:?}");
+}
+
+mod db_jobs {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicI32, Ordering};
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    use models::item::DroppedItem;
+    use movement::position::Position;
+    use packets::packets::PacketZcItemPickupAck;
+
+    use super::*;
+    use crate::server::model::events::game_event::{CharacterAddItems, CharacterPickUpItem, CharacterRemoveItem, CharacterRemoveItems};
+    use crate::server::model::events::map_event::MapEvent;
+    use crate::server::model::map_item::ToMapItem;
+    use crate::server::model::tasks_queue::TasksQueue;
+    use crate::tests::common::character_helper::add_items_in_inventory;
+    use crate::tests::common::item_helper::create_inventory_item;
+    use crate::tests::common::map_instance_helper::create_named_map_instance;
+    use crate::tests::common::mocked_repository::FIRST_MOCKED_INVENTORY_ROW_ID;
+
+    const DB_MAP: &str = "db_job_map";
+    const SPOT_X: u16 = 50;
+    const SPOT_Y: u16 = 50;
+    const GROUND_ITEM_ID: u32 = 1000;
+    const STEP_BUDGET: Duration = Duration::from_millis(50);
+    const SETTLE_LIMIT: Duration = Duration::from_secs(2);
+
+    struct Fixture {
+        server: TestServer,
+        map_events: Arc<TasksQueue<MapEvent>>,
+        map_instance: Arc<crate::server::model::map_instance::MapInstance>,
+    }
+
+    fn slow_inventory(delay_millis: u64) -> MockedRepository {
+        MockedRepository {
+            inventory_delay_millis: delay_millis,
+            ..Default::default()
+        }
+    }
+
+    fn fixture(repository: MockedRepository) -> Fixture {
+        let server = create_test_server(repository);
+        let map_events = Arc::new(TasksQueue::new());
+        let map_instance = Arc::new(create_named_map_instance(
+            DB_MAP,
+            server.test_context.client_notification_sender(),
+            map_events.clone(),
+        ));
+        server
+            .server
+            .state_mut()
+            .map_instances_mut()
+            .insert(DB_MAP.to_string(), vec![map_instance.clone()]);
+        Fixture {
+            server,
+            map_events,
+            map_instance,
+        }
+    }
+
+    fn player(char_id: u32) -> Character {
+        let mut character = character_on_map(char_id, ACCOUNT_ID + char_id - CHAR_ID, DB_MAP);
+        character.x = SPOT_X;
+        character.y = SPOT_Y;
+        character
+    }
+
+    impl Fixture {
+        fn join(&self, character: Character) {
+            self.server
+                .server
+                .state_mut()
+                .insert_character(character)
+                .unwrap_or_else(|_| panic!("character inserted"));
+        }
+
+        fn put_item_on_ground(&self, char_ids: &[u32]) {
+            let item = DroppedItem {
+                map_item_id: GROUND_ITEM_ID,
+                item_id: GlobalConfigService::instance().get_item_id_from_name("Red_Potion") as i32,
+                location: Position {
+                    x: SPOT_X,
+                    y: SPOT_Y,
+                    dir: 0,
+                },
+                sub_location: Position { x: 3, y: 3, dir: 0 },
+                owner_id: None,
+                dropped_at: 0,
+                amount: 2,
+                is_identified: true,
+            };
+            for char_id in char_ids {
+                self.server
+                    .server
+                    .state_mut()
+                    .characters_mut()
+                    .get_mut(char_id)
+                    .unwrap()
+                    .map_view
+                    .insert(item.to_map_item());
+            }
+            self.map_instance.state_mut().insert_dropped_item(item);
+            self.map_instance.publish_view();
+        }
+
+        fn queue(&self, event: GameEvent) {
+            self.server.tasks_queue.add_to_first_index(event);
+        }
+
+        fn step(&self) -> Duration {
+            let started = Instant::now();
+            run_one_game_step(&self.server);
+            started.elapsed()
+        }
+
+        fn settle(&self, mut done: impl FnMut(&Fixture) -> bool) {
+            let deadline = Instant::now() + SETTLE_LIMIT;
+            while !done(self) {
+                assert!(Instant::now() < deadline, "db job outcome was not applied in time");
+                self.step();
+                thread::sleep(Duration::from_millis(5));
+            }
+        }
+
+        fn inventory_count(&self, char_id: u32) -> usize {
+            self.on_character(char_id, |character| character.inventory.iter().flatten().count())
+        }
+
+        fn item_amount(&self, char_id: u32, index: usize) -> Option<i16> {
+            self.on_character(char_id, |character| {
+                character.get_item_from_inventory(index).map(|item| item.amount)
+            })
+        }
+
+        fn on_character<R>(&self, char_id: u32, read: impl FnOnce(&Character) -> R) -> R {
+            read(self.server.server.state().get_character(char_id).expect("character in game"))
+        }
+
+        fn is_locked(&self) -> bool {
+            self.server.server.state().contains_locked_map_item(GROUND_ITEM_ID)
+        }
+
+        fn drain_map_events(&self) -> Vec<MapEvent> {
+            std::iter::from_fn(|| self.map_events.pop())
+                .flatten()
+                .filter(|event| !matches!(event, MapEvent::UpdateMobsFov(_)))
+                .collect()
+        }
+
+        fn add_calls(&self) -> usize {
+            self.server.repository.inventory_add_calls.load(Ordering::SeqCst)
+        }
+    }
+
+    fn new_item(name: &str, amount: i16) -> crate::repository::model::item_model::InventoryItemModel {
+        let mut item = create_inventory_item(name, amount);
+        item.id = 0;
+        item.unique_id = 0;
+        item
+    }
+
+    fn add_event(char_id: u32, name: &str, buy_cost: Option<i32>) -> GameEvent {
+        GameEvent::CharacterAddItems(CharacterAddItems {
+            char_id,
+            should_perform_check: false,
+            buy_cost,
+            items: vec![new_item(name, 1)],
+        })
+    }
+
+    fn drop_event(char_id: u32, index: usize, amount: i16) -> GameEvent {
+        GameEvent::CharacterDropItem(CharacterRemoveItem {
+            char_id,
+            index,
+            amount,
+            price: 0,
+        })
+    }
+
+    fn sell_event(char_id: u32, index: usize, amount: i16, price: i32) -> GameEvent {
+        GameEvent::CharacterSellItems(CharacterRemoveItems {
+            char_id,
+            sell: true,
+            items: vec![CharacterRemoveItem {
+                char_id,
+                index,
+                amount,
+                price,
+            }],
+            notify_client: true,
+        })
+    }
+
+    fn pickup_event(char_id: u32) -> GameEvent {
+        GameEvent::CharacterPickUpItem(CharacterPickUpItem {
+            char_id,
+            map_item_id: GROUND_ITEM_ID,
+        })
+    }
+
+    #[test]
+    fn add_items_does_not_block_game_step() {
+        let fixture = fixture(slow_inventory(300));
+        fixture.join(player(CHAR_ID));
+        fixture.queue(add_event(CHAR_ID, "Knife", None));
+
+        let elapsed = fixture.step();
+
+        assert!(elapsed < STEP_BUDGET, "game step blocked for {elapsed:?}");
+        assert_eq!(fixture.inventory_count(CHAR_ID), 0);
+        fixture.settle(|fixture| fixture.inventory_count(CHAR_ID) == 1);
+        let row_id = fixture.on_character(CHAR_ID, |character| character.inventory.iter().flatten().next().unwrap().id);
+        assert_eq!(row_id, FIRST_MOCKED_INVENTORY_ROW_ID);
+    }
+
+    #[test]
+    fn drop_item_does_not_block_game_step() {
+        let fixture = fixture(slow_inventory(300));
+        let mut character = player(CHAR_ID);
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        fixture.join(character);
+        fixture.queue(drop_event(CHAR_ID, index, 4));
+
+        let elapsed = fixture.step();
+
+        assert!(elapsed < STEP_BUDGET, "game step blocked for {elapsed:?}");
+        assert_eq!(fixture.item_amount(CHAR_ID, index), Some(10));
+        assert!(fixture.drain_map_events().is_empty());
+        fixture.server.server.state_mut().characters_mut().get_mut(&CHAR_ID).unwrap().x = SPOT_X + 20;
+        let mut map_events = vec![];
+        fixture.settle(|fixture| {
+            map_events.extend(fixture.drain_map_events());
+            !map_events.is_empty()
+        });
+        assert_eq!(fixture.item_amount(CHAR_ID, index), Some(6));
+        let dropped = map_events
+            .iter()
+            .find_map(|event| match event {
+                MapEvent::CharDropItems(drop) => Some(drop),
+                _ => None,
+            })
+            .expect("CharDropItems sent");
+        assert_eq!((dropped.char_x, dropped.char_y), (SPOT_X, SPOT_Y));
+        assert_eq!(dropped.owner_id, CHAR_ID);
+    }
+
+    #[test]
+    fn ungated_event_runs_while_db_job_pending() {
+        let fixture = fixture(slow_inventory(300));
+        fixture.join(player(CHAR_ID));
+        fixture.queue(add_event(CHAR_ID, "Knife", None));
+        fixture.queue(GameEvent::CharacterSit(CHAR_ID));
+
+        let elapsed = fixture.step();
+
+        assert!(elapsed < STEP_BUDGET, "game step blocked for {elapsed:?}");
+        assert!(fixture.on_character(CHAR_ID, |character| character.is_sitting()));
+        assert_eq!(fixture.inventory_count(CHAR_ID), 0);
+    }
+
+    #[test]
+    fn failed_pickup_unlocks_map_item() {
+        let fixture = fixture(MockedRepository {
+            fail_inventory_add: true,
+            inventory_delay_millis: 200,
+            ..Default::default()
+        });
+        fixture.join(player(CHAR_ID));
+        fixture.put_item_on_ground(&[CHAR_ID]);
+        fixture.queue(pickup_event(CHAR_ID));
+
+        fixture.step();
+
+        assert!(fixture.is_locked(), "ground item must be locked while the db job runs");
+        fixture.settle(|fixture| !fixture.is_locked());
+        assert_eq!(fixture.inventory_count(CHAR_ID), 0);
+        assert!(
+            !fixture
+                .drain_map_events()
+                .iter()
+                .any(|event| matches!(event, MapEvent::RemoveDroppedItemFromMap(_)))
+        );
+        fixture.queue(pickup_event(CHAR_ID));
+        fixture.step();
+        fixture.settle(|fixture| fixture.add_calls() == 2 && !fixture.is_locked());
+        assert_eq!(fixture.add_calls(), 2);
+    }
+
+    #[test]
+    fn buy_then_sell_keeps_zeny_in_sync() {
+        let fixture = fixture(MockedRepository {
+            inventory_delay_millis: 150,
+            stored_zeny: AtomicI32::new(1000),
+            ..Default::default()
+        });
+        let mut character = player(CHAR_ID);
+        character.status.zeny = 1000;
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        fixture.join(character);
+        fixture.queue(add_event(CHAR_ID, "Red_Potion", Some(100)));
+        fixture.queue(sell_event(CHAR_ID, index, 10, 5));
+
+        fixture.step();
+
+        assert_eq!(fixture.on_character(CHAR_ID, |character| character.get_zeny()), 1000);
+        fixture.settle(|fixture| fixture.item_amount(CHAR_ID, index).is_none());
+        let stored = fixture.server.repository.stored_zeny.load(Ordering::SeqCst);
+        assert_eq!(stored, 950);
+        assert_eq!(fixture.on_character(CHAR_ID, |character| character.get_zeny()), stored as u32);
+    }
+
+    #[test]
+    fn panicking_db_job_releases_gate() {
+        let fixture = fixture(MockedRepository {
+            panic_inventory_add: true,
+            inventory_delay_millis: 100,
+            ..Default::default()
+        });
+        let mut character = player(CHAR_ID);
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        fixture.join(character);
+        fixture.queue(add_event(CHAR_ID, "Knife", None));
+        fixture.queue(drop_event(CHAR_ID, index, 3));
+
+        fixture.step();
+
+        let mut map_events = vec![];
+        fixture.settle(|fixture| {
+            map_events.extend(fixture.drain_map_events());
+            map_events.iter().any(|event| matches!(event, MapEvent::CharDropItems(_)))
+        });
+        assert_eq!(fixture.server.server.game_thread_panics(), 0);
+        assert_eq!(fixture.item_amount(CHAR_ID, index), Some(7));
+        assert_eq!(fixture.inventory_count(CHAR_ID), 1);
+        let deadline = Instant::now() + SETTLE_LIMIT;
+        while fixture
+            .server
+            .test_context
+            .get_sent_packet(vec![PacketZcItemPickupAck::PACKET_ID])
+            .is_empty()
+        {
+            assert!(Instant::now() < deadline, "client never got the pickup failure");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn leave_waits_for_pending_db_job() {
+        let fixture = fixture(slow_inventory(300));
+        fixture.join(player(CHAR_ID));
+        fixture.queue(add_event(CHAR_ID, "Knife", None));
+        fixture.queue(GameEvent::CharacterLeaveGame((CHAR_ID, 0)));
+
+        fixture.step();
+
+        assert!(fixture.server.server.state().get_character(CHAR_ID).is_some());
+        assert!(fixture.server.repository.saved_char_batches().is_empty());
+        fixture.settle(|fixture| fixture.server.server.state().get_character(CHAR_ID).is_none());
+        assert_eq!(fixture.server.repository.saved_char_batches(), vec![vec![CHAR_ID as i32]]);
+    }
+
+    #[test]
+    fn drop_without_map_instance_is_ignored() {
+        let fixture = fixture(MockedRepository::default());
+        let mut character = player(CHAR_ID);
+        character.set_current_map("no_such_map".to_string(), 0);
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        fixture.join(character);
+        fixture.queue(drop_event(CHAR_ID, index, 3));
+
+        fixture.step();
+
+        assert_eq!(fixture.server.server.game_thread_panics(), 0);
+        assert_eq!(fixture.item_amount(CHAR_ID, index), Some(10));
+        assert!(fixture.drain_map_events().is_empty());
+    }
+
+    #[test]
+    fn two_pickups_same_tick_add_item_once() {
+        let fixture = fixture(slow_inventory(200));
+        fixture.join(player(CHAR_ID));
+        fixture.join(player(OTHER_CHAR_ID));
+        fixture.put_item_on_ground(&[CHAR_ID, OTHER_CHAR_ID]);
+        fixture.queue(pickup_event(CHAR_ID));
+        fixture.queue(pickup_event(OTHER_CHAR_ID));
+
+        fixture.step();
+
+        assert!(fixture.is_locked(), "ground item must be locked while the db job runs");
+        assert_eq!(
+            fixture.inventory_count(CHAR_ID),
+            0,
+            "item must not be granted before the db job is applied"
+        );
+        fixture.settle(|fixture| fixture.inventory_count(CHAR_ID) == 1);
+        fixture.step();
+        assert_eq!(fixture.add_calls(), 1);
+        assert_eq!(fixture.inventory_count(OTHER_CHAR_ID), 0);
+        assert!(fixture.is_locked());
+    }
+
+    #[test]
+    fn sell_then_drop_same_item_runs_in_order() {
+        let fixture = fixture(slow_inventory(200));
+        let mut character = player(CHAR_ID);
+        let index = add_items_in_inventory(&mut character, "Jellopy", 10);
+        fixture.join(character);
+        fixture.queue(sell_event(CHAR_ID, index, 10, 5));
+        fixture.queue(drop_event(CHAR_ID, index, 10));
+
+        fixture.step();
+
+        assert_eq!(
+            fixture.item_amount(CHAR_ID, index),
+            Some(10),
+            "sell must not be applied before its db job ends"
+        );
+        fixture.settle(|fixture| fixture.item_amount(CHAR_ID, index).is_none());
+        assert_eq!(fixture.server.repository.stored_zeny.load(Ordering::SeqCst), 50);
+        assert_eq!(fixture.on_character(CHAR_ID, |character| character.get_zeny()), 50);
+        assert!(
+            !fixture
+                .drain_map_events()
+                .iter()
+                .any(|event| matches!(event, MapEvent::CharDropItems(_))),
+            "the deferred drop must be rejected once the stack is sold"
+        );
+    }
+
+    #[test]
+    fn select_char_refused_while_character_in_game() {
+        use packets::packets::PacketHcRefuseEnter;
+
+        let server = server_with_stored_char();
+        let mut existing = character_on_map(CHAR_ID, ACCOUNT_ID, "unmapped_test_map");
+        existing.status.zeny = 777;
+        existing.x = 33;
+        server
+            .server
+            .state_mut()
+            .insert_character(existing)
+            .unwrap_or_else(|_| panic!("character inserted"));
+        let char_connection = server.connection();
+        server.add_session(char_connection_session(&char_connection));
+        let _driver = JobDriver::start(&server.server);
+
+        let outcome = join_within(server.dispatch(&char_connection, ch_select_char), HANDLER_TIME_LIMIT);
+
+        assert_eq!(outcome, HandlerOutcome::Completed);
+        let (zeny, x) = server.on_state(|state| {
+            let character = state.get_character(CHAR_ID).unwrap();
+            (character.get_zeny(), character.x)
+        });
+        assert_eq!((zeny, x), (777, 33));
+        let refused = server
+            .drain_responses()
+            .iter()
+            .any(|data| data.len() >= 2 && u16::from_le_bytes([data[0], data[1]]) == PacketHcRefuseEnter::PACKET_ID);
+        assert!(refused, "HC_REFUSE_ENTER expected");
+    }
 }

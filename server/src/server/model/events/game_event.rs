@@ -5,6 +5,7 @@ use movement::position::Position;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
 use crate::server::model::camera_view::CameraView;
+use crate::server::model::db_job::DbJobDone;
 use crate::server::model::hotkey::Hotkey;
 use crate::server::model::map_instance::MapInstanceKey;
 
@@ -52,6 +53,57 @@ pub enum GameEvent {
     CharacterRestoreAllHpAndSP(u32),
     CharacterRequestCardCompositionList(CharacterEquipItem),
     CharacterSlotCard(CharacterSlotCard),
+    CharacterDbJobDone(DbJobDone),
+}
+
+impl GameEvent {
+    pub fn gated_char_id(&self) -> Option<u32> {
+        match self {
+            GameEvent::CharacterLeaveGame((char_id, _)) => Some(*char_id),
+            GameEvent::CharacterUpdateZeny(event) => Some(event.char_id),
+            GameEvent::CharacterAddItems(event) => Some(event.char_id),
+            GameEvent::CharacterSellItems(event) => Some(event.char_id),
+            GameEvent::CharacterInitInventory(char_id) => Some(*char_id),
+            GameEvent::CharacterUseItem(event) => Some(event.char_id),
+            GameEvent::CharacterEquipItem(event) => Some(event.char_id),
+            GameEvent::CharacterTakeoffEquipItem(event) => Some(event.char_id),
+            GameEvent::CharacterPickUpItem(event) => Some(event.char_id),
+            GameEvent::CharacterDropItem(event) => Some(event.char_id),
+            GameEvent::CharacterRequestCardCompositionList(event) => Some(event.char_id),
+            GameEvent::CharacterSlotCard(event) => Some(event.char_id),
+            GameEvent::CharacterLoadedFromClientSide(_)
+            | GameEvent::CharacterRemoveFromMap(_)
+            | GameEvent::CharacterClearFov(_)
+            | GameEvent::CharacterJoinGame(_)
+            | GameEvent::CharacterMove(_)
+            | GameEvent::CharacterCancelMove(_)
+            | GameEvent::CharacterChangeMap(_)
+            | GameEvent::CharacterUpdateLook(_)
+            | GameEvent::CharacterUpdateWeight(_)
+            | GameEvent::CharacterAttack(_)
+            | GameEvent::CharacterSit(_)
+            | GameEvent::CharacterCancelAttack(_)
+            | GameEvent::CharacterStand(_)
+            | GameEvent::CharacterUseSkill(_)
+            | GameEvent::CharacterDamage(_)
+            | GameEvent::CharacterUpdateClientSideStats(_)
+            | GameEvent::CharacterChangeLevel(_)
+            | GameEvent::CharacterChangeJobLevel(_)
+            | GameEvent::CharacterChangeJob(_)
+            | GameEvent::CharacterKillMonster(_)
+            | GameEvent::CharacterUpdateStat(_)
+            | GameEvent::CharacterSkillUpgrade(_)
+            | GameEvent::CharacterHotkeyAdd(..)
+            | GameEvent::CharacterHotkeyRemove(..)
+            | GameEvent::CharacterCameraViewUpdate(..)
+            | GameEvent::MapNotifyItemRemoved(_)
+            | GameEvent::CharacterResetSkills(_)
+            | GameEvent::CharacterResetStats(_)
+            | GameEvent::CharacterUpdateSpeed(..)
+            | GameEvent::CharacterRestoreAllHpAndSP(_)
+            | GameEvent::CharacterDbJobDone(_) => None,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Clone)]

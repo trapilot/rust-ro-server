@@ -11,9 +11,12 @@ use movement::path::{in_attack_range, path_search_client_side_algorithm, truncat
 use movement::position::Position;
 use packets::packets::{Packet, PacketZcAttackFailureForDistance, PacketZcNotifyMove, PacketZcNotifyPlayerMove};
 
-use crate::repository;
 use crate::PersistenceEvent;
 use crate::PersistenceEvent::SaveCharacterPosition;
+use crate::repository;
+use crate::server::model::db_job::{
+    AddItemsOrigin, DbJob, DbJobDone, DbJobOutcome, PendingAddItems, PendingRemoveItems, RemoveItemsOrigin,
+};
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterMovement, CharacterRemoveItems, ChasePurpose, GameEvent, MovementKind};
 use crate::server::model::events::map_event::MapEvent;
@@ -241,6 +244,73 @@ impl Server {
     }
 
     fn process_game_event(server_ref: &Server, server_state_mut: &mut MyRefMut<ServerState>, task: GameEvent, tick: u128) {
+        if let Some(char_id) = task.gated_char_id()
+            && server_state_mut.db_gate_holds(char_id)
+        {
+            server_state_mut.defer_on_db_gate(char_id, task);
+            return;
+        }
+        Self::dispatch_game_event(server_ref, server_state_mut, task, tick)
+    }
+
+    fn finish_db_job_done(server_ref: &Server, server_state_mut: &mut MyRefMut<ServerState>, done: DbJobDone, tick: u128) {
+        let DbJobDone { char_id, job_id, outcome } = done;
+        if server_state_mut.db_gate_job_id(char_id) != Some(job_id) {
+            error!("Dropping outcome of unknown db job {job_id} of character {char_id}");
+            return;
+        }
+        let applied = catch_unwind(AssertUnwindSafe(|| {
+            let map_instance = Self::map_instance_of_outcome(server_state_mut, &outcome);
+            server_ref.server_service.apply_db_job_outcome(
+                server_state_mut.characters_mut().get_mut(&char_id),
+                map_instance.as_deref(),
+                outcome,
+            )
+        }));
+        match applied {
+            Ok(Some(map_item_id)) => server_state_mut.remove_locked_map_item(map_item_id),
+            Ok(None) => {}
+            Err(_) => server_ref.record_game_thread_panic("db job outcome", tick),
+        }
+        server_state_mut.finish_db_job(char_id, job_id);
+        while let Some(event) = server_state_mut.next_deferred(char_id) {
+            let outcome = catch_unwind(AssertUnwindSafe(|| {
+                Self::dispatch_game_event(server_ref, server_state_mut, event, tick)
+            }));
+            if outcome.is_err() {
+                server_ref.record_game_thread_panic("deferred game event", tick);
+            }
+        }
+    }
+
+    fn map_instance_of_outcome(server_state: &ServerState, outcome: &DbJobOutcome) -> Option<Arc<MapInstance>> {
+        match outcome {
+            DbJobOutcome::AddItems {
+                pending:
+                    PendingAddItems {
+                        origin: AddItemsOrigin::Pickup {
+                            map_name, map_instance_id, ..
+                        },
+                        ..
+                    },
+                ..
+            }
+            | DbJobOutcome::RemoveItems {
+                pending:
+                    PendingRemoveItems {
+                        origin:
+                            RemoveItemsOrigin::Drop {
+                                map_name, map_instance_id, ..
+                            },
+                        ..
+                    },
+                ..
+            } => server_state.get_map_instance(map_name, *map_instance_id),
+            _ => None,
+        }
+    }
+
+    fn dispatch_game_event(server_ref: &Server, server_state_mut: &mut MyRefMut<ServerState>, task: GameEvent, tick: u128) {
         match task {
             GameEvent::CharacterLeaveGame((char_id, _atype)) => {
                 server_ref.disconnect_character(char_id);
@@ -343,18 +413,31 @@ impl Server {
                     debug!("Skipping event for character {} who is no longer in game", zeny_update.char_id);
                     return;
                 };
-                server_ref
-                    .character_service()
-                    .set_zeny_from_script(server_ref.runtime.as_ref(), character, zeny_update.zeny);
+                let Some(delta) = server_ref.character_service().prepare_script_zeny(character, zeny_update.zeny) else {
+                    return;
+                };
+                server_ref.start_db_job(
+                    server_state_mut.as_mut(),
+                    zeny_update.char_id,
+                    DbJob::ScriptZeny {
+                        char_id: zeny_update.char_id,
+                        delta,
+                    },
+                );
             }
             GameEvent::CharacterAddItems(add_items) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&add_items.char_id) else {
                     debug!("Skipping event for character {} who is no longer in game", add_items.char_id);
                     return;
                 };
-                let _ = server_ref
+                let char_id = add_items.char_id;
+                let Some(pending) = server_ref
                     .inventory_service()
-                    .add_items_in_inventory(server_ref.runtime.as_ref(), add_items, character);
+                    .prepare_add_items(character, add_items, AddItemsOrigin::Event)
+                else {
+                    return;
+                };
+                server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::AddItems(pending));
             }
             GameEvent::CharacterInitInventory(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
@@ -517,17 +600,26 @@ impl Server {
                     );
                     return;
                 };
-                let map_instance = server_ref
+                let Some(map_instance) = server_ref
                     .state()
                     .get_map_instance(character.current_map_name(), character.current_map_instance())
-                    .unwrap();
-                server_ref.server_service.character_pickup_item(
+                else {
+                    warn!(
+                        "Character {} tried to pick up an item on an unknown map instance",
+                        character.char_id
+                    );
+                    return;
+                };
+                let char_id = character.char_id;
+                let Some(pending) = server_ref.server_service.character_pickup_item(
                     server_ref.state_mut().as_mut(),
                     character,
                     character_pickup_item.map_item_id,
                     map_instance.as_ref(),
-                    server_ref.runtime.as_ref(),
-                );
+                ) else {
+                    return;
+                };
+                server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::AddItems(pending));
             }
             GameEvent::MapNotifyItemRemoved(map_item_id) => {
                 server_state_mut.remove_locked_map_item(map_item_id);
@@ -565,22 +657,34 @@ impl Server {
                     );
                     return;
                 };
-                let map_instance = server_ref
+                let char_id = character.char_id;
+                let origin = RemoveItemsOrigin::Drop {
+                    map_name: character.current_map_name().clone(),
+                    map_instance_id: character.current_map_instance(),
+                    char_x: character.x,
+                    char_y: character.y,
+                };
+                if server_ref
                     .state()
                     .get_map_instance(character.current_map_name(), character.current_map_instance())
-                    .unwrap();
+                    .is_none()
+                {
+                    warn!("Character {char_id} tried to drop an item on an unknown map instance");
+                    return;
+                }
                 let character_remove_items = CharacterRemoveItems {
-                    char_id: character.char_id,
+                    char_id,
                     sell: false,
                     items: vec![character_drop_item],
                     notify_client: true,
                 };
-                server_ref.inventory_service().character_drop_items(
-                    server_ref.runtime.as_ref(),
-                    character,
-                    character_remove_items,
-                    map_instance.as_ref(),
-                );
+                let Some(pending) = server_ref
+                    .inventory_service()
+                    .prepare_remove_items(character, character_remove_items, origin)
+                else {
+                    return;
+                };
+                server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::RemoveItems(pending));
             }
             GameEvent::CharacterSellItems(character_remove_items) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&character_remove_items.char_id) else {
@@ -590,9 +694,15 @@ impl Server {
                     );
                     return;
                 };
-                server_ref
-                    .inventory_service()
-                    .character_sell_items(server_ref.runtime.as_ref(), character, character_remove_items);
+                let char_id = character_remove_items.char_id;
+                let Some(pending) =
+                    server_ref
+                        .inventory_service()
+                        .prepare_remove_items(character, character_remove_items, RemoveItemsOrigin::Sell)
+                else {
+                    return;
+                };
+                server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::RemoveItems(pending));
             }
             GameEvent::CharacterResetSkills(char_id) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) else {
@@ -706,6 +816,9 @@ impl Server {
                     .inventory_service()
                     .send_card_composition_list(character, character_request_card_composition_list);
             }
+            GameEvent::CharacterDbJobDone(done) => {
+                Self::finish_db_job_done(server_ref, server_state_mut, done, tick);
+            }
             GameEvent::CharacterSlotCard(character_slot_card) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&character_slot_card.char_id) else {
                     debug!(
@@ -714,9 +827,11 @@ impl Server {
                     );
                     return;
                 };
-                server_ref
-                    .inventory_service()
-                    .slot_card(server_ref.runtime(), character, character_slot_card);
+                let char_id = character_slot_card.char_id;
+                let Some(pending) = server_ref.inventory_service().prepare_slot_card(character, character_slot_card) else {
+                    return;
+                };
+                server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::SlotCard(pending));
             }
         }
     }

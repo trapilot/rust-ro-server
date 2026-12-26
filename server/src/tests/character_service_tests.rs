@@ -69,6 +69,7 @@ pub(crate) fn before_each_with_latch(
 #[cfg(test)]
 #[cfg(not(feature = "integration_tests"))]
 mod tests {
+    use crate::tests::common::db_job_helper::set_zeny_now;
     use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
     use std::sync::atomic::Ordering::Relaxed;
@@ -401,9 +402,7 @@ mod tests {
         let context = before_each(mocked_repository());
         let mut character = create_character();
         // When
-        context
-            .character_service
-            .set_zeny_from_script(context.runtime(), &mut character, 100);
+        set_zeny_now(&context.character_service, context.runtime(), &mut character, 100);
         // Then
         context
             .test_context
@@ -423,9 +422,12 @@ mod tests {
         let mut character = create_character();
         let zeny_before = character.status.zeny;
         // When
-        context
-            .character_service
-            .set_zeny_from_script(context.runtime(), &mut character, i32::MAX as u32 + 1);
+        set_zeny_now(
+            &context.character_service,
+            context.runtime(),
+            &mut character,
+            i32::MAX as u32 + 1,
+        );
         // Then
         assert_eq!(character.status.zeny, zeny_before);
     }
@@ -1445,7 +1447,9 @@ mod tests {
         let mut map_instance_state = create_empty_map_instance_state();
         for other in [at_limit, beyond_limit] {
             map_instance_state.map_items_mut().insert(other.char_id, other.to_map_item());
-            server_state.insert_character(other);
+            server_state
+                .insert_character(other)
+                .unwrap_or_else(|_| panic!("character inserted"));
         }
         // When
         let view = map_instance_state.to_view();
@@ -1547,7 +1551,9 @@ mod tests {
         let mut server_state = create_empty_server_state();
         let mut map_instance_state = create_empty_map_instance_state();
         map_instance_state.map_items_mut().insert(other.char_id, other.to_map_item());
-        server_state.insert_character(other);
+        server_state
+            .insert_character(other)
+            .unwrap_or_else(|_| panic!("character inserted"));
         // When
         let view = map_instance_state.to_view();
         context
@@ -1604,7 +1610,9 @@ mod tests {
             .insert(character.char_id, character.to_map_item());
         // When
         join_context.character_service.character_join_map_effect(&character);
-        server_state.insert_character(character);
+        server_state
+            .insert_character(character)
+            .unwrap_or_else(|_| panic!("character inserted"));
         let view = map_instance_state.to_view();
         fov_context
             .character_service

@@ -16,6 +16,7 @@ mod tests {
     use crate::server::service::character::inventory_service::InventoryService;
     use crate::server::service::global_config_service::GlobalConfigService;
     use crate::tests::common::character_helper::create_character;
+    use crate::tests::common::db_job_helper::{add_items_now, remove_items_now};
     use crate::tests::common::integration_test::{
         before_all, before_all_with_pg_repository, character_from_model, on_server_runtime, pg_repository, server,
     };
@@ -235,20 +236,20 @@ mod tests {
     fn pick_up_knife_then_remove(repository: Arc<PgRepository>, runtime: &Runtime, sell: bool) {
         let (service, _receivers) = service_with_repository(repository);
         let mut character = create_character();
-        service
-            .add_items_in_inventory(
-                runtime,
-                CharacterAddItems {
-                    char_id: character.char_id,
-                    should_perform_check: false,
-                    buy_cost: None,
-                    items: vec![new_pickup("Knife", 1)],
-                },
-                &mut character,
-            )
-            .unwrap();
+        add_items_now(
+            &service,
+            runtime,
+            CharacterAddItems {
+                char_id: character.char_id,
+                should_perform_check: false,
+                buy_cost: None,
+                items: vec![new_pickup("Knife", 1)],
+            },
+            &mut character,
+        )
+        .unwrap();
         let index = character.inventory.iter().position(|item| item.is_some()).unwrap();
-        let _ = service.remove_item_from_inventory(runtime, remove_items(index, sell), &mut character);
+        let _ = remove_items_now(&service, runtime, remove_items(index, sell), &mut character);
     }
 
     #[tokio::test]
@@ -316,18 +317,18 @@ mod tests {
             let (service, _receivers) = service_with_repository(repository.clone());
             let mut character = create_character();
             // When
-            service
-                .add_items_in_inventory(
-                    runtime,
-                    CharacterAddItems {
-                        char_id: character.char_id,
-                        should_perform_check: false,
-                        buy_cost: None,
-                        items: vec![new_pickup("Knife", 1), new_pickup("Red_Potion", 1)],
-                    },
-                    &mut character,
-                )
-                .unwrap();
+            add_items_now(
+                &service,
+                runtime,
+                CharacterAddItems {
+                    char_id: character.char_id,
+                    should_perform_check: false,
+                    buy_cost: None,
+                    items: vec![new_pickup("Knife", 1), new_pickup("Red_Potion", 1)],
+                },
+                &mut character,
+            )
+            .unwrap();
             // Then
             let db_rows = runtime.block_on(repository.character_inventory_fetch(CHAR_ID)).unwrap();
             for item_id in [KNIFE, RED_POTION] {
@@ -444,18 +445,18 @@ mod tests {
         character: &mut crate::server::state::character::Character,
         amount: i16,
     ) {
-        service
-            .add_items_in_inventory(
-                runtime,
-                CharacterAddItems {
-                    char_id: character.char_id,
-                    should_perform_check: false,
-                    buy_cost: None,
-                    items: vec![new_pickup("Red_Potion", amount)],
-                },
-                character,
-            )
-            .unwrap();
+        add_items_now(
+            &service,
+            runtime,
+            CharacterAddItems {
+                char_id: character.char_id,
+                should_perform_check: false,
+                buy_cost: None,
+                items: vec![new_pickup("Red_Potion", amount)],
+            },
+            character,
+        )
+        .unwrap();
     }
 
     fn use_one_in_memory(character: &mut crate::server::state::character::Character, index: usize) -> DeleteItems {
@@ -481,7 +482,7 @@ mod tests {
             let index = character.inventory.iter().position(|item| item.is_some()).unwrap();
             // When one is used (write still queued), 4 are dropped, then the queued use is written
             let pending_use = use_one_in_memory(&mut character, index);
-            let _ = service.remove_item_from_inventory(runtime, drop_amount(index, 4), &mut character);
+            let _ = remove_items_now(&service, runtime, drop_amount(index, 4), &mut character);
             runtime.block_on(repository.character_inventory_consume(pending_use)).unwrap();
             // Then
             assert_eq!(memory_potion_amount(&character), 5);
@@ -557,18 +558,18 @@ mod tests {
             let mut character = character_from_model(&server, &char_model, skills);
             let (service, _receivers) = service_with_repository(repository.clone());
             // When a purchase costing 300 is followed immediately by the logout save
-            service
-                .add_items_in_inventory(
-                    runtime,
-                    CharacterAddItems {
-                        char_id: character.char_id,
-                        should_perform_check: false,
-                        buy_cost: Some(300),
-                        items: vec![new_pickup("Red_Potion", 1)],
-                    },
-                    &mut character,
-                )
-                .unwrap();
+            add_items_now(
+                &service,
+                runtime,
+                CharacterAddItems {
+                    char_id: character.char_id,
+                    should_perform_check: false,
+                    buy_cost: Some(300),
+                    items: vec![new_pickup("Red_Potion", 1)],
+                },
+                &mut character,
+            )
+            .unwrap();
             runtime
                 .block_on(server.character_service().save_characters_state(vec![&character], get_tick()))
                 .unwrap();

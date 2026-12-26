@@ -126,6 +126,7 @@ pub(crate) fn before_each_with_repository(latch_size: usize, repository: MockedR
     let runtime = Arc::new(Runtime::new().unwrap());
     let server = ServerBuilder::new(GlobalConfigService::instance().config(), server_service, runtime.clone())
         .tasks_queue(server_task_queue.clone())
+        .shared_repository(repository.clone())
         .build();
     ServerServiceTestContext {
         client_notification_sender: client_notification_sender.clone(),
@@ -185,6 +186,7 @@ mod tests {
         NotificationExpectation, SentPacket, assert_vecs_equal, has_sent_notification, task_queue_contains_event_at_tick,
     };
     use crate::tests::common::character_helper::{add_item_in_inventory, add_items_in_inventory, create_character, create_character_at};
+    use crate::tests::common::db_job_helper::pickup_item_now;
     use crate::tests::common::map_instance_helper::{
         create_empty_map_instance, create_named_map_instance, create_named_map_instance_with_cells,
     };
@@ -218,12 +220,12 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(item);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             map_item_id,
             &map_instance,
-            context.runtime(),
         );
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
@@ -282,26 +284,26 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(knife);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             red_potion_map_item_id,
             &map_instance,
-            context.runtime(),
         );
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             clover_map_item_id,
             &map_instance,
-            context.runtime(),
         );
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             knife_map_item_id,
             &map_instance,
-            context.runtime(),
         );
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
@@ -344,12 +346,12 @@ mod tests {
         });
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             map_item_id,
             &map_instance,
-            context.runtime(),
         );
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
@@ -379,12 +381,12 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(item);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             map_item_id,
             &map_instance,
-            context.runtime(),
         );
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
@@ -420,12 +422,12 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(item);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             map_item_id,
             &map_instance,
-            context.runtime(),
         );
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
@@ -458,12 +460,12 @@ mod tests {
         assert!(map_instance.state().get_map_item(map_item_id).is_some());
         assert!(map_instance.state().get_dropped_item(map_item_id).is_some());
         // When
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             map_item_id,
             &map_instance,
-            context.runtime(),
         );
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0);
@@ -494,19 +496,19 @@ mod tests {
         map_instance.state_mut().insert_dropped_item(item);
         map_instance.publish_view();
         // When
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             map_item_id,
             &map_instance,
-            context.runtime(),
         );
-        context.server.server_service().character_pickup_item(
+        pickup_item_now(
+            &context.server,
             &mut server_state,
             &mut character_state,
             map_item_id,
             &map_instance,
-            context.runtime(),
         );
         // Then
         let item_from_inventory = character_state.get_item_from_inventory(0).unwrap();
@@ -590,12 +592,12 @@ mod tests {
 
     impl PickupFixture {
         fn pickup(&mut self) {
-            self.context.server.server_service().character_pickup_item(
+            pickup_item_now(
+                &self.context.server,
                 &mut self.server_state,
                 &mut self.character,
                 DROPPED_ITEM_ID,
                 &self.map_instance,
-                self.context.runtime(),
             );
         }
 
@@ -747,13 +749,7 @@ mod tests {
             dropped_item(DROPPED_ITEM_ID, "Red_Potion", 2),
         );
         let pickup = |server_state: &mut ServerState, character: &mut Character| {
-            context.server.server_service().character_pickup_item(
-                server_state,
-                character,
-                DROPPED_ITEM_ID,
-                &map_instance,
-                context.runtime(),
-            );
+            pickup_item_now(&context.server, server_state, character, DROPPED_ITEM_ID, &map_instance);
         };
         // When
         pickup(&mut server_state, &mut character_a);
@@ -777,7 +773,11 @@ mod tests {
         let mut context = before_each();
         let mut character = create_character();
         let char_id = character.char_id;
-        context.server.state_mut().insert_character(character);
+        context
+            .server
+            .state_mut()
+            .insert_character(character)
+            .unwrap_or_else(|_| panic!("character inserted"));
         #[derive(Clone)]
         struct TestResult {
             skill: KnownSkill,
@@ -885,7 +885,9 @@ mod tests {
 
     fn state_with_char_and_map(context: &ServerServiceTestContext, map_name: &str) -> ServerState {
         let mut server_state = create_empty_server_state();
-        server_state.insert_character(create_character());
+        server_state
+            .insert_character(create_character())
+            .unwrap_or_else(|_| panic!("character inserted"));
         let instance = create_named_map_instance(
             map_name,
             context.client_notification_sender.clone(),
@@ -996,7 +998,9 @@ mod tests {
     fn warp_to_map_without_walkable_cell_queues_nothing() {
         let context = before_each();
         let mut server_state = create_empty_server_state();
-        server_state.insert_character(create_character());
+        server_state
+            .insert_character(create_character())
+            .unwrap_or_else(|_| panic!("character inserted"));
         let instance = create_named_map_instance_with_cells(
             "wall_map",
             4,
@@ -1043,7 +1047,9 @@ mod tests {
         y: u16,
     ) -> Position {
         let mut server_state = create_empty_server_state();
-        server_state.insert_character(create_character());
+        server_state
+            .insert_character(create_character())
+            .unwrap_or_else(|_| panic!("character inserted"));
         let instance = create_named_map_instance_with_cells(
             map_name,
             x_size,
@@ -1523,7 +1529,11 @@ mod request_handler_tests {
             .entry("Prontera".to_string())
             .or_default()
             .push(Arc::new(instance));
-        context.server.state_mut().insert_character(character);
+        context
+            .server
+            .state_mut()
+            .insert_character(character)
+            .unwrap_or_else(|_| panic!("character inserted"));
         let packet = PacketCzRequestMove::new();
         let before = get_tick();
         // When
@@ -1633,7 +1643,11 @@ mod departed_character_tests {
         open_map(&context);
         let mut character = character_at(10, 10);
         character.char_id = MISSING_CHAR_ID;
-        context.server.state_mut().insert_character(character);
+        context
+            .server
+            .state_mut()
+            .insert_character(character)
+            .unwrap_or_else(|_| panic!("character inserted"));
         context
             .server
             .add_to_next_movement_tick(move_request(MISSING_CHAR_ID, START_TICK, (12, 10)));
@@ -1684,7 +1698,11 @@ mod departed_character_tests {
         open_map(&context);
         let character = character_at(10, 10);
         let char_id = character.char_id;
-        context.server.state_mut().insert_character(character);
+        context
+            .server
+            .state_mut()
+            .insert_character(character)
+            .unwrap_or_else(|_| panic!("character inserted"));
         context
             .server
             .add_to_next_movement_tick(move_request(char_id, START_TICK, (13, 10)));
@@ -1715,7 +1733,9 @@ mod departed_character_tests {
         let mut target = create_character();
         target.char_id = target_char_id;
         let mut server_state = create_empty_server_state();
-        server_state.insert_character(target);
+        server_state
+            .insert_character(target)
+            .unwrap_or_else(|_| panic!("character inserted"));
         let mut attacker = create_character();
         attacker.set_attack(target_char_id, true, 0);
 
@@ -1789,8 +1809,12 @@ mod fov_game_loop_tests {
                     .or_default()
                     .push(instance.clone());
             }
-            server_state.insert_character(char_a);
-            server_state.insert_character(char_b);
+            server_state
+                .insert_character(char_a)
+                .unwrap_or_else(|_| panic!("character inserted"));
+            server_state
+                .insert_character(char_b)
+                .unwrap_or_else(|_| panic!("character inserted"));
         }
 
         Server::game_loop_iteration(&context.server, START_TICK);
@@ -1833,7 +1857,9 @@ mod fov_game_loop_tests {
                 character.update_position(next(SIZE), next(SIZE));
                 character.loaded_from_client_side = true;
                 instance.state_mut().insert_item(character.to_map_item());
-                server_state.insert_character(character);
+                server_state
+                    .insert_character(character)
+                    .unwrap_or_else(|_| panic!("character inserted"));
             }
             server_state
                 .map_instances_mut()
@@ -1883,7 +1909,9 @@ mod fov_game_loop_tests {
                 character.update_position(40 + (i % BOX as u32) as u16, 40 + ((i / BOX as u32) % BOX as u32) as u16);
                 character.loaded_from_client_side = true;
                 instance.state_mut().insert_item(character.to_map_item());
-                server_state.insert_character(character);
+                server_state
+                    .insert_character(character)
+                    .unwrap_or_else(|_| panic!("character inserted"));
             }
             server_state
                 .map_instances_mut()

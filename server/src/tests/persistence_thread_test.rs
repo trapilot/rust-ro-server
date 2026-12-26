@@ -316,7 +316,7 @@ fn shutdown_writes_queued_events_before_final_save() {
         character.char_id = CHAR_ID;
         character.account_id = CHAR_ID;
         character.set_current_map("unmapped_test_map".to_string(), 0);
-        state.insert_character(character);
+        state.insert_character(character).unwrap_or_else(|_| panic!("character inserted"));
     }
     sender.send(status(CHAR_ID, "base_exp", 9)).unwrap();
     let persistence = spawn_persistence(&server, receiver);
@@ -358,7 +358,7 @@ fn disconnect_removes_character_when_hotkey_save_fails() {
         character.char_id = CHAR_ID;
         character.account_id = CHAR_ID;
         character.set_current_map("unmapped_test_map".to_string(), 0);
-        state.insert_character(character);
+        state.insert_character(character).unwrap_or_else(|_| panic!("character inserted"));
     }
 
     server.server.disconnect_character(CHAR_ID);
@@ -379,7 +379,7 @@ fn disconnect_character_removes_character_when_save_fails() {
         character.char_id = CHAR_ID;
         character.account_id = CHAR_ID;
         character.set_current_map("unmapped_test_map".to_string(), 0);
-        state.insert_character(character);
+        state.insert_character(character).unwrap_or_else(|_| panic!("character inserted"));
     }
 
     server.server.disconnect_character(CHAR_ID);

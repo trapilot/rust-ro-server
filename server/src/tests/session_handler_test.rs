@@ -47,7 +47,11 @@ fn session_in_game(char_connection: &Arc<Connection>, map_connection: &Arc<Conne
 }
 
 fn put_character_in_game(server: &TestServer) {
-    server.server.state_mut().insert_character(create_character());
+    server
+        .server
+        .state_mut()
+        .insert_character(create_character())
+        .unwrap_or_else(|_| panic!("character inserted"));
 }
 
 fn ch_enter(aid: u32, auth_code: i32) -> Box<dyn Packet> {
@@ -391,7 +395,11 @@ fn reqname_reply_is_zc_ack_reqnameall() {
         .push(Arc::new(instance));
     let mut character = create_character();
     character.set_current_map(MOB_MAP.to_string(), 0);
-    server.server.state_mut().insert_character(character);
+    server
+        .server
+        .state_mut()
+        .insert_character(character)
+        .unwrap_or_else(|_| panic!("character inserted"));
     let char_connection = server.connection();
     let map_connection = server.connection();
     server.add_session(session_in_game(&char_connection, &map_connection));

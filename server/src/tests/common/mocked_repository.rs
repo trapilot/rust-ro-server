@@ -39,6 +39,10 @@ pub struct MockedRepository {
     pub fail_inventory_fetch: bool,
     pub write_log: Mutex<Vec<String>>,
     pub stored_zeny: AtomicI32,
+    pub inventory_delay_millis: u64,
+    pub panic_inventory_add: bool,
+    pub inventory_add_calls: AtomicUsize,
+    pub slot_card_calls: AtomicUsize,
 }
 
 pub const FIRST_MOCKED_INVENTORY_ROW_ID: i32 = 1000;
@@ -114,6 +118,12 @@ impl MockedRepository {
 
     pub fn log_position(&self, prefix: &str) -> Option<usize> {
         self.write_log().iter().position(|logged| logged.starts_with(prefix))
+    }
+
+    async fn inventory_delay(&self) {
+        if self.inventory_delay_millis > 0 {
+            tokio::time::sleep(Duration::from_millis(self.inventory_delay_millis)).await;
+        }
     }
 
     fn log_write(&self, entry: String) {
@@ -197,6 +207,11 @@ impl InventoryRepository for MockedRepository {
         inventory_update_items: &[InventoryItemUpdate],
         buy_cost: Option<i32>,
     ) -> Result<AddedItems, Error> {
+        self.inventory_add_calls.fetch_add(1, Ordering::SeqCst);
+        self.inventory_delay().await;
+        if self.panic_inventory_add {
+            panic!("mocked inventory add panic");
+        }
         if self.fail_inventory_add {
             return Err(Error::RowNotFound);
         }
@@ -221,7 +236,19 @@ impl InventoryRepository for MockedRepository {
         _removals: &[(i32, i16)],
         sell_zeny: Option<i32>,
     ) -> Result<Option<i32>, Error> {
+        self.inventory_delay().await;
         Ok(sell_zeny.map(|zeny| self.stored_zeny.fetch_add(zeny, Ordering::SeqCst) + zeny))
+    }
+
+    async fn character_slot_card(
+        &self,
+        _char_id: i32,
+        _card_inventory_item: &InventoryItemModel,
+        _equipment_inventory_item: &InventoryItemModel,
+    ) -> Result<i32, Error> {
+        self.slot_card_calls.fetch_add(1, Ordering::SeqCst);
+        self.inventory_delay().await;
+        Ok(0)
     }
 
     async fn character_inventory_consume(&self, consume: DeleteItems) -> Result<(), Error> {
@@ -300,6 +327,7 @@ impl CharacterRepository for MockedRepository {
     }
 
     async fn character_zeny_add(&self, _char_id: i32, delta: i32) -> Result<Option<i32>, Error> {
+        self.inventory_delay().await;
         let current = self.stored_zeny.load(Ordering::SeqCst);
         if (current as i64 + delta as i64) < 0 {
             return Ok(None);

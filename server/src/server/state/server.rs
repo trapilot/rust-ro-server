@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::AtomicI8;
 use std::sync::{Arc, RwLock};
 
@@ -6,6 +6,7 @@ use models::status::StatusSnapshot;
 use movement::position::Position;
 
 use crate::server::model::connection::Connection;
+use crate::server::model::events::game_event::GameEvent;
 use crate::server::model::map::MAP_EXT;
 use crate::server::model::map_instance::MapInstance;
 use crate::server::model::map_item::{MapItem, MapItemSnapshot, MapItemType, MapItems, ToMapItem, ToMapItemSnapshot};
@@ -42,6 +43,12 @@ impl CharacterDirectory {
     }
 }
 
+#[derive(Default)]
+pub struct DbGate {
+    job_id: Option<u64>,
+    deferred: VecDeque<GameEvent>,
+}
+
 pub struct ServerState {
     map_items: MapItems,
     map_instances: HashMap<String, Vec<Arc<MapInstance>>>,
@@ -52,6 +59,8 @@ pub struct ServerState {
     fov_generation: u64,
     mobs_fov_groups: HashMap<String, Vec<Vec<MapItemSnapshot>>>,
     characters_dirty: bool,
+    db_gates: HashMap<u32, DbGate, NoopHasherU32>,
+    next_db_job_id: u64,
     locked_map_item: HashSet<u32, NoopHasherU32>, /* map item that should be removed from map instance, in next tick, avoid to use them
                                                    * meanwhile. */
 }
@@ -71,6 +80,8 @@ impl ServerState {
             fov_generation: 0,
             mobs_fov_groups: Default::default(),
             characters_dirty: false,
+            db_gates: Default::default(),
+            next_db_job_id: 0,
             locked_map_item: Default::default(),
         }
     }
@@ -124,10 +135,60 @@ impl ServerState {
         self.characters.get(&char_id).unwrap()
     }
 
-    pub fn insert_character(&mut self, character: Character) {
+    #[allow(clippy::result_large_err)]
+    pub fn insert_character(&mut self, character: Character) -> Result<(), Character> {
+        if self.characters.contains_key(&character.char_id) {
+            return Err(character);
+        }
         self.map_items.insert(character.char_id, character.to_map_item());
         self.characters.insert(character.char_id, character);
         self.characters_dirty = true;
+        Ok(())
+    }
+
+    pub fn open_db_gate(&mut self, char_id: u32) -> u64 {
+        self.next_db_job_id += 1;
+        let job_id = self.next_db_job_id;
+        self.db_gates.entry(char_id).or_default().job_id = Some(job_id);
+        job_id
+    }
+
+    pub fn db_gate_holds(&self, char_id: u32) -> bool {
+        self.db_gates.get(&char_id).is_some_and(|gate| gate.job_id.is_some())
+    }
+
+    pub fn db_gate_job_id(&self, char_id: u32) -> Option<u64> {
+        self.db_gates.get(&char_id).and_then(|gate| gate.job_id)
+    }
+
+    pub fn defer_on_db_gate(&mut self, char_id: u32, event: GameEvent) {
+        self.db_gates.entry(char_id).or_default().deferred.push_back(event);
+    }
+
+    pub fn finish_db_job(&mut self, char_id: u32, job_id: u64) -> bool {
+        let Some(gate) = self.db_gates.get_mut(&char_id) else {
+            return false;
+        };
+        if gate.job_id != Some(job_id) {
+            return false;
+        }
+        gate.job_id = None;
+        if gate.deferred.is_empty() {
+            self.db_gates.remove(&char_id);
+        }
+        true
+    }
+
+    pub fn next_deferred(&mut self, char_id: u32) -> Option<GameEvent> {
+        let gate = self.db_gates.get_mut(&char_id)?;
+        if gate.job_id.is_some() {
+            return None;
+        }
+        let event = gate.deferred.pop_front();
+        if gate.deferred.is_empty() {
+            self.db_gates.remove(&char_id);
+        }
+        event
     }
 
     pub fn remove_character(&mut self, char_id: u32) -> Option<Character> {

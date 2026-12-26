@@ -98,7 +98,9 @@ fn enter_game_on(server: &Server, char_id: u32, at: Spot) -> Receiver<Vec<u8>> {
     ));
     server
         .on_game_thread(move |_, state| {
-            state.insert_character(character_at(char_id, account_id, at.map, at.instance, at.x, at.y));
+            state
+                .insert_character(character_at(char_id, account_id, at.map, at.instance, at.x, at.y))
+                .unwrap_or_else(|_| panic!("character inserted"));
         })
         .expect("game thread answers");
     outbound
@@ -220,7 +222,7 @@ fn register_in(state: &mut ServerState, resident: &Resident) -> Receiver<Vec<u8>
         resident.at.y,
     );
     character.loaded_from_client_side = resident.loaded;
-    state.insert_character(character);
+    state.insert_character(character).unwrap_or_else(|_| panic!("character inserted"));
     outbound
 }
 

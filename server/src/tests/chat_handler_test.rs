@@ -34,8 +34,16 @@ fn character(char_id: u32, name: &str, x: u16) -> Character {
 
 fn server_with_two_characters() -> TestServer {
     let server = create_test_server(MockedRepository::default());
-    server.server.state_mut().insert_character(character(SENDER_ID, "A", 100));
-    server.server.state_mut().insert_character(character(LISTENER_ID, "B", 105));
+    server
+        .server
+        .state_mut()
+        .insert_character(character(SENDER_ID, "A", 100))
+        .unwrap_or_else(|_| panic!("character inserted"));
+    server
+        .server
+        .state_mut()
+        .insert_character(character(LISTENER_ID, "B", 105))
+        .unwrap_or_else(|_| panic!("character inserted"));
     server
 }
 

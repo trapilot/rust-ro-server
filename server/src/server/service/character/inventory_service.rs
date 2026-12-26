@@ -18,7 +18,8 @@ use tokio::runtime::Runtime;
 
 use crate::Server;
 use crate::repository::InventoryRepository;
-use crate::repository::model::item_model::{InventoryItemModel, ItemModel};
+use crate::repository::model::item_model::{AddedItems, InventoryItemModel, ItemModel};
+use crate::server::model::db_job::{AddItemsOrigin, DbJobError, PendingAddItems, PendingRemoveItems, PendingSlotCard, RemoveItemsOrigin};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::GameEvent::CharacterUpdateWeight;
 use crate::server::model::events::game_event::{
@@ -41,6 +42,7 @@ pub enum RemovalError {
     InvalidAmount(usize),
     Equipped(usize),
     DuplicateIndex(usize),
+    Empty,
 }
 
 pub struct InventoryService {
@@ -65,6 +67,265 @@ impl InventoryService {
             repository,
             configuration_service,
             server_task_queue: task_queue,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn repository(&self) -> &Arc<dyn InventoryRepository + Sync> {
+        &self.repository
+    }
+
+    pub fn prepare_add_items(
+        &self,
+        character: &Character,
+        mut add_items: CharacterAddItems,
+        origin: AddItemsOrigin,
+    ) -> Option<PendingAddItems> {
+        if add_items.should_perform_check
+            && let Err(failure) = self.check_can_add(character, &add_items.items)
+        {
+            self.notify_add_items_failure(character.char_id, &add_items, failure);
+            return None;
+        }
+        let mut rng = rand::thread_rng();
+        for item in add_items.items.iter_mut() {
+            item.unique_id = if item.item_type().is_stackable() {
+                0
+            } else {
+                rng.next_u32() as i64
+            };
+        }
+        let updates = add_items
+            .items
+            .iter()
+            .map(|item| InventoryItemUpdate {
+                char_id: add_items.char_id as i32,
+                item_id: item.item_id,
+                amount: item.amount,
+                stackable: item.item_type().is_stackable(),
+                identified: item.is_identified,
+                unique_id: item.unique_id,
+            })
+            .collect();
+        Some(PendingAddItems {
+            add_items,
+            updates,
+            origin,
+        })
+    }
+
+    pub fn apply_added_items(
+        &self,
+        character: &mut Character,
+        pending: PendingAddItems,
+        result: Result<AddedItems, DbJobError>,
+    ) -> Result<(), AddItemFailure> {
+        let mut add_items = pending.add_items;
+        let added = match result {
+            Ok(added) => added,
+            Err(error) => {
+                self.notify_add_items_failure(character.char_id, &add_items, AddItemFailure::Database);
+                error!("Failed to add items of char {}: {error}", character.char_id);
+                return Err(AddItemFailure::Database);
+            }
+        };
+        let mut needs_reload = false;
+        for item in add_items.items.iter_mut() {
+            let Some(row) = added
+                .rows
+                .iter()
+                .find(|row| row.item_id == item.item_id && row.unique_id == item.unique_id)
+            else {
+                error!(
+                    "No inventory row returned for item {} of char {}",
+                    item.item_id, character.char_id
+                );
+                needs_reload = true;
+                continue;
+            };
+            item.id = row.id;
+            let stack_id_differs = item.item_type().is_stackable()
+                && character
+                    .find_stackable_item(item.item_id)
+                    .is_some_and(|in_memory| in_memory.id != row.id);
+            if stack_id_differs {
+                warn!(
+                    "Inventory stack of item {} for char {} differs from database row {}",
+                    item.item_id, character.char_id, row.id
+                );
+                needs_reload = true;
+            }
+        }
+        if needs_reload {
+            self.server_task_queue
+                .add_to_first_index(GameEvent::CharacterInitInventory(character.char_id));
+        }
+        let mut packets = vec![];
+        character.add_items(add_items.items).iter().for_each(|(index, item)| {
+            let item_info = self.configuration_service.get_item(item.item_id);
+            let mut packet_zc_item_pickup_ack3 = PacketZcItemPickupAck::new();
+            packet_zc_item_pickup_ack3.set_itid(item.item_id as u16);
+            packet_zc_item_pickup_ack3.set_count(item.amount as u16);
+            packet_zc_item_pickup_ack3.set_index(*index as u16);
+            packet_zc_item_pickup_ack3.set_is_identified(item.is_identified);
+            packet_zc_item_pickup_ack3.set_atype(item.item_type().to_client_type() as u8);
+            packet_zc_item_pickup_ack3.set_location(item_info.location as u16);
+            packet_zc_item_pickup_ack3.fill_raw();
+            packets.push(packet_zc_item_pickup_ack3)
+        });
+        let mut packets_raws_by_value = chain_packets_raws_by_value(packets.iter().map(|packet| packet.raw.clone()).collect());
+        if let Some(zeny) = added.zeny {
+            packets_raws_by_value.extend(Self::sync_zeny(character, zeny));
+        }
+        if add_items.buy_cost.is_some() {
+            let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
+            packet_zc_pc_purchase_result.set_result(0);
+            packet_zc_pc_purchase_result.fill_raw();
+            packets_raws_by_value.extend(packet_zc_pc_purchase_result.raw);
+        }
+        self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(
+                character.char_id,
+                packets_raws_by_value,
+            )))
+            .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
+        Ok(())
+    }
+
+    pub fn prepare_remove_items(
+        &self,
+        character: &Character,
+        remove_items: CharacterRemoveItems,
+        origin: RemoveItemsOrigin,
+    ) -> Option<PendingRemoveItems> {
+        if let Err(err) = Self::validate_removal(character, &remove_items) {
+            warn!("Rejected item removal of char {}: {:?}", character.char_id, err);
+            if remove_items.sell {
+                self.send_sell_result(character.char_id, 1);
+            }
+            return None;
+        }
+        let mut items = Vec::with_capacity(remove_items.items.len());
+        let mut removals = Vec::with_capacity(remove_items.items.len());
+        for remove_item in remove_items.items.iter() {
+            if let Some(item) = character.get_item_from_inventory(remove_item.index) {
+                removals.push((item.id, remove_item.amount));
+                let mut item = item.clone();
+                item.amount -= remove_item.amount;
+                items.push((item, *remove_item));
+            }
+        }
+        let sell_zeny = if remove_items.sell {
+            let Some(total) = Self::sell_total(character, &items) else {
+                warn!("Rejected sell of char {}: zeny total out of bounds", character.char_id);
+                self.send_sell_result(character.char_id, 1);
+                return None;
+            };
+            Some(total)
+        } else {
+            None
+        };
+        Some(PendingRemoveItems {
+            remove_items,
+            removals,
+            items,
+            sell_zeny,
+            origin,
+        })
+    }
+
+    pub fn apply_removed_items(
+        &self,
+        character: &mut Character,
+        pending: PendingRemoveItems,
+        result: Result<Option<i32>, DbJobError>,
+    ) -> Result<Vec<(InventoryItemModel, CharacterRemoveItem)>, String> {
+        let remove_items = pending.remove_items;
+        let new_zeny = match result {
+            Ok(new_zeny) => new_zeny,
+            Err(error) => {
+                error!("Failed to remove items of char {}: {error}", character.char_id);
+                if remove_items.sell {
+                    self.send_sell_result(character.char_id, 1);
+                    return Err("Cannot sell items".to_string());
+                }
+                return Err("Cannot drop item".to_string());
+            }
+        };
+        let mut packets = vec![];
+        for remove_item in remove_items.items.iter() {
+            character.del_item_from_inventory(remove_item.index, remove_item.amount);
+            if remove_items.notify_client {
+                let mut packet_zc_item_throw_ack = PacketZcItemThrowAck::new();
+                packet_zc_item_throw_ack.set_index(remove_item.index as u16);
+                packet_zc_item_throw_ack.set_count(remove_item.amount);
+                packet_zc_item_throw_ack.fill_raw();
+                packets.push(packet_zc_item_throw_ack.raw);
+            }
+        }
+        self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
+        if let Some(zeny) = new_zeny {
+            packets.push(Self::sync_zeny(character, zeny));
+        }
+        if remove_items.sell {
+            let mut packet_zc_pc_sell_result = PacketZcPcSellResult::new();
+            packet_zc_pc_sell_result.set_result(0);
+            packet_zc_pc_sell_result.fill_raw();
+            packets.push(packet_zc_pc_sell_result.raw);
+        }
+        self.client_notification_sender
+            .send(Notification::Char(CharNotification::new(
+                character.char_id,
+                chain_packets_raws_by_value(packets),
+            )))
+            .unwrap_or_else(|_| error!("Failed to send notification of removed items to client"));
+        Ok(pending.items)
+    }
+
+    pub fn prepare_slot_card(&self, character: &Character, slot_card_args: CharacterSlotCard) -> Option<PendingSlotCard> {
+        let card = character.get_item_from_inventory(slot_card_args.card_index).cloned();
+        let equipment = character.get_item_from_inventory(slot_card_args.equip_index).cloned();
+        let (Some(card), Some(equipment)) = (card, equipment) else {
+            error!(
+                "Card {} or equipment {} not found in inventory",
+                slot_card_args.card_index, slot_card_args.equip_index
+            );
+            self.send_card_composition_ack(character.char_id, 1, None);
+            return None;
+        };
+        let card_info = self.configuration_service.get_item(card.item_id);
+        let equipment_info = self.configuration_service.get_item(equipment.item_id);
+        if slot_card_args.card_index == slot_card_args.equip_index || !Self::can_slot_card(&card, card_info, &equipment, equipment_info) {
+            warn!(
+                "Rejected card slotting of char {}: card {} equipment {}",
+                character.char_id, slot_card_args.card_index, slot_card_args.equip_index
+            );
+            self.send_card_composition_ack(character.char_id, 1, None);
+            return None;
+        }
+        Some(PendingSlotCard {
+            args: slot_card_args,
+            card,
+            equipment,
+        })
+    }
+
+    pub fn apply_slot_card(&self, character: &mut Character, pending: PendingSlotCard, result: Result<i32, DbJobError>) {
+        let args = pending.args;
+        let indexes = Some((args.card_index, args.equip_index));
+        match result {
+            Ok(slot_index) => {
+                character.del_item_from_inventory(args.card_index, 1);
+                if let Some(Some(equipment)) = character.inventory.get_mut(args.equip_index) {
+                    equipment.set_card_at(slot_index as usize, pending.card.item_id as i16);
+                }
+                self.send_card_composition_ack(character.char_id, 0, indexes);
+            }
+            Err(err) => {
+                error!("failed to slotted card: {}", err);
+                self.send_card_composition_ack(character.char_id, 1, indexes);
+            }
         }
     }
 
@@ -119,142 +380,25 @@ impl InventoryService {
             .unwrap_or_else(|_| error!("Failed to send add items failure notification to client"));
     }
 
-    pub fn add_items_in_inventory(
-        &self,
-        runtime: &Runtime,
-        mut add_items: CharacterAddItems,
-        character: &mut Character,
-    ) -> Result<(), AddItemFailure> {
-        if add_items.should_perform_check {
-            if let Err(failure) = self.check_can_add(character, &add_items.items) {
-                self.notify_add_items_failure(character.char_id, &add_items, failure);
-                return Err(failure);
-            }
-        }
-        let mut rng = rand::thread_rng();
-        for item in add_items.items.iter_mut() {
-            item.unique_id = if item.item_type().is_stackable() {
-                0
-            } else {
-                rng.next_u32() as i64
-            };
-        }
-        let inventory_item_updates: Vec<InventoryItemUpdate> = add_items
-            .items
-            .iter()
-            .map(|item| InventoryItemUpdate {
-                char_id: add_items.char_id as i32,
-                item_id: item.item_id,
-                amount: item.amount,
-                stackable: item.item_type().is_stackable(),
-                identified: item.is_identified,
-                unique_id: item.unique_id,
-            })
-            .collect();
-
-        let result = runtime.block_on(async {
-            self.repository
-                .character_inventory_update_add(&inventory_item_updates, add_items.buy_cost)
-                .await
-        });
-        if let Ok(added) = &result {
-            let inserted_rows = &added.rows;
-            let mut needs_reload = false;
-            for item in add_items.items.iter_mut() {
-                let Some(row) = inserted_rows
-                    .iter()
-                    .find(|row| row.item_id == item.item_id && row.unique_id == item.unique_id)
-                else {
-                    error!(
-                        "No inventory row returned for item {} of char {}",
-                        item.item_id, character.char_id
-                    );
-                    needs_reload = true;
-                    continue;
-                };
-                item.id = row.id;
-                let stack_id_differs = item.item_type().is_stackable()
-                    && character
-                        .find_stackable_item(item.item_id)
-                        .is_some_and(|in_memory| in_memory.id != row.id);
-                if stack_id_differs {
-                    warn!(
-                        "Inventory stack of item {} for char {} differs from database row {}",
-                        item.item_id, character.char_id, row.id
-                    );
-                    needs_reload = true;
-                }
-            }
-            if needs_reload {
-                self.server_task_queue
-                    .add_to_first_index(GameEvent::CharacterInitInventory(character.char_id));
-            }
-        }
-        let new_zeny = result.as_ref().ok().and_then(|added| added.zeny);
-        if result.is_ok() {
-            let mut packets = vec![];
-            character.add_items(add_items.items).iter().for_each(|(index, item)| {
-                let item_info = self.configuration_service.get_item(item.item_id);
-                let mut packet_zc_item_pickup_ack3 = PacketZcItemPickupAck::new();
-                packet_zc_item_pickup_ack3.set_itid(item.item_id as u16);
-                packet_zc_item_pickup_ack3.set_count(item.amount as u16);
-                packet_zc_item_pickup_ack3.set_index(*index as u16);
-                packet_zc_item_pickup_ack3.set_is_identified(item.is_identified);
-                packet_zc_item_pickup_ack3.set_atype(item.item_type().to_client_type() as u8);
-                packet_zc_item_pickup_ack3.set_location(item_info.location as u16);
-                packet_zc_item_pickup_ack3.fill_raw();
-                packets.push(packet_zc_item_pickup_ack3)
-            });
-            let mut packets_raws_by_value = chain_packets_raws_by_value(packets.iter().map(|packet| packet.raw.clone()).collect());
-            if let Some(zeny) = new_zeny {
-                packets_raws_by_value.extend(Self::sync_zeny(character, zeny));
-            }
-            if add_items.buy_cost.is_some() {
-                let mut packet_zc_pc_purchase_result = PacketZcPcPurchaseResult::new();
-                packet_zc_pc_purchase_result.set_result(0);
-                packet_zc_pc_purchase_result.fill_raw();
-                packets_raws_by_value.extend(packet_zc_pc_purchase_result.raw);
-            }
-            self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    packets_raws_by_value,
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_purchase_result to client"));
-            Ok(())
-        } else {
-            self.notify_add_items_failure(character.char_id, &add_items, AddItemFailure::Database);
-            error!("{:?}", result.err());
-            Err(AddItemFailure::Database)
-        }
-    }
-
-    pub fn character_sell_items(&self, runtime: &Runtime, character: &mut Character, remove_items: CharacterRemoveItems) {
-        let char_id = character.char_id;
-        if let Err(err) = self.remove_item_from_inventory(runtime, remove_items, character) {
-            error!("Failed to sell items of char {char_id}: {err}");
-        }
-    }
-
-    pub fn character_drop_items(
-        &self,
-        runtime: &Runtime,
-        character: &mut Character,
-        remove_items: CharacterRemoveItems,
+    pub fn notify_items_dropped(
         map_instance: &MapInstance,
+        owner_id: u32,
+        char_x: u16,
+        char_y: u16,
+        item_removal_info: Vec<(InventoryItemModel, CharacterRemoveItem)>,
     ) {
-        if let Ok(inventory_items) = self.remove_item_from_inventory(runtime, remove_items, character) {
-            map_instance.add_to_next_tick(MapEvent::CharDropItems(CharacterDropItems {
-                owner_id: character.char_id,
-                char_x: character.x,
-                char_y: character.y,
-                item_removal_info: inventory_items,
-            }));
-        }
+        map_instance.add_to_next_tick(MapEvent::CharDropItems(CharacterDropItems {
+            owner_id,
+            char_x,
+            char_y,
+            item_removal_info,
+        }));
     }
 
     pub fn validate_removal(character: &Character, remove_items: &CharacterRemoveItems) -> Result<(), RemovalError> {
+        if remove_items.items.is_empty() {
+            return Err(RemovalError::Empty);
+        }
         let mut seen_indexes = HashSet::new();
         for remove_item in remove_items.items.iter() {
             if !seen_indexes.insert(remove_item.index) {
@@ -282,36 +426,6 @@ impl InventoryService {
             .unwrap_or_else(|_| error!("Failed to send notification packet_zc_pc_sell_result to client"));
     }
 
-    pub fn remove_single_item_from_inventory(
-        &self,
-        runtime: &Runtime,
-        item_index: usize,
-        character: &mut Character,
-        notify_client: bool,
-    ) -> Result<(InventoryItemModel, CharacterRemoveItem), String> {
-        let result = self.remove_item_from_inventory(
-            runtime,
-            CharacterRemoveItems {
-                char_id: character.char_id,
-                sell: false,
-                items: vec![CharacterRemoveItem {
-                    char_id: character.char_id,
-                    index: item_index,
-                    amount: 1,
-                    price: 0,
-                }],
-                notify_client,
-            },
-            character,
-        );
-        result.and_then(|removed| {
-            removed
-                .into_iter()
-                .next()
-                .ok_or_else(|| format!("No item removed at index {item_index}"))
-        })
-    }
-
     fn sell_total(character: &Character, items: &[(InventoryItemModel, CharacterRemoveItem)]) -> Option<i32> {
         let total = items.iter().try_fold(0i64, |acc, (_, remove_item)| {
             let line = (remove_item.amount as i64).checked_mul(remove_item.price as i64)?;
@@ -322,86 +436,6 @@ impl InventoryService {
             return None;
         }
         Some(total as i32)
-    }
-
-    pub fn remove_item_from_inventory(
-        &self,
-        runtime: &Runtime,
-        remove_items: CharacterRemoveItems,
-        character: &mut Character,
-    ) -> Result<Vec<(InventoryItemModel, CharacterRemoveItem)>, String> {
-        if let Err(err) = Self::validate_removal(character, &remove_items) {
-            warn!("Rejected item removal of char {}: {:?}", character.char_id, err);
-            if remove_items.sell {
-                self.send_sell_result(character.char_id, 1);
-            }
-            return Err(format!("Invalid item removal: {err:?}"));
-        }
-        let mut items = Vec::with_capacity(remove_items.items.len());
-        let mut removals = Vec::with_capacity(remove_items.items.len());
-        for remove_item in remove_items.items.iter() {
-            if let Some(item) = character.get_item_from_inventory(remove_item.index) {
-                removals.push((item.id, remove_item.amount));
-                let mut item = item.clone();
-                item.amount -= remove_item.amount;
-                items.push((item, *remove_item));
-            }
-        }
-        let sell_zeny = if remove_items.sell {
-            let Some(total) = Self::sell_total(character, &items) else {
-                warn!("Rejected sell of char {}: zeny total out of bounds", character.char_id);
-                self.send_sell_result(character.char_id, 1);
-                return Err("Sell total out of bounds".to_string());
-            };
-            Some(total)
-        } else {
-            None
-        };
-        let result = if items.is_empty() {
-            Ok(None)
-        } else {
-            runtime.block_on(async {
-                self.repository
-                    .character_inventory_update_remove(character.char_id as i32, &removals, sell_zeny)
-                    .await
-            })
-        };
-
-        if let Ok(new_zeny) = result {
-            let mut packets = vec![];
-            for remove_item in remove_items.items.iter() {
-                character.del_item_from_inventory(remove_item.index, remove_item.amount);
-                if remove_items.notify_client {
-                    let mut packet_zc_item_throw_ack = PacketZcItemThrowAck::new();
-                    packet_zc_item_throw_ack.set_index(remove_item.index as u16);
-                    packet_zc_item_throw_ack.set_count(remove_item.amount);
-                    packet_zc_item_throw_ack.fill_raw();
-                    packets.push(packet_zc_item_throw_ack.raw);
-                }
-            }
-            self.server_task_queue.add_to_first_index(CharacterUpdateWeight(character.char_id));
-            if let Some(zeny) = new_zeny {
-                packets.push(Self::sync_zeny(character, zeny));
-            }
-            if remove_items.sell {
-                let mut packet_zc_pc_sell_result = PacketZcPcSellResult::new();
-                packet_zc_pc_sell_result.set_result(0);
-                packet_zc_pc_sell_result.fill_raw();
-                packets.push(packet_zc_pc_sell_result.raw);
-            }
-            self.client_notification_sender
-                .send(Notification::Char(CharNotification::new(
-                    character.char_id,
-                    chain_packets_raws_by_value(packets),
-                )))
-                .unwrap_or_else(|_| error!("Failed to send notification of removed items to client"));
-            Ok(items)
-        } else if remove_items.sell {
-            self.send_sell_result(character.char_id, 1);
-            Err("Cannot sell items".to_string())
-        } else {
-            Err("Cannot drop item".to_string())
-        }
     }
 
     fn sync_zeny(character: &mut Character, zeny: i32) -> Vec<u8> {
@@ -896,49 +930,5 @@ impl InventoryService {
                 packet_zc_ack_item_composition.raw,
             )))
             .unwrap_or_else(|_| error!("Failed to send notification PacketZcAckItemComposition to client"));
-    }
-
-    pub fn slot_card(&self, runtime: &Runtime, character: &mut Character, slot_card_args: CharacterSlotCard) {
-        let card = character.get_item_from_inventory(slot_card_args.card_index).cloned();
-        let equipment = character.get_item_from_inventory(slot_card_args.equip_index).cloned();
-        let (Some(card), Some(equipment)) = (card, equipment) else {
-            error!(
-                "Card {} or equipment {} not found in inventory",
-                slot_card_args.card_index, slot_card_args.equip_index
-            );
-            self.send_card_composition_ack(character.char_id, 1, None);
-            return;
-        };
-        let card_info = self.configuration_service.get_item(card.item_id);
-        let equipment_info = self.configuration_service.get_item(equipment.item_id);
-        if slot_card_args.card_index == slot_card_args.equip_index || !Self::can_slot_card(&card, card_info, &equipment, equipment_info) {
-            warn!(
-                "Rejected card slotting of char {}: card {} equipment {}",
-                character.char_id, slot_card_args.card_index, slot_card_args.equip_index
-            );
-            self.send_card_composition_ack(character.char_id, 1, None);
-            return;
-        }
-
-        let result = runtime.block_on(async {
-            self.repository
-                .character_slot_card(slot_card_args.char_id as i32, &card, &equipment)
-                .await
-        });
-
-        let indexes = Some((slot_card_args.card_index, slot_card_args.equip_index));
-        match result {
-            Ok(slot_index) => {
-                character.del_item_from_inventory(slot_card_args.card_index, 1);
-                if let Some(Some(equipment)) = character.inventory.get_mut(slot_card_args.equip_index) {
-                    equipment.set_card_at(slot_index as usize, card.item_id as i16);
-                }
-                self.send_card_composition_ack(character.char_id, 0, indexes);
-            }
-            Err(err) => {
-                error!("failed to slotted card: {}", err);
-                self.send_card_composition_ack(character.char_id, 1, indexes);
-            }
-        }
     }
 }

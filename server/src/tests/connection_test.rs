@@ -450,7 +450,11 @@ fn has_leave_events(server: &TestServer) -> bool {
 #[test]
 fn closing_map_connection_logs_character_out() {
     let server = server();
-    server.server.state_mut().insert_character(create_character());
+    server
+        .server
+        .state_mut()
+        .insert_character(create_character())
+        .unwrap_or_else(|_| panic!("character inserted"));
     let (char_connection, _char_receiver) = detached(1);
     let (map_connection, _map_receiver) = detached(2);
     server.add_session(session_in_game(&char_connection, &map_connection));
@@ -487,7 +491,11 @@ fn closing_char_connection_keeps_session_only_after_select() {
 #[test]
 fn closing_stale_connection_does_not_touch_new_session() {
     let server = server();
-    server.server.state_mut().insert_character(create_character());
+    server
+        .server
+        .state_mut()
+        .insert_character(create_character())
+        .unwrap_or_else(|_| panic!("character inserted"));
     let (stale_connection, _stale_receiver) = detached(1);
     let (fresh_connection, _fresh_receiver) = detached(2);
     server.add_session(session_with_char_connection(ACCOUNT_ID, &stale_connection));

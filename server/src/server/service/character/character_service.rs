@@ -28,6 +28,7 @@ use crate::repository::CharacterRepository;
 use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::model::action::Damage;
 use crate::server::model::camera_view::CameraView;
+use crate::server::model::db_job::DbJobError;
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{CharacterAttack, CharacterKillMonster, CharacterLook, CharacterUpdateStat, GameEvent};
 use crate::server::model::events::map_event::{MapEvent, MobDropItems};
@@ -258,19 +259,23 @@ impl CharacterService {
             .unwrap_or_else(|_| error!("Failed to send ZC_NOTIFY_PLAYERCHAT to sender"));
     }
 
-    pub fn set_zeny_from_script(&self, runtime: &Runtime, character: &mut Character, target: u32) {
+    pub fn prepare_script_zeny(&self, character: &Character, target: u32) -> Option<i32> {
         let Ok(target) = i32::try_from(target) else {
             warn!(
                 "Script tried to set zeny of char {} to {target}, above the maximum",
                 character.char_id
             );
-            return;
+            return None;
         };
         let Ok(delta) = i32::try_from(target as i64 - character.get_zeny() as i64) else {
             warn!("Script zeny change of char {} does not fit a single write", character.char_id);
-            return;
+            return None;
         };
-        match runtime.block_on(self.repository.character_zeny_add(character.char_id as i32, delta)) {
+        Some(delta)
+    }
+
+    pub fn apply_script_zeny(&self, character: &mut Character, delta: i32, result: Result<Option<i32>, DbJobError>) {
+        match result {
             Ok(Some(zeny)) => {
                 character.change_zeny(zeny as u32);
                 self.client_notification_sender
@@ -286,6 +291,11 @@ impl CharacterService {
             ),
             Err(err) => warn!("Script zeny change of char {} failed: {err}", character.char_id),
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn repository(&self) -> &Arc<dyn CharacterRepository + Sync> {
+        &self.repository
     }
 
     pub fn update_hp_sp(&self, character: &mut Character, hp: u32, sp: u32) {

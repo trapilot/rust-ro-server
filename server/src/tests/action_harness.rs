@@ -118,7 +118,12 @@ pub(crate) fn add_char_with_id(world: &World, char_id: u32, x: u16, y: u16) -> u
     character.x = x;
     character.y = y;
     character.status.set_hp(100);
-    world.ctx.server.state_mut().insert_character(character);
+    world
+        .ctx
+        .server
+        .state_mut()
+        .insert_character(character)
+        .unwrap_or_else(|_| panic!("character inserted"));
     char_id
 }
 
