@@ -26,13 +26,24 @@ impl NpcLoaderTrait<MobSpawn> for MobSpawnLoader {
             let Ok(line) = line else {
                 break;
             };
-            if let Some(mob_spawn) = parse_spawn_line(&line, i, config)? {
-                mob_spawns.push(mob_spawn);
-                i += 1;
+            match parse_spawn_line(&line, i, config) {
+                Ok(Some(mob_spawn)) => {
+                    mob_spawns.push(mob_spawn);
+                    i += 1;
+                }
+                Ok(None) => {}
+                Err(reason) => warn!("Mob spawn line skipped: {reason}"),
             }
         }
         Ok(mob_spawns)
     }
+}
+
+fn parse_number<T: std::str::FromStr>(line: &str, label: &str, field: &str) -> Result<T, String>
+where
+    T::Err: std::fmt::Display,
+{
+    field.trim().parse::<T>().map_err(|e| format!("{line}: {label} {field:?}: {e}"))
 }
 
 pub(crate) fn parse_spawn_line(line: &str, id: u32, config: &Config) -> Result<Option<MobSpawn>, String> {
@@ -57,26 +68,26 @@ pub(crate) fn parse_spawn_line(line: &str, id: u32, config: &Config) -> Result<O
         return Err(format!("{line}: {spawn_location_info:?}: spawn_location_info.len() < 3"));
     }
     mob_spawn.set_map_name(spawn_location_info[0].to_string());
-    mob_spawn.set_x(spawn_location_info[1].to_string().parse::<u16>().unwrap());
-    mob_spawn.set_y(spawn_location_info[2].to_string().parse::<u16>().unwrap());
+    mob_spawn.set_x(parse_number(line, "x", spawn_location_info[1])?);
+    mob_spawn.set_y(parse_number(line, "y", spawn_location_info[2])?);
     // If mob will spawn in a given range (e.g: seal only spawn on beach)
     if spawn_location_info.len() >= 5 {
-        mob_spawn.set_x_size(spawn_location_info[3].to_string().parse::<u16>().unwrap());
-        mob_spawn.set_y_size(spawn_location_info[4].to_string().parse::<u16>().unwrap());
+        mob_spawn.set_x_size(parse_number(line, "xs", spawn_location_info[3])?);
+        mob_spawn.set_y_size(parse_number(line, "ys", spawn_location_info[4])?);
     }
     mob_spawn.set_mob_type(MobType::from(line_fragment[1].trim()));
     let mob_info = line_fragment[2].split(',').collect::<Vec<&str>>();
     mob_spawn.set_name(mob_info[0].to_string());
     if mob_info.len() >= 2 {
-        mob_spawn.set_level(mob_info[1].parse::<u16>().unwrap());
+        mob_spawn.set_level(parse_number(line, "level", mob_info[1])?);
     }
     let spawn_info = line_fragment[3].split(',').collect::<Vec<&str>>();
-    let result = spawn_info[0].parse::<i16>();
-    if result.is_err() {
-        return Err(format!("{}: {} {}", line, spawn_info[0], result.err().unwrap()));
+    if spawn_info.len() < 2 {
+        return Err(format!("{line}: missing mob amount"));
     }
-    mob_spawn.set_mob_id(result.unwrap());
-    mob_spawn.set_to_spawn_amount((spawn_info[1].parse::<i16>().unwrap() as f32 * config.game.mob_density) as i16);
+    mob_spawn.set_mob_id(parse_number(line, "mob id", spawn_info[0])?);
+    let amount: i16 = parse_number(line, "amount", spawn_info[1])?;
+    mob_spawn.set_to_spawn_amount((amount as f32 * config.game.mob_density) as i16);
     if spawn_info.len() >= 3 {
         let delay = spawn_info[2]
             .parse::<u32>()
@@ -108,14 +119,30 @@ impl MobSpawnLoader {
                 parallel_execution: PARALLEL_EXECUTIONS,
             };
             let mut mob_spawns = runtime.block_on(async { npc_loader.load_npc::<MobSpawn, MobSpawnLoader>(config).await });
-            mob_spawns.iter_mut().for_each(|(_, spawns)| {
-                spawns.iter_mut().for_each(|mob_spawn| {
-                    let mob_info = mobs
-                        .get(&(mob_spawn.mob_id as u32))
-                        .unwrap_or_else(|| panic!("Can't find mob information for mob id {}", mob_spawn.mob_id));
-                    mob_spawn.set_info(mob_info.clone());
+            mob_spawns.values_mut().for_each(|spawns| {
+                spawns.retain_mut(|mob_spawn| match mobs.get(&(mob_spawn.mob_id as u32)) {
+                    Some(mob_info) => {
+                        mob_spawn.set_info(mob_info.clone());
+                        true
+                    }
+                    None => {
+                        warn!(
+                            "Mob spawn on {} dropped: unknown mob id {}",
+                            mob_spawn.map_name, mob_spawn.mob_id
+                        );
+                        false
+                    }
                 });
             });
+            let mut map_names: Vec<String> = mob_spawns.keys().cloned().collect();
+            map_names.sort();
+            let mut next_id = 0_u32;
+            for map_name in map_names {
+                for mob_spawn in mob_spawns.get_mut(&map_name).into_iter().flatten() {
+                    mob_spawn.set_id(next_id);
+                    next_id += 1;
+                }
+            }
 
             info!(
                 "load {} mob spawns in {}ms",

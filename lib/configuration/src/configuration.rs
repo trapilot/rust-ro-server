@@ -939,7 +939,9 @@ impl Config {
                 env::current_dir().unwrap().join(path).to_str().unwrap()
             ));
         }
-        let mut config: Config = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        let path_display = path.display().to_string();
+        let content = fs::read_to_string(&path).map_err(|e| format!("{path_display}: {e}"))?;
+        let mut config: Config = serde_json::from_str(&content).map_err(|e| format!("{path_display}: {e}"))?;
         for (key, size) in [
             ("max_connections", config.database.max_connections),
             ("game_max_connections", config.database.game_max_connections),
@@ -1459,5 +1461,19 @@ mod tests {
             let error = result.expect_err("a pool size of 0 must be rejected");
             assert!(error.contains(key), "error does not name {key}: {error}");
         }
+    }
+
+    #[test]
+    fn config_load_returns_error_on_invalid_json() {
+        let dir = std::env::temp_dir().join(format!("config-load-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let config_path = file_paths::at(&dir, file_paths::config::CONFIG);
+        fs::write(&config_path, "{ not json").unwrap();
+
+        let loaded = Config::load(dir.to_str().unwrap());
+        fs::remove_dir_all(&dir).unwrap();
+
+        let error = loaded.err().expect("invalid JSON must be an error");
+        assert!(error.contains(config_path.to_str().unwrap()), "error was: {error}");
     }
 }

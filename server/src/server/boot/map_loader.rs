@@ -1,12 +1,9 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::convert::TryInto;
 use std::fs;
-use std::fs::File;
-use std::io::{BufReader, Cursor, Read};
 use std::path::Path;
-use std::time::Instant;
 
-use byteorder::{LittleEndian, ReadBytesExt};
+use models::enums::EnumWithMaskValueU16;
+use models::enums::cell::CellType;
 
 use crate::server::model::map::{MAP_EXT, Map};
 use crate::server::model::map_item::MapItems;
@@ -18,14 +15,11 @@ type WarpsBySourceMap = HashMap<String, Vec<Warp>>;
 
 pub struct MapLoader;
 
-struct Header {
-    #[allow(dead_code)]
-    pub version: i16,
-    #[allow(dead_code)]
-    pub checksum: [u8; 16],
-    pub x_size: i16,
-    pub y_size: i16,
-    pub length: i32,
+struct MapDimensions {
+    name: String,
+    x_size: u16,
+    y_size: u16,
+    cell_count: usize,
 }
 
 impl MapLoader {
@@ -35,13 +29,16 @@ impl MapLoader {
         scripts: HashMap<String, Vec<Script>>,
         map_items: &mut MapItems,
         map_dir: &'static str,
-    ) -> HashMap<String, Map> {
-        let mut maps = HashMap::<String, Map>::new();
-        let paths: Vec<_> = fs::read_dir(map_dir).unwrap().map(|path| path.unwrap()).collect();
-        let known_maps: HashSet<String> = paths
-            .iter()
-            .map(|path| file_paths::map::name_from_cache_file(path.file_name().to_str().unwrap()).to_string())
+    ) -> Result<HashMap<String, Map>, String> {
+        let entries = fs::read_dir(map_dir).map_err(|e| format!("cannot read map-cache directory {map_dir}: {e}"))?;
+        let mut valid_maps: Vec<MapDimensions> = entries
+            .filter_map(|entry| Self::read_map_dimensions(Path::new(map_dir), entry))
             .collect();
+        if valid_maps.is_empty() {
+            return Err(format!("no valid map-cache found in {map_dir}"));
+        }
+        valid_maps.sort_by(|a, b| a.name.cmp(&b.name));
+        let known_maps: HashSet<String> = valid_maps.iter().map(|map| map.name.clone()).collect();
         let (warps, dropped_warps) = Self::drop_warps_to_unknown_maps(warps, &known_maps);
         if !dropped_warps.is_empty() {
             let unknown_destinations: BTreeSet<&str> = dropped_warps.iter().map(|(_, dest)| dest.as_str()).collect();
@@ -51,30 +48,14 @@ impl MapLoader {
                 unknown_destinations.into_iter().collect::<Vec<_>>().join(", ")
             );
         }
-        for path in paths {
-            let _start = Instant::now();
-            let map_name = file_paths::map::name_from_cache_file(path.file_name().to_str().unwrap()).to_string();
-            let file = File::open(path.path()).unwrap_or_else(|_| panic!("Can't open file for map: {map_name}"));
-            let mut reader = BufReader::new(file);
-            let mut buf = [0_u8; 26];
-            reader
-                .read_exact(&mut buf)
-                .unwrap_or_else(|_| panic!("Can't read file for map: {map_name}"));
-            let header = Header {
-                version: Cursor::new(buf[0..2].to_vec()).read_i16::<LittleEndian>().unwrap(),
-                checksum: buf[2..18].try_into().unwrap(),
-                x_size: Cursor::new(buf[18..20].to_vec()).read_i16::<LittleEndian>().unwrap(),
-                y_size: Cursor::new(buf[20..22].to_vec()).read_i16::<LittleEndian>().unwrap(),
-                length: Cursor::new(buf[22..26].to_vec()).read_i32::<LittleEndian>().unwrap(),
-            };
-            // TODO validate checksum
-            // TODO validate size + length
-
+        let mut maps = HashMap::<String, Map>::new();
+        for dimensions in valid_maps {
+            let map_name = dimensions.name;
             let mut map = Map::new(
-                header.x_size as u16,
-                header.y_size as u16,
-                header.length,
-                map_name.to_string(),
+                dimensions.x_size,
+                dimensions.y_size,
+                dimensions.cell_count as i32,
+                map_name.clone(),
                 Self::name_with_ext(map_name.as_str()),
                 Default::default(),
                 Default::default(),
@@ -83,9 +64,41 @@ impl MapLoader {
             map.set_warps(warps.get(&map_name).unwrap_or(&vec![]), map_items);
             map.set_mob_spawns(mob_spawns.get(&map_name).unwrap_or(&vec![]));
             map.set_scripts(scripts.get(&map_name).unwrap_or(&vec![]), map_items);
-            maps.insert(map.name().to_string(), map);
+            maps.insert(map_name, map);
         }
-        maps
+        Ok(maps)
+    }
+
+    fn read_map_dimensions(map_dir: &Path, entry: std::io::Result<fs::DirEntry>) -> Option<MapDimensions> {
+        let file_name = match entry {
+            Ok(entry) => entry.file_name(),
+            Err(e) => {
+                warn!("Unreadable entry in map-cache directory skipped: {e}");
+                return None;
+            }
+        };
+        let Some(file_name) = file_name.to_str() else {
+            warn!("Map-cache file {file_name:?} skipped: name is not valid UTF-8");
+            return None;
+        };
+        let name = file_paths::map::name_from_cache_file(file_name);
+        let cells = match map_cache::read_mcache(map_dir, name) {
+            Ok(cells) => cells,
+            Err(e) => {
+                error!("Map-cache {name} skipped: {e}");
+                return None;
+            }
+        };
+        if !cells.cells.iter().any(|cell| cell & CellType::Walkable.as_flag() != 0) {
+            error!("Map-cache {name} skipped: no walkable cell");
+            return None;
+        }
+        Some(MapDimensions {
+            name: name.to_string(),
+            x_size: cells.xs,
+            y_size: cells.ys,
+            cell_count: cells.cells.len(),
+        })
     }
 
     pub fn drop_warps_to_unknown_maps(warps: WarpsBySourceMap, known_maps: &HashSet<String>) -> (WarpsBySourceMap, Vec<(String, String)>) {
@@ -107,10 +120,8 @@ impl MapLoader {
     // during boot it comes with 2 drawback:
     // - It slow done startup (yet it can be improved)
     // - We may store in memory cells for map that are not visited by player
-    pub fn generate_cells(name: &str, _length: usize, map_dir: &'static str) -> Vec<u16> {
-        map_cache::read_mcache(Path::new(map_dir), name)
-            .unwrap_or_else(|e| panic!("{e}"))
-            .cells
+    pub fn generate_cells(name: &str, map_dir: &'static str) -> Result<Vec<u16>, map_cache::MapCacheError> {
+        map_cache::read_mcache(Path::new(map_dir), name).map(|map| map.cells)
     }
 
     fn name_with_ext(map_name: &str) -> String {

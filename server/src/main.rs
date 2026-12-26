@@ -63,7 +63,15 @@ pub static mut MAP_DIR: &str = file_paths::map::CACHE_DIR;
 #[tokio::main]
 pub async fn main() {
     let _start = Instant::now();
-    let _ = CONFIGS.set(Config::load("").unwrap());
+    match Config::load("") {
+        Ok(config) => {
+            let _ = CONFIGS.set(config);
+        }
+        Err(reason) => {
+            eprintln!("{reason}");
+            std::process::exit(1);
+        }
+    }
 
     setup_logger(configs());
     if let Err(reason) = crate::server::boot::check_packetver(configs().server.packetver) {
@@ -113,7 +121,13 @@ pub async fn main() {
             .join()
             .unwrap()
     };
-    let maps = MapLoader::load_maps(warps, mob_spawns, scripts, &mut map_item_ids, unsafe { MAP_DIR });
+    let maps = match MapLoader::load_maps(warps, mob_spawns, scripts, &mut map_item_ids, unsafe { MAP_DIR }) {
+        Ok(maps) => maps,
+        Err(reason) => {
+            error!("{reason}");
+            std::process::exit(1);
+        }
+    };
     info!("Loaded {} map-cache in {}ms", maps.len(), start.elapsed().as_millis());
     // Executing items' script and cache result when possible (e.g: script like
     // `bonus bStr, 3;` result will be cached and item will have a bonus +3 str

@@ -256,16 +256,31 @@ impl Server {
                     .load_temporary_bonuses_from_db(server_ref.runtime.as_ref(), character);
             }
             GameEvent::CharacterChangeMap(event) => {
-                let map_instance = server_ref
-                    .state()
-                    .get_map_instance(&event.new_map_name, event.new_instance_id)
-                    .unwrap_or_else(|| {
-                        server_ref.server_service.create_map_instance(
-                            server_state_mut.as_mut(),
-                            GlobalConfigService::instance().get_map(&event.new_map_name),
-                            event.new_instance_id,
-                        )
-                    });
+                let existing_instance = server_ref.state().get_map_instance(&event.new_map_name, event.new_instance_id);
+                let map_instance = match existing_instance {
+                    Some(instance) => instance,
+                    None => {
+                        let Some(map) = GlobalConfigService::instance().try_get_map(&event.new_map_name) else {
+                            error!(
+                                "Change map of char {} to unknown map {} dropped",
+                                event.char_id, event.new_map_name
+                            );
+                            return;
+                        };
+                        let Some(instance) =
+                            server_ref
+                                .server_service
+                                .create_map_instance(server_state_mut.as_mut(), map, event.new_instance_id)
+                        else {
+                            error!(
+                                "Change map of char {} to map {} dropped: instance cannot be created",
+                                event.char_id, event.new_map_name
+                            );
+                            return;
+                        };
+                        instance
+                    }
+                };
                 let Some(character) = server_state_mut.characters_mut().get_mut(&event.char_id) else {
                     debug!("Skipping event for character {} who is no longer in game", event.char_id);
                     return;

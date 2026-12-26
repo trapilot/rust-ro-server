@@ -146,7 +146,14 @@ impl ServerService {
         &self.script_skill_service
     }
 
-    pub fn create_map_instance(&self, server_state: &mut ServerState, map: &'static Map, instance_id: u8) -> Arc<MapInstance> {
+    pub fn create_map_instance(&self, server_state: &mut ServerState, map: &'static Map, instance_id: u8) -> Option<Arc<MapInstance>> {
+        let mut cells = match MapLoader::generate_cells(map.name(), unsafe { MAP_DIR }) {
+            Ok(cells) => cells,
+            Err(e) => {
+                error!("Cannot create instance of map {}: {e}", map.name());
+                return None;
+            }
+        };
         info!(
             "create map instance: {} x_size: {}, y_size {}, length: {}",
             map.name(),
@@ -157,7 +164,6 @@ impl ServerService {
         let start_sequence = CHARACTER_MAX_MAP_ITEM_ID + server_state.map_instances().len() as u32 * MAP_INSTANCE_MAX_MAP_ITEM_ID;
         let mut map_items = MapItems::new(start_sequence);
 
-        let mut cells = MapLoader::generate_cells(map.name(), map.length() as usize, unsafe { MAP_DIR });
         map.set_warp_cells(&mut cells, &mut map_items);
 
         let map_instance = MapInstance::from_map(
@@ -180,7 +186,7 @@ impl ServerService {
             self.server_task_queue.clone(),
         );
         MapInstanceLoop::start_map_instance_thread(map_instance_ref.clone(), map_instance_service);
-        map_instance_ref
+        Some(map_instance_ref)
     }
 
     pub fn schedule_warp_to_walkable_cell(
@@ -196,12 +202,41 @@ impl ServerService {
         let map_instance = match existing_instance {
             Some(instance) => instance,
             None => match self.configuration_service.try_get_map(map_name.as_str()) {
-                Some(map) => self.create_map_instance(server_state, map, 0),
+                Some(map) => match self.create_map_instance(server_state, map, 0) {
+                    Some(instance) => instance,
+                    None => {
+                        warn!("Warp of char {char_id} to map {map_name} ignored: instance cannot be created");
+                        return false;
+                    }
+                },
                 None => {
                     warn!("Warp of char {char_id} to unknown map {map_name} ignored");
                     return false;
                 }
             },
+        };
+
+        let (x, y) = if x == RANDOM_CELL.0 && y == RANDOM_CELL.1 {
+            match Map::find_random_walkable_cell(map_instance.cells(), map_instance.x_size()) {
+                Some(cell) => cell,
+                None => {
+                    warn!("Map {map_name} has no walkable cell, warp of char {char_id} ignored");
+                    return false;
+                }
+            }
+        } else if Map::is_walkable_cell(map_instance.cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
+            (x, y)
+        } else {
+            match Map::find_nearest_walkable_cell(map_instance.cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
+                Some((nx, ny)) => {
+                    warn!("Char {char_id} warp target {x},{y} on {map_name} is not walkable, moved to {nx},{ny}");
+                    (nx, ny)
+                }
+                None => {
+                    warn!("Map {map_name} has no walkable cell, warp of char {char_id} ignored");
+                    return false;
+                }
+            }
         };
 
         self.server_task_queue.add_to_first_index(GameEvent::CharacterClearFov(char_id));
@@ -214,25 +249,7 @@ impl ServerService {
             }),
             0,
         );
-
         debug!("Char enter on map {}", map_name);
-        let (x, y) = if x == RANDOM_CELL.0 && y == RANDOM_CELL.1 {
-            let walkable_cell = Map::find_random_walkable_cell(map_instance.cells(), map_instance.x_size());
-            (walkable_cell.0, walkable_cell.1)
-        } else if Map::is_walkable_cell(map_instance.cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
-            (x, y)
-        } else {
-            match Map::find_nearest_walkable_cell(map_instance.cells(), map_instance.x_size(), map_instance.y_size(), x, y) {
-                Some((nx, ny)) => {
-                    warn!("Char {char_id} warp target {x},{y} on {map_name} is not walkable, moved to {nx},{ny}");
-                    (nx, ny)
-                }
-                None => {
-                    warn!("Map {map_name} has no walkable cell, keeping warp target {x},{y} of char {char_id}");
-                    (x, y)
-                }
-            }
-        };
 
         self.server_task_queue.add_to_index(
             GameEvent::CharacterChangeMap(CharacterChangeMap {

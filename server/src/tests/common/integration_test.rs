@@ -46,7 +46,8 @@ pub fn load_full_map_set() -> HashMap<String, Map> {
         .unwrap();
     let maps = MapLoader::load_maps(Default::default(), mob_spawns, Default::default(), &mut map_item_ids, unsafe {
         MAP_DIR
-    });
+    })
+    .unwrap();
     *BOOT.lock().unwrap() = Some((map_item_ids, runtime));
     maps
 }

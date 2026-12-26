@@ -117,13 +117,13 @@ impl MapInstanceService {
     fn spawn_cell(map_instance_state: &MapInstanceState, mob_spawn: &MobSpawn, rng: &mut fastrand::Rng) -> (u16, u16) {
         let (x_size, y_size) = (map_instance_state.x_size(), map_instance_state.y_size());
         let cells = map_instance_state.cells();
-        if !mob_spawn.is_fixed_position() {
-            return Map::find_random_walkable_cell(cells, x_size);
-        }
         let clamped_center = (
             mob_spawn.x.min(x_size.saturating_sub(1)),
             mob_spawn.y.min(y_size.saturating_sub(1)),
         );
+        if !mob_spawn.is_fixed_position() {
+            return Map::find_random_walkable_cell(cells, x_size).unwrap_or(clamped_center);
+        }
         if mob_spawn.is_zone_constraint() {
             let (min_x, max_x) = (
                 mob_spawn.x.saturating_sub(mob_spawn.x_size),
