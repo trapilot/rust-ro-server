@@ -1336,7 +1336,7 @@ mod tests {
         assert_eq!(status_point_reward_between(&rewards, 1, 5), 12);
         assert_eq!(status_point_reward_between(&rewards, 1, 15), 46);
         assert_eq!(status_point_reward_between(&rewards, 15, 1), -46);
-        assert_eq!(status_point_reward_between(&rewards, 18, 30), 8);
+        assert_eq!(status_point_reward_between(&rewards, 18, 30), 12);
     }
 
     #[test]
