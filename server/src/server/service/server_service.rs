@@ -25,8 +25,8 @@ use crate::server::model::action::Damage;
 use crate::server::model::db_job::{AddItemsOrigin, DbJobOutcome, PendingAddItems, RemoveItemsOrigin};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{
-    CharacterAddItems, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill, ChasePurpose, GameEvent,
-    MovementKind,
+    CharacterAddItems, CharacterApplyTemporaryBonuses, CharacterChangeMap, CharacterMovement, CharacterRemoveFromMap, CharacterUseSkill,
+    ChasePurpose, GameEvent, MovementKind,
 };
 use crate::server::model::events::map_event::MapEvent;
 use crate::server::model::item::PICKUP_RANGE;
@@ -602,9 +602,22 @@ impl ServerService {
                         .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
                 }
                 if !skill_use_response.bonuses_to_target.is_empty() {
-                    character.status.temporary_bonuses.merge(skill_use_response.bonuses_to_target);
-                    self.server_task_queue
-                        .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
+                    let target_is_character = target.is_some_and(|target| matches!(target.map_item.object_type(), MapItemType::Character));
+                    if !target_is_character {
+                        return;
+                    }
+                    if skill_use_response.target_id == character.char_id {
+                        character.status.temporary_bonuses.merge(skill_use_response.bonuses_to_target);
+                        self.server_task_queue
+                            .add_to_first_index(GameEvent::CharacterUpdateClientSideStats(character.char_id));
+                    } else {
+                        self.server_task_queue.add_to_first_index(GameEvent::CharacterApplyTemporaryBonuses(
+                            CharacterApplyTemporaryBonuses {
+                                char_id: skill_use_response.target_id,
+                                bonuses: skill_use_response.bonuses_to_target,
+                            },
+                        ));
+                    }
                 }
             }
         }
