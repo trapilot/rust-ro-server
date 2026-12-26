@@ -126,6 +126,7 @@ pub(crate) fn before_each_with_repository(latch_size: usize, repository: MockedR
     let runtime = Arc::new(Runtime::new().unwrap());
     let server = ServerBuilder::new(GlobalConfigService::instance().config(), server_service, runtime.clone())
         .tasks_queue(server_task_queue.clone())
+        .shared_repository(repository.clone())
         .build();
     ServerServiceTestContext {
         client_notification_sender: client_notification_sender.clone(),
