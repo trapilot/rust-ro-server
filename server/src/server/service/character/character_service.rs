@@ -407,6 +407,9 @@ impl CharacterService {
     }
 
     pub fn regen_hp(&self, character: &mut Character, tick: u128) {
+        if character.is_dead() || character.status.hp == 0 {
+            return;
+        }
         let delay = if character.is_sitting() { 3000 } else { 6000 };
         if tick <= character.last_moved_at
             || tick - character.last_moved_at < delay
@@ -435,6 +438,9 @@ impl CharacterService {
     }
 
     pub fn regen_sp(&self, character: &mut Character, tick: u128) {
+        if character.is_dead() {
+            return;
+        }
         let delay = if character.is_sitting() { 4000 } else { 8000 };
         if tick <= character.last_moved_at
             || tick - character.last_moved_at < delay
