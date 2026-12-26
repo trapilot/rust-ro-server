@@ -141,6 +141,11 @@ pub async fn before_all() -> Arc<Server> {
                 port: node.get_host_port_ipv4(5432),
                 username: "ragnarok".to_string(),
                 password: Some("ragnarok".to_string()),
+                max_connections: 10,
+                acquire_timeout_ms: 5000,
+                game_max_connections: 2,
+                game_acquire_timeout_ms: 500,
+                game_statement_timeout_ms: 2000,
             }
         };
         let repository = connect_when_ready(&database_config, &runtime);
@@ -207,7 +212,7 @@ fn connect_when_ready(database_config: &DatabaseConfig, runtime: &Arc<Runtime>) 
         scope
             .spawn(|| {
                 runtime.block_on(async {
-                    let pool = PgRepository::pool_options()
+                    let pool = PgRepository::pool_options(database_config)
                         .after_connect(|_, _| {
                             Box::pin(async {
                                 assert_server_runtime();
@@ -220,12 +225,9 @@ fn connect_when_ready(database_config: &DatabaseConfig, runtime: &Arc<Runtime>) 
                                 Ok(true)
                             })
                         })
-                        .connect_lazy(&PgRepository::connection_url(database_config))
+                        .connect_lazy(&PgRepository::connection_url(database_config).unwrap())
                         .unwrap();
-                    let repository = PgRepository {
-                        pool,
-                        runtime: runtime.clone(),
-                    };
+                    let repository = PgRepository::from_pools(pool.clone(), pool, runtime.clone());
                     let started = Instant::now();
                     loop {
                         let seeded = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM ragnarok.skill")

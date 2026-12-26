@@ -9,13 +9,14 @@ pub mod model;
 pub mod persistence_error;
 pub mod script_variable_repository;
 
+use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use configuration::configuration::DatabaseConfig;
 use models::status::{KnownSkill, Status, StatusSnapshot};
-use sqlx::postgres::{PgPoolOptions, PgQueryResult};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgQueryResult};
 use sqlx::{Error, PgPool};
 use tokio::runtime::Runtime;
 
@@ -30,39 +31,90 @@ use crate::server::script::Value;
 
 pub struct PgRepository {
     pub pool: PgPool,
+    pub game_pool: PgPool,
     pub runtime: Arc<Runtime>,
 }
 
+thread_local! {
+    static ON_GAME_THREAD: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn mark_game_thread(on: bool) {
+    ON_GAME_THREAD.with(|flag| flag.set(on));
+}
+
+pub fn with_shared_pool<R>(f: impl FnOnce() -> R) -> R {
+    let previous = ON_GAME_THREAD.with(|flag| flag.replace(false));
+    let result = f();
+    ON_GAME_THREAD.with(|flag| flag.set(previous));
+    result
+}
+
 impl PgRepository {
-    pub(crate) fn pool_options() -> PgPoolOptions {
+    pub(crate) fn pool_options(configuration: &DatabaseConfig) -> PgPoolOptions {
         PgPoolOptions::new()
-            .min_connections(10)
-            .max_connections(10)
+            .min_connections(configuration.max_connections)
+            .max_connections(configuration.max_connections)
             .idle_timeout(Some(Duration::from_secs(60 * 60)))
             .max_lifetime(Some(Duration::from_secs(120 * 60)))
-            .acquire_timeout(Duration::from_secs(5))
+            .acquire_timeout(Duration::from_millis(configuration.acquire_timeout_ms))
     }
 
-    pub(crate) fn connection_url(configuration: &DatabaseConfig) -> String {
-        format!(
+    fn game_pool_options(configuration: &DatabaseConfig) -> PgPoolOptions {
+        PgPoolOptions::new()
+            .min_connections(configuration.game_max_connections)
+            .max_connections(configuration.game_max_connections)
+            .idle_timeout(Some(Duration::from_secs(60 * 60)))
+            .max_lifetime(Some(Duration::from_secs(120 * 60)))
+            .acquire_timeout(Duration::from_millis(configuration.game_acquire_timeout_ms))
+    }
+
+    pub(crate) fn game_connect_options(base: PgConnectOptions, statement_timeout_ms: u64) -> PgConnectOptions {
+        base.options([("statement_timeout", statement_timeout_ms.to_string())])
+    }
+
+    fn connect_options(configuration: &DatabaseConfig) -> Result<(PgConnectOptions, PgConnectOptions), Error> {
+        let shared = Self::connection_url(configuration)?.parse::<PgConnectOptions>()?;
+        let game = Self::game_connect_options(shared.clone(), configuration.game_statement_timeout_ms);
+        Ok((shared, game))
+    }
+
+    pub(crate) fn pool(&self) -> &PgPool {
+        if ON_GAME_THREAD.with(Cell::get) {
+            &self.game_pool
+        } else {
+            &self.pool
+        }
+    }
+
+    pub fn from_pools(pool: PgPool, game_pool: PgPool, runtime: Arc<Runtime>) -> PgRepository {
+        PgRepository { runtime, pool, game_pool }
+    }
+
+    pub(crate) fn connection_url(configuration: &DatabaseConfig) -> Result<String, Error> {
+        let password = configuration
+            .password
+            .as_ref()
+            .ok_or_else(|| Error::Configuration("database password is missing".into()))?;
+        Ok(format!(
             "postgresql://{}:{}@{}:{}/{}", //?keepalives=1&keepalives_idle=7200
-            configuration.username,
-            configuration.password.as_ref().unwrap(),
-            configuration.host,
-            configuration.port,
-            configuration.db
-        )
+            configuration.username, password, configuration.host, configuration.port, configuration.db
+        ))
     }
 
-    pub async fn new_pg(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
-        let pool = Self::pool_options().connect(&Self::connection_url(configuration)).await.unwrap();
-        PgRepository { runtime, pool }
+    pub async fn new_pg(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> Result<PgRepository, Error> {
+        let (shared, game) = Self::connect_options(configuration)?;
+        let pool = Self::pool_options(configuration).connect_with(shared).await?;
+        let game_pool = Self::game_pool_options(configuration).connect_with(game).await?;
+        Ok(PgRepository { runtime, pool, game_pool })
     }
 
     #[allow(dead_code)]
-    pub fn new_pg_lazy(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> PgRepository {
-        let pool = Self::pool_options().connect_lazy(&Self::connection_url(configuration)).unwrap();
-        PgRepository { runtime, pool }
+    pub fn new_pg_lazy(configuration: &DatabaseConfig, runtime: Arc<Runtime>) -> Result<PgRepository, Error> {
+        let (shared, game) = Self::connect_options(configuration)?;
+        let pool = Self::pool_options(configuration).connect_lazy_with(shared);
+        let game_pool = Self::game_pool_options(configuration).connect_lazy_with(game);
+        Ok(PgRepository { runtime, pool, game_pool })
     }
 }
 

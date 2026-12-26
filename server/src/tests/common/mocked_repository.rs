@@ -35,6 +35,8 @@ pub struct MockedRepository {
     pub write_delay_millis: u64,
     pub writes_started: AtomicUsize,
     pub fail_hotkeys_save: bool,
+    pub fail_characters_update: bool,
+    pub fail_inventory_fetch: bool,
     pub write_log: Mutex<Vec<String>>,
     pub stored_zeny: AtomicI32,
 }
@@ -229,6 +231,9 @@ impl InventoryRepository for MockedRepository {
     }
 
     async fn character_inventory_fetch(&self, _char_id: i32) -> Result<Vec<InventoryItemModel>, Error> {
+        if self.fail_inventory_fetch {
+            return Err(Error::PoolTimedOut);
+        }
         Ok(Default::default())
     }
 
@@ -327,6 +332,9 @@ impl CharacterRepository for MockedRepository {
         _y: Vec<i16>,
         _maps: Vec<String>,
     ) -> Result<(), Error> {
+        if self.fail_characters_update {
+            return Err(Error::PoolTimedOut);
+        }
         self.saved_char_batches.lock().unwrap().push(char_ids.clone());
         tokio::time::sleep(Duration::from_millis(self.slow_save_millis)).await;
         self.log_write(format!(

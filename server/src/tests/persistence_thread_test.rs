@@ -294,10 +294,7 @@ fn repository_returns_pool_error_without_panic() {
             .connect_lazy("postgresql://user:password@127.0.0.1:1/db")
             .unwrap()
     });
-    let repository = PgRepository {
-        pool,
-        runtime: runtime.clone(),
-    };
+    let repository = PgRepository::from_pools(pool.clone(), pool, runtime.clone());
 
     let reset = runtime.block_on(repository.character_reset_skills(CHAR_ID as i32, vec![1]));
     let allocate = runtime.block_on(repository.character_allocate_skill_point(CHAR_ID as i32, 1, 1));
@@ -352,6 +349,27 @@ fn shutdown_writes_queued_events_before_final_save() {
 fn disconnect_removes_character_when_hotkey_save_fails() {
     let repository = MockedRepository {
         fail_hotkeys_save: true,
+        ..Default::default()
+    };
+    let server = create_test_server(repository);
+    {
+        let mut state = server.server.state_mut();
+        let mut character = create_character();
+        character.char_id = CHAR_ID;
+        character.account_id = CHAR_ID;
+        character.set_current_map("unmapped_test_map".to_string(), 0);
+        state.insert_character(character);
+    }
+
+    server.server.disconnect_character(CHAR_ID);
+
+    assert!(server.server.state().get_character(CHAR_ID).is_none());
+}
+
+#[test]
+fn disconnect_character_removes_character_when_save_fails() {
+    let repository = MockedRepository {
+        fail_characters_update: true,
         ..Default::default()
     };
     let server = create_test_server(repository);

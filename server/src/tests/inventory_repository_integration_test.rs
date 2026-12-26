@@ -569,7 +569,9 @@ mod tests {
                     &mut character,
                 )
                 .unwrap();
-            runtime.block_on(server.character_service().save_characters_state(vec![&character], get_tick()));
+            runtime
+                .block_on(server.character_service().save_characters_state(vec![&character], get_tick()))
+                .unwrap();
             let saved = runtime
                 .block_on(repository.character_with_id_fetch(char_model.char_id as u32))
                 .unwrap();
@@ -763,7 +765,9 @@ mod tests {
             let mut character = character_from_model(&server, &char_model, skills);
             character.status.zeny = 900;
             // When the logout save runs
-            runtime.block_on(server.character_service().save_characters_state(vec![&character], get_tick()));
+            runtime
+                .block_on(server.character_service().save_characters_state(vec![&character], get_tick()))
+                .unwrap();
             let zeny = runtime.block_on(zeny_of(&repository, char_id));
             runtime.block_on(repository.character_delete(char_id as u32)).unwrap();
             // Then

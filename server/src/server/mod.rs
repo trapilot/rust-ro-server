@@ -494,7 +494,9 @@ impl Server {
             let character = self.state().get_character(char_id);
             if let Some(character) = character {
                 self.runtime.block_on(async {
-                    self.character_service().save_characters_state(vec![character], get_tick()).await;
+                    if let Err(error) = self.character_service().save_characters_state(vec![character], get_tick()).await {
+                        error!("Failed to save state of char {char_id}: {error}");
+                    }
                     if let Err(error) = self.repository.save_hotkeys(char_id, &character.hotkeys).await {
                         error!("Failed to save hotkeys of char {char_id}: {error}");
                     }

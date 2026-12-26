@@ -257,6 +257,36 @@ pub struct DatabaseConfig {
     pub username: String,
     #[set]
     pub password: Option<String>,
+    #[serde(default = "default_max_connections")]
+    pub max_connections: u32,
+    #[serde(default = "default_acquire_timeout_ms")]
+    pub acquire_timeout_ms: u64,
+    #[serde(default = "default_game_max_connections")]
+    pub game_max_connections: u32,
+    #[serde(default = "default_game_acquire_timeout_ms")]
+    pub game_acquire_timeout_ms: u64,
+    #[serde(default = "default_game_statement_timeout_ms")]
+    pub game_statement_timeout_ms: u64,
+}
+
+fn default_max_connections() -> u32 {
+    10
+}
+
+fn default_acquire_timeout_ms() -> u64 {
+    5000
+}
+
+fn default_game_max_connections() -> u32 {
+    2
+}
+
+fn default_game_acquire_timeout_ms() -> u64 {
+    500
+}
+
+fn default_game_statement_timeout_ms() -> u64 {
+    2000
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -910,6 +940,14 @@ impl Config {
             ));
         }
         let mut config: Config = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        for (key, size) in [
+            ("max_connections", config.database.max_connections),
+            ("game_max_connections", config.database.game_max_connections),
+        ] {
+            if size == 0 {
+                return Err(format!("database.{key} must be at least 1"));
+            }
+        }
         match env::var("DATABASE_PASSWORD") {
             Ok(password) => config.database.set_password(Some(password)),
             Err(_) => {
@@ -1208,7 +1246,9 @@ impl Config {
 mod tests {
     use std::fs;
 
-    use crate::configuration::{Config, GameConfig, MapPosition, NewCharConfig, ProxyConfig, ServerConfig, SkillsConfig};
+    use crate::configuration::{
+        Config, DatabaseConfig, GameConfig, MapPosition, NewCharConfig, ProxyConfig, ServerConfig, SkillsConfig,
+    };
 
     const GAME_CONFIG_REQUIRED: &str = r#""default_char_speed": 150, "max_inventory": 100, "max_base_level": 99, "mob_density": 1.0,
             "mob_move_frequency_when_player_around": 0.8, "mob_move_frequency_when_no_player_around": 0.1,
@@ -1370,6 +1410,54 @@ mod tests {
                 let skill = internal_configs.skills.get(&29).unwrap();
                 assert!(!skill.bonus_to_target.is_empty());
             }
+        }
+    }
+
+    const LEGACY_DATABASE_JSON: &str = r#"{ "db": "ragnarok", "host": "localhost", "port": 5432, "username": "ragnarok" }"#;
+
+    #[test]
+    fn database_config_defaults() {
+        let config: DatabaseConfig = serde_json::from_str(LEGACY_DATABASE_JSON).unwrap();
+
+        assert_eq!(config.max_connections, 10);
+        assert_eq!(config.acquire_timeout_ms, 5000);
+        assert_eq!(config.game_max_connections, 2);
+        assert_eq!(config.game_acquire_timeout_ms, 500);
+        assert_eq!(config.game_statement_timeout_ms, 2000);
+    }
+
+    #[test]
+    fn config_template_has_pool_keys() {
+        let template = fs::read_to_string(file_paths::at("../..", "config.template.json")).unwrap();
+        let template: serde_json::Value = serde_json::from_str(&template).unwrap();
+
+        let database = template["database"].as_object().unwrap();
+        for key in [
+            "max_connections",
+            "acquire_timeout_ms",
+            "game_max_connections",
+            "game_acquire_timeout_ms",
+            "game_statement_timeout_ms",
+        ] {
+            assert!(database.contains_key(key), "config.template.json database is missing {key}");
+        }
+    }
+
+    #[test]
+    fn config_rejects_zero_pool_size() {
+        for key in ["max_connections", "game_max_connections"] {
+            let template = fs::read_to_string(file_paths::at("../..", "config.template.json")).unwrap();
+            let mut config: serde_json::Value = serde_json::from_str(&template).unwrap();
+            config["database"][key] = serde_json::json!(0);
+            let root = std::env::temp_dir().join(format!("config_rejects_zero_pool_size_{key}"));
+            fs::create_dir_all(&root).unwrap();
+            fs::write(root.join("config.json"), config.to_string()).unwrap();
+
+            let result = Config::load(root.to_str().unwrap());
+
+            fs::remove_dir_all(&root).unwrap();
+            let error = result.expect_err("a pool size of 0 must be rejected");
+            assert!(error.contains(key), "error does not name {key}: {error}");
         }
     }
 }

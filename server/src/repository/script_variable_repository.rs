@@ -53,7 +53,7 @@ impl ScriptVariableRepository for PgRepository {
             .bind(&key)
             .bind(index as i32)
             .bind(value)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
         });
         log_save_result(TABLE, &key, index, result);
@@ -74,7 +74,7 @@ impl ScriptVariableRepository for PgRepository {
             .bind(&key)
             .bind(index as i32)
             .bind(value)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
         });
         log_save_result(TABLE, &key, index, result);
@@ -94,7 +94,7 @@ impl ScriptVariableRepository for PgRepository {
             .bind(&key)
             .bind(index as i32)
             .bind(value)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
         });
         log_save_result(TABLE, &key, index, result);
@@ -115,7 +115,7 @@ impl ScriptVariableRepository for PgRepository {
             .bind(&key)
             .bind(index as i32)
             .bind(value)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
         });
         log_save_result(TABLE, &key, index, result);
@@ -133,7 +133,7 @@ impl ScriptVariableRepository for PgRepository {
             .bind(&varname)
             .bind(index as i32)
             .bind(format!("{value}"))
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
         });
         log_save_result(TABLE, &varname, index, result);
@@ -152,7 +152,7 @@ impl ScriptVariableRepository for PgRepository {
             .bind(&varname)
             .bind(index as i32)
             .bind(value)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
         });
         log_save_result(TABLE, &varname, index, result);
@@ -164,7 +164,7 @@ impl ScriptVariableRepository for PgRepository {
                 .bind(char_id as i32)
                 .bind(variable_name.clone())
                 .bind(index as i32)
-                .fetch_one(&self.pool)
+                .fetch_one(self.pool())
                 .await
         });
         if let Err(err) = &char_reg_str {
@@ -179,7 +179,7 @@ impl ScriptVariableRepository for PgRepository {
                 .bind(char_id as i32)
                 .bind(variable_name.clone())
                 .bind(index as i32)
-                .fetch_one(&self.pool)
+                .fetch_one(self.pool())
                 .await
         });
         if let Err(err) = &char_reg_num {
@@ -194,7 +194,7 @@ impl ScriptVariableRepository for PgRepository {
                 .bind(account_id as i32)
                 .bind(variable_name.clone())
                 .bind(index as i32)
-                .fetch_one(&self.pool)
+                .fetch_one(self.pool())
                 .await
         });
         if let Err(err) = &account_reg_str {
@@ -209,7 +209,7 @@ impl ScriptVariableRepository for PgRepository {
                 .bind(account_id as i32)
                 .bind(variable_name.clone())
                 .bind(index as i32)
-                .fetch_one(&self.pool)
+                .fetch_one(self.pool())
                 .await
         });
         if let Err(err) = &account_reg_num {
@@ -223,7 +223,7 @@ impl ScriptVariableRepository for PgRepository {
             sqlx::query_as::<_, ServerRegStr>("SELECT * FROM mapreg WHERE varname = $1 AND index = $2")
                 .bind(variable_name.clone())
                 .bind(index as i32)
-                .fetch_one(&self.pool)
+                .fetch_one(self.pool())
                 .await
         });
         if let Err(err) = &server_reg {
@@ -237,7 +237,7 @@ impl ScriptVariableRepository for PgRepository {
             sqlx::query_as::<_, ServerRegStr>("SELECT * FROM mapreg WHERE varname = $1 AND index = $2")
                 .bind(variable_name.clone())
                 .bind(index as i32)
-                .fetch_one(&self.pool)
+                .fetch_one(self.pool())
                 .await
         });
         if let Err(err) = &server_reg {
@@ -251,7 +251,7 @@ impl ScriptVariableRepository for PgRepository {
             sqlx::query_as::<_, CharRegStr>("SELECT * FROM char_reg_str WHERE char_id = $1 AND key = $2")
                 .bind(char_id as i32)
                 .bind(variable_name.clone())
-                .fetch_all(&self.pool)
+                .fetch_all(self.pool())
                 .await
         });
         if char_reg_str.is_err() {
@@ -271,7 +271,7 @@ impl ScriptVariableRepository for PgRepository {
             sqlx::query_as::<_, CharRegNum>("SELECT * FROM char_reg_num WHERE char_id = $1 AND key = $2 ")
                 .bind(char_id as i32)
                 .bind(variable_name.clone())
-                .fetch_all(&self.pool)
+                .fetch_all(self.pool())
                 .await
         });
         if char_reg_num.is_err() {
@@ -291,7 +291,7 @@ impl ScriptVariableRepository for PgRepository {
             sqlx::query_as::<_, AccountRegStr>("SELECT * FROM global_acc_reg_str WHERE account_id = $1 AND key = $2")
                 .bind(account_id as i32)
                 .bind(variable_name.clone())
-                .fetch_all(&self.pool)
+                .fetch_all(self.pool())
                 .await
         });
         if account_reg_str.is_err() {
@@ -311,7 +311,7 @@ impl ScriptVariableRepository for PgRepository {
             sqlx::query_as::<_, AccountRegNum>("SELECT * FROM global_acc_reg_num WHERE account_id = $1 AND key = $2")
                 .bind(account_id as i32)
                 .bind(variable_name.clone())
-                .fetch_all(&self.pool)
+                .fetch_all(self.pool())
                 .await
         });
         if account_reg_num.is_err() {
@@ -330,7 +330,7 @@ impl ScriptVariableRepository for PgRepository {
         let server_reg: Result<Vec<ServerRegStr>, Error> = self.runtime.block_on(async {
             sqlx::query_as::<_, ServerRegStr>("SELECT * FROM mapreg WHERE varname = $1")
                 .bind(variable_name.clone())
-                .fetch_all(&self.pool)
+                .fetch_all(self.pool())
                 .await
         });
         if server_reg.is_err() {
@@ -349,7 +349,7 @@ impl ScriptVariableRepository for PgRepository {
         let server_reg: Result<Vec<ServerRegStr>, Error> = self.runtime.block_on(async {
             sqlx::query_as::<_, ServerRegStr>("SELECT * FROM mapreg WHERE varname = $1")
                 .bind(variable_name.clone())
-                .fetch_all(&self.pool)
+                .fetch_all(self.pool())
                 .await
         });
         if server_reg.is_err() {

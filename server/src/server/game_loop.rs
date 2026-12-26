@@ -11,6 +11,7 @@ use movement::path::{in_attack_range, path_search_client_side_algorithm, truncat
 use movement::position::Position;
 use packets::packets::{Packet, PacketZcAttackFailureForDistance, PacketZcNotifyMove, PacketZcNotifyPlayerMove};
 
+use crate::repository;
 use crate::PersistenceEvent;
 use crate::PersistenceEvent::SaveCharacterPosition;
 use crate::server::model::events::client_notification::{AreaNotification, CharNotification, Notification};
@@ -114,6 +115,7 @@ impl Server {
         jobs: Receiver<StateJob>,
     ) {
         server_ref.bind_game_thread();
+        repository::mark_game_thread(true);
         let mut schedule = StepSchedule::starting_at(get_tick());
         while server_ref.is_alive() {
             server_ref.run_due_steps(
@@ -160,10 +162,15 @@ impl Server {
             warn!("Persistence thread did not finish flushing before the final save");
         }
         // Queued writes must land first so that the direct save below is the last writer of the char columns.
-        self.runtime.block_on(
-            self.character_service()
-                .save_characters_state(self.state().characters().values().collect(), get_tick()),
-        );
+        let final_save = repository::with_shared_pool(|| {
+            self.runtime.block_on(
+                self.character_service()
+                    .save_characters_state(self.state().characters().values().collect(), get_tick()),
+            )
+        });
+        if let Err(error) = final_save {
+            error!("Final character save failed: {error}");
+        }
         self.state()
             .sessions()
             .write()
@@ -339,9 +346,12 @@ impl Server {
                     debug!("Skipping event for character {} who is no longer in game", char_id);
                     return;
                 };
-                server_ref
+                if let Err(error) = server_ref
                     .inventory_service()
-                    .reload_inventory(server_ref.runtime.as_ref(), char_id, character);
+                    .reload_inventory(server_ref.runtime.as_ref(), char_id, character)
+                {
+                    error!("Inventory reload failed for char {char_id}: {error}");
+                }
                 server_ref.inventory_service().reload_equipped_item_sprites(character);
                 server_ref.character_service().reload_client_side_status(character);
                 server_ref.character_service().reload_client_side_hotkeys(character);

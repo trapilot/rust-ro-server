@@ -28,7 +28,7 @@ impl InventoryRepository for PgRepository {
             .iter()
             .filter(|item| !item.stackable)
             .collect::<Vec<&InventoryItemUpdate>>();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool().begin().await?;
         let stackable_rows = tx
             .fetch_all(
                 sqlx::query(
@@ -96,7 +96,7 @@ impl InventoryRepository for PgRepository {
     ) -> Result<Option<i32>, Error> {
         let row_ids: Vec<i32> = removals.iter().map(|(row_id, _)| *row_id).collect();
         let removed: Vec<i16> = removals.iter().map(|(_, amount)| *amount).collect();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool().begin().await?;
         // Delete before decrementing: a decremented row could otherwise match the delete condition.
         let deleted = tx
             .execute(
@@ -145,7 +145,7 @@ impl InventoryRepository for PgRepository {
     }
 
     async fn character_inventory_consume(&self, consume: DeleteItems) -> Result<(), Error> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool().begin().await?;
         let decremented = tx
             .execute(
                 sqlx::query("UPDATE inventory SET amount = amount - $3 WHERE char_id = $1 AND id = $2 AND amount > $3")
@@ -182,7 +182,7 @@ impl InventoryRepository for PgRepository {
                             FROM inventory inv JOIN item_db item ON inv.nameid = item.id where inv.char_id = $1",
         )
         .bind(char_id)
-        .fetch_all(&self.pool)
+        .fetch_all(self.pool())
         .await
     }
 
@@ -194,7 +194,7 @@ impl InventoryRepository for PgRepository {
         .bind(items.iter().map(|i| i.id).collect::<Vec<i32>>())
         .bind(items.iter().map(|i| i.equip).collect::<Vec<i32>>())
         .bind(char_id)
-        .execute(&self.pool)
+        .execute(self.pool())
         .await
     }
 
@@ -204,7 +204,7 @@ impl InventoryRepository for PgRepository {
         card_inventory_item: &InventoryItemModel,
         equipment_inventory_item: &InventoryItemModel,
     ) -> Result<i32, Error> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool().begin().await?;
 
         // Try to find an empty card slot and update it, returning which slot was
         // updated

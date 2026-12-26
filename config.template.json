@@ -27,7 +27,12 @@
     "db": "ragnarok",
     "host": "localhost",
     "port": 5432,
-    "username": "ragnarok"
+    "username": "ragnarok",
+    "max_connections": 10,
+    "acquire_timeout_ms": 5000,
+    "game_max_connections": 2,
+    "game_acquire_timeout_ms": 500,
+    "game_statement_timeout_ms": 2000
   },
   "game": {
     "default_char_speed": 150,

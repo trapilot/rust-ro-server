@@ -13,7 +13,7 @@ impl ItemRepository for PgRepository {
              UNNEST($1::int4[])) ORDER BY id",
         )
         .bind(ids)
-        .fetch_all(&self.pool)
+        .fetch_all(self.pool())
         .await
     }
 
@@ -30,20 +30,20 @@ impl ItemRepository for PgRepository {
         )
         .bind(ids)
         .bind(names)
-        .fetch_all(&self.pool)
+        .fetch_all(self.pool())
         .await
     }
 
     async fn get_weight(&self, ids: Vec<i32>) -> Result<Vec<(i32, i32)>, Error> {
         sqlx::query_as("SELECT id, weight FROM item_db WHERE id IN (SELECT * FROM UNNEST($1::int4[]))")
             .bind(ids)
-            .fetch_all(&self.pool)
+            .fetch_all(self.pool())
             .await
     }
 
     async fn get_all_items(&self) -> Result<Vec<ItemModel>, Error> {
         sqlx::query_as("SELECT * FROM item_db WHERE id < 12600 OR type in ('Weapon') ORDER BY id ASC")
-            .fetch_all(&self.pool)
+            .fetch_all(self.pool())
             .await
     }
 
@@ -73,7 +73,7 @@ impl ItemRepository for PgRepository {
             .bind(&ids)
             .bind(&compilation_results)
             .bind(&script_hashes)
-            .execute(&self.pool)
+            .execute(self.pool())
             .await
             .map(|_| ())
     }

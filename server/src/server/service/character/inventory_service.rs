@@ -413,13 +413,17 @@ impl InventoryService {
         zeny_change_packet(zeny)
     }
 
-    pub fn reload_inventory(&self, runtime: &Runtime, char_id: u32, character: &mut Character) {
+    pub fn reload_inventory(&self, runtime: &Runtime, char_id: u32, character: &mut Character) -> Result<(), sqlx::Error> {
+        let items = match runtime.block_on(self.repository.character_inventory_fetch(char_id as i32)) {
+            Ok(items) => items,
+            Err(error) => {
+                error!("Failed to reload inventory of char {char_id}: {error}");
+                return Err(error);
+            }
+        };
         character.inventory = vec![];
-        runtime.block_on(async {
-            let items = self.repository.character_inventory_fetch(char_id as i32).await.unwrap();
-            character.status.takeoff_all_equipment();
-            character.add_items(items);
-        });
+        character.status.takeoff_all_equipment();
+        character.add_items(items);
         //PacketZcNormalItemList
         let mut packet_zc_equipment_itemlist3 = PacketZcEquipmentItemList::new();
         let mut equipments = vec![];
@@ -507,6 +511,7 @@ impl InventoryService {
                 .send(Notification::Char(CharNotification::new(character.char_id, packet)))
                 .unwrap_or_else(|_| error!("Failed to send notification equip arrow to client"));
         }
+        Ok(())
     }
 
     fn packet_attack_range(&self, character: &mut Character) -> PacketZcAttackRange {

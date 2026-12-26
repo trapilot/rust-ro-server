@@ -72,9 +72,9 @@ mod tests {
     use models::enums::{EnumWithMaskValueU64, EnumWithNumberValue, EnumWithStringValue};
     use packets::framing::{FrameLen, frame_len};
     use packets::packets::{
-        Packet, PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcItemCompositionList, PacketZcItemThrowAck,
-        PacketZcLongParChange, PacketZcPcPurchaseResult, PacketZcPcSellResult, PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck,
-        PacketZcSpriteChange,
+        Packet, PacketZcAckItemComposition, PacketZcAttackRange, PacketZcEquipArrow, PacketZcEquipmentItemList,
+        PacketZcItemCompositionList, PacketZcItemThrowAck, PacketZcLongParChange, PacketZcPcPurchaseResult, PacketZcPcSellResult,
+        PacketZcReqTakeOffEquipAck, PacketZcReqWearEquipAck, PacketZcSpriteChange,
     };
     use packets::{Direction, parse_server_packet};
     use sqlx::Error;
@@ -99,6 +99,7 @@ mod tests {
     use crate::tests::common::item_helper::create_inventory_item;
     use crate::tests::common::map_instance_helper::create_empty_map_instance;
     use crate::tests::common::mocked_repository;
+    use crate::tests::common::mocked_repository::MockedRepository;
     use crate::tests::inventory_service_test::{GameEvent, before_each, before_each_with_latch};
     use crate::{
         assert_not_sent_packet_in_current_packetver, assert_sent_packet_in_current_packetver, assert_sent_persistence_event,
@@ -343,6 +344,29 @@ mod tests {
             create_inventory_item("Arrow", 1).item_id
         );
         assert!(inventory_repository.has_fetched_items.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn reload_inventory_keeps_inventory_when_fetch_fails() {
+        // Given
+        let context = before_each(Arc::new(MockedRepository {
+            fail_inventory_fetch: true,
+            ..Default::default()
+        }));
+        let mut character = create_character();
+        add_item_in_inventory(&mut character, "Knife");
+        add_item_in_inventory(&mut character, "Hat");
+        // When
+        let result = context
+            .inventory_service
+            .reload_inventory(context.runtime(), character.char_id, &mut character);
+        // Then
+        assert!(result.is_err());
+        assert_eq!(character.inventory.len(), 2);
+        assert_not_sent_packet_in_current_packetver!(
+            context,
+            NotificationExpectation::of_char(character.char_id, vec![SentPacket::with_id(PacketZcEquipmentItemList::PACKET_ID)])
+        );
     }
 
     #[test]
