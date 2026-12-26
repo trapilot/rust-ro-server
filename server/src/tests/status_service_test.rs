@@ -873,7 +873,10 @@ mod tests {
             }
             skills_with_job_bonuses += 1;
             let skill_enum = SkillEnum::try_from_value(id).unwrap_or_else(|_| panic!("skill {id} is not a known SkillEnum"));
-            assert!(passive_bonus_rule(skill_enum).is_some(), "{skill_enum:?} has bonusToSelfByJob but no passive rule");
+            assert!(
+                passive_bonus_rule(skill_enum).is_some(),
+                "{skill_enum:?} has bonusToSelfByJob but no passive rule"
+            );
             for job_bonus in skill_config.bonus_to_self_by_job() {
                 assert!(!job_bonus.jobs().is_empty(), "{skill_enum:?} has an empty jobs list");
                 for job in job_bonus.jobs() {
