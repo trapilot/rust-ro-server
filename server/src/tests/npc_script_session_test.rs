@@ -105,4 +105,33 @@ mod tests {
         assert_eq!(Arc::strong_count(&session), before);
         session.end_script();
     }
+
+    #[test]
+    fn second_contact_while_talking_rejected() {
+        // Given
+        let (_server, session) = server_with_session();
+        let started = Arc::new(AtomicUsize::new(0));
+        let (release_tx, release_rx) = std_mpsc::channel::<()>();
+        let first_started = started.clone();
+        assert!(spawn_script(&session, move |mut rx| {
+            first_started.fetch_add(1, Ordering::SeqCst);
+            release_rx.recv_timeout(WAIT).unwrap();
+            let _ = rx.try_recv();
+        }));
+        let deadline = Instant::now() + WAIT;
+        while started.load(Ordering::SeqCst) == 0 {
+            assert!(Instant::now() < deadline, "first script never started");
+            thread::sleep(Duration::from_millis(5));
+        }
+        // When
+        let second_started = started.clone();
+        let second_accepted = spawn_script(&session, move |_rx| {
+            second_started.fetch_add(1, Ordering::SeqCst);
+        });
+        // Then
+        assert!(!second_accepted);
+        assert_eq!(started.load(Ordering::SeqCst), 1);
+        assert!(send_to_script(&session, vec![1]), "first script must still own the session channel");
+        release_tx.send(()).unwrap();
+    }
 }
