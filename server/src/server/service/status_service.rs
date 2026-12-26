@@ -101,18 +101,17 @@ impl StatusService {
             let Some(skill) = skills::skill_enums::to_object(known_skill.value, known_skill.level) else {
                 continue;
             };
-            let skill_bonuses: Vec<BonusType> = skill.bonuses_to_self(0).iter().map(|bonus| *bonus.bonus()).collect();
+            let skill_bonuses = skill.bonuses_to_self(0);
+            let skill_bonuses = skill_bonuses.iter().map(|bonus| *bonus.bonus());
             match rule {
                 PassiveBonusRule::Always => bonuses.extend(skill_bonuses),
                 PassiveBonusRule::WithRightHandWeapon(weapon_type) if weapon_type == right_hand_weapon_type => {
                     bonuses.extend(skill_bonuses)
                 }
                 PassiveBonusRule::WithRightHandWeapon(_) => {}
-                PassiveBonusRule::MasteryOnly => bonuses.extend(
-                    skill_bonuses
-                        .into_iter()
-                        .filter(|bonus| matches!(bonus, BonusType::MasteryDamageUsingWeaponType(..))),
-                ),
+                PassiveBonusRule::MasteryOnly => {
+                    bonuses.extend(skill_bonuses.filter(|bonus| matches!(bonus, BonusType::MasteryDamageUsingWeaponType(..))))
+                }
             }
         }
     }

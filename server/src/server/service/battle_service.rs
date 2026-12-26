@@ -331,12 +331,12 @@ impl BattleService {
         let mut current_atk = current_atk;
         BonusType::get_enum_value(
             &BonusType::PhysicalDamageAgainstElementPercentage(*target_status.element(), 0),
-            &&source_status.bonuses_raw(),
+            &source_status.bonuses_raw(),
         )
         .map(|value| current_atk = (current_atk * (100.0 + value) / 100.0).floor());
         BonusType::get_enum_value(
             &BonusType::PhysicalDamageAgainstRacePercentage(*target_status.race(), 0),
-            &&source_status.bonuses_raw(),
+            &source_status.bonuses_raw(),
         )
         .map(|value| current_atk = (current_atk * (100.0 + value) / 100.0).floor());
         current_atk
