@@ -242,6 +242,12 @@ impl Server {
     }
 
     fn process_game_event(server_ref: &Server, server_state_mut: &mut MyRefMut<ServerState>, task: GameEvent, tick: u128) {
+        if let Some(char_id) = task.gated_char_id() {
+            if server_state_mut.db_gate_holds(char_id) {
+                server_state_mut.defer_on_db_gate(char_id, task);
+                return;
+            }
+        }
         Self::dispatch_game_event(server_ref, server_state_mut, task, tick)
     }
 
