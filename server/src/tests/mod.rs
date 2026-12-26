@@ -25,6 +25,8 @@ mod connection_test;
 #[cfg(test)]
 mod db_gate_test;
 #[cfg(test)]
+mod enum_camel_case_test;
+#[cfg(test)]
 mod fov_grid_test;
 #[cfg(test)]
 mod game_pool_integration_test;

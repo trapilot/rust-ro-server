@@ -141,7 +141,7 @@ impl<'de> Visitor<'de> for BonusTypeWrapperVisitor {
                 "NaturalSpRecoveryPercentage" => BonusType::NaturalSpRecoveryPercentage(value.unwrap() as i8),
                 "HpRegenFromItemPercentage" => BonusType::HpRegenFromItemPercentage(value.unwrap() as i8),
                 "SpRegenFromItemPercentage" => BonusType::SpRegenFromItemPercentage(value.unwrap() as i8),
-                "HpRegenFromItemIDPercentage" => BonusType::HpRegenFromItemIDPercentage(value.unwrap() as u32, value2.unwrap() as i8),
+                "HpRegenFromItemIDPercentage" => BonusType::HpRegenFromItemIdPercentage(value.unwrap() as u32, value2.unwrap() as i8),
                 "HpRegenFromHerbPercentage" => BonusType::HpRegenFromHerbPercentage(value.unwrap() as i8),
                 "HpRegenFromFruitPercentage" => BonusType::HpRegenFromFruitPercentage(value.unwrap() as i8),
                 "HpRegenFromMeatPercentage" => BonusType::HpRegenFromMeatPercentage(value.unwrap() as i8),

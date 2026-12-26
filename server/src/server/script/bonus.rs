@@ -411,7 +411,7 @@ impl BonusScriptHandler {
                     _ => {}
                 },
                 "badditemhealrate" => {
-                    bonus!(self, BonusType::HpRegenFromItemIDPercentage(value1 as u32, value2 as i8));
+                    bonus!(self, BonusType::HpRegenFromItemIdPercentage(value1 as u32, value2 as i8));
                 }
                 "baddmonsterdropitem" => {
                     bonus!(self, BonusType::DropChanceItemIdPercentage(value1 as u32, value2 as i8));

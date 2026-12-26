@@ -1,5 +1,5 @@
 // Auto-generated from rathena `e_special_effects` (src/map/script.hpp).
-#![allow(dead_code, non_camel_case_types, clippy::enum_clike_unportable_variant)]
+#![allow(dead_code, clippy::enum_clike_unportable_variant)]
 
 use crate::enums::*;
 use crate::enums::skill_enums::SkillEnum;
@@ -45,22 +45,22 @@ pub enum EffectId {
     Endure,
     /// `EF_BEGINSPELL`
     #[value_string = "EF_BEGINSPELL"]
-    Beginspell,
+    BeginSpell,
     /// `EF_GLASSWALL`
     #[value_string = "EF_GLASSWALL"]
-    Glasswall,
+    GlassWall,
     /// `EF_HEALSP`
     #[value_string = "EF_HEALSP"]
-    Healsp,
+    HealSp,
     /// `EF_SOULSTRIKE`
     #[value_string = "EF_SOULSTRIKE"]
-    Soulstrike,
+    SoulStrike,
     /// `EF_BASH`
     #[value_string = "EF_BASH"]
     Bash,
     /// `EF_MAGNUMBREAK`
     #[value_string = "EF_MAGNUMBREAK"]
-    Magnumbreak,
+    MagnumBreak,
     /// `EF_STEAL`
     #[value_string = "EF_STEAL"]
     Steal,
@@ -78,34 +78,34 @@ pub enum EffectId {
     Sight,
     /// `EF_STONECURSE`
     #[value_string = "EF_STONECURSE"]
-    Stonecurse,
+    StoneCurse,
     /// `EF_FIREBALL`
     #[value_string = "EF_FIREBALL"]
-    Fireball,
+    FireBall,
     /// `EF_FIREWALL`
     #[value_string = "EF_FIREWALL"]
-    Firewall,
+    FireWall,
     /// `EF_ICEARROW`
     #[value_string = "EF_ICEARROW"]
-    Icearrow,
+    IceArrow,
     /// `EF_FROSTDIVER`
     #[value_string = "EF_FROSTDIVER"]
-    Frostdiver,
+    FrostDiver,
     /// `EF_FROSTDIVER2`
     #[value_string = "EF_FROSTDIVER2"]
-    Frostdiver2,
+    FrostDiver2,
     /// `EF_LIGHTBOLT`
     #[value_string = "EF_LIGHTBOLT"]
-    Lightbolt,
+    LightBolt,
     /// `EF_THUNDERSTORM`
     #[value_string = "EF_THUNDERSTORM"]
-    Thunderstorm,
+    ThunderStorm,
     /// `EF_FIREARROW`
     #[value_string = "EF_FIREARROW"]
-    Firearrow,
+    FireArrow,
     /// `EF_NAPALMBEAT`
     #[value_string = "EF_NAPALMBEAT"]
-    Napalmbeat,
+    NapalmBeat,
     /// `EF_RUWACH`
     #[value_string = "EF_RUWACH"]
     Ruwach,
@@ -114,16 +114,16 @@ pub enum EffectId {
     Teleportation,
     /// `EF_READYPORTAL`
     #[value_string = "EF_READYPORTAL"]
-    Readyportal,
+    ReadyPortal,
     /// `EF_PORTAL`
     #[value_string = "EF_PORTAL"]
     Portal,
     /// `EF_INCAGILITY`
     #[value_string = "EF_INCAGILITY"]
-    Incagility,
+    IncAgility,
     /// `EF_DECAGILITY`
     #[value_string = "EF_DECAGILITY"]
-    Decagility,
+    DecAgility,
     /// `EF_AQUA`
     #[value_string = "EF_AQUA"]
     Aqua,
@@ -138,7 +138,7 @@ pub enum EffectId {
     Blessing,
     /// `EF_INCAGIDEX`
     #[value_string = "EF_INCAGIDEX"]
-    Incagidex,
+    IncAgiDex,
     /// `EF_SMOKE`
     #[value_string = "EF_SMOKE"]
     Smoke,
@@ -147,61 +147,61 @@ pub enum EffectId {
     Firefly,
     /// `EF_SANDWIND`
     #[value_string = "EF_SANDWIND"]
-    Sandwind,
+    SandWind,
     /// `EF_TORCH`
     #[value_string = "EF_TORCH"]
     Torch,
     /// `EF_SPRAYPOND`
     #[value_string = "EF_SPRAYPOND"]
-    Spraypond,
+    SprayPond,
     /// `EF_FIREHIT`
     #[value_string = "EF_FIREHIT"]
-    Firehit,
+    FireHit,
     /// `EF_FIRESPLASHHIT`
     #[value_string = "EF_FIRESPLASHHIT"]
-    Firesplashhit,
+    FireSplashHit,
     /// `EF_COLDHIT`
     #[value_string = "EF_COLDHIT"]
-    Coldhit,
+    ColdHit,
     /// `EF_WINDHIT`
     #[value_string = "EF_WINDHIT"]
-    Windhit,
+    WindHit,
     /// `EF_POISONHIT`
     #[value_string = "EF_POISONHIT"]
-    Poisonhit,
+    PoisonHit,
     /// `EF_BEGINSPELL2`
     #[value_string = "EF_BEGINSPELL2"]
-    Beginspell2,
+    BeginSpell2,
     /// `EF_BEGINSPELL3`
     #[value_string = "EF_BEGINSPELL3"]
-    Beginspell3,
+    BeginSpell3,
     /// `EF_BEGINSPELL4`
     #[value_string = "EF_BEGINSPELL4"]
-    Beginspell4,
+    BeginSpell4,
     /// `EF_BEGINSPELL5`
     #[value_string = "EF_BEGINSPELL5"]
-    Beginspell5,
+    BeginSpell5,
     /// `EF_BEGINSPELL6`
     #[value_string = "EF_BEGINSPELL6"]
-    Beginspell6,
+    BeginSpell6,
     /// `EF_BEGINSPELL7`
     #[value_string = "EF_BEGINSPELL7"]
-    Beginspell7,
+    BeginSpell7,
     /// `EF_LOCKON`
     #[value_string = "EF_LOCKON"]
-    Lockon,
+    LockOn,
     /// `EF_WARPZONE`
     #[value_string = "EF_WARPZONE"]
-    Warpzone,
+    WarpZone,
     /// `EF_SIGHTRASHER`
     #[value_string = "EF_SIGHTRASHER"]
-    Sightrasher,
+    SightRasher,
     /// `EF_BARRIER`
     #[value_string = "EF_BARRIER"]
     Barrier,
     /// `EF_ARROWSHOT`
     #[value_string = "EF_ARROWSHOT"]
-    Arrowshot,
+    ArrowShot,
     /// `EF_INVENOM`
     #[value_string = "EF_INVENOM"]
     Invenom,
@@ -216,10 +216,10 @@ pub enum EffectId {
     Mvp,
     /// `EF_SKIDTRAP`
     #[value_string = "EF_SKIDTRAP"]
-    Skidtrap,
+    SkidTrap,
     /// `EF_BRANDISHSPEAR`
     #[value_string = "EF_BRANDISHSPEAR"]
-    Brandishspear,
+    BrandishSpear,
     /// `EF_CONE`
     #[value_string = "EF_CONE"]
     Cone,
@@ -228,10 +228,10 @@ pub enum EffectId {
     Sphere,
     /// `EF_BOWLINGBASH`
     #[value_string = "EF_BOWLINGBASH"]
-    Bowlingbash,
+    BowlingBash,
     /// `EF_ICEWALL`
     #[value_string = "EF_ICEWALL"]
-    Icewall,
+    IceWall,
     /// `EF_GLORIA`
     #[value_string = "EF_GLORIA"]
     Gloria,
@@ -246,16 +246,16 @@ pub enum EffectId {
     Recovery,
     /// `EF_EARTHSPIKE`
     #[value_string = "EF_EARTHSPIKE"]
-    Earthspike,
+    EarthSpike,
     /// `EF_SPEARBMR`
     #[value_string = "EF_SPEARBMR"]
-    Spearbmr,
+    SpearBmr,
     /// `EF_PIERCE`
     #[value_string = "EF_PIERCE"]
     Pierce,
     /// `EF_TURNUNDEAD`
     #[value_string = "EF_TURNUNDEAD"]
-    Turnundead,
+    TurnUndead,
     /// `EF_SANCTUARY`
     #[value_string = "EF_SANCTUARY"]
     Sanctuary,
@@ -264,19 +264,19 @@ pub enum EffectId {
     Impositio,
     /// `EF_LEXAETERNA`
     #[value_string = "EF_LEXAETERNA"]
-    Lexaeterna,
+    LexAeterna,
     /// `EF_ASPERSIO`
     #[value_string = "EF_ASPERSIO"]
     Aspersio,
     /// `EF_LEXDIVINA`
     #[value_string = "EF_LEXDIVINA"]
-    Lexdivina,
+    LexDivina,
     /// `EF_SUFFRAGIUM`
     #[value_string = "EF_SUFFRAGIUM"]
     Suffragium,
     /// `EF_STORMGUST`
     #[value_string = "EF_STORMGUST"]
-    Stormgust,
+    StormGust,
     /// `EF_LORD`
     #[value_string = "EF_LORD"]
     Lord,
@@ -285,7 +285,7 @@ pub enum EffectId {
     Benedictio,
     /// `EF_METEORSTORM`
     #[value_string = "EF_METEORSTORM"]
-    Meteorstorm,
+    MeteorStorm,
     /// `EF_YUFITEL`
     #[value_string = "EF_YUFITEL"]
     Yufitel,
@@ -297,37 +297,37 @@ pub enum EffectId {
     Quagmire,
     /// `EF_FIREPILLAR`
     #[value_string = "EF_FIREPILLAR"]
-    Firepillar,
+    FirePillar,
     /// `EF_FIREPILLARBOMB`
     #[value_string = "EF_FIREPILLARBOMB"]
-    Firepillarbomb,
+    FirePillarBomb,
     /// `EF_HASTEUP`
     #[value_string = "EF_HASTEUP"]
-    Hasteup,
+    HasteUp,
     /// `EF_FLASHER`
     #[value_string = "EF_FLASHER"]
     Flasher,
     /// `EF_REMOVETRAP`
     #[value_string = "EF_REMOVETRAP"]
-    Removetrap,
+    RemoveTrap,
     /// `EF_REPAIRWEAPON`
     #[value_string = "EF_REPAIRWEAPON"]
-    Repairweapon,
+    RepairWeapon,
     /// `EF_CRASHEARTH`
     #[value_string = "EF_CRASHEARTH"]
-    Crashearth,
+    CrashEarth,
     /// `EF_PERFECTION`
     #[value_string = "EF_PERFECTION"]
     Perfection,
     /// `EF_MAXPOWER`
     #[value_string = "EF_MAXPOWER"]
-    Maxpower,
+    MaxPower,
     /// `EF_BLASTMINE`
     #[value_string = "EF_BLASTMINE"]
-    Blastmine,
+    BlastMine,
     /// `EF_BLASTMINEBOMB`
     #[value_string = "EF_BLASTMINEBOMB"]
-    Blastminebomb,
+    BlastMineBomb,
     /// `EF_CLAYMORE`
     #[value_string = "EF_CLAYMORE"]
     Claymore,
@@ -339,10 +339,10 @@ pub enum EffectId {
     Bubble,
     /// `EF_GASPUSH`
     #[value_string = "EF_GASPUSH"]
-    Gaspush,
+    GasPush,
     /// `EF_SPRINGTRAP`
     #[value_string = "EF_SPRINGTRAP"]
-    Springtrap,
+    SpringTrap,
     /// `EF_KYRIE`
     #[value_string = "EF_KYRIE"]
     Kyrie,
@@ -354,16 +354,16 @@ pub enum EffectId {
     Bottom,
     /// `EF_BLITZBEAT`
     #[value_string = "EF_BLITZBEAT"]
-    Blitzbeat,
+    BlitzBeat,
     /// `EF_WATERBALL`
     #[value_string = "EF_WATERBALL"]
-    Waterball,
+    WaterBall,
     /// `EF_WATERBALL2`
     #[value_string = "EF_WATERBALL2"]
-    Waterball2,
+    WaterBall2,
     /// `EF_FIREIVY`
     #[value_string = "EF_FIREIVY"]
-    Fireivy,
+    FireIvy,
     /// `EF_DETECTING`
     #[value_string = "EF_DETECTING"]
     Detecting,
@@ -372,40 +372,40 @@ pub enum EffectId {
     Cloaking,
     /// `EF_SONICBLOW`
     #[value_string = "EF_SONICBLOW"]
-    Sonicblow,
+    SonicBlow,
     /// `EF_SONICBLOWHIT`
     #[value_string = "EF_SONICBLOWHIT"]
-    Sonicblowhit,
+    SonicBlowHit,
     /// `EF_GRIMTOOTH`
     #[value_string = "EF_GRIMTOOTH"]
     Grimtooth,
     /// `EF_VENOMDUST`
     #[value_string = "EF_VENOMDUST"]
-    Venomdust,
+    VenomDust,
     /// `EF_ENCHANTPOISON`
     #[value_string = "EF_ENCHANTPOISON"]
-    Enchantpoison,
+    EnchantPoison,
     /// `EF_POISONREACT`
     #[value_string = "EF_POISONREACT"]
-    Poisonreact,
+    PoisonReact,
     /// `EF_POISONREACT2`
     #[value_string = "EF_POISONREACT2"]
-    Poisonreact2,
+    PoisonReact2,
     /// `EF_OVERTHRUST`
     #[value_string = "EF_OVERTHRUST"]
-    Overthrust,
+    OverThrust,
     /// `EF_SPLASHER`
     #[value_string = "EF_SPLASHER"]
     Splasher,
     /// `EF_TWOHANDQUICKEN`
     #[value_string = "EF_TWOHANDQUICKEN"]
-    Twohandquicken,
+    TwoHandQuicken,
     /// `EF_AUTOCOUNTER`
     #[value_string = "EF_AUTOCOUNTER"]
-    Autocounter,
+    AutoCounter,
     /// `EF_GRIMTOOTHATK`
     #[value_string = "EF_GRIMTOOTHATK"]
-    Grimtoothatk,
+    GrimtoothAtk,
     /// `EF_FREEZE`
     #[value_string = "EF_FREEZE"]
     Freeze,
@@ -414,16 +414,16 @@ pub enum EffectId {
     Freezed,
     /// `EF_ICECRASH`
     #[value_string = "EF_ICECRASH"]
-    Icecrash,
+    IceCrash,
     /// `EF_SLOWPOISON`
     #[value_string = "EF_SLOWPOISON"]
-    Slowpoison,
+    SlowPoison,
     /// `EF_BOTTOM2`
     #[value_string = "EF_BOTTOM2"]
     Bottom2,
     /// `EF_FIREPILLARON`
     #[value_string = "EF_FIREPILLARON"]
-    Firepillaron,
+    FirePillarOn,
     /// `EF_SANDMAN`
     #[value_string = "EF_SANDMAN"]
     Sandman,
@@ -435,37 +435,37 @@ pub enum EffectId {
     Pneuma,
     /// `EF_HEAVENSDRIVE`
     #[value_string = "EF_HEAVENSDRIVE"]
-    Heavensdrive,
+    HeavensDrive,
     /// `EF_SONICBLOW2`
     #[value_string = "EF_SONICBLOW2"]
-    Sonicblow2,
+    SonicBlow2,
     /// `EF_BRANDISH2`
     #[value_string = "EF_BRANDISH2"]
     Brandish2,
     /// `EF_SHOCKWAVE`
     #[value_string = "EF_SHOCKWAVE"]
-    Shockwave,
+    ShockWave,
     /// `EF_SHOCKWAVEHIT`
     #[value_string = "EF_SHOCKWAVEHIT"]
-    Shockwavehit,
+    ShockWaveHit,
     /// `EF_EARTHHIT`
     #[value_string = "EF_EARTHHIT"]
-    Earthhit,
+    EarthHit,
     /// `EF_PIERCESELF`
     #[value_string = "EF_PIERCESELF"]
-    Pierceself,
+    PierceSelf,
     /// `EF_BOWLINGSELF`
     #[value_string = "EF_BOWLINGSELF"]
-    Bowlingself,
+    BowlingSelf,
     /// `EF_SPEARSTABSELF`
     #[value_string = "EF_SPEARSTABSELF"]
-    Spearstabself,
+    SpearStabSelf,
     /// `EF_SPEARBMRSELF`
     #[value_string = "EF_SPEARBMRSELF"]
-    Spearbmrself,
+    SpearBmrSelf,
     /// `EF_HOLYHIT`
     #[value_string = "EF_HOLYHIT"]
-    Holyhit,
+    HolyHit,
     /// `EF_CONCENTRATION`
     #[value_string = "EF_CONCENTRATION"]
     Concentration,
@@ -474,10 +474,10 @@ pub enum EffectId {
     Refineok,
     /// `EF_REFINEFAIL`
     #[value_string = "EF_REFINEFAIL"]
-    Refinefail,
+    RefineFail,
     /// `EF_JOBCHANGE`
     #[value_string = "EF_JOBCHANGE"]
-    Jobchange,
+    JobChange,
     /// `EF_LVUP`
     #[value_string = "EF_LVUP"]
     Lvup,
@@ -486,7 +486,7 @@ pub enum EffectId {
     Joblvup,
     /// `EF_TOPRANK`
     #[value_string = "EF_TOPRANK"]
-    Toprank,
+    TopRank,
     /// `EF_PARTY`
     #[value_string = "EF_PARTY"]
     Party,
@@ -507,100 +507,100 @@ pub enum EffectId {
     Banjjakii,
     /// `EF_MAKEBLUR`
     #[value_string = "EF_MAKEBLUR"]
-    Makeblur,
+    MakeBlur,
     /// `EF_TAMINGSUCCESS`
     #[value_string = "EF_TAMINGSUCCESS"]
-    Tamingsuccess,
+    TamingSuccess,
     /// `EF_TAMINGFAILED`
     #[value_string = "EF_TAMINGFAILED"]
-    Tamingfailed,
+    TamingFailed,
     /// `EF_ENERGYCOAT`
     #[value_string = "EF_ENERGYCOAT"]
-    Energycoat,
+    EnergyCoat,
     /// `EF_CARTREVOLUTION`
     #[value_string = "EF_CARTREVOLUTION"]
-    Cartrevolution,
+    CartRevolution,
     /// `EF_VENOMDUST2`
     #[value_string = "EF_VENOMDUST2"]
-    Venomdust2,
+    VenomDust2,
     /// `EF_CHANGEDARK`
     #[value_string = "EF_CHANGEDARK"]
-    Changedark,
+    ChangeDark,
     /// `EF_CHANGEFIRE`
     #[value_string = "EF_CHANGEFIRE"]
-    Changefire,
+    ChangeFire,
     /// `EF_CHANGECOLD`
     #[value_string = "EF_CHANGECOLD"]
-    Changecold,
+    ChangeCold,
     /// `EF_CHANGEWIND`
     #[value_string = "EF_CHANGEWIND"]
-    Changewind,
+    ChangeWind,
     /// `EF_CHANGEFLAME`
     #[value_string = "EF_CHANGEFLAME"]
-    Changeflame,
+    ChangeFlame,
     /// `EF_CHANGEEARTH`
     #[value_string = "EF_CHANGEEARTH"]
-    Changeearth,
+    ChangeEarth,
     /// `EF_CHAINGEHOLY`
     #[value_string = "EF_CHAINGEHOLY"]
     Chaingeholy,
     /// `EF_CHANGEPOISON`
     #[value_string = "EF_CHANGEPOISON"]
-    Changepoison,
+    ChangePoison,
     /// `EF_HITDARK`
     #[value_string = "EF_HITDARK"]
-    Hitdark,
+    HitDark,
     /// `EF_MENTALBREAK`
     #[value_string = "EF_MENTALBREAK"]
-    Mentalbreak,
+    MentalBreak,
     /// `EF_MAGICALATTHIT`
     #[value_string = "EF_MAGICALATTHIT"]
-    Magicalatthit,
+    MagicalAttHit,
     /// `EF_SUI_EXPLOSION`
     #[value_string = "EF_SUI_EXPLOSION"]
     SuiExplosion,
     /// `EF_DARKATTACK`
     #[value_string = "EF_DARKATTACK"]
-    Darkattack,
+    DarkAttack,
     /// `EF_SUICIDE`
     #[value_string = "EF_SUICIDE"]
     Suicide,
     /// `EF_COMBOATTACK1`
     #[value_string = "EF_COMBOATTACK1"]
-    Comboattack1,
+    ComboAttack1,
     /// `EF_COMBOATTACK2`
     #[value_string = "EF_COMBOATTACK2"]
-    Comboattack2,
+    ComboAttack2,
     /// `EF_COMBOATTACK3`
     #[value_string = "EF_COMBOATTACK3"]
-    Comboattack3,
+    ComboAttack3,
     /// `EF_COMBOATTACK4`
     #[value_string = "EF_COMBOATTACK4"]
-    Comboattack4,
+    ComboAttack4,
     /// `EF_COMBOATTACK5`
     #[value_string = "EF_COMBOATTACK5"]
-    Comboattack5,
+    ComboAttack5,
     /// `EF_GUIDEDATTACK`
     #[value_string = "EF_GUIDEDATTACK"]
-    Guidedattack,
+    GuidedAttack,
     /// `EF_POISONATTACK`
     #[value_string = "EF_POISONATTACK"]
-    Poisonattack,
+    PoisonAttack,
     /// `EF_SILENCEATTACK`
     #[value_string = "EF_SILENCEATTACK"]
-    Silenceattack,
+    SilenceAttack,
     /// `EF_STUNATTACK`
     #[value_string = "EF_STUNATTACK"]
-    Stunattack,
+    StunAttack,
     /// `EF_PETRIFYATTACK`
     #[value_string = "EF_PETRIFYATTACK"]
-    Petrifyattack,
+    PetrifyAttack,
     /// `EF_CURSEATTACK`
     #[value_string = "EF_CURSEATTACK"]
-    Curseattack,
+    CurseAttack,
     /// `EF_SLEEPATTACK`
     #[value_string = "EF_SLEEPATTACK"]
-    Sleepattack,
+    SleepAttack,
     /// `EF_TELEKHIT`
     #[value_string = "EF_TELEKHIT"]
     Telekhit,
@@ -618,7 +618,7 @@ pub enum EffectId {
     Level993,
     /// `EF_GUMGANG`
     #[value_string = "EF_GUMGANG"]
-    Gumgang,
+    GumGang,
     /// `EF_POTION1`
     #[value_string = "EF_POTION1"]
     Potion1,
@@ -645,7 +645,7 @@ pub enum EffectId {
     Potion8,
     /// `EF_DARKBREATH`
     #[value_string = "EF_DARKBREATH"]
-    Darkbreath,
+    DarkBreath,
     /// `EF_DEFFENDER`
     #[value_string = "EF_DEFFENDER"]
     Deffender,
@@ -654,13 +654,13 @@ pub enum EffectId {
     Keeping,
     /// `EF_SUMMONSLAVE`
     #[value_string = "EF_SUMMONSLAVE"]
-    Summonslave,
+    SummonSlave,
     /// `EF_BLOODDRAIN`
     #[value_string = "EF_BLOODDRAIN"]
-    Blooddrain,
+    BloodDrain,
     /// `EF_ENERGYDRAIN`
     #[value_string = "EF_ENERGYDRAIN"]
-    Energydrain,
+    EnergyDrain,
     /// `EF_POTION_CON`
     #[value_string = "EF_POTION_CON"]
     PotionCon,
@@ -672,7 +672,7 @@ pub enum EffectId {
     PotionBerserk,
     /// `EF_POTIONPILLAR`
     #[value_string = "EF_POTIONPILLAR"]
-    Potionpillar,
+    PotionPillar,
     /// `EF_DEFENDER`
     #[value_string = "EF_DEFENDER"]
     Defender,
@@ -687,7 +687,7 @@ pub enum EffectId {
     Volcano,
     /// `EF_GRANDCROSS`
     #[value_string = "EF_GRANDCROSS"]
-    Grandcross,
+    GrandCross,
     /// `EF_INTIMIDATE`
     #[value_string = "EF_INTIMIDATE"]
     Intimidate,
@@ -702,16 +702,16 @@ pub enum EffectId {
     Cloud2,
     /// `EF_MAPPILLAR`
     #[value_string = "EF_MAPPILLAR"]
-    Mappillar,
+    MapPillar,
     /// `EF_LINELINK`
     #[value_string = "EF_LINELINK"]
-    Linelink,
+    LineLink,
     /// `EF_CLOUD3`
     #[value_string = "EF_CLOUD3"]
     Cloud3,
     /// `EF_SPELLBREAKER`
     #[value_string = "EF_SPELLBREAKER"]
-    Spellbreaker,
+    SpellBreaker,
     /// `EF_DISPELL`
     #[value_string = "EF_DISPELL"]
     Dispell,
@@ -720,10 +720,10 @@ pub enum EffectId {
     Deluge,
     /// `EF_VIOLENTGALE`
     #[value_string = "EF_VIOLENTGALE"]
-    Violentgale,
+    ViolentGale,
     /// `EF_LANDPROTECTOR`
     #[value_string = "EF_LANDPROTECTOR"]
-    Landprotector,
+    LandProtector,
     /// `EF_BOTTOM_VO`
     #[value_string = "EF_BOTTOM_VO"]
     BottomVo,
@@ -738,106 +738,106 @@ pub enum EffectId {
     BottomLa,
     /// `EF_FASTMOVE`
     #[value_string = "EF_FASTMOVE"]
-    Fastmove,
+    FastMove,
     /// `EF_MAGICROD`
     #[value_string = "EF_MAGICROD"]
-    Magicrod,
+    MagicRod,
     /// `EF_HOLYCROSS`
     #[value_string = "EF_HOLYCROSS"]
-    Holycross,
+    HolyCross,
     /// `EF_SHIELDCHARGE`
     #[value_string = "EF_SHIELDCHARGE"]
-    Shieldcharge,
+    ShieldCharge,
     /// `EF_MAPPILLAR2`
     #[value_string = "EF_MAPPILLAR2"]
-    Mappillar2,
+    MapPillar2,
     /// `EF_PROVIDENCE`
     #[value_string = "EF_PROVIDENCE"]
     Providence,
     /// `EF_SHIELDBOOMERANG`
     #[value_string = "EF_SHIELDBOOMERANG"]
-    Shieldboomerang,
+    ShieldBoomerang,
     /// `EF_SPEARQUICKEN`
     #[value_string = "EF_SPEARQUICKEN"]
-    Spearquicken,
+    SpearQuicken,
     /// `EF_DEVOTION`
     #[value_string = "EF_DEVOTION"]
     Devotion,
     /// `EF_REFLECTSHIELD`
     #[value_string = "EF_REFLECTSHIELD"]
-    Reflectshield,
+    ReflectShield,
     /// `EF_ABSORBSPIRITS`
     #[value_string = "EF_ABSORBSPIRITS"]
-    Absorbspirits,
+    AbsorbSpirits,
     /// `EF_STEELBODY`
     #[value_string = "EF_STEELBODY"]
-    Steelbody,
+    SteelBody,
     /// `EF_FLAMELAUNCHER`
     #[value_string = "EF_FLAMELAUNCHER"]
-    Flamelauncher,
+    FlameLauncher,
     /// `EF_FROSTWEAPON`
     #[value_string = "EF_FROSTWEAPON"]
-    Frostweapon,
+    FrostWeapon,
     /// `EF_LIGHTNINGLOADER`
     #[value_string = "EF_LIGHTNINGLOADER"]
-    Lightningloader,
+    LightningLoader,
     /// `EF_SEISMICWEAPON`
     #[value_string = "EF_SEISMICWEAPON"]
-    Seismicweapon,
+    SeismicWeapon,
     /// `EF_MAPPILLAR3`
     #[value_string = "EF_MAPPILLAR3"]
-    Mappillar3,
+    MapPillar3,
     /// `EF_MAPPILLAR4`
     #[value_string = "EF_MAPPILLAR4"]
-    Mappillar4,
+    MapPillar4,
     /// `EF_GUMGANG2`
     #[value_string = "EF_GUMGANG2"]
-    Gumgang2,
+    GumGang2,
     /// `EF_TEIHIT1`
     #[value_string = "EF_TEIHIT1"]
-    Teihit1,
+    TeiHit1,
     /// `EF_GUMGANG3`
     #[value_string = "EF_GUMGANG3"]
-    Gumgang3,
+    GumGang3,
     /// `EF_TEIHIT2`
     #[value_string = "EF_TEIHIT2"]
-    Teihit2,
+    TeiHit2,
     /// `EF_TANJI`
     #[value_string = "EF_TANJI"]
     Tanji,
     /// `EF_TEIHIT1X`
     #[value_string = "EF_TEIHIT1X"]
-    Teihit1x,
+    TeiHit1x,
     /// `EF_CHIMTO`
     #[value_string = "EF_CHIMTO"]
     Chimto,
     /// `EF_STEALCOIN`
     #[value_string = "EF_STEALCOIN"]
-    Stealcoin,
+    StealCoin,
     /// `EF_STRIPWEAPON`
     #[value_string = "EF_STRIPWEAPON"]
-    Stripweapon,
+    StripWeapon,
     /// `EF_STRIPSHIELD`
     #[value_string = "EF_STRIPSHIELD"]
-    Stripshield,
+    StripShield,
     /// `EF_STRIPARMOR`
     #[value_string = "EF_STRIPARMOR"]
-    Striparmor,
+    StripArmor,
     /// `EF_STRIPHELM`
     #[value_string = "EF_STRIPHELM"]
-    Striphelm,
+    StripHelm,
     /// `EF_CHAINCOMBO`
     #[value_string = "EF_CHAINCOMBO"]
-    Chaincombo,
+    ChainCombo,
     /// `EF_RG_COIN`
     #[value_string = "EF_RG_COIN"]
     RgCoin,
     /// `EF_BACKSTAP`
     #[value_string = "EF_BACKSTAP"]
-    Backstap,
+    BackStap,
     /// `EF_TEIHIT3`
     #[value_string = "EF_TEIHIT3"]
-    Teihit3,
+    TeiHit3,
     /// `EF_BOTTOM_DISSONANCE`
     #[value_string = "EF_BOTTOM_DISSONANCE"]
     BottomDissonance,
@@ -846,13 +846,13 @@ pub enum EffectId {
     BottomLullaby,
     /// `EF_BOTTOM_RICHMANKIM`
     #[value_string = "EF_BOTTOM_RICHMANKIM"]
-    BottomRichmankim,
+    BottomRichManKim,
     /// `EF_BOTTOM_ETERNALCHAOS`
     #[value_string = "EF_BOTTOM_ETERNALCHAOS"]
-    BottomEternalchaos,
+    BottomEternalChaos,
     /// `EF_BOTTOM_DRUMBATTLEFIELD`
     #[value_string = "EF_BOTTOM_DRUMBATTLEFIELD"]
-    BottomDrumbattlefield,
+    BottomDrumBattlefield,
     /// `EF_BOTTOM_RINGNIBELUNGEN`
     #[value_string = "EF_BOTTOM_RINGNIBELUNGEN"]
     BottomRingnibelungen,
@@ -861,7 +861,7 @@ pub enum EffectId {
     BottomRokisweil,
     /// `EF_BOTTOM_INTOABYSS`
     #[value_string = "EF_BOTTOM_INTOABYSS"]
-    BottomIntoabyss,
+    BottomIntoAbyss,
     /// `EF_BOTTOM_SIEGFRIED`
     #[value_string = "EF_BOTTOM_SIEGFRIED"]
     BottomSiegfried,
@@ -870,31 +870,31 @@ pub enum EffectId {
     BottomWhistle,
     /// `EF_BOTTOM_ASSASSINCROSS`
     #[value_string = "EF_BOTTOM_ASSASSINCROSS"]
-    BottomAssassincross,
+    BottomAssassinCross,
     /// `EF_BOTTOM_POEMBRAGI`
     #[value_string = "EF_BOTTOM_POEMBRAGI"]
-    BottomPoembragi,
+    BottomPoemBragi,
     /// `EF_BOTTOM_APPLEIDUN`
     #[value_string = "EF_BOTTOM_APPLEIDUN"]
-    BottomAppleidun,
+    BottomAppleIdun,
     /// `EF_BOTTOM_UGLYDANCE`
     #[value_string = "EF_BOTTOM_UGLYDANCE"]
-    BottomUglydance,
+    BottomUglyDance,
     /// `EF_BOTTOM_HUMMING`
     #[value_string = "EF_BOTTOM_HUMMING"]
     BottomHumming,
     /// `EF_BOTTOM_DONTFORGETME`
     #[value_string = "EF_BOTTOM_DONTFORGETME"]
-    BottomDontforgetme,
+    BottomDontForgetMe,
     /// `EF_BOTTOM_FORTUNEKISS`
     #[value_string = "EF_BOTTOM_FORTUNEKISS"]
-    BottomFortunekiss,
+    BottomFortuneKiss,
     /// `EF_BOTTOM_SERVICEFORYOU`
     #[value_string = "EF_BOTTOM_SERVICEFORYOU"]
-    BottomServiceforyou,
+    BottomServiceForYou,
     /// `EF_TALK_FROSTJOKE`
     #[value_string = "EF_TALK_FROSTJOKE"]
-    TalkFrostjoke,
+    TalkFrostJoke,
     /// `EF_TALK_SCREAM`
     #[value_string = "EF_TALK_SCREAM"]
     TalkScream,
@@ -903,13 +903,13 @@ pub enum EffectId {
     Pokjuk,
     /// `EF_THROWITEM`
     #[value_string = "EF_THROWITEM"]
-    Throwitem,
+    ThrowItem,
     /// `EF_THROWITEM2`
     #[value_string = "EF_THROWITEM2"]
-    Throwitem2,
+    ThrowItem2,
     /// `EF_CHEMICALPROTECTION`
     #[value_string = "EF_CHEMICALPROTECTION"]
-    Chemicalprotection,
+    ChemicalProtection,
     /// `EF_POKJUK_SOUND`
     #[value_string = "EF_POKJUK_SOUND"]
     PokjukSound,
@@ -930,16 +930,16 @@ pub enum EffectId {
     PharmacyFail,
     /// `EF_FORESTLIGHT`
     #[value_string = "EF_FORESTLIGHT"]
-    Forestlight,
+    ForestLight,
     /// `EF_THROWITEM3`
     #[value_string = "EF_THROWITEM3"]
-    Throwitem3,
+    ThrowItem3,
     /// `EF_FIRSTAID`
     #[value_string = "EF_FIRSTAID"]
-    Firstaid,
+    FirstAid,
     /// `EF_SPRINKLESAND`
     #[value_string = "EF_SPRINKLESAND"]
-    Sprinklesand,
+    SprinkleSand,
     /// `EF_LOUD`
     #[value_string = "EF_LOUD"]
     Loud,
@@ -954,10 +954,10 @@ pub enum EffectId {
     Exit2,
     /// `EF_GLASSWALL2`
     #[value_string = "EF_GLASSWALL2"]
-    Glasswall2,
+    GlassWall2,
     /// `EF_READYPORTAL2`
     #[value_string = "EF_READYPORTAL2"]
-    Readyportal2,
+    ReadyPortal2,
     /// `EF_PORTAL2`
     #[value_string = "EF_PORTAL2"]
     Portal2,
@@ -972,16 +972,16 @@ pub enum EffectId {
     Heal3,
     /// `EF_WARPZONE2`
     #[value_string = "EF_WARPZONE2"]
-    Warpzone2,
+    WarpZone2,
     /// `EF_FORESTLIGHT2`
     #[value_string = "EF_FORESTLIGHT2"]
-    Forestlight2,
+    ForestLight2,
     /// `EF_FORESTLIGHT3`
     #[value_string = "EF_FORESTLIGHT3"]
-    Forestlight3,
+    ForestLight3,
     /// `EF_FORESTLIGHT4`
     #[value_string = "EF_FORESTLIGHT4"]
-    Forestlight4,
+    ForestLight4,
     /// `EF_HEAL4`
     #[value_string = "EF_HEAL4"]
     Heal4,
@@ -993,19 +993,19 @@ pub enum EffectId {
     Foot2,
     /// `EF_BEGINASURA`
     #[value_string = "EF_BEGINASURA"]
-    Beginasura,
+    BeginAsura,
     /// `EF_TRIPLEATTACK`
     #[value_string = "EF_TRIPLEATTACK"]
-    Tripleattack,
+    TripleAttack,
     /// `EF_HITLINE`
     #[value_string = "EF_HITLINE"]
-    Hitline,
+    HitLine,
     /// `EF_HPTIME`
     #[value_string = "EF_HPTIME"]
-    Hptime,
+    HpTime,
     /// `EF_SPTIME`
     #[value_string = "EF_SPTIME"]
-    Sptime,
+    SpTime,
     /// `EF_MAPLE`
     #[value_string = "EF_MAPLE"]
     Maple,
@@ -1029,31 +1029,31 @@ pub enum EffectId {
     Magnum2,
     /// `EF_CALLZONE`
     #[value_string = "EF_CALLZONE"]
-    Callzone,
+    CallZone,
     /// `EF_PORTAL3`
     #[value_string = "EF_PORTAL3"]
     Portal3,
     /// `EF_COUPLECASTING`
     #[value_string = "EF_COUPLECASTING"]
-    Couplecasting,
+    CoupleCasting,
     /// `EF_HEARTCASTING`
     #[value_string = "EF_HEARTCASTING"]
-    Heartcasting,
+    HeartCasting,
     /// `EF_ENTRY2`
     #[value_string = "EF_ENTRY2"]
     Entry2,
     /// `EF_SAINTWING`
     #[value_string = "EF_SAINTWING"]
-    Saintwing,
+    SaintWing,
     /// `EF_SPHEREWIND`
     #[value_string = "EF_SPHEREWIND"]
-    Spherewind,
+    SphereWind,
     /// `EF_COLORPAPER`
     #[value_string = "EF_COLORPAPER"]
-    Colorpaper,
+    ColorPaper,
     /// `EF_LIGHTSPHERE`
     #[value_string = "EF_LIGHTSPHERE"]
-    Lightsphere,
+    LightSphere,
     /// `EF_WATERFALL`
     #[value_string = "EF_WATERFALL"]
     Waterfall,
@@ -1092,7 +1092,7 @@ pub enum EffectId {
     Bat2,
     /// `EF_SOULBREAKER`
     #[value_string = "EF_SOULBREAKER"]
-    Soulbreaker,
+    SoulBreaker,
     /// `EF_LEVEL99_4`
     #[value_string = "EF_LEVEL99_4"]
     Level994,
@@ -1110,10 +1110,10 @@ pub enum EffectId {
     Bash3d,
     /// `EF_AURABLADE`
     #[value_string = "EF_AURABLADE"]
-    Aurablade,
+    AuraBlade,
     /// `EF_REDBODY`
     #[value_string = "EF_REDBODY"]
-    Redbody,
+    RedBody,
     /// `EF_LKCONCENTRATION`
     #[value_string = "EF_LKCONCENTRATION"]
     Lkconcentration,
@@ -1128,7 +1128,7 @@ pub enum EffectId {
     Devil,
     /// `EF_DRAGONSMOKE`
     #[value_string = "EF_DRAGONSMOKE"]
-    Dragonsmoke,
+    DragonSmoke,
     /// `EF_BOTTOM_BASILICA`
     #[value_string = "EF_BOTTOM_BASILICA"]
     BottomBasilica,
@@ -1137,43 +1137,43 @@ pub enum EffectId {
     Assumptio,
     /// `EF_HITLINE2`
     #[value_string = "EF_HITLINE2"]
-    Hitline2,
+    HitLine2,
     /// `EF_BASH3D2`
     #[value_string = "EF_BASH3D2"]
     Bash3d2,
     /// `EF_ENERGYDRAIN2`
     #[value_string = "EF_ENERGYDRAIN2"]
-    Energydrain2,
+    EnergyDrain2,
     /// `EF_TRANSBLUEBODY`
     #[value_string = "EF_TRANSBLUEBODY"]
-    Transbluebody,
+    TransBlueBody,
     /// `EF_MAGICCRASHER`
     #[value_string = "EF_MAGICCRASHER"]
-    Magiccrasher,
+    MagicCrasher,
     /// `EF_LIGHTSPHERE2`
     #[value_string = "EF_LIGHTSPHERE2"]
-    Lightsphere2,
+    LightSphere2,
     /// `EF_LIGHTBLADE`
     #[value_string = "EF_LIGHTBLADE"]
-    Lightblade,
+    LightBlade,
     /// `EF_ENERGYDRAIN3`
     #[value_string = "EF_ENERGYDRAIN3"]
-    Energydrain3,
+    EnergyDrain3,
     /// `EF_LINELINK2`
     #[value_string = "EF_LINELINK2"]
-    Linelink2,
+    LineLink2,
     /// `EF_LINKLIGHT`
     #[value_string = "EF_LINKLIGHT"]
-    Linklight,
+    LinkLight,
     /// `EF_TRUESIGHT`
     #[value_string = "EF_TRUESIGHT"]
-    Truesight,
+    TrueSight,
     /// `EF_FALCONASSAULT`
     #[value_string = "EF_FALCONASSAULT"]
-    Falconassault,
+    FalconAssault,
     /// `EF_TRIPLEATTACK2`
     #[value_string = "EF_TRIPLEATTACK2"]
-    Tripleattack2,
+    TripleAttack2,
     /// `EF_PORTAL4`
     #[value_string = "EF_PORTAL4"]
     Portal4,
@@ -1182,22 +1182,22 @@ pub enum EffectId {
     Meltdown,
     /// `EF_CARTBOOST`
     #[value_string = "EF_CARTBOOST"]
-    Cartboost,
+    CartBoost,
     /// `EF_REJECTSWORD`
     #[value_string = "EF_REJECTSWORD"]
-    Rejectsword,
+    RejectSword,
     /// `EF_TRIPLEATTACK3`
     #[value_string = "EF_TRIPLEATTACK3"]
-    Tripleattack3,
+    TripleAttack3,
     /// `EF_SPHEREWIND2`
     #[value_string = "EF_SPHEREWIND2"]
-    Spherewind2,
+    SphereWind2,
     /// `EF_LINELINK3`
     #[value_string = "EF_LINELINK3"]
-    Linelink3,
+    LineLink3,
     /// `EF_PINKBODY`
     #[value_string = "EF_PINKBODY"]
-    Pinkbody,
+    PinkBody,
     /// `EF_LEVEL99_5`
     #[value_string = "EF_LEVEL99_5"]
     Level995,
@@ -1218,25 +1218,25 @@ pub enum EffectId {
     Portal5,
     /// `EF_MAGICCRASHER2`
     #[value_string = "EF_MAGICCRASHER2"]
-    Magiccrasher2,
+    MagicCrasher2,
     /// `EF_BOTTOM_SPIDER`
     #[value_string = "EF_BOTTOM_SPIDER"]
     BottomSpider,
     /// `EF_BOTTOM_FOGWALL`
     #[value_string = "EF_BOTTOM_FOGWALL"]
-    BottomFogwall,
+    BottomFogWall,
     /// `EF_SOULBURN`
     #[value_string = "EF_SOULBURN"]
-    Soulburn,
+    SoulBurn,
     /// `EF_SOULCHANGE`
     #[value_string = "EF_SOULCHANGE"]
-    Soulchange,
+    SoulChange,
     /// `EF_BABY`
     #[value_string = "EF_BABY"]
     Baby,
     /// `EF_SOULBREAKER2`
     #[value_string = "EF_SOULBREAKER2"]
-    Soulbreaker2,
+    SoulBreaker2,
     /// `EF_RAINBOW`
     #[value_string = "EF_RAINBOW"]
     Rainbow,
@@ -1248,61 +1248,61 @@ pub enum EffectId {
     Tanji2,
     /// `EF_PRESSEDBODY`
     #[value_string = "EF_PRESSEDBODY"]
-    Pressedbody,
+    PressedBody,
     /// `EF_SPINEDBODY`
     #[value_string = "EF_SPINEDBODY"]
-    Spinedbody,
+    SpinedBody,
     /// `EF_KICKEDBODY`
     #[value_string = "EF_KICKEDBODY"]
-    Kickedbody,
+    KickedBody,
     /// `EF_AIRTEXTURE`
     #[value_string = "EF_AIRTEXTURE"]
-    Airtexture,
+    AirTexture,
     /// `EF_HITBODY`
     #[value_string = "EF_HITBODY"]
-    Hitbody,
+    HitBody,
     /// `EF_DOUBLEGUMGANG`
     #[value_string = "EF_DOUBLEGUMGANG"]
-    Doublegumgang,
+    DoubleGumGang,
     /// `EF_REFLECTBODY`
     #[value_string = "EF_REFLECTBODY"]
-    Reflectbody,
+    ReflectBody,
     /// `EF_BABYBODY`
     #[value_string = "EF_BABYBODY"]
-    Babybody,
+    BabyBody,
     /// `EF_BABYBODY2`
     #[value_string = "EF_BABYBODY2"]
-    Babybody2,
+    BabyBody2,
     /// `EF_GIANTBODY`
     #[value_string = "EF_GIANTBODY"]
-    Giantbody,
+    GiantBody,
     /// `EF_GIANTBODY2`
     #[value_string = "EF_GIANTBODY2"]
-    Giantbody2,
+    GiantBody2,
     /// `EF_ASURABODY`
     #[value_string = "EF_ASURABODY"]
-    Asurabody,
+    AsuraBody,
     /// `EF_4WAYBODY`
     #[value_string = "EF_4WAYBODY"]
-    Ef4waybody,
+    Ef4WayBody,
     /// `EF_QUAKEBODY`
     #[value_string = "EF_QUAKEBODY"]
-    Quakebody,
+    QuakeBody,
     /// `EF_ASURABODY_MONSTER`
     #[value_string = "EF_ASURABODY_MONSTER"]
-    AsurabodyMonster,
+    AsuraBodyMonster,
     /// `EF_HITLINE3`
     #[value_string = "EF_HITLINE3"]
-    Hitline3,
+    HitLine3,
     /// `EF_HITLINE4`
     #[value_string = "EF_HITLINE4"]
-    Hitline4,
+    HitLine4,
     /// `EF_HITLINE5`
     #[value_string = "EF_HITLINE5"]
-    Hitline5,
+    HitLine5,
     /// `EF_HITLINE6`
     #[value_string = "EF_HITLINE6"]
-    Hitline6,
+    HitLine6,
     /// `EF_ELECTRIC`
     #[value_string = "EF_ELECTRIC"]
     Electric,
@@ -1311,19 +1311,19 @@ pub enum EffectId {
     Electric2,
     /// `EF_HITLINE7`
     #[value_string = "EF_HITLINE7"]
-    Hitline7,
+    HitLine7,
     /// `EF_STORMKICK`
     #[value_string = "EF_STORMKICK"]
-    Stormkick,
+    StormKick,
     /// `EF_HALFSPHERE`
     #[value_string = "EF_HALFSPHERE"]
-    Halfsphere,
+    HalfSphere,
     /// `EF_ATTACKENERGY`
     #[value_string = "EF_ATTACKENERGY"]
-    Attackenergy,
+    AttackEnergy,
     /// `EF_ATTACKENERGY2`
     #[value_string = "EF_ATTACKENERGY2"]
-    Attackenergy2,
+    AttackEnergy2,
     /// `EF_CHEMICAL3`
     #[value_string = "EF_CHEMICAL3"]
     Chemical3,
@@ -1332,22 +1332,22 @@ pub enum EffectId {
     Assumptio2,
     /// `EF_BLUECASTING`
     #[value_string = "EF_BLUECASTING"]
-    Bluecasting,
+    BlueCasting,
     /// `EF_RUN`
     #[value_string = "EF_RUN"]
     Run,
     /// `EF_STOPRUN`
     #[value_string = "EF_STOPRUN"]
-    Stoprun,
+    StopRun,
     /// `EF_STOPEFFECT`
     #[value_string = "EF_STOPEFFECT"]
-    Stopeffect,
+    StopEffect,
     /// `EF_JUMPBODY`
     #[value_string = "EF_JUMPBODY"]
-    Jumpbody,
+    JumpBody,
     /// `EF_LANDBODY`
     #[value_string = "EF_LANDBODY"]
-    Landbody,
+    LandBody,
     /// `EF_FOOT3`
     #[value_string = "EF_FOOT3"]
     Foot3,
@@ -1359,10 +1359,10 @@ pub enum EffectId {
     TaeReady,
     /// `EF_GRANDCROSS2`
     #[value_string = "EF_GRANDCROSS2"]
-    Grandcross2,
+    GrandCross2,
     /// `EF_SOULSTRIKE2`
     #[value_string = "EF_SOULSTRIKE2"]
-    Soulstrike2,
+    SoulStrike2,
     /// `EF_YUFITEL2`
     #[value_string = "EF_YUFITEL2"]
     Yufitel2,
@@ -1371,67 +1371,67 @@ pub enum EffectId {
     NpcStop,
     /// `EF_DARKCASTING`
     #[value_string = "EF_DARKCASTING"]
-    Darkcasting,
+    DarkCasting,
     /// `EF_GUMGANGNPC`
     #[value_string = "EF_GUMGANGNPC"]
-    Gumgangnpc,
+    GumGangNpc,
     /// `EF_AGIUP`
     #[value_string = "EF_AGIUP"]
     Agiup,
     /// `EF_JUMPKICK`
     #[value_string = "EF_JUMPKICK"]
-    Jumpkick,
+    JumpKick,
     /// `EF_QUAKEBODY2`
     #[value_string = "EF_QUAKEBODY2"]
-    Quakebody2,
+    QuakeBody2,
     /// `EF_STORMKICK1`
     #[value_string = "EF_STORMKICK1"]
-    Stormkick1,
+    StormKick1,
     /// `EF_STORMKICK2`
     #[value_string = "EF_STORMKICK2"]
-    Stormkick2,
+    StormKick2,
     /// `EF_STORMKICK3`
     #[value_string = "EF_STORMKICK3"]
-    Stormkick3,
+    StormKick3,
     /// `EF_STORMKICK4`
     #[value_string = "EF_STORMKICK4"]
-    Stormkick4,
+    StormKick4,
     /// `EF_STORMKICK5`
     #[value_string = "EF_STORMKICK5"]
-    Stormkick5,
+    StormKick5,
     /// `EF_STORMKICK6`
     #[value_string = "EF_STORMKICK6"]
-    Stormkick6,
+    StormKick6,
     /// `EF_STORMKICK7`
     #[value_string = "EF_STORMKICK7"]
-    Stormkick7,
+    StormKick7,
     /// `EF_SPINEDBODY2`
     #[value_string = "EF_SPINEDBODY2"]
-    Spinedbody2,
+    SpinedBody2,
     /// `EF_BEGINASURA1`
     #[value_string = "EF_BEGINASURA1"]
-    Beginasura1,
+    BeginAsura1,
     /// `EF_BEGINASURA2`
     #[value_string = "EF_BEGINASURA2"]
-    Beginasura2,
+    BeginAsura2,
     /// `EF_BEGINASURA3`
     #[value_string = "EF_BEGINASURA3"]
-    Beginasura3,
+    BeginAsura3,
     /// `EF_BEGINASURA4`
     #[value_string = "EF_BEGINASURA4"]
-    Beginasura4,
+    BeginAsura4,
     /// `EF_BEGINASURA5`
     #[value_string = "EF_BEGINASURA5"]
-    Beginasura5,
+    BeginAsura5,
     /// `EF_BEGINASURA6`
     #[value_string = "EF_BEGINASURA6"]
-    Beginasura6,
+    BeginAsura6,
     /// `EF_BEGINASURA7`
     #[value_string = "EF_BEGINASURA7"]
-    Beginasura7,
+    BeginAsura7,
     /// `EF_AURABLADE2`
     #[value_string = "EF_AURABLADE2"]
-    Aurablade2,
+    AuraBlade2,
     /// `EF_DEVIL1`
     #[value_string = "EF_DEVIL1"]
     Devil1,
@@ -1464,22 +1464,22 @@ pub enum EffectId {
     Devil10,
     /// `EF_DOUBLEGUMGANG2`
     #[value_string = "EF_DOUBLEGUMGANG2"]
-    Doublegumgang2,
+    DoubleGumGang2,
     /// `EF_DOUBLEGUMGANG3`
     #[value_string = "EF_DOUBLEGUMGANG3"]
-    Doublegumgang3,
+    DoubleGumGang3,
     /// `EF_BLACKDEVIL`
     #[value_string = "EF_BLACKDEVIL"]
-    Blackdevil,
+    BlackDevil,
     /// `EF_FLOWERCAST`
     #[value_string = "EF_FLOWERCAST"]
-    Flowercast,
+    FlowerCast,
     /// `EF_FLOWERCAST2`
     #[value_string = "EF_FLOWERCAST2"]
-    Flowercast2,
+    FlowerCast2,
     /// `EF_FLOWERCAST3`
     #[value_string = "EF_FLOWERCAST3"]
-    Flowercast3,
+    FlowerCast3,
     /// `EF_MOCHI`
     #[value_string = "EF_MOCHI"]
     Mochi,
@@ -1491,7 +1491,7 @@ pub enum EffectId {
     Edp,
     /// `EF_SHIELDBOOMERANG2`
     #[value_string = "EF_SHIELDBOOMERANG2"]
-    Shieldboomerang2,
+    ShieldBoomerang2,
     /// `EF_RG_COIN2`
     #[value_string = "EF_RG_COIN2"]
     RgCoin2,
@@ -1509,16 +1509,16 @@ pub enum EffectId {
     Slim3,
     /// `EF_CHEMICALBODY`
     #[value_string = "EF_CHEMICALBODY"]
-    Chemicalbody,
+    ChemicalBody,
     /// `EF_CASTSPIN`
     #[value_string = "EF_CASTSPIN"]
-    Castspin,
+    CastSpin,
     /// `EF_PIERCEBODY`
     #[value_string = "EF_PIERCEBODY"]
-    Piercebody,
+    PierceBody,
     /// `EF_SOULLINK`
     #[value_string = "EF_SOULLINK"]
-    Soullink,
+    SoulLink,
     /// `EF_CHOOKGI2`
     #[value_string = "EF_CHOOKGI2"]
     Chookgi2,
@@ -1527,7 +1527,7 @@ pub enum EffectId {
     Memorize,
     /// `EF_SOULLIGHT`
     #[value_string = "EF_SOULLIGHT"]
-    Soullight,
+    SoulLight,
     /// `EF_MAPAE`
     #[value_string = "EF_MAPAE"]
     Mapae,
@@ -1536,19 +1536,19 @@ pub enum EffectId {
     Itempokjuk,
     /// `EF_05VAL`
     #[value_string = "EF_05VAL"]
-    Ef05val,
+    Ef05Val,
     /// `EF_BEGINASURA11`
     #[value_string = "EF_BEGINASURA11"]
-    Beginasura11,
+    BeginAsura11,
     /// `EF_NIGHT`
     #[value_string = "EF_NIGHT"]
     Night,
     /// `EF_CHEMICAL2DASH`
     #[value_string = "EF_CHEMICAL2DASH"]
-    Chemical2dash,
+    Chemical2Dash,
     /// `EF_GROUNDSAMPLE`
     #[value_string = "EF_GROUNDSAMPLE"]
-    Groundsample,
+    GroundSample,
     /// `EF_GI_EXPLOSION`
     #[value_string = "EF_GI_EXPLOSION"]
     GiExplosion,
@@ -1566,85 +1566,85 @@ pub enum EffectId {
     Cartter,
     /// `EF_ITEMFAST`
     #[value_string = "EF_ITEMFAST"]
-    Itemfast,
+    ItemFast,
     /// `EF_SHIELDBOOMERANG3`
     #[value_string = "EF_SHIELDBOOMERANG3"]
-    Shieldboomerang3,
+    ShieldBoomerang3,
     /// `EF_DOUBLECASTBODY`
     #[value_string = "EF_DOUBLECASTBODY"]
-    Doublecastbody,
+    DoubleCastBody,
     /// `EF_GRAVITATION`
     #[value_string = "EF_GRAVITATION"]
     Gravitation,
     /// `EF_TAROTCARD1`
     #[value_string = "EF_TAROTCARD1"]
-    Tarotcard1,
+    TarotCard1,
     /// `EF_TAROTCARD2`
     #[value_string = "EF_TAROTCARD2"]
-    Tarotcard2,
+    TarotCard2,
     /// `EF_TAROTCARD3`
     #[value_string = "EF_TAROTCARD3"]
-    Tarotcard3,
+    TarotCard3,
     /// `EF_TAROTCARD4`
     #[value_string = "EF_TAROTCARD4"]
-    Tarotcard4,
+    TarotCard4,
     /// `EF_TAROTCARD5`
     #[value_string = "EF_TAROTCARD5"]
-    Tarotcard5,
+    TarotCard5,
     /// `EF_TAROTCARD6`
     #[value_string = "EF_TAROTCARD6"]
-    Tarotcard6,
+    TarotCard6,
     /// `EF_TAROTCARD7`
     #[value_string = "EF_TAROTCARD7"]
-    Tarotcard7,
+    TarotCard7,
     /// `EF_TAROTCARD8`
     #[value_string = "EF_TAROTCARD8"]
-    Tarotcard8,
+    TarotCard8,
     /// `EF_TAROTCARD9`
     #[value_string = "EF_TAROTCARD9"]
-    Tarotcard9,
+    TarotCard9,
     /// `EF_TAROTCARD10`
     #[value_string = "EF_TAROTCARD10"]
-    Tarotcard10,
+    TarotCard10,
     /// `EF_TAROTCARD11`
     #[value_string = "EF_TAROTCARD11"]
-    Tarotcard11,
+    TarotCard11,
     /// `EF_TAROTCARD12`
     #[value_string = "EF_TAROTCARD12"]
-    Tarotcard12,
+    TarotCard12,
     /// `EF_TAROTCARD13`
     #[value_string = "EF_TAROTCARD13"]
-    Tarotcard13,
+    TarotCard13,
     /// `EF_TAROTCARD14`
     #[value_string = "EF_TAROTCARD14"]
-    Tarotcard14,
+    TarotCard14,
     /// `EF_ACIDDEMON`
     #[value_string = "EF_ACIDDEMON"]
-    Aciddemon,
+    AcidDemon,
     /// `EF_GREENBODY`
     #[value_string = "EF_GREENBODY"]
-    Greenbody,
+    GreenBody,
     /// `EF_THROWITEM4`
     #[value_string = "EF_THROWITEM4"]
-    Throwitem4,
+    ThrowItem4,
     /// `EF_BABYBODY_BACK`
     #[value_string = "EF_BABYBODY_BACK"]
-    BabybodyBack,
+    BabyBodyBack,
     /// `EF_THROWITEM5`
     #[value_string = "EF_THROWITEM5"]
-    Throwitem5,
+    ThrowItem5,
     /// `EF_BLUEBODY`
     #[value_string = "EF_BLUEBODY"]
-    Bluebody,
+    BlueBody,
     /// `EF_HATED`
     #[value_string = "EF_HATED"]
     Hated,
     /// `EF_REDLIGHTBODY`
     #[value_string = "EF_REDLIGHTBODY"]
-    Redlightbody,
+    RedLightBody,
     /// `EF_RO2YEAR`
     #[value_string = "EF_RO2YEAR"]
-    Ro2year,
+    Ro2Year,
     /// `EF_SMA_READY`
     #[value_string = "EF_SMA_READY"]
     SmaReady,
@@ -1659,7 +1659,7 @@ pub enum EffectId {
     BlueHit,
     /// `EF_QUAKEBODY3`
     #[value_string = "EF_QUAKEBODY3"]
-    Quakebody3,
+    QuakeBody3,
     /// `EF_SMA`
     #[value_string = "EF_SMA"]
     Sma,
@@ -1671,7 +1671,7 @@ pub enum EffectId {
     Stin2,
     /// `EF_HITTEXTURE`
     #[value_string = "EF_HITTEXTURE"]
-    Hittexture,
+    HitTexture,
     /// `EF_STIN3`
     #[value_string = "EF_STIN3"]
     Stin3,
@@ -1680,16 +1680,16 @@ pub enum EffectId {
     Sma3,
     /// `EF_BLUEFALL`
     #[value_string = "EF_BLUEFALL"]
-    Bluefall,
+    BlueFall,
     /// `EF_BLUEFALL_90`
     #[value_string = "EF_BLUEFALL_90"]
-    Bluefall90,
+    BlueFall90,
     /// `EF_FASTBLUEFALL`
     #[value_string = "EF_FASTBLUEFALL"]
-    Fastbluefall,
+    FastBlueFall,
     /// `EF_FASTBLUEFALL_90`
     #[value_string = "EF_FASTBLUEFALL_90"]
-    Fastbluefall90,
+    FastBlueFall90,
     /// `EF_BIG_PORTAL`
     #[value_string = "EF_BIG_PORTAL"]
     BigPortal,
@@ -1701,7 +1701,7 @@ pub enum EffectId {
     ScreenQuake,
     /// `EF_HOMUNCASTING`
     #[value_string = "EF_HOMUNCASTING"]
-    Homuncasting,
+    HomunCasting,
     /// `EF_HFLIMOON1`
     #[value_string = "EF_HFLIMOON1"]
     Hflimoon1,
@@ -1716,13 +1716,13 @@ pub enum EffectId {
     HoUp,
     /// `EF_HAMIDEFENCE`
     #[value_string = "EF_HAMIDEFENCE"]
-    Hamidefence,
+    HamiDefence,
     /// `EF_HAMICASTLE`
     #[value_string = "EF_HAMICASTLE"]
-    Hamicastle,
+    HamiCastle,
     /// `EF_HAMIBLOOD`
     #[value_string = "EF_HAMIBLOOD"]
-    Hamiblood,
+    HamiBlood,
     /// `EF_HATED2`
     #[value_string = "EF_HATED2"]
     Hated2,
@@ -1809,16 +1809,16 @@ pub enum EffectId {
     Shrink,
     /// `EF_THROWITEM6`
     #[value_string = "EF_THROWITEM6"]
-    Throwitem6,
+    ThrowItem6,
     /// `EF_SIGHT2`
     #[value_string = "EF_SIGHT2"]
     Sight2,
     /// `EF_QUAKEBODY4`
     #[value_string = "EF_QUAKEBODY4"]
-    Quakebody4,
+    QuakeBody4,
     /// `EF_FIREHIT2`
     #[value_string = "EF_FIREHIT2"]
-    Firehit2,
+    FireHit2,
     /// `EF_NPC_STOP2`
     #[value_string = "EF_NPC_STOP2"]
     NpcStop2,
@@ -1848,16 +1848,16 @@ pub enum EffectId {
     Hapgyeok,
     /// `EF_THROWITEM7`
     #[value_string = "EF_THROWITEM7"]
-    Throwitem7,
+    ThrowItem7,
     /// `EF_THROWITEM8`
     #[value_string = "EF_THROWITEM8"]
-    Throwitem8,
+    ThrowItem8,
     /// `EF_THROWITEM9`
     #[value_string = "EF_THROWITEM9"]
-    Throwitem9,
+    ThrowItem9,
     /// `EF_THROWITEM10`
     #[value_string = "EF_THROWITEM10"]
-    Throwitem10,
+    ThrowItem10,
     /// `EF_BUNSINJYUTSU`
     #[value_string = "EF_BUNSINJYUTSU"]
     Bunsinjyutsu,
@@ -1875,7 +1875,7 @@ pub enum EffectId {
     Stin4,
     /// `EF_THUNDERSTORM2`
     #[value_string = "EF_THUNDERSTORM2"]
-    Thunderstorm2,
+    ThunderStorm2,
     /// `EF_CHEMICAL4`
     #[value_string = "EF_CHEMICAL4"]
     Chemical4,
@@ -1938,31 +1938,31 @@ pub enum EffectId {
     FlareS,
     /// `EF_RAPIDSHOWER`
     #[value_string = "EF_RAPIDSHOWER"]
-    Rapidshower,
+    RapidShower,
     /// `EF_MAGICALBULLET`
     #[value_string = "EF_MAGICALBULLET"]
-    Magicalbullet,
+    MagicalBullet,
     /// `EF_SPREADATTACK`
     #[value_string = "EF_SPREADATTACK"]
-    Spreadattack,
+    SpreadAttack,
     /// `EF_TRACKCASTING`
     #[value_string = "EF_TRACKCASTING"]
-    Trackcasting,
+    TrackCasting,
     /// `EF_TRACKING`
     #[value_string = "EF_TRACKING"]
     Tracking,
     /// `EF_TRIPLEACTION`
     #[value_string = "EF_TRIPLEACTION"]
-    Tripleaction,
+    TripleAction,
     /// `EF_BULLSEYE`
     #[value_string = "EF_BULLSEYE"]
     Bullseye,
     /// `EF_MAP_MAGICZONE`
     #[value_string = "EF_MAP_MAGICZONE"]
-    MapMagiczone,
+    MapMagicZone,
     /// `EF_MAP_MAGICZONE2`
     #[value_string = "EF_MAP_MAGICZONE2"]
-    MapMagiczone2,
+    MapMagicZone2,
     /// `EF_DAMAGE1`
     #[value_string = "EF_DAMAGE1"]
     Damage1,
@@ -1974,10 +1974,10 @@ pub enum EffectId {
     Damage13,
     /// `EF_UNDEADBODY`
     #[value_string = "EF_UNDEADBODY"]
-    Undeadbody,
+    UndeadBody,
     /// `EF_UNDEADBODY_DEL`
     #[value_string = "EF_UNDEADBODY_DEL"]
-    UndeadbodyDel,
+    UndeadBodyDel,
     /// `EF_GREEN_NUMBER`
     #[value_string = "EF_GREEN_NUMBER"]
     GreenNumber,
@@ -2013,13 +2013,13 @@ pub enum EffectId {
     DaSpace,
     /// `EF_DRAGONFEAR`
     #[value_string = "EF_DRAGONFEAR"]
-    Dragonfear,
+    DragonFear,
     /// `EF_BLEEDING`
     #[value_string = "EF_BLEEDING"]
     Bleeding,
     /// `EF_WIDECONFUSE`
     #[value_string = "EF_WIDECONFUSE"]
-    Wideconfuse,
+    WideConfuse,
     /// `EF_BOTTOM_RUNNER`
     #[value_string = "EF_BOTTOM_RUNNER"]
     BottomRunner,
@@ -2031,16 +2031,16 @@ pub enum EffectId {
     CrystalBlue,
     /// `EF_BOTTOM_EVILLAND`
     #[value_string = "EF_BOTTOM_EVILLAND"]
-    BottomEvilland,
+    BottomEvilLand,
     /// `EF_GUARD3`
     #[value_string = "EF_GUARD3"]
     Guard3,
     /// `EF_NPC_SLOWCAST`
     #[value_string = "EF_NPC_SLOWCAST"]
-    NpcSlowcast,
+    NpcSlowCast,
     /// `EF_CRITICALWOUND`
     #[value_string = "EF_CRITICALWOUND"]
-    Criticalwound,
+    CriticalWound,
     /// `EF_GREEN99_3`
     #[value_string = "EF_GREEN99_3"]
     Green993,
@@ -2052,7 +2052,7 @@ pub enum EffectId {
     Green996,
     /// `EF_MAPSPHERE`
     #[value_string = "EF_MAPSPHERE"]
-    Mapsphere,
+    MapSphere,
     /// `EF_POK_LOVE`
     #[value_string = "EF_POK_LOVE"]
     PokLove,
@@ -2070,10 +2070,10 @@ pub enum EffectId {
     PokChristmas,
     /// `EF_MAP_MAGICZONE3`
     #[value_string = "EF_MAP_MAGICZONE3"]
-    MapMagiczone3,
+    MapMagicZone3,
     /// `EF_MAP_MAGICZONE4`
     #[value_string = "EF_MAP_MAGICZONE4"]
-    MapMagiczone4,
+    MapMagicZone4,
     /// `EF_DUST`
     #[value_string = "EF_DUST"]
     Dust,
@@ -2106,10 +2106,10 @@ pub enum EffectId {
     Cloud8,
     /// `EF_FLOWERLEAF`
     #[value_string = "EF_FLOWERLEAF"]
-    Flowerleaf,
+    FlowerLeaf,
     /// `EF_MAPSPHERE2`
     #[value_string = "EF_MAPSPHERE2"]
-    Mapsphere2,
+    MapSphere2,
     /// `EF_GLOW11`
     #[value_string = "EF_GLOW11"]
     Glow11,
@@ -2124,23 +2124,23 @@ pub enum EffectId {
     Foot6,
     /// `EF_AIRTEXTURE2`
     #[value_string = "EF_AIRTEXTURE2"]
-    Airtexture2,
+    AirTexture2,
     /// `EF_AIRTEXTURE3`
     #[value_string = "EF_AIRTEXTURE3"]
-    Airtexture3,
+    AirTexture3,
     /// `EF_AIRTEXTURE4`
     #[value_string = "EF_AIRTEXTURE4"]
-    Airtexture4,
+    AirTexture4,
     /// `EF_CODE_EFFECT_BEGIN`
     #[value_string = "EF_CODE_EFFECT_BEGIN"]
     #[value = 1000]
     CodeEffectBegin,
     /// `EF_MAKEBLUR3`
     #[value_string = "EF_MAKEBLUR3"]
-    Makeblur3,
+    MakeBlur3,
     /// `EF_MAKEBLUR4`
     #[value_string = "EF_MAKEBLUR4"]
-    Makeblur4,
+    MakeBlur4,
     /// `EF_BLOOD_FLY`
     #[value_string = "EF_BLOOD_FLY"]
     BloodFly,
@@ -2149,16 +2149,16 @@ pub enum EffectId {
     Hit7,
     /// `EF_TEIHIT1REVERSE`
     #[value_string = "EF_TEIHIT1REVERSE"]
-    Teihit1reverse,
+    TeiHit1Reverse,
     /// `EF_TEIHIT2REVERSE`
     #[value_string = "EF_TEIHIT2REVERSE"]
-    Teihit2reverse,
+    TeiHit2Reverse,
     /// `EF_MAKEBLUR5`
     #[value_string = "EF_MAKEBLUR5"]
-    Makeblur5,
+    MakeBlur5,
     /// `EF_ENCHANTPOISON_FLOW`
     #[value_string = "EF_ENCHANTPOISON_FLOW"]
-    EnchantpoisonFlow,
+    EnchantPoisonFlow,
     /// `EF_ARROW_YELLOW`
     #[value_string = "EF_ARROW_YELLOW"]
     ArrowYellow,
@@ -2170,13 +2170,13 @@ pub enum EffectId {
     Sight3,
     /// `EF_TEIHIT3REVERSE`
     #[value_string = "EF_TEIHIT3REVERSE"]
-    Teihit3reverse,
+    TeiHit3Reverse,
     /// `EF_BEGINSPELLWHITE`
     #[value_string = "EF_BEGINSPELLWHITE"]
-    Beginspellwhite,
+    BeginSpellWhite,
     /// `EF_BEGINSPELL8`
     #[value_string = "EF_BEGINSPELL8"]
-    Beginspell8,
+    BeginSpell8,
     /// `EF_ENDURE_ZHAN`
     #[value_string = "EF_ENDURE_ZHAN"]
     EndureZhan,
@@ -2194,13 +2194,13 @@ pub enum EffectId {
     WindBuff,
     /// `EF_BEGINSPELLRED`
     #[value_string = "EF_BEGINSPELLRED"]
-    Beginspellred,
+    BeginSpellRed,
     /// `EF_GREEN_POP`
     #[value_string = "EF_GREEN_POP"]
     GreenPop,
     /// `EF_BEGINSPELL_N`
     #[value_string = "EF_BEGINSPELL_N"]
-    BeginspellN,
+    BeginSpellN,
     /// `EF_ARROW_DOWN`
     #[value_string = "EF_ARROW_DOWN"]
     ArrowDown,
@@ -2216,7 +2216,7 @@ pub enum EffectId {
     TextureFalling,
     /// `EF_SPHEREWIND3`
     #[value_string = "EF_SPHEREWIND3"]
-    Spherewind3,
+    SphereWind3,
     /// `EF_PROCESS2_END`
     #[value_string = "EF_PROCESS2_END"]
     Process2End,
@@ -2229,10 +2229,10 @@ pub enum EffectId {
     Shake,
     /// `EF_LEVELUP`
     #[value_string = "EF_LEVELUP"]
-    Levelup,
+    LevelUp,
     /// `EF_JOBLEVELUP`
     #[value_string = "EF_JOBLEVELUP"]
-    Joblevelup,
+    JobLevelUp,
     /// `EF_NPCDEAD`
     #[value_string = "EF_NPCDEAD"]
     Npcdead,
@@ -2277,38 +2277,38 @@ pub enum EffectId {
     Flammule,
     /// `EF_BLINGLINE`
     #[value_string = "EF_BLINGLINE"]
-    Blingline,
+    BlingLine,
     /// `EF_BLINGLINE2`
     #[value_string = "EF_BLINGLINE2"]
-    Blingline2,
+    BlingLine2,
     /// `EF_GROUNDIMAGE`
     #[value_string = "EF_GROUNDIMAGE"]
-    Groundimage,
+    GroundImage,
     /// `EF_GROUNDIMAGE3`
     #[value_string = "EF_GROUNDIMAGE3"]
-    Groundimage3,
+    GroundImage3,
     /// `EF_GROUNDIMAGE5`
     #[value_string = "EF_GROUNDIMAGE5"]
-    Groundimage5,
+    GroundImage5,
     /// `EF_GROUNDIMAGE7`
     #[value_string = "EF_GROUNDIMAGE7"]
-    Groundimage7,
+    GroundImage7,
     /// `EF_GROUNDIMAGE9`
     #[value_string = "EF_GROUNDIMAGE9"]
-    Groundimage9,
+    GroundImage9,
     /// `EF_CODE2_EFFECT_BEGIN`
     #[value_string = "EF_CODE2_EFFECT_BEGIN"]
     #[value = 1200]
     Code2EffectBegin,
     /// `EF_CASTFLOWER`
     #[value_string = "EF_CASTFLOWER"]
-    Castflower,
+    CastFlower,
     /// `EF_ROTATEFLOWER`
     #[value_string = "EF_ROTATEFLOWER"]
-    Rotateflower,
+    RotateFlower,
     /// `EF_FLYUP`
     #[value_string = "EF_FLYUP"]
-    Flyup,
+    FlyUp,
     /// `EF_ACTOR_COLOR`
     #[value_string = "EF_ACTOR_COLOR"]
     ActorColor,
@@ -2341,7 +2341,7 @@ pub enum EffectId {
     GetItem,
     /// `EF_LIGHT_ROLESHIELD`
     #[value_string = "EF_LIGHT_ROLESHIELD"]
-    LightRoleshield,
+    LightRoleShield,
     /// `EF_LIGHT_HEAD1`
     #[value_string = "EF_LIGHT_HEAD1"]
     LightHead1,
@@ -2403,13 +2403,13 @@ pub enum EffectId {
     TestEffectBegin,
     /// `EF_SELECTRING`
     #[value_string = "EF_SELECTRING"]
-    Selectring,
+    SelectRing,
     /// `EF_TESTEFFECT`
     #[value_string = "EF_TESTEFFECT"]
-    Testeffect,
+    TestEffect,
     /// `EF_TESTBODYLIGHT`
     #[value_string = "EF_TESTBODYLIGHT"]
-    Testbodylight,
+    TestBodyLight,
     /// `EF_ZOOM_IN`
     #[value_string = "EF_ZOOM_IN"]
     ZoomIn,
@@ -2442,22 +2442,22 @@ pub enum EffectId {
     Smdef,
     /// `EF_MGATTACK1`
     #[value_string = "EF_MGATTACK1"]
-    Mgattack1,
+    MgAttack1,
     /// `EF_MGATTACK2`
     #[value_string = "EF_MGATTACK2"]
-    Mgattack2,
+    MgAttack2,
     /// `EF_ALATTACK1`
     #[value_string = "EF_ALATTACK1"]
-    Alattack1,
+    AlAttack1,
     /// `EF_ALATTACK2`
     #[value_string = "EF_ALATTACK2"]
-    Alattack2,
+    AlAttack2,
     /// `EF_ALATTACK3`
     #[value_string = "EF_ALATTACK3"]
-    Alattack3,
+    AlAttack3,
     /// `EF_ALATTACK4`
     #[value_string = "EF_ALATTACK4"]
-    Alattack4,
+    AlAttack4,
     /// `EF_ALDEF2`
     #[value_string = "EF_ALDEF2"]
     Aldef2,
@@ -2481,7 +2481,7 @@ pub enum EffectId {
     DevilRed,
     /// `EF_DECAGILITYBUF`
     #[value_string = "EF_DECAGILITYBUF"]
-    Decagilitybuf,
+    DecAgilityBuf,
 }
 
 
@@ -2490,239 +2490,239 @@ impl EffectId {
         Some(match skill_id {
             SkillEnum::SmBash => EffectId::Bash,
             SkillEnum::SmProvoke => EffectId::Invenom,
-            SkillEnum::SmMagnum => EffectId::Magnumbreak,
+            SkillEnum::SmMagnum => EffectId::MagnumBreak,
             SkillEnum::SmEndure => EffectId::Endure,
             SkillEnum::MgSight => EffectId::Sight,
-            SkillEnum::MgSafetywall => EffectId::Glasswall2,
-            SkillEnum::MgSoulstrike => EffectId::Soulstrike,
-            SkillEnum::MgColdbolt => EffectId::Firesplashhit,
-            SkillEnum::MgFrostdiver => EffectId::Frostdiver,
-            SkillEnum::MgStonecurse => EffectId::Stonecurse,
-            SkillEnum::MgFireball => EffectId::Fireball,
-            SkillEnum::MgFirewall => EffectId::Firewall,
-            SkillEnum::MgFirebolt => EffectId::Spraypond,
-            SkillEnum::MgLightningbolt => EffectId::Lightbolt,
-            SkillEnum::MgThunderstorm => EffectId::Thunderstorm,
+            SkillEnum::MgSafetywall => EffectId::GlassWall2,
+            SkillEnum::MgSoulstrike => EffectId::SoulStrike,
+            SkillEnum::MgColdbolt => EffectId::FireSplashHit,
+            SkillEnum::MgFrostdiver => EffectId::FrostDiver,
+            SkillEnum::MgStonecurse => EffectId::StoneCurse,
+            SkillEnum::MgFireball => EffectId::FireBall,
+            SkillEnum::MgFirewall => EffectId::FireWall,
+            SkillEnum::MgFirebolt => EffectId::SprayPond,
+            SkillEnum::MgLightningbolt => EffectId::LightBolt,
+            SkillEnum::MgThunderstorm => EffectId::ThunderStorm,
             SkillEnum::AlRuwach => EffectId::Ruwach,
-            SkillEnum::AlPneuma => EffectId::Firepillaron,
-            SkillEnum::AlWarp => EffectId::Readyportal,
+            SkillEnum::AlPneuma => EffectId::FirePillarOn,
+            SkillEnum::AlWarp => EffectId::ReadyPortal,
             SkillEnum::AlHeal => EffectId::Heal,
-            SkillEnum::AlIncagi => EffectId::Incagility,
-            SkillEnum::AlDecagi => EffectId::Decagility,
+            SkillEnum::AlIncagi => EffectId::IncAgility,
+            SkillEnum::AlDecagi => EffectId::DecAgility,
             SkillEnum::AlHolywater => EffectId::Aqua,
             SkillEnum::AlCrucis => EffectId::Signum,
             SkillEnum::AlAngelus => EffectId::Angelus,
             SkillEnum::AlBlessing => EffectId::Blessing,
-            SkillEnum::AlCure => EffectId::Arrowshot,
-            SkillEnum::AcConcentration => EffectId::Spearstabself,
+            SkillEnum::AlCure => EffectId::ArrowShot,
+            SkillEnum::AcConcentration => EffectId::SpearStabSelf,
             SkillEnum::AcDouble => EffectId::Bash,
             SkillEnum::TfSteal => EffectId::Steal,
             SkillEnum::TfPoison => EffectId::Pattack,
-            SkillEnum::TfDetoxify => EffectId::Poisonattack,
-            SkillEnum::KnPierce => EffectId::Shockwave,
+            SkillEnum::TfDetoxify => EffectId::PoisonAttack,
+            SkillEnum::KnPierce => EffectId::ShockWave,
             SkillEnum::KnBrandishspear => EffectId::Mvp,
-            SkillEnum::KnSpearstab => EffectId::Earthhit,
-            SkillEnum::KnSpearboomerang => EffectId::Pierceself,
-            SkillEnum::KnTwohandquicken => EffectId::Poisonreact2,
+            SkillEnum::KnSpearstab => EffectId::EarthHit,
+            SkillEnum::KnSpearboomerang => EffectId::PierceSelf,
+            SkillEnum::KnTwohandquicken => EffectId::PoisonReact2,
             SkillEnum::KnAutocounter => EffectId::Splasher,
-            SkillEnum::KnBowlingbash => EffectId::Shockwavehit,
-            SkillEnum::PrImpositio => EffectId::Turnundead,
-            SkillEnum::PrSuffragium => EffectId::Lexaeterna,
+            SkillEnum::KnBowlingbash => EffectId::ShockWaveHit,
+            SkillEnum::PrImpositio => EffectId::TurnUndead,
+            SkillEnum::PrSuffragium => EffectId::LexAeterna,
             SkillEnum::PrAspersio => EffectId::Sanctuary,
-            SkillEnum::PrBenedictio => EffectId::Stormgust,
+            SkillEnum::PrBenedictio => EffectId::StormGust,
             SkillEnum::PrSanctuary => EffectId::Pierce,
             SkillEnum::PrSlowpoison => EffectId::Freeze,
             SkillEnum::PrStrecovery => EffectId::Magnificat,
-            SkillEnum::PrKyrie => EffectId::Gaspush,
-            SkillEnum::PrMagnificat => EffectId::Icewall,
-            SkillEnum::PrGloria => EffectId::Bowlingbash,
+            SkillEnum::PrKyrie => EffectId::GasPush,
+            SkillEnum::PrMagnificat => EffectId::IceWall,
+            SkillEnum::PrGloria => EffectId::BowlingBash,
             SkillEnum::PrLexdivina => EffectId::Impositio,
-            SkillEnum::PrTurnundead => EffectId::Bowlingself,
+            SkillEnum::PrTurnundead => EffectId::BowlingSelf,
             SkillEnum::WzFirepillar => EffectId::Yufitelhit,
-            SkillEnum::WzSightrasher => EffectId::Lockon,
+            SkillEnum::WzSightrasher => EffectId::LockOn,
             SkillEnum::WzMeteor => EffectId::Lord,
             SkillEnum::WzJupitel => EffectId::Benedictio,
             SkillEnum::WzVermilion => EffectId::Suffragium,
             SkillEnum::WzWaterball => EffectId::Magnus,
             SkillEnum::WzIcewall => EffectId::Sphere,
-            SkillEnum::WzFrostnova => EffectId::Frostdiver2,
-            SkillEnum::WzStormgust => EffectId::Lexdivina,
+            SkillEnum::WzFrostnova => EffectId::FrostDiver2,
+            SkillEnum::WzStormgust => EffectId::LexDivina,
             SkillEnum::WzEarthspike => EffectId::Resurrection,
             SkillEnum::WzHeavendrive => EffectId::Sandman,
             SkillEnum::WzQuagmire => EffectId::Yufitel,
             SkillEnum::BsRepairweapon => EffectId::Flasher,
-            SkillEnum::BsHammerfall => EffectId::Removetrap,
-            SkillEnum::BsAdrenaline => EffectId::Firepillar,
-            SkillEnum::BsWeaponperfect => EffectId::Repairweapon,
-            SkillEnum::BsOverthrust => EffectId::Enchantpoison,
-            SkillEnum::BsMaximize => EffectId::Crashearth,
+            SkillEnum::BsHammerfall => EffectId::RemoveTrap,
+            SkillEnum::BsAdrenaline => EffectId::FirePillar,
+            SkillEnum::BsWeaponperfect => EffectId::RepairWeapon,
+            SkillEnum::BsOverthrust => EffectId::EnchantPoison,
+            SkillEnum::BsMaximize => EffectId::CrashEarth,
             SkillEnum::HtSkidtrap => EffectId::Provoke,
-            SkillEnum::HtShockwave => EffectId::Heavensdrive,
-            SkillEnum::HtSandman => EffectId::Slowpoison,
-            SkillEnum::HtFlasher => EffectId::Firepillarbomb,
-            SkillEnum::HtFreezingtrap => EffectId::Blastminebomb,
-            SkillEnum::HtBlastmine => EffectId::Maxpower,
-            SkillEnum::HtClaymoretrap => EffectId::Blastmine,
-            SkillEnum::HtRemovetrap => EffectId::Hasteup,
+            SkillEnum::HtShockwave => EffectId::HeavensDrive,
+            SkillEnum::HtSandman => EffectId::SlowPoison,
+            SkillEnum::HtFlasher => EffectId::FirePillarBomb,
+            SkillEnum::HtFreezingtrap => EffectId::BlastMineBomb,
+            SkillEnum::HtBlastmine => EffectId::MaxPower,
+            SkillEnum::HtClaymoretrap => EffectId::BlastMine,
+            SkillEnum::HtRemovetrap => EffectId::HasteUp,
             SkillEnum::HtBlitzbeat => EffectId::Kyrie,
-            SkillEnum::HtDetecting => EffectId::Waterball,
+            SkillEnum::HtDetecting => EffectId::WaterBall,
             SkillEnum::HtSpringtrap => EffectId::Bubble,
-            SkillEnum::AsCloaking => EffectId::Waterball2,
+            SkillEnum::AsCloaking => EffectId::WaterBall2,
             SkillEnum::AsSonicblow => EffectId::Revive,
             SkillEnum::AsGrimtooth => EffectId::Cloaking,
             SkillEnum::AsEnchantpoison => EffectId::Pattack,
             SkillEnum::AsPoisonreact => EffectId::Grimtooth,
-            SkillEnum::AsVenomdust => EffectId::Sonicblow,
-            SkillEnum::AsSplasher => EffectId::Poisonreact,
-            SkillEnum::NvFirstaid => EffectId::Firstaid,
-            SkillEnum::TfSprinklesand => EffectId::Sprinklesand,
-            SkillEnum::TfThrowstone => EffectId::Forestlight,
-            SkillEnum::McCartrevolution => EffectId::Tamingfailed,
+            SkillEnum::AsVenomdust => EffectId::SonicBlow,
+            SkillEnum::AsSplasher => EffectId::PoisonReact,
+            SkillEnum::NvFirstaid => EffectId::FirstAid,
+            SkillEnum::TfSprinklesand => EffectId::SprinkleSand,
+            SkillEnum::TfThrowstone => EffectId::ForestLight,
+            SkillEnum::McCartrevolution => EffectId::TamingFailed,
             SkillEnum::McLoud => EffectId::Loud,
-            SkillEnum::AlHolylight => EffectId::Bowlingself,
-            SkillEnum::MgEnergycoat => EffectId::Tamingsuccess,
-            SkillEnum::NpcPiercingatt => EffectId::Shockwave,
-            SkillEnum::NpcChangewater => EffectId::Changecold,
-            SkillEnum::NpcChangeground => EffectId::Changeearth,
-            SkillEnum::NpcChangefire => EffectId::Changefire,
-            SkillEnum::NpcChangewind => EffectId::Changewind,
+            SkillEnum::AlHolylight => EffectId::BowlingSelf,
+            SkillEnum::MgEnergycoat => EffectId::TamingSuccess,
+            SkillEnum::NpcPiercingatt => EffectId::ShockWave,
+            SkillEnum::NpcChangewater => EffectId::ChangeCold,
+            SkillEnum::NpcChangeground => EffectId::ChangeEarth,
+            SkillEnum::NpcChangefire => EffectId::ChangeFire,
+            SkillEnum::NpcChangewind => EffectId::ChangeWind,
             SkillEnum::NpcChangeholy => EffectId::Chaingeholy,
-            SkillEnum::NpcChangedarkness => EffectId::Changedark,
+            SkillEnum::NpcChangedarkness => EffectId::ChangeDark,
             SkillEnum::NpcCriticalslash => EffectId::Bash,
-            SkillEnum::NpcGuidedattack => EffectId::Comboattack3,
-            SkillEnum::NpcSelfdestruction => EffectId::Hitdark,
-            SkillEnum::NpcSuicide => EffectId::Magicalatthit,
-            SkillEnum::NpcPoison => EffectId::Comboattack4,
-            SkillEnum::NpcSilenceattack => EffectId::Comboattack5,
-            SkillEnum::NpcStunattack => EffectId::Guidedattack,
-            SkillEnum::NpcSleepattack => EffectId::Silenceattack,
-            SkillEnum::NpcWaterattack => EffectId::Firesplashhit,
+            SkillEnum::NpcGuidedattack => EffectId::ComboAttack3,
+            SkillEnum::NpcSelfdestruction => EffectId::HitDark,
+            SkillEnum::NpcSuicide => EffectId::MagicalAttHit,
+            SkillEnum::NpcPoison => EffectId::ComboAttack4,
+            SkillEnum::NpcSilenceattack => EffectId::ComboAttack5,
+            SkillEnum::NpcStunattack => EffectId::GuidedAttack,
+            SkillEnum::NpcSleepattack => EffectId::SilenceAttack,
+            SkillEnum::NpcWaterattack => EffectId::FireSplashHit,
             SkillEnum::NpcGroundattack => EffectId::Brandish2,
-            SkillEnum::NpcFireattack => EffectId::Spraypond,
-            SkillEnum::NpcPoisonattack => EffectId::Coldhit,
-            SkillEnum::NpcHolyattack => EffectId::Bowlingself,
-            SkillEnum::NpcDarknessattack => EffectId::Mentalbreak,
-            SkillEnum::NpcTelekinesisattack => EffectId::Stunattack,
-            SkillEnum::NpcMagicalattack => EffectId::Changepoison,
+            SkillEnum::NpcFireattack => EffectId::SprayPond,
+            SkillEnum::NpcPoisonattack => EffectId::ColdHit,
+            SkillEnum::NpcHolyattack => EffectId::BowlingSelf,
+            SkillEnum::NpcDarknessattack => EffectId::MentalBreak,
+            SkillEnum::NpcTelekinesisattack => EffectId::StunAttack,
+            SkillEnum::NpcMagicalattack => EffectId::ChangePoison,
             SkillEnum::NpcProvocation => EffectId::Invenom,
             SkillEnum::NpcKeeping => EffectId::Keeping,
-            SkillEnum::NpcDarkbreath => EffectId::Darkbreath,
+            SkillEnum::NpcDarkbreath => EffectId::DarkBreath,
             SkillEnum::NpcDefender => EffectId::Deffender,
-            SkillEnum::RgBackstap => EffectId::Stripshield,
-            SkillEnum::RgRaid => EffectId::Striparmor,
-            SkillEnum::RgStripweapon => EffectId::Stealcoin,
-            SkillEnum::RgIntimidate => EffectId::Grandcross,
+            SkillEnum::RgBackstap => EffectId::StripShield,
+            SkillEnum::RgRaid => EffectId::StripArmor,
+            SkillEnum::RgStripweapon => EffectId::StealCoin,
+            SkillEnum::RgIntimidate => EffectId::GrandCross,
             SkillEnum::AmDemonstration => EffectId::PokjukSound,
             SkillEnum::AmAcidterror => EffectId::Pokjuk,
-            SkillEnum::AmPotionpitcher => EffectId::Throwitem,
-            SkillEnum::AmCpWeapon => EffectId::Throwitem2,
-            SkillEnum::AmCpShield => EffectId::Throwitem2,
-            SkillEnum::AmCpArmor => EffectId::Throwitem2,
-            SkillEnum::AmCpHelm => EffectId::Throwitem2,
+            SkillEnum::AmPotionpitcher => EffectId::ThrowItem,
+            SkillEnum::AmCpWeapon => EffectId::ThrowItem2,
+            SkillEnum::AmCpShield => EffectId::ThrowItem2,
+            SkillEnum::AmCpArmor => EffectId::ThrowItem2,
+            SkillEnum::AmCpHelm => EffectId::ThrowItem2,
             SkillEnum::CrAutoguard => EffectId::Blind,
-            SkillEnum::CrShieldcharge => EffectId::Holycross,
+            SkillEnum::CrShieldcharge => EffectId::HolyCross,
             SkillEnum::CrReflectshield => EffectId::Providence,
-            SkillEnum::CrHolycross => EffectId::Magicrod,
+            SkillEnum::CrHolycross => EffectId::MagicRod,
             SkillEnum::CrGrandcross => EffectId::Volcano,
-            SkillEnum::CrDefender => EffectId::Potionpillar,
+            SkillEnum::CrDefender => EffectId::PotionPillar,
             SkillEnum::MoTripleattack => EffectId::Foot2,
-            SkillEnum::MoInvestigate => EffectId::Teihit1x,
-            SkillEnum::MoFingeroffensive => EffectId::Teihit2,
-            SkillEnum::MoChaincombo => EffectId::Teihit1,
-            SkillEnum::SaMagicrod => EffectId::Fastmove,
+            SkillEnum::MoInvestigate => EffectId::TeiHit1x,
+            SkillEnum::MoFingeroffensive => EffectId::TeiHit2,
+            SkillEnum::MoChaincombo => EffectId::TeiHit1,
+            SkillEnum::SaMagicrod => EffectId::FastMove,
             SkillEnum::SaSpellbreaker => EffectId::Cloud3,
-            SkillEnum::SaFlamelauncher => EffectId::Steelbody,
-            SkillEnum::SaFrostweapon => EffectId::Reflectshield,
-            SkillEnum::SaSeismicweapon => EffectId::Flamelauncher,
-            SkillEnum::SaVolcano => EffectId::Landprotector,
+            SkillEnum::SaFlamelauncher => EffectId::SteelBody,
+            SkillEnum::SaFrostweapon => EffectId::ReflectShield,
+            SkillEnum::SaSeismicweapon => EffectId::FlameLauncher,
+            SkillEnum::SaVolcano => EffectId::LandProtector,
             SkillEnum::SaDeluge => EffectId::BottomVo,
             SkillEnum::SaViolentgale => EffectId::BottomDe,
             SkillEnum::SaLandprotector => EffectId::BottomVi,
-            SkillEnum::SaDispell => EffectId::Spellbreaker,
-            SkillEnum::BdLullaby => EffectId::Chaincombo,
+            SkillEnum::SaDispell => EffectId::SpellBreaker,
+            SkillEnum::BdLullaby => EffectId::ChainCombo,
             SkillEnum::BdRichmankim => EffectId::RgCoin,
-            SkillEnum::BdEternalchaos => EffectId::Backstap,
-            SkillEnum::BdDrumbattlefield => EffectId::Teihit3,
+            SkillEnum::BdEternalchaos => EffectId::BackStap,
+            SkillEnum::BdDrumbattlefield => EffectId::TeiHit3,
             SkillEnum::BdRingnibelungen => EffectId::BottomDissonance,
             SkillEnum::BdRokisweil => EffectId::BottomLullaby,
-            SkillEnum::BdIntoabyss => EffectId::BottomDrumbattlefield,
+            SkillEnum::BdIntoabyss => EffectId::BottomDrumBattlefield,
             SkillEnum::BdSiegfried => EffectId::BottomRingnibelungen,
             SkillEnum::BaWhistle => EffectId::BottomRokisweil,
-            SkillEnum::BaAssassincross => EffectId::BottomIntoabyss,
+            SkillEnum::BaAssassincross => EffectId::BottomIntoAbyss,
             SkillEnum::BaPoembragi => EffectId::BottomSiegfried,
             SkillEnum::BaAppleidun => EffectId::BottomWhistle,
-            SkillEnum::DcHumming => EffectId::BottomPoembragi,
-            SkillEnum::DcDontforgetme => EffectId::BottomAppleidun,
-            SkillEnum::DcFortunekiss => EffectId::BottomUglydance,
-            SkillEnum::DcServiceforyou => EffectId::BottomFortunekiss,
+            SkillEnum::DcHumming => EffectId::BottomPoemBragi,
+            SkillEnum::DcDontforgetme => EffectId::BottomAppleIdun,
+            SkillEnum::DcFortunekiss => EffectId::BottomUglyDance,
+            SkillEnum::DcServiceforyou => EffectId::BottomFortuneKiss,
             SkillEnum::ItmTomahawk => EffectId::Mochi,
             SkillEnum::NpcDarkcross => EffectId::Foot3,
             SkillEnum::NpcDarkstrike => EffectId::Foot4,
             SkillEnum::NpcDarkthunder => EffectId::Benedictio,
-            SkillEnum::NpcStop => EffectId::Grandcross2,
+            SkillEnum::NpcStop => EffectId::GrandCross2,
             SkillEnum::NpcPowerup => EffectId::NpcStop,
             SkillEnum::LkAurablade => EffectId::Vallentine2,
             SkillEnum::LkParrying => EffectId::Blind,
-            SkillEnum::HpAssumptio => EffectId::Attackenergy,
+            SkillEnum::HpAssumptio => EffectId::AttackEnergy,
             SkillEnum::HpBasilica => EffectId::BottomGospel,
             SkillEnum::HwMagiccrasher => EffectId::Bash3d2,
             SkillEnum::HwMagicpower => EffectId::Bash,
             SkillEnum::PaPressure => EffectId::Level994,
             SkillEnum::PaSacrifice => EffectId::Vallentine,
             SkillEnum::PaGospel => EffectId::Bash3d,
-            SkillEnum::ChTigerfist => EffectId::Teihit1,
-            SkillEnum::ChChaincrush => EffectId::Ef05val,
-            SkillEnum::PfHpconversion => EffectId::Magiccrasher,
-            SkillEnum::PfSoulchange => EffectId::Lightsphere2,
-            SkillEnum::PfSoulburn => EffectId::Magiccrasher2,
-            SkillEnum::AscEdp => EffectId::Flowercast3,
+            SkillEnum::ChTigerfist => EffectId::TeiHit1,
+            SkillEnum::ChChaincrush => EffectId::Ef05Val,
+            SkillEnum::PfHpconversion => EffectId::MagicCrasher,
+            SkillEnum::PfSoulchange => EffectId::LightSphere2,
+            SkillEnum::PfSoulburn => EffectId::MagicCrasher2,
+            SkillEnum::AscEdp => EffectId::FlowerCast3,
             SkillEnum::AscBreaker => EffectId::Ghost,
-            SkillEnum::SnSight => EffectId::Energydrain3,
-            SkillEnum::SnFalconassault => EffectId::Linelink2,
-            SkillEnum::SnSharpshooting => EffectId::Linklight,
-            SkillEnum::SnWindwalk => EffectId::Truesight,
-            SkillEnum::WsMeltdown => EffectId::Falconassault,
-            SkillEnum::WsCartboost => EffectId::Tripleattack2,
+            SkillEnum::SnSight => EffectId::EnergyDrain3,
+            SkillEnum::SnFalconassault => EffectId::LineLink2,
+            SkillEnum::SnSharpshooting => EffectId::LinkLight,
+            SkillEnum::SnWindwalk => EffectId::TrueSight,
+            SkillEnum::WsMeltdown => EffectId::FalconAssault,
+            SkillEnum::WsCartboost => EffectId::TripleAttack2,
             SkillEnum::StChasewalk => EffectId::Slim2,
             SkillEnum::StRejectsword => EffectId::Portal4,
             SkillEnum::CgArrowvulcan => EffectId::Meltdown,
-            SkillEnum::CgMoonlit => EffectId::Cartboost,
-            SkillEnum::CgMarionette => EffectId::Rejectsword,
+            SkillEnum::CgMoonlit => EffectId::CartBoost,
+            SkillEnum::CgMarionette => EffectId::RejectSword,
             SkillEnum::LkSpiralpierce => EffectId::Joblvup50,
-            SkillEnum::LkHeadcrush => EffectId::Pinkbody,
+            SkillEnum::LkHeadcrush => EffectId::PinkBody,
             SkillEnum::LkJointbeat => EffectId::Level995,
             SkillEnum::HwNapalmvulcan => EffectId::Level996,
             SkillEnum::ChSoulcollect => EffectId::Bash3d3,
             SkillEnum::PfMindbreaker => EffectId::Bash3d4,
-            SkillEnum::PfMemorize => EffectId::Piercebody,
+            SkillEnum::PfMemorize => EffectId::PierceBody,
             SkillEnum::PfSpiderweb => EffectId::Napalmvalcan,
-            SkillEnum::AscMeteorassault => EffectId::Soulburn,
-            SkillEnum::WeBaby => EffectId::BottomFogwall,
+            SkillEnum::AscMeteorassault => EffectId::SoulBurn,
+            SkillEnum::WeBaby => EffectId::BottomFogWall,
             SkillEnum::TkRun => EffectId::Assumptio2,
             SkillEnum::TkStormkick => EffectId::Electric,
             SkillEnum::TkDownkick => EffectId::Rainbow,
             SkillEnum::TkTurnkick => EffectId::Peong,
             SkillEnum::TkCounter => EffectId::Tanji2,
-            SkillEnum::TkJumpkick => EffectId::Halfsphere,
+            SkillEnum::TkJumpkick => EffectId::HalfSphere,
             SkillEnum::TkHighjump => EffectId::Baby,
-            SkillEnum::SgFeel => EffectId::Hitline4,
-            SkillEnum::SgSunWarm => EffectId::Doublegumgang2,
-            SkillEnum::SgMoonWarm => EffectId::Doublegumgang2,
-            SkillEnum::SgStarWarm => EffectId::Doublegumgang2,
-            SkillEnum::SgSunComfort => EffectId::Attackenergy2,
-            SkillEnum::SgMoonComfort => EffectId::Attackenergy2,
-            SkillEnum::SgStarComfort => EffectId::Attackenergy2,
+            SkillEnum::SgFeel => EffectId::HitLine4,
+            SkillEnum::SgSunWarm => EffectId::DoubleGumGang2,
+            SkillEnum::SgMoonWarm => EffectId::DoubleGumGang2,
+            SkillEnum::SgStarWarm => EffectId::DoubleGumGang2,
+            SkillEnum::SgSunComfort => EffectId::AttackEnergy2,
+            SkillEnum::SgMoonComfort => EffectId::AttackEnergy2,
+            SkillEnum::SgStarComfort => EffectId::AttackEnergy2,
             SkillEnum::SgHate => EffectId::Devil10,
             SkillEnum::AmBerserkpitcher => EffectId::Potion,
             SkillEnum::SlKaizel => EffectId::M04,
-            SkillEnum::SlKaahi => EffectId::Throwitem4,
-            SkillEnum::SlKaupe => EffectId::Bluebody,
-            SkillEnum::SlKaite => EffectId::Airtexture,
+            SkillEnum::SlKaahi => EffectId::ThrowItem4,
+            SkillEnum::SlKaupe => EffectId::BlueBody,
+            SkillEnum::SlKaite => EffectId::AirTexture,
             SkillEnum::SlStin => EffectId::Hated,
             SkillEnum::SlStun => EffectId::Sma,
             SkillEnum::SlSma => EffectId::BlueHit,
             SkillEnum::SlSwoo => EffectId::M03,
-            SkillEnum::SlSke => EffectId::Asurabody,
+            SkillEnum::SlSke => EffectId::AsuraBody,
             SkillEnum::StPreserve => EffectId::Edp,
             SkillEnum::StFullstrip => EffectId::Lamadan,
             SkillEnum::PfDoublecasting => EffectId::Cartter,
@@ -2731,21 +2731,21 @@ impl EffectId {
             SkillEnum::CgLongingfreedom => EffectId::Slim,
             SkillEnum::CgHermode => EffectId::GiExplosion,
             SkillEnum::CgTarotcard => EffectId::Slim,
-            SkillEnum::CrAciddemonstration => EffectId::Tarotcard11,
-            SkillEnum::AmTwilight1 => EffectId::Shieldboomerang2,
+            SkillEnum::CrAciddemonstration => EffectId::TarotCard11,
+            SkillEnum::AmTwilight1 => EffectId::ShieldBoomerang2,
             SkillEnum::AmTwilight2 => EffectId::RgCoin2,
             SkillEnum::AmTwilight3 => EffectId::Guard2,
-            SkillEnum::GsTripleaction => EffectId::Magicalbullet,
-            SkillEnum::GsBullseye => EffectId::Spreadattack,
+            SkillEnum::GsTripleaction => EffectId::MagicalBullet,
+            SkillEnum::GsBullseye => EffectId::SpreadAttack,
             SkillEnum::GsMadnesscancel => EffectId::Stin4,
-            SkillEnum::GsAdjustment => EffectId::Thunderstorm2,
+            SkillEnum::GsAdjustment => EffectId::ThunderStorm2,
             SkillEnum::GsIncreasing => EffectId::NpcStop,
             SkillEnum::GsMagicalbullet => EffectId::PoisonS,
             SkillEnum::GsTracking => EffectId::FlareS,
             SkillEnum::GsDisarm => EffectId::Chemical4,
             SkillEnum::GsRapidshower => EffectId::BlindS,
             SkillEnum::GsDesperado => EffectId::Issen,
-            SkillEnum::GsGatlingfever => EffectId::Thunderstorm2,
+            SkillEnum::GsGatlingfever => EffectId::ThunderStorm2,
             SkillEnum::GsDust => EffectId::Stin5,
             SkillEnum::GsFullbuster => EffectId::ItemRain,
             SkillEnum::GsSpreadattack => EffectId::FreezingS,
@@ -2756,42 +2756,42 @@ impl EffectId {
             SkillEnum::NjTatamigaeshi => EffectId::RgCoin3,
             SkillEnum::NjKasumikiri => EffectId::Bash3d5,
             SkillEnum::NjKirikage => EffectId::MadnessRed,
-            SkillEnum::NjBunsinjyutsu => EffectId::Throwitem7,
-            SkillEnum::NjKouenka => EffectId::Throwitem8,
+            SkillEnum::NjBunsinjyutsu => EffectId::ThrowItem7,
+            SkillEnum::NjKouenka => EffectId::ThrowItem8,
             SkillEnum::NjKaensin => EffectId::Kirikage,
             SkillEnum::NjBakuenryu => EffectId::Tatami,
-            SkillEnum::NjHyousensou => EffectId::Throwitem9,
-            SkillEnum::NjSuiton => EffectId::Throwitem10,
+            SkillEnum::NjHyousensou => EffectId::ThrowItem9,
+            SkillEnum::NjSuiton => EffectId::ThrowItem10,
             SkillEnum::NjHyousyouraku => EffectId::Kasumikiri,
             SkillEnum::NjHuujin => EffectId::Bunsinjyutsu,
             SkillEnum::NjRaigekisai => EffectId::Kouenka,
             SkillEnum::NjIssen => EffectId::Chookgi3,
             SkillEnum::NpcEarthquake => EffectId::WhiteNumber,
-            SkillEnum::NpcFirebreath => EffectId::Spraypond,
+            SkillEnum::NpcFirebreath => EffectId::SprayPond,
             SkillEnum::NpcDragonfear => EffectId::PinkNumber,
-            SkillEnum::NpcPulsestrike => EffectId::Soulburn,
-            SkillEnum::NpcWidefreeze => EffectId::Lexdivina,
+            SkillEnum::NpcPulsestrike => EffectId::SoulBurn,
+            SkillEnum::NpcWidefreeze => EffectId::LexDivina,
             SkillEnum::NpcWidebleeding => EffectId::BubbleDrop,
-            SkillEnum::NpcEvilland => EffectId::Wideconfuse,
+            SkillEnum::NpcEvilland => EffectId::WideConfuse,
             SkillEnum::NpcCriticalwound => EffectId::CrystalBlue,
-            SkillEnum::AllWewish => EffectId::Teihit1reverse,
+            SkillEnum::AllWewish => EffectId::TeiHit1Reverse,
             SkillEnum::CrShrink => EffectId::Food03,
             SkillEnum::AsVenomknife => EffectId::Food04,
             SkillEnum::RgCloseconfine => EffectId::Food06,
             SkillEnum::WzSightblaster => EffectId::Food05,
-            SkillEnum::SaElementwater => EffectId::Reflectshield,
-            SkillEnum::BaPangvoice => EffectId::Quakebody4,
-            SkillEnum::DcWinkcharm => EffectId::Firehit2,
+            SkillEnum::SaElementwater => EffectId::ReflectShield,
+            SkillEnum::BaPangvoice => EffectId::QuakeBody4,
+            SkillEnum::DcWinkcharm => EffectId::FireHit2,
             SkillEnum::MoBalkyoung => EffectId::Night,
-            SkillEnum::SaElementground => EffectId::Flamelauncher,
-            SkillEnum::SaElementfire => EffectId::Steelbody,
-            SkillEnum::HlifChange => EffectId::Piercebody,
+            SkillEnum::SaElementground => EffectId::FlameLauncher,
+            SkillEnum::SaElementfire => EffectId::SteelBody,
+            SkillEnum::HlifChange => EffectId::PierceBody,
             SkillEnum::HamiCastle => EffectId::Hflimoon2,
             SkillEnum::HamiDefence => EffectId::Hflimoon1,
             SkillEnum::HamiBloodlust => EffectId::Hflimoon3,
-            SkillEnum::HfliFleet => EffectId::Fastbluefall90,
-            SkillEnum::HfliSpeed => EffectId::Fastbluefall90,
-            SkillEnum::HvanExplosion => EffectId::Hitdark,
+            SkillEnum::HfliFleet => EffectId::FastBlueFall90,
+            SkillEnum::HfliSpeed => EffectId::FastBlueFall90,
+            SkillEnum::HvanExplosion => EffectId::HitDark,
             _ => return None,
         })
     }
