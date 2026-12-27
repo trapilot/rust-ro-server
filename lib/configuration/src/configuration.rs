@@ -1562,4 +1562,41 @@ mod tests {
         let error = loaded.err().expect("invalid JSON must be an error");
         assert!(error.contains(config_path.to_str().unwrap()), "error was: {error}");
     }
+
+    fn job_names(trees: &[crate::configuration::JobSkillTree]) -> Vec<String> {
+        trees.iter().map(|tree| tree.name().clone()).collect()
+    }
+
+    #[test]
+    fn load_jobs_skill_tree_is_deterministic() {
+        let first = Config::load_jobs_skill_tree("../..").unwrap();
+        let second = Config::load_jobs_skill_tree("../..").unwrap();
+
+        assert!(!first.is_empty());
+        assert_eq!(job_names(&first), job_names(&second));
+    }
+
+    #[test]
+    fn load_jobs_skill_tree_sorted_by_job_name() {
+        let names = job_names(&Config::load_jobs_skill_tree("../..").unwrap());
+
+        let mut sorted = names.clone();
+        sorted.sort();
+        assert_eq!(names, sorted);
+    }
+
+    #[test]
+    fn load_jobs_skill_tree_parent_skills_sorted() {
+        let trees = Config::load_jobs_skill_tree("../..").unwrap();
+
+        let knight = trees.iter().find(|tree| tree.name() == "Knight").unwrap();
+        let parents: Vec<String> = knight.parent_skills().keys().cloned().collect();
+        assert_eq!(parents, vec!["Novice".to_string(), "Swordsman".to_string()]);
+        for tree in trees.iter() {
+            let keys: Vec<String> = tree.parent_skills().keys().cloned().collect();
+            let mut sorted = keys.clone();
+            sorted.sort();
+            assert_eq!(keys, sorted, "parent_skills of {} not sorted", tree.name());
+        }
+    }
 }

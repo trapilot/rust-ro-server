@@ -1747,3 +1747,67 @@ fn is_interactive(skill_config: &SkillConfig) -> bool {
         .skill_type()
         .map_or(false, |skill_type| matches!(skill_type, SkillType::Interactive))
 }
+
+fn group_inflict_status_by_effect<'a>(bonuses: impl Iterator<Item = &'a BonusPerLevel>) -> Vec<Vec<BonusPerLevel>> {
+    let _ = bonuses;
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use configuration::bonus_type_wrapper::BonusTypeWrapper;
+    use configuration::configuration::BonusPerLevel;
+    use models::enums::bonus::BonusType;
+    use models::enums::status::StatusEffect;
+
+    use super::group_inflict_status_by_effect;
+
+    fn inflict(effect: StatusEffect, level: u8) -> BonusPerLevel {
+        BonusPerLevel {
+            value: BonusTypeWrapper(BonusType::ChanceToInflictStatusOnAttackPercentage(effect, 10.0)),
+            level: Some(level),
+        }
+    }
+
+    fn effect_of(bonus: &BonusPerLevel) -> StatusEffect {
+        match bonus.value.0 {
+            BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) => effect,
+            _ => panic!("not an inflict bonus"),
+        }
+    }
+
+    #[test]
+    fn group_inflict_status_keeps_first_appearance_order() {
+        let bonuses = vec![
+            inflict(StatusEffect::Blind, 1),
+            inflict(StatusEffect::Bleeding, 1),
+            inflict(StatusEffect::Blind, 2),
+            inflict(StatusEffect::Stun, 1),
+        ];
+
+        let groups = group_inflict_status_by_effect(bonuses.iter());
+
+        let shape: Vec<(StatusEffect, usize)> = groups.iter().map(|group| (effect_of(&group[0]), group.len())).collect();
+        assert_eq!(
+            shape,
+            vec![(StatusEffect::Blind, 2), (StatusEffect::Bleeding, 1), (StatusEffect::Stun, 1)]
+        );
+    }
+
+    #[test]
+    fn group_inflict_status_empty() {
+        let bonuses: Vec<BonusPerLevel> = vec![];
+
+        assert!(group_inflict_status_by_effect(bonuses.iter()).is_empty());
+    }
+
+    #[test]
+    fn group_inflict_status_single_effect() {
+        let bonuses: Vec<BonusPerLevel> = (1..=5).map(|level| inflict(StatusEffect::Stun, level)).collect();
+
+        let groups = group_inflict_status_by_effect(bonuses.iter());
+
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].len(), 5);
+    }
+}
