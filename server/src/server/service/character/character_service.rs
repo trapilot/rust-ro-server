@@ -1079,6 +1079,39 @@ impl CharacterService {
     pub fn reload_client_side_status(&self, character: &Character) {
         info!("reload_client_side_status {}", character.char_id);
         let character_status = self.status_service.to_snapshot(&character.status);
+        info!(
+            "character {} stats | base lvl {} job lvl {} job {} | base STR {} AGI {} VIT {} INT {} DEX {} LUK {} | bonus STR {} AGI {} VIT {} INT {} DEX {} LUK {} | atk {}/{} matk {}-{} def {} mdef {} hit {} flee {} crit {:.1} aspd {:.2} | hp {}/{} sp {}/{}",
+            character.char_id,
+            character.status.base_level,
+            character.status.job_level,
+            character.status.job,
+            character_status.base_str(),
+            character_status.base_agi(),
+            character_status.base_vit(),
+            character_status.base_int(),
+            character_status.base_dex(),
+            character_status.base_luk(),
+            character_status.bonus_str(),
+            character_status.bonus_agi(),
+            character_status.bonus_vit(),
+            character_status.bonus_int(),
+            character_status.bonus_dex(),
+            character_status.bonus_luk(),
+            character_status.atk_left_side(),
+            character_status.atk_right_side(),
+            character_status.matk_min(),
+            character_status.matk_max(),
+            character_status.def(),
+            character_status.mdef(),
+            character_status.hit(),
+            character_status.flee(),
+            character_status.crit(),
+            character_status.aspd(),
+            character_status.hp(),
+            character_status.max_hp(),
+            character_status.sp(),
+            character_status.max_sp(),
+        );
         let mut packet_str = PacketZcStatusValues::new();
         packet_str.set_status_type(StatusTypes::Str.value() as u32);
         packet_str.set_default_status(character_status.base_str() as i32);
