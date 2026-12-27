@@ -52,7 +52,7 @@ impl From<&Mob> for MobView {
             x: mob.x,
             y: mob.y,
             status: Arc::new(StatusSnapshot::clone(&mob.status)),
-            next_step: None,
+            next_step: mob.movements.first().map(|movement| *movement.position()),
         }
     }
 }
