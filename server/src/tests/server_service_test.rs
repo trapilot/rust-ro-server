@@ -3344,6 +3344,142 @@ mod skill_use_tests {
         assert!(mob_damages(&world).is_empty());
     }
 
+    fn known_item_ids() -> Vec<(i32, String)> {
+        let config = GlobalConfigService::instance();
+        (0..=30_000)
+            .filter_map(|id| config.get_item_safe(id).map(|item| (id, item.name_aegis.clone())))
+            .collect()
+    }
+
+    struct SkillPrice {
+        items: Vec<(i32, String, i16)>,
+        zeny: u32,
+    }
+
+    fn price_of(world: &World, id: u32, skill: &dyn Skill, probe: &Vec<NormalInventoryItem>) -> SkillPrice {
+        let mut items: Vec<(i32, String, i16)> = vec![];
+        if let Ok(Some(required)) = skill.validate_item(probe) {
+            for item in required {
+                match items.iter_mut().find(|(item_id, _, _)| *item_id == item.item_id) {
+                    Some(entry) => entry.2 += item.amount,
+                    None => items.push((item.item_id, item.name_english, item.amount)),
+                }
+            }
+        }
+        let zeny = with(world, id, |c| {
+            let snapshot = world.ctx.server.server_service().get_status_snapshot(&c.status, T0);
+            skill.validate_zeny(&snapshot).unwrap_or(0)
+        });
+        SkillPrice { items, zeny }
+    }
+
+    fn charged_matches_config(
+        pricing: (&World, u32),
+        skill: SkillEnum,
+        on_self: bool,
+        level: u8,
+        probe: &Vec<NormalInventoryItem>,
+    ) -> Result<(), String> {
+        let world = world(&[], None);
+        let id = caster(&world, 12);
+        add_mob(&world, MOB_ID, 12, 10);
+        learn(&world, id, skill, level);
+        let object = skills::skill_enums::to_object(skill, level).unwrap();
+        let price = price_of(pricing.0, pricing.1, object.as_ref(), probe);
+        let mut rows = vec![];
+        with(&world, id, |c| {
+            c.status.zeny = price.zeny + 1000;
+            for (_, name, amount) in price.items.iter() {
+                let index = add_items_in_inventory(c, name, amount * 2);
+                rows.push(c.get_item_from_inventory(index).unwrap().id);
+            }
+        });
+        let ground = object.target_type() == SkillTargetType::Ground;
+        let pending = if ground {
+            cast_ground_id(&world, id, skill.id(), level, (12, 10), T0)
+        } else {
+            cast_at(&world, id, skill.id(), level, if on_self { id } else { MOB_ID }, T0)
+        };
+        let mut has_effect = has_effect_after_cast(&world, id);
+        if !has_effect {
+            game_tick(&world, T0 + 40);
+            has_effect = has_effect_after_cast(&world, id);
+        }
+        let name = format!("{skill:?} lv{level} on_self={on_self}");
+        if !has_effect {
+            return match pending {
+                Some(_) => Err(format!("{name}: cost without effect")),
+                None => Ok(()),
+            };
+        }
+        if price.items.is_empty() && price.zeny == 0 {
+            return match pending {
+                Some(pending) => Err(format!("{name}: unexpected cost {:?}", pending.removals)),
+                None => Ok(()),
+            };
+        }
+        let Some(pending) = pending else {
+            return Err(format!("{name}: effect without cost"));
+        };
+        let mut expected: Vec<(i32, i16)> = rows.into_iter().zip(price.items.iter().map(|(_, _, amount)| *amount)).collect();
+        let mut actual = pending.removals.clone();
+        expected.sort();
+        actual.sort();
+        if expected != actual {
+            return Err(format!("{name}: removals {actual:?} != {expected:?}"));
+        }
+        let expected_zeny = (price.zeny > 0).then(|| -(price.zeny as i32));
+        if pending.zeny_delta != expected_zeny {
+            return Err(format!("{name}: zeny {:?} != {expected_zeny:?}", pending.zeny_delta));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn no_skill_has_effect_without_its_item_and_zeny_cost() {
+        let pricing_world = world(&[], None);
+        let pricing_char = caster(&pricing_world, 12);
+        let probe: Vec<NormalInventoryItem> = known_item_ids()
+            .into_iter()
+            .map(|(item_id, name_english)| NormalInventoryItem { item_id, amount: 100, name_english })
+            .collect();
+        let mut offenders = vec![];
+        let mut panicked = vec![];
+        for id in 0..=u16::MAX as u32 {
+            let Ok(skill) = SkillEnum::try_from_value(id) else {
+                continue;
+            };
+            let Some(first) = skills::skill_enums::to_object(skill, 1) else {
+                continue;
+            };
+            let priced = price_of(&pricing_world, pricing_char, first.as_ref(), &probe);
+            let has_cost = |level: u8| {
+                skills::skill_enums::to_object(skill, level)
+                    .map(|object| price_of(&pricing_world, pricing_char, object.as_ref(), &probe))
+                    .is_some_and(|price| !price.items.is_empty() || price.zeny > 0)
+            };
+            let levels: Vec<u8> = if priced.items.is_empty() && priced.zeny == 0 && !(2..=10).any(has_cost) {
+                vec![1]
+            } else {
+                (1..=10).filter(|level| skills::skill_enums::to_object(skill, *level).is_some()).collect()
+            };
+            for level in levels {
+                for on_self in [false, true] {
+                    let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        charged_matches_config((&pricing_world, pricing_char), skill, on_self, level, &probe)
+                    }));
+                    match run {
+                        Ok(Ok(())) => {}
+                        Ok(Err(offence)) => offenders.push(offence),
+                        Err(_) => panicked.push(format!("{skill:?} lv{level} on_self={on_self}")),
+                    }
+                }
+            }
+        }
+        assert!(panicked.is_empty(), "panicked: {panicked:?}");
+        assert!(offenders.is_empty(), "cost mismatch: {offenders:?}");
+    }
+
     fn skill_chases(world: &World) -> Vec<MovementKind> {
         forward_movement_events(world)
             .into_iter()
