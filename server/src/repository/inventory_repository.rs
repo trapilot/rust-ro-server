@@ -130,12 +130,16 @@ impl InventoryRepository for PgRepository {
         let zeny = match zeny_delta {
             Some(zeny_delta) => {
                 let row = tx
-                    .fetch_one(
-                        sqlx::query("UPDATE char SET zeny = zeny + $1 WHERE char_id = $2 RETURNING zeny")
+                    .fetch_optional(
+                        sqlx::query("UPDATE char SET zeny = zeny + $1 WHERE char_id = $2 AND zeny + $1 >= 0 RETURNING zeny")
                             .bind(zeny_delta)
                             .bind(char_id),
                     )
                     .await?;
+                let Some(row) = row else {
+                    tx.rollback().await?;
+                    return Err(PersistenceError::new(format!("Rollbacking remove: char {char_id} cannot pay {zeny_delta} zeny")).into());
+                };
                 Some(row.get::<i32, _>(0))
             }
             None => None,
