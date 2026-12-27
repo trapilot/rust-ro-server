@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::fs::File;
 use std::io::Write;
@@ -986,16 +986,7 @@ fn generate_inflict_status(job_skills_file: &mut File, skill_config: &SkillConfi
         } else {
             // We need to group per effect, because skills like meteor assault can cause
             // multiple effect
-            let mut map: HashMap<String, Vec<BonusPerLevel>> = HashMap::new();
-            for bonus in change_to_inflict_status_effects {
-                match bonus.value.0 {
-                    BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) => {
-                        map.entry(format!("{:?}", effect)).or_insert_with(Vec::new).push(bonus.clone());
-                    }
-                    _ => {}
-                }
-            }
-            let change_to_inflict_status_effects_grouped: Vec<Vec<BonusPerLevel>> = map.into_values().collect::<Vec<Vec<BonusPerLevel>>>();
+            let change_to_inflict_status_effects_grouped = group_inflict_status_by_effect(change_to_inflict_status_effects);
             job_skills_file
                 .write_all(
                     format!(
@@ -1749,8 +1740,17 @@ fn is_interactive(skill_config: &SkillConfig) -> bool {
 }
 
 fn group_inflict_status_by_effect<'a>(bonuses: impl Iterator<Item = &'a BonusPerLevel>) -> Vec<Vec<BonusPerLevel>> {
-    let _ = bonuses;
-    todo!()
+    let mut groups: Vec<(String, Vec<BonusPerLevel>)> = Vec::new();
+    for bonus in bonuses {
+        if let BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) = bonus.value.0 {
+            let key = format!("{:?}", effect);
+            match groups.iter_mut().find(|(existing, _)| *existing == key) {
+                Some((_, group)) => group.push(bonus.clone()),
+                None => groups.push((key, vec![bonus.clone()])),
+            }
+        }
+    }
+    groups.into_iter().map(|(_, group)| group).collect()
 }
 
 #[cfg(test)]
