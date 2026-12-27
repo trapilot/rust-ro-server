@@ -1,4 +1,4 @@
-CREATE TABLE ragnarok.char_status_bonus (
+CREATE TABLE ragnarok.char_temporary_bonus (
     account_id integer not null,
     char_id integer not null,
     remaining_ms integer not null,
@@ -10,4 +10,4 @@ CREATE TABLE ragnarok.char_status_bonus (
     bonus_val2 integer
 );
 
-create index char_status_bonus_index on ragnarok.char_status_bonus (char_id);
+create index char_temporary_bonus_index on ragnarok.char_temporary_bonus (char_id);
