@@ -518,7 +518,7 @@ impl CharacterRepository for PgRepository {
 
     async fn character_load_temporary_bonus(&self, char_id: u32, account_id: u32) -> Result<TemporaryStatusBonuses, Error> {
         let query = r#"
-        DELETE FROM status_bonus 
+        DELETE FROM char_status_bonus 
         WHERE char_id = $1 AND account_id = $2
         RETURNING remaining_ms, bonus_type, flag, source, source_val1, bonus_val1, bonus_val2
         "#;
