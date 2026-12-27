@@ -48,10 +48,10 @@ impl From<&Mob> for MobView {
         Self {
             id: mob.id,
             mob_id: mob.mob_id,
-            name_english: Arc::from(&*mob.name_english),
+            name_english: Arc::clone(&mob.name_english),
             x: mob.x,
             y: mob.y,
-            status: Arc::new(StatusSnapshot::clone(&mob.status)),
+            status: Arc::clone(&mob.status),
             next_step: mob.movements.first().map(|movement| *movement.position()),
         }
     }
