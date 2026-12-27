@@ -54,9 +54,22 @@ pub struct GroundSkillTarget {
     pub status: StatusSnapshot,
 }
 
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SkillCost {
+    pub items: Vec<(usize, i16)>,
+    pub zeny: u32,
+}
+
+impl SkillCost {
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty() && self.zeny == 0
+    }
+}
+
 pub struct GroundSkillUsed {
     pub sp_cost: u32,
     pub hp_cost: u32,
+    pub cost: SkillCost,
     pub damages: Vec<Damage>,
 }
 
@@ -113,6 +126,7 @@ pub struct SkillUsed {
     pub damage_motion: u32,
     pub sp_cost: u32,
     pub hp_cost: u32,
+    pub cost: SkillCost,
     pub heal_to_target: u32,
 }
 

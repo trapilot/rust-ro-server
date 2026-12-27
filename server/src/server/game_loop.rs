@@ -203,6 +203,7 @@ impl Server {
         }
         Self::rebuild_fov_grids(&mut server_state_mut);
         let mut fov_scratch = FovScratch::default();
+        let mut skill_costs: Vec<(u32, PendingRemoveItems)> = Vec::new();
         for (_, character) in server_state_mut
             .characters_mut()
             .iter_mut()
@@ -228,16 +229,26 @@ impl Server {
                     }
                 }
                 server_ref.server_service.character_attack(server_ref.state(), tick, character);
-                server_ref
+                let char_id = character.char_id;
+                let pending_cost = server_ref
                     .server_service
                     .character_pending_skill(server_ref.state(), tick, character);
-                server_ref.server_service.character_use_skill(server_ref.state(), tick, character);
+                skill_costs.extend(pending_cost.map(|pending| (char_id, pending)));
+                let used_cost = server_ref.server_service.character_use_skill(server_ref.state(), tick, character);
+                skill_costs.extend(used_cost.map(|pending| (char_id, pending)));
                 server_ref.character_service().regen_hp(character, tick);
                 server_ref.character_service().regen_sp(character, tick);
             }));
             if outcome.is_err() {
                 server_ref.record_game_thread_panic("character pass", tick);
             }
+        }
+        for (char_id, pending) in skill_costs {
+            if server_state_mut.db_gate_holds(char_id) {
+                error!("Skill cost of char {} dropped: another db job holds the gate", char_id);
+                continue;
+            }
+            server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::RemoveItems(pending));
         }
         Self::send_mobs_fov_to_instances(server_ref, &mut server_state_mut);
     }
@@ -749,9 +760,15 @@ impl Server {
                     );
                     return;
                 };
-                server_ref
-                    .server_service
-                    .character_start_use_skill(server_ref.state(), character, character_use_skill, tick);
+                let char_id = character_use_skill.char_id;
+                let Some(pending) =
+                    server_ref
+                        .server_service
+                        .character_start_use_skill(server_ref.state(), character, character_use_skill, tick)
+                else {
+                    return;
+                };
+                server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::RemoveItems(pending));
             }
             GameEvent::CharacterUseSkillToGround(use_skill_to_ground) => {
                 let Some(character) = server_state_mut.characters_mut().get_mut(&use_skill_to_ground.char_id) else {
@@ -761,9 +778,15 @@ impl Server {
                     );
                     return;
                 };
-                server_ref
-                    .server_service
-                    .character_start_use_skill_to_ground(server_ref.state(), character, use_skill_to_ground, tick);
+                let char_id = use_skill_to_ground.char_id;
+                let Some(pending) =
+                    server_ref
+                        .server_service
+                        .character_start_use_skill_to_ground(server_ref.state(), character, use_skill_to_ground, tick)
+                else {
+                    return;
+                };
+                server_ref.start_db_job(server_state_mut.as_mut(), char_id, DbJob::RemoveItems(pending));
             }
             GameEvent::CharacterCancelAttack(char_id) => {
                 if let Some(character) = server_state_mut.characters_mut().get_mut(&char_id) {

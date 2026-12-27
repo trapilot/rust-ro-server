@@ -1087,7 +1087,7 @@ mod tests {
                 &self,
                 _char_id: i32,
                 removals: &[(i32, i16)],
-                _sell_zeny: Option<i32>,
+                _zeny_delta: Option<i32>,
             ) -> Result<Option<i32>, Error> {
                 self.removals.lock().unwrap().extend_from_slice(removals);
                 Ok(None)
@@ -1323,7 +1323,7 @@ mod tests {
                 &self,
                 _char_id: i32,
                 _removals: &[(i32, i16)],
-                _sell_zeny: Option<i32>,
+                _zeny_delta: Option<i32>,
             ) -> Result<Option<i32>, Error> {
                 Err(Error::Database(Box::new(PersistenceError::new("mocked error".to_string()))))
             }
@@ -1709,13 +1709,13 @@ mod tests {
             &self,
             _char_id: i32,
             _removals: &[(i32, i16)],
-            sell_zeny: Option<i32>,
+            zeny_delta: Option<i32>,
         ) -> Result<Option<i32>, Error> {
-            self.remove_calls.lock().unwrap().push(sell_zeny);
+            self.remove_calls.lock().unwrap().push(zeny_delta);
             if self.fail_remove.load(Ordering::SeqCst) {
                 return Err(Error::Database(Box::new(PersistenceError::new("mocked error".to_string()))));
             }
-            Ok(sell_zeny)
+            Ok(zeny_delta)
         }
 
         async fn character_slot_card(

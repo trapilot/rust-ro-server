@@ -17,7 +17,7 @@ use packets::packets::{
 use skills::{OffensiveSkill, Skill};
 
 use crate::packets::packets::Packet;
-use crate::server::model::action::{Damage, GroundSkillTarget, GroundSkillUsed, SkillCasted, SkillUsed};
+use crate::server::model::action::{Damage, GroundSkillTarget, GroundSkillUsed, SkillCasted, SkillCost, SkillUsed};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
@@ -285,29 +285,55 @@ impl SkillService {
             self.send_skill_fail_packet(character, UseSkillFailure::ThisWeapon);
             return false;
         }
-        let validate_zeny = skill.validate_zeny(source_status);
-        if validate_zeny.is_err() {
-            self.send_skill_fail_packet(character, UseSkillFailure::Money);
-            return false;
-        }
 
         if skill.validate_spirit_sphere(source_status).is_err() {
             self.send_skill_fail_packet(character, UseSkillFailure::Level);
             return false;
         }
 
-        let validate_items = skill.validate_item(
-            &character
-                .inventory_normal()
-                .iter()
-                .map(|(_, i)| i.to_normal_item())
-                .collect::<Vec<NormalInventoryItem>>(),
-        );
-        if validate_items.is_err() {
-            self.send_skill_fail_packet(character, validate_items.err().unwrap());
+        if let Err(cause) = Self::consumable_cost(character, skill, source_status) {
+            self.send_skill_fail_packet(character, cause);
             return false;
         }
         true
+    }
+
+    pub(crate) fn consumable_cost(
+        character: &Character,
+        skill: &dyn Skill,
+        source_status: &StatusSnapshot,
+    ) -> Result<SkillCost, UseSkillFailure> {
+        let zeny = skill.validate_zeny(source_status).map_err(|_| UseSkillFailure::Money)?;
+        let inventory = character.inventory_normal();
+        let normal_items: Vec<NormalInventoryItem> = inventory.iter().map(|(_, item)| item.to_normal_item()).collect();
+        let Some(required) = skill.validate_item(&normal_items)? else {
+            return Ok(SkillCost { items: vec![], zeny });
+        };
+        let totals = Self::aggregate_required(&required).ok_or(UseSkillFailure::NeedItem)?;
+        let mut items = Vec::with_capacity(totals.len());
+        for (item_id, total) in totals {
+            let (index, _) = inventory
+                .iter()
+                .find(|(_, item)| item.item_id == item_id && item.equip == 0 && item.amount >= total)
+                .ok_or(UseSkillFailure::NeedItem)?;
+            items.push((*index, total));
+        }
+        Ok(SkillCost { items, zeny })
+    }
+
+    pub(crate) fn has_consumable_cost(skill: &dyn Skill, source_status: &StatusSnapshot) -> bool {
+        !matches!(skill.validate_zeny(source_status), Ok(0)) || !matches!(skill.validate_item(&Vec::new()), Ok(None))
+    }
+
+    pub(crate) fn aggregate_required(required: &[NormalInventoryItem]) -> Option<Vec<(i32, i16)>> {
+        let mut totals: Vec<(i32, i16)> = Vec::with_capacity(required.len());
+        for item in required {
+            match totals.iter_mut().find(|(item_id, _)| *item_id == item.item_id) {
+                Some(total) => total.1 = total.1.checked_add(item.amount)?,
+                None => totals.push((item.item_id, item.amount)),
+            }
+        }
+        Some(totals)
     }
 
     fn send_cast_ack(&self, character: &Character, target_id: u32, x: i16, y: i16, skill: &dyn Skill) {
@@ -442,6 +468,14 @@ impl SkillService {
             return None;
         };
         let (sp_cost, hp_cost) = (*sp_cost, *hp_cost);
+        let cost = match Self::consumable_cost(character, skill.as_ref(), source_status) {
+            Ok(cost) => cost,
+            Err(cause) => {
+                character.clear_skill_in_use();
+                self.send_skill_fail_packet(character, cause);
+                return None;
+            }
+        };
         let skill = &character.skill_in_use().skill;
         let mut skill_type = skill.skill_type();
         let mut heal_to_target: u32 = 0;
@@ -560,6 +594,7 @@ impl SkillService {
             damage_motion: target_damage_motion,
             sp_cost,
             hp_cost,
+            cost,
             heal_to_target,
         })
     }
@@ -640,6 +675,15 @@ impl SkillService {
             return None;
         };
         let (sp_cost, hp_cost) = (*sp_cost, *hp_cost);
+        let cost = match Self::consumable_cost(character, skill.as_ref(), source_status) {
+            Ok(cost) => cost,
+            Err(cause) => {
+                character.clear_skill_in_use();
+                self.send_skill_fail_packet(character, cause);
+                return None;
+            }
+        };
+        let skill = &character.skill_in_use().skill;
         let Some(offensive) = skill.as_offensive_skill() else {
             character.clear_skill_in_use();
             return None;
@@ -703,7 +747,12 @@ impl SkillService {
         character.update_skill_used_at_tick(tick);
         self.send_post_delay(character);
 
-        Some(GroundSkillUsed { sp_cost, hp_cost, damages })
+        Some(GroundSkillUsed {
+            sp_cost,
+            hp_cost,
+            cost,
+            damages,
+        })
     }
 
     pub fn after_skill_used(&self, character: &mut Character, tick: u128) {

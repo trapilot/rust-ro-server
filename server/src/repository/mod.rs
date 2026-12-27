@@ -251,7 +251,7 @@ pub trait InventoryRepository {
         &self,
         _char_id: i32,
         _removals: &[(i32, i16)],
-        _sell_zeny: Option<i32>,
+        _zeny_delta: Option<i32>,
     ) -> Result<Option<i32>, Error> {
         todo!()
     }

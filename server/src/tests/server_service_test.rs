@@ -2114,21 +2114,26 @@ mod skill_use_tests {
     use models::enums::skill::UseSkillFailure;
     use models::enums::skill_enums::SkillEnum;
     use models::enums::status::StatusTypes;
+    use models::item::NormalInventoryItem;
     use models::status::KnownSkill;
     use models::status_bonus::{TemporaryStatusBonus, TemporaryStatusBonuses};
     use packets::packets::{
-        Packet, PacketZcAckToUseSkill, PacketZcNotifyGroundSkill, PacketZcNotifySkill, PacketZcParChange, PacketZcUseSkill,
-        PacketZcUseSkillAck,
+        Packet, PacketZcAckToUseSkill, PacketZcItemThrowAck, PacketZcLongParChange, PacketZcNotifyGroundSkill, PacketZcNotifySkill,
+        PacketZcParChange, PacketZcUseSkill, PacketZcUseSkillAck,
     };
+    use skills::Skill;
+
+    use crate::server::model::db_job::{DbJobError, PendingRemoveItems, RemoveItemsOrigin};
 
     use crate::server::model::events::game_event::{
         CharacterHeal, CharacterUseSkill, CharacterUseSkillToGround, ChasePurpose, GameEvent, MovementKind,
     };
+    use crate::server::service::global_config_service::GlobalConfigService;
     use crate::server::service::skill_service::HEAL_SKILLS;
     use crate::server::service::status_service::StatusService;
     use crate::server::state::character::CharacterAction;
     use crate::tests::action_harness::*;
-    use crate::tests::common::character_helper::equip_item_from_name;
+    use crate::tests::common::character_helper::{add_items_in_inventory, equip_item_from_name};
 
     const FIREBOLT: SkillEnum = SkillEnum::MgFirebolt;
     const FIREBOLT_ID: u32 = 19;
@@ -2148,10 +2153,10 @@ mod skill_use_tests {
     }
 
     fn cast_id(world: &World, id: u32, skill_id: u32, level: u8, tick: u128) {
-        cast_at(world, id, skill_id, level, MOB_ID, tick);
+        let _ = cast_at(world, id, skill_id, level, MOB_ID, tick);
     }
 
-    fn cast_at(world: &World, id: u32, skill_id: u32, level: u8, target_id: u32, tick: u128) {
+    fn cast_at(world: &World, id: u32, skill_id: u32, level: u8, target_id: u32, tick: u128) -> Option<PendingRemoveItems> {
         let mut state = world.ctx.server.state_mut();
         let character = state.characters_mut().get_mut(&id).unwrap();
         world.ctx.server.server_service().character_start_use_skill(
@@ -2165,7 +2170,17 @@ mod skill_use_tests {
                 requested_at: tick,
             },
             tick,
-        );
+        )
+    }
+
+    fn use_at(world: &World, id: u32, tick: u128) -> Option<PendingRemoveItems> {
+        let mut state = world.ctx.server.state_mut();
+        let character = state.characters_mut().get_mut(&id).unwrap();
+        world
+            .ctx
+            .server
+            .server_service()
+            .character_use_skill(world.ctx.server.state(), tick, character)
     }
 
     fn cast(world: &World, id: u32, skill: SkillEnum, level: u8, tick: u128) {
@@ -2204,7 +2219,7 @@ mod skill_use_tests {
         id
     }
 
-    fn cast_ground_id(world: &World, id: u32, skill_id: u32, level: u8, (x, y): (u16, u16), tick: u128) {
+    fn cast_ground_id(world: &World, id: u32, skill_id: u32, level: u8, (x, y): (u16, u16), tick: u128) -> Option<PendingRemoveItems> {
         let mut state = world.ctx.server.state_mut();
         let character = state.characters_mut().get_mut(&id).unwrap();
         world.ctx.server.server_service().character_start_use_skill_to_ground(
@@ -2219,11 +2234,11 @@ mod skill_use_tests {
                 requested_at: tick,
             },
             tick,
-        );
+        )
     }
 
     fn cast_ground(world: &World, id: u32, target: (u16, u16), tick: u128) {
-        cast_ground_id(world, id, SHOWER.id(), 1, target, tick);
+        let _ = cast_ground_id(world, id, SHOWER.id(), 1, target, tick);
     }
 
     fn ground_notifications(world: &World) -> Vec<PacketZcNotifyGroundSkill> {
@@ -2570,7 +2585,7 @@ mod skill_use_tests {
 
     fn learn_and_cast_on(world: &World, id: u32, skill: SkillEnum, level: u8, target_id: u32, tick: u128) {
         learn(world, id, skill, level);
-        cast_at(world, id, skill.id(), level, target_id, tick);
+        let _ = cast_at(world, id, skill.id(), level, target_id, tick);
     }
 
     fn applied_bonuses(world: &World, id: u32) -> String {
@@ -3153,6 +3168,323 @@ mod skill_use_tests {
         }
         assert!(panicked.is_empty(), "panicked: {panicked:?}");
         assert!(offenders.is_empty(), "sp spent without effect: {offenders:?}");
+    }
+
+    const MAMMONITE: SkillEnum = SkillEnum::McMammonite;
+    const ACID_TERROR: SkillEnum = SkillEnum::AmAcidterror;
+
+    fn payer(world: &World, skill: SkillEnum, level: u8, zeny: u32) -> u32 {
+        let id = caster(world, 11);
+        learn(world, id, skill, level);
+        with(world, id, |c| c.status.zeny = zeny);
+        id
+    }
+
+    fn give(world: &World, id: u32, aegis_name: &str, amount: i16) -> (usize, i32) {
+        with(world, id, |c| {
+            let index = add_items_in_inventory(c, aegis_name, amount);
+            (index, c.get_item_from_inventory(index).unwrap().id)
+        })
+    }
+
+    fn amount_at(world: &World, id: u32, index: usize) -> i16 {
+        with(world, id, |c| c.get_item_from_inventory(index).map_or(0, |item| item.amount))
+    }
+
+    fn apply(world: &World, id: u32, pending: PendingRemoveItems, result: Result<Option<i32>, DbJobError>) {
+        let mut state = world.ctx.server.state_mut();
+        let character = state.characters_mut().get_mut(&id).unwrap();
+        let _ = world.ctx.server.inventory_service().apply_removed_items(character, pending, result);
+    }
+
+    fn zeny_updates(world: &World, id: u32) -> Vec<i32> {
+        sent_packets::<PacketZcLongParChange>(world, PacketZcLongParChange::PACKET_ID)
+            .into_iter()
+            .filter(|(delivery, packet)| *delivery == Delivery::Char(id) && packet.var_id == StatusTypes::Zeny.value() as u16)
+            .map(|(_, packet)| packet.amount)
+            .collect()
+    }
+
+    fn item_acks(world: &World, id: u32) -> Vec<(u16, i16)> {
+        sent_packets::<PacketZcItemThrowAck>(world, PacketZcItemThrowAck::PACKET_ID)
+            .into_iter()
+            .filter(|(delivery, _)| *delivery == Delivery::Char(id))
+            .map(|(_, packet)| (packet.index, packet.count))
+            .collect()
+    }
+
+    #[test]
+    fn mammonite_cost_is_zeny_per_level() {
+        let world = world(&[], Some((11, 10)));
+        let id = payer(&world, MAMMONITE, 5, 1000);
+
+        let pending = cast_at(&world, id, MAMMONITE.id(), 5, MOB_ID, T0);
+
+        assert!(!mob_damages(&world).is_empty());
+        let pending = pending.expect("mammonite must carry its zeny cost");
+        assert_eq!(pending.zeny_delta, Some(-500));
+        assert!(pending.removals.is_empty());
+        assert_eq!(pending.origin, RemoveItemsOrigin::SkillCost);
+        clear_packets(&world);
+        apply(&world, id, pending, Ok(Some(500)));
+        assert_eq!(with(&world, id, |c| c.get_zeny()), 500);
+        assert_eq!(zeny_updates(&world, id), vec![500]);
+    }
+
+    #[test]
+    fn acid_terror_cost_is_one_acid_bottle() {
+        let world = world(&[], Some((11, 10)));
+        let id = payer(&world, ACID_TERROR, 1, 0);
+        let (index, row_id) = give(&world, id, "Acid_Bottle", 2);
+
+        let pending = cast_at(&world, id, ACID_TERROR.id(), 1, MOB_ID, T0);
+
+        assert!(!mob_damages(&world).is_empty());
+        let pending = pending.expect("acid terror must carry its bottle cost");
+        assert_eq!(pending.removals, vec![(row_id, 1)]);
+        assert_eq!(pending.zeny_delta, None);
+        clear_packets(&world);
+        apply(&world, id, pending, Ok(None));
+        assert_eq!(amount_at(&world, id, index), 1);
+        assert_eq!(item_acks(&world, id), vec![(index as u16, 1)]);
+    }
+
+    #[test]
+    fn item_lost_during_cast_fails_without_cost() {
+        let world = world(&[], Some((11, 10)));
+        let id = payer(&world, ACID_TERROR, 1, 0);
+        let (index, _) = give(&world, id, "Acid_Bottle", 1);
+        with(&world, id, |c| {
+            c.set_skill_in_use(Some(MOB_ID), T0, skills::skill_enums::to_object(ACID_TERROR, 1).unwrap());
+            c.del_item_from_inventory(index, 1);
+        });
+
+        let pending = use_at(&world, id, T0 + 40);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::NeedItem.value() as u8]);
+        assert!(mob_damages(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert!(pending.is_none());
+        assert!(with(&world, id, |c| !c.is_using_skill()));
+    }
+
+    #[test]
+    fn zeny_lost_while_waiting_fails_without_cost() {
+        let world = world(&[], Some((11, 10)));
+        let id = payer(&world, MAMMONITE, 5, 1000);
+        let job = world.ctx.server.state_mut().open_db_gate(id);
+
+        let waiting = cast_at(&world, id, MAMMONITE.id(), 5, MOB_ID, T0);
+
+        assert!(waiting.is_none());
+        assert!(mob_damages(&world).is_empty());
+        assert!(with(&world, id, |c| c.is_using_skill()));
+        with(&world, id, |c| c.status.zeny = 100);
+        assert!(world.ctx.server.state_mut().finish_db_job(id, job));
+
+        let pending = use_at(&world, id, T0 + 40);
+
+        assert_eq!(failures(&world, id), vec![UseSkillFailure::Money.value() as u8]);
+        assert!(mob_damages(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert!(pending.is_none());
+    }
+
+    #[test]
+    fn cost_skill_waits_for_db_gate_then_costs_once() {
+        let world = world(&[], Some((11, 10)));
+        let id = payer(&world, MAMMONITE, 5, 1000);
+        let job = world.ctx.server.state_mut().open_db_gate(id);
+
+        let waiting = cast_at(&world, id, MAMMONITE.id(), 5, MOB_ID, T0);
+
+        assert!(waiting.is_none());
+        assert_eq!(fired(&world), 0);
+        assert!(mob_damages(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert!(world.ctx.server.state_mut().finish_db_job(id, job));
+
+        let paid = use_at(&world, id, T0 + 40);
+        let again = use_at(&world, id, T0 + 80);
+
+        assert_eq!(paid.expect("cost after the gate opened").zeny_delta, Some(-500));
+        assert!(again.is_none());
+        assert_eq!(mob_damages(&world).len(), 1);
+    }
+
+    #[test]
+    fn skill_without_cost_ignores_db_gate() {
+        let world = world(&[], Some((11, 10)));
+        let id = caster(&world, 11);
+        learn(&world, id, FIREBOLT, 1);
+        world.ctx.server.state_mut().open_db_gate(id);
+
+        let pending = cast_at(&world, id, FIREBOLT_ID, 1, MOB_ID, T0);
+
+        assert!(pending.is_none());
+        assert_eq!(fired(&world), 1);
+        assert_eq!(sp_of(&world, id), SP_BEFORE - firebolt_sp_cost(1));
+    }
+
+    #[test]
+    fn cancelled_cast_takes_nothing() {
+        let world = world(&[], Some((11, 10)));
+        let id = payer(&world, ACID_TERROR, 1, 0);
+        let (index, _) = give(&world, id, "Acid_Bottle", 1);
+        with(&world, id, |c| {
+            c.set_skill_in_use(Some(MOB_ID + 500), T0, skills::skill_enums::to_object(ACID_TERROR, 1).unwrap());
+        });
+
+        let pending = use_at(&world, id, T0 + 40);
+
+        assert!(pending.is_none());
+        assert!(with(&world, id, |c| !c.is_using_skill()));
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert_eq!(amount_at(&world, id, index), 1);
+        assert!(mob_damages(&world).is_empty());
+    }
+
+    fn known_item_ids() -> Vec<(i32, String)> {
+        let config = GlobalConfigService::instance();
+        (0..=30_000)
+            .filter_map(|id| config.get_item_safe(id).map(|item| (id, item.name_aegis.clone())))
+            .collect()
+    }
+
+    struct SkillPrice {
+        items: Vec<(i32, String, i16)>,
+        zeny: u32,
+    }
+
+    fn price_of(world: &World, id: u32, skill: &dyn Skill, probe: &Vec<NormalInventoryItem>) -> SkillPrice {
+        let mut items: Vec<(i32, String, i16)> = vec![];
+        if let Ok(Some(required)) = skill.validate_item(probe) {
+            for item in required {
+                match items.iter_mut().find(|(item_id, _, _)| *item_id == item.item_id) {
+                    Some(entry) => entry.2 += item.amount,
+                    None => items.push((item.item_id, item.name_english, item.amount)),
+                }
+            }
+        }
+        let zeny = with(world, id, |c| {
+            let snapshot = world.ctx.server.server_service().get_status_snapshot(&c.status, T0);
+            skill.validate_zeny(&snapshot).unwrap_or(0)
+        });
+        SkillPrice { items, zeny }
+    }
+
+    fn charged_matches_config(
+        pricing: (&World, u32),
+        skill: SkillEnum,
+        on_self: bool,
+        level: u8,
+        probe: &Vec<NormalInventoryItem>,
+    ) -> Result<(), String> {
+        let world = world(&[], None);
+        let id = caster(&world, 12);
+        add_mob(&world, MOB_ID, 12, 10);
+        learn(&world, id, skill, level);
+        let object = skills::skill_enums::to_object(skill, level).unwrap();
+        let price = price_of(pricing.0, pricing.1, object.as_ref(), probe);
+        let mut rows = vec![];
+        with(&world, id, |c| {
+            c.status.zeny = price.zeny + 1000;
+            for (_, name, amount) in price.items.iter() {
+                let index = add_items_in_inventory(c, name, amount * 2);
+                rows.push(c.get_item_from_inventory(index).unwrap().id);
+            }
+        });
+        let ground = object.target_type() == SkillTargetType::Ground;
+        let pending = if ground {
+            cast_ground_id(&world, id, skill.id(), level, (12, 10), T0)
+        } else {
+            cast_at(&world, id, skill.id(), level, if on_self { id } else { MOB_ID }, T0)
+        };
+        let mut has_effect = has_effect_after_cast(&world, id);
+        if !has_effect {
+            game_tick(&world, T0 + 40);
+            has_effect = has_effect_after_cast(&world, id);
+        }
+        let name = format!("{skill:?} lv{level} on_self={on_self}");
+        if !has_effect {
+            return match pending {
+                Some(_) => Err(format!("{name}: cost without effect")),
+                None => Ok(()),
+            };
+        }
+        if price.items.is_empty() && price.zeny == 0 {
+            return match pending {
+                Some(pending) => Err(format!("{name}: unexpected cost {:?}", pending.removals)),
+                None => Ok(()),
+            };
+        }
+        let Some(pending) = pending else {
+            return Err(format!("{name}: effect without cost"));
+        };
+        let mut expected: Vec<(i32, i16)> = rows.into_iter().zip(price.items.iter().map(|(_, _, amount)| *amount)).collect();
+        let mut actual = pending.removals.clone();
+        expected.sort();
+        actual.sort();
+        if expected != actual {
+            return Err(format!("{name}: removals {actual:?} != {expected:?}"));
+        }
+        let expected_zeny = (price.zeny > 0).then(|| -(price.zeny as i32));
+        if pending.zeny_delta != expected_zeny {
+            return Err(format!("{name}: zeny {:?} != {expected_zeny:?}", pending.zeny_delta));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn no_skill_has_effect_without_its_item_and_zeny_cost() {
+        let pricing_world = world(&[], None);
+        let pricing_char = caster(&pricing_world, 12);
+        with(&pricing_world, pricing_char, |c| c.status.zeny = 1_000_000);
+        let probe: Vec<NormalInventoryItem> = known_item_ids()
+            .into_iter()
+            .map(|(item_id, name_english)| NormalInventoryItem {
+                item_id,
+                amount: 100,
+                name_english,
+            })
+            .collect();
+        let mut offenders = vec![];
+        let mut panicked = vec![];
+        for id in 0..=u16::MAX as u32 {
+            let Ok(skill) = SkillEnum::try_from_value(id) else {
+                continue;
+            };
+            let Some(first) = skills::skill_enums::to_object(skill, 1) else {
+                continue;
+            };
+            let priced = price_of(&pricing_world, pricing_char, first.as_ref(), &probe);
+            let has_cost = |level: u8| {
+                skills::skill_enums::to_object(skill, level)
+                    .map(|object| price_of(&pricing_world, pricing_char, object.as_ref(), &probe))
+                    .is_some_and(|price| !price.items.is_empty() || price.zeny > 0)
+            };
+            let levels: Vec<u8> = if priced.items.is_empty() && priced.zeny == 0 && !(2..=10).any(has_cost) {
+                vec![1]
+            } else {
+                (1..=10)
+                    .filter(|level| skills::skill_enums::to_object(skill, *level).is_some())
+                    .collect()
+            };
+            for level in levels {
+                for on_self in [false, true] {
+                    let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        charged_matches_config((&pricing_world, pricing_char), skill, on_self, level, &probe)
+                    }));
+                    match run {
+                        Ok(Ok(())) => {}
+                        Ok(Err(offence)) => offenders.push(offence),
+                        Err(_) => panicked.push(format!("{skill:?} lv{level} on_self={on_self}")),
+                    }
+                }
+            }
+        }
+        assert!(panicked.is_empty(), "panicked: {panicked:?}");
+        assert!(offenders.is_empty(), "cost mismatch: {offenders:?}");
     }
 
     fn skill_chases(world: &World) -> Vec<MovementKind> {

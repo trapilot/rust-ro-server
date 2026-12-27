@@ -773,4 +773,27 @@ mod tests {
             assert_eq!(zeny, 500);
         });
     }
+
+    #[tokio::test]
+    async fn update_remove_refuses_negative_zeny() {
+        // Given 100 zeny and one Red_Potion cell
+        let repository = before_all_with_pg_repository().await;
+        on_server_runtime(move |runtime| {
+            let char_id = runtime.block_on(throwaway_char_id(&repository, 8, "SkillCostPoor", 100));
+            let row = runtime
+                .block_on(repository.character_inventory_update_add(&[update_for(char_id, RED_POTION, 1)], None))
+                .unwrap()
+                .rows[0];
+            // When the removal would take 500 zeny
+            let refused = runtime.block_on(repository.character_inventory_update_remove(char_id, &[(row.id, 1)], Some(-500)));
+            let zeny_after_refusal = runtime.block_on(zeny_of(&repository, char_id));
+            let rows_after_refusal = runtime.block_on(repository.character_inventory_fetch(char_id)).unwrap().len();
+            let exact = runtime.block_on(repository.character_inventory_update_remove(char_id, &[], Some(-100)));
+            runtime.block_on(repository.character_delete(char_id as u32)).unwrap();
+            // Then nothing changed on refusal, and spending exactly the balance is allowed
+            assert!(refused.is_err());
+            assert_eq!((zeny_after_refusal, rows_after_refusal), (100, 1));
+            assert_eq!(exact.unwrap(), Some(0));
+        });
+    }
 }

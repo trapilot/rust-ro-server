@@ -35,6 +35,7 @@ pub enum AddItemsOrigin {
 #[derive(Debug, Clone, PartialEq)]
 pub enum RemoveItemsOrigin {
     Sell,
+    SkillCost,
     Drop {
         map_name: String,
         map_instance_id: u8,
@@ -55,7 +56,7 @@ pub struct PendingRemoveItems {
     pub remove_items: CharacterRemoveItems,
     pub removals: Vec<(i32, i16)>,
     pub items: Vec<(InventoryItemModel, CharacterRemoveItem)>,
-    pub sell_zeny: Option<i32>,
+    pub zeny_delta: Option<i32>,
     pub origin: RemoveItemsOrigin,
 }
 
