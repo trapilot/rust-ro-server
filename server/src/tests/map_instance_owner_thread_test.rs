@@ -332,4 +332,48 @@ mod stress {
             assert!(status.hp <= status.max_hp, "hp {} above max_hp {}", status.hp, status.max_hp);
         }
     }
+
+    #[test]
+    fn view_reader_sees_monotonic_mob_hp_during_attacks() {
+        common::before_all();
+        const MOB: u32 = 900_000;
+        const START_HP: u32 = 20_000;
+        const ATTACKER: u32 = 150000;
+        const READS: u32 = 10_000;
+        let (sender, _receiver) = create_mpsc::<Notification>();
+        let instance = Arc::new(crate::tests::common::map_instance_helper::create_named_map_instance(
+            "hpmonotonic",
+            sender,
+            Arc::new(TasksQueue::new()),
+        ));
+        let mut mob = crate::tests::common::mob_helper::create_mob(MOB, "PORING");
+        mob.status_mut().set_max_hp(START_HP);
+        mob.set_hp(START_HP);
+        instance.state_mut().insert_mob(mob);
+        instance.publish_view();
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let writer = {
+            let (instance, stop) = (instance.clone(), stop.clone());
+            thread::spawn(move || {
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let hp = instance.state_mut().get_mob(MOB).unwrap().hp();
+                    if hp <= 1 {
+                        break;
+                    }
+                    instance.state_mut().mobs_mut().get_mut(&MOB).unwrap().add_attack(ATTACKER, 1);
+                    instance.publish_view();
+                }
+            })
+        };
+
+        let mut last_hp = START_HP;
+        for _ in 0..READS {
+            let view = instance.view();
+            let hp = view.get_mob(MOB).expect("mob stays in the view").status.hp();
+            assert!(hp <= last_hp, "hp went up from {last_hp} to {hp}");
+            last_hp = hp;
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        writer.join().expect("writer thread must not panic");
+    }
 }
