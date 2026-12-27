@@ -98,6 +98,14 @@ pub async fn before_all() -> Arc<Server> {
                 .with_volume((
                     env::current_dir()
                         .unwrap()
+                        .join(file_paths::at_str("..", "db/add_char_camera.sql"))
+                        .to_str()
+                        .unwrap(),
+                    "/db/add_char_camera.sql",
+                ))
+                .with_volume((
+                    env::current_dir()
+                        .unwrap()
                         .join(file_paths::at_str("..", "db/add_char_status_bonus_table.sql"))
                         .to_str()
                         .unwrap(),
