@@ -207,7 +207,12 @@ impl MapInstanceState {
 
     pub fn to_view(&self) -> MapInstanceView {
         let mut mobs: HashMap<u32, MobView, NoopHasherU32> = HashMap::with_capacity_and_hasher(self.mobs.len(), Default::default());
-        mobs.extend(self.mobs.values().filter(|mob| mob.is_present()).map(|mob| (mob.id, MobView::from(mob))));
+        mobs.extend(
+            self.mobs
+                .values()
+                .filter(|mob| mob.is_present())
+                .map(|mob| (mob.id, MobView::from(mob))),
+        );
         let mut map_items = hashbrown::HashMap::with_capacity_and_hasher(self.map_items().len(), Default::default());
         map_items.extend(
             self.map_items()

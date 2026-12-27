@@ -165,7 +165,10 @@ mod arc_sharing {
         let second = state.to_view();
 
         let status_of = |view: &crate::server::state::map_instance_view::MapInstanceView, id| view.get_mob(id).unwrap().status.clone();
-        assert!(Arc::ptr_eq(&status_of(&first, PRESENT_MOB + 1), &status_of(&second, PRESENT_MOB + 1)));
+        assert!(Arc::ptr_eq(
+            &status_of(&first, PRESENT_MOB + 1),
+            &status_of(&second, PRESENT_MOB + 1)
+        ));
         assert!(!Arc::ptr_eq(&status_of(&first, PRESENT_MOB), &status_of(&second, PRESENT_MOB)));
     }
 

@@ -86,8 +86,8 @@ mod tests {
     use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus};
     use movement::position::Position;
     use packets::packets::{
-        Packet, PacketZcCameraView, PacketZcNotifyMove, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyStandEntry, PacketZcParChange,
-        PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck, PacketZcStatusValues,
+        Packet, PacketZcCameraView, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyMove, PacketZcNotifyStandEntry,
+        PacketZcParChange, PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck, PacketZcStatusValues,
     };
     use sqlx::Error;
 
