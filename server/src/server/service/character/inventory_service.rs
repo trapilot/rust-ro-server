@@ -206,16 +206,7 @@ impl InventoryService {
             }
             return None;
         }
-        let mut items = Vec::with_capacity(remove_items.items.len());
-        let mut removals = Vec::with_capacity(remove_items.items.len());
-        for remove_item in remove_items.items.iter() {
-            if let Some(item) = character.get_item_from_inventory(remove_item.index) {
-                removals.push((item.id, remove_item.amount));
-                let mut item = item.clone();
-                item.amount -= remove_item.amount;
-                items.push((item, *remove_item));
-            }
-        }
+        let (removals, items) = Self::removal_rows(character, &remove_items);
         let zeny_delta = if remove_items.sell {
             let Some(total) = Self::sell_total(character, &items) else {
                 warn!("Rejected sell of char {}: zeny total out of bounds", character.char_id);
@@ -235,8 +226,64 @@ impl InventoryService {
         })
     }
 
-    pub fn prepare_skill_cost(&self, _character: &Character, _cost: SkillCost) -> Option<PendingRemoveItems> {
-        None
+    fn removal_rows(
+        character: &Character,
+        remove_items: &CharacterRemoveItems,
+    ) -> (Vec<(i32, i16)>, Vec<(InventoryItemModel, CharacterRemoveItem)>) {
+        let mut items = Vec::with_capacity(remove_items.items.len());
+        let mut removals = Vec::with_capacity(remove_items.items.len());
+        for remove_item in remove_items.items.iter() {
+            if let Some(item) = character.get_item_from_inventory(remove_item.index) {
+                removals.push((item.id, remove_item.amount));
+                let mut item = item.clone();
+                item.amount -= remove_item.amount;
+                items.push((item, *remove_item));
+            }
+        }
+        (removals, items)
+    }
+
+    pub fn prepare_skill_cost(&self, character: &Character, cost: SkillCost) -> Option<PendingRemoveItems> {
+        if cost.is_empty() {
+            return None;
+        }
+        let remove_items = CharacterRemoveItems {
+            char_id: character.char_id,
+            sell: false,
+            items: cost
+                .items
+                .iter()
+                .map(|(index, amount)| CharacterRemoveItem {
+                    char_id: character.char_id,
+                    index: *index,
+                    amount: *amount,
+                    price: 0,
+                })
+                .collect(),
+            notify_client: true,
+        };
+        if !remove_items.items.is_empty() {
+            if let Err(err) = Self::validate_removal(character, &remove_items) {
+                error!("Rejected skill cost of char {}: {:?}", character.char_id, err);
+                return None;
+            }
+        }
+        let zeny_delta = match i32::try_from(cost.zeny) {
+            Ok(zeny) if zeny > 0 => Some(-zeny),
+            Ok(_) => None,
+            Err(_) => {
+                error!("Rejected skill cost of char {}: zeny {} out of bounds", character.char_id, cost.zeny);
+                return None;
+            }
+        };
+        let (removals, items) = Self::removal_rows(character, &remove_items);
+        Some(PendingRemoveItems {
+            remove_items,
+            removals,
+            items,
+            zeny_delta,
+            origin: RemoveItemsOrigin::SkillCost,
+        })
     }
 
     pub fn apply_removed_items(

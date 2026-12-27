@@ -703,6 +703,7 @@ impl ServerService {
         if let Some((radius, skip_center)) = Self::self_area_of(character) {
             return self.character_use_self_area_skill(server_state, tick, character, radius, skip_center);
         }
+        let mut pending_cost = None;
         if character.skill_has_been_used() {
             self.skill_service.after_skill_used(character, tick);
         } else {
@@ -721,6 +722,7 @@ impl ServerService {
                     let sp = character.status.sp().saturating_sub(skill_use_response.sp_cost);
                     self.character_service.update_hp_sp(character, hp, sp);
                 }
+                pending_cost = self.inventory_service.prepare_skill_cost(character, skill_use_response.cost.clone());
                 if skill_use_response.heal_to_target > 0 {
                     if skill_use_response.target_id == character.char_id {
                         let max_hp = self.get_status_snapshot(&character.status, tick).max_hp();
@@ -750,7 +752,7 @@ impl ServerService {
                 if !skill_use_response.bonuses_to_target.is_empty() {
                     let target_is_character = target.is_some_and(|target| matches!(target.map_item.object_type(), MapItemType::Character));
                     if !target_is_character {
-                        return None;
+                        return pending_cost;
                     }
                     if skill_use_response.target_id == character.char_id {
                         character.status.temporary_bonuses.merge(skill_use_response.bonuses_to_target);
@@ -767,7 +769,7 @@ impl ServerService {
                 }
             }
         }
-        None
+        pending_cost
     }
 
     #[must_use]
@@ -939,10 +941,11 @@ impl ServerService {
             let sp = character.status.sp().saturating_sub(used.sp_cost);
             self.character_service.update_hp_sp(character, hp, sp);
         }
+        let pending_cost = self.inventory_service.prepare_skill_cost(character, used.cost);
         for damage in used.damages {
             self.apply_damage(MapItemType::Mob, &map_instance, damage);
         }
-        None
+        pending_cost
     }
 
     fn usable_skill_level(character: &Character, source_status: &StatusSnapshot, skill: SkillEnum) -> u8 {
