@@ -126,6 +126,7 @@ mod cost_tests {
         let overflowing = vec![required(717, i16::MAX), required(717, 1)];
         assert_eq!(SkillService::aggregate_required(&overflowing), None);
 
+        crate::tests::common::before_all();
         let mut character = create_character();
         let fire = add_items_in_inventory(&mut character, "Fire_Bottle", 2);
         let acid = add_items_in_inventory(&mut character, "Acid_Bottle", 2);
