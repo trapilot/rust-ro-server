@@ -86,7 +86,7 @@ mod tests {
     use models::status_bonus::{StatusBonusFlag, TemporaryStatusBonus};
     use movement::position::Position;
     use packets::packets::{
-        PacketZcCameraView, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyStandEntry, PacketZcParChange,
+        Packet, PacketZcCameraView, PacketZcNotifyMove, PacketZcLongParChange, PacketZcNotifyEffect, PacketZcNotifyStandEntry, PacketZcParChange,
         PacketZcSkillInfoList, PacketZcSpriteChange, PacketZcStatusChangeAck, PacketZcStatusValues,
     };
     use sqlx::Error;
@@ -1501,6 +1501,59 @@ mod tests {
         assert!(observer.map_view.contains(&create_mob(82322, "PORING").to_map_item()));
         assert!(!observer.map_view.contains(&create_mob(82323, "PORING").to_map_item()));
         assert_eq!(context.test_context.received_notification().lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn fov_moving_mob_move_data_uses_next_step() {
+        // Given
+        let context = before_each_with_latch(mocked_repository(), 1);
+        let mut observer = create_character();
+        observer.set_current_map("fovmove".to_string(), 0);
+        observer.update_position(90, 91);
+        let instance = Arc::new(create_named_map_instance(
+            "fovmove",
+            context.test_context.client_notification_sender(),
+            Arc::new(TasksQueue::new()),
+        ));
+        let mut mob = create_mob(82322, "PORING");
+        let next_step = Position { x: 91, y: 90, dir: 0 };
+        mob.movements = vec![Movement::new(next_step.x, next_step.y, 0), Movement::new(92, 90, 0)];
+        let expected_move_data = mob.position().to_move_data(&next_step);
+        instance.state_mut().insert_mob(mob);
+        instance.publish_view();
+        let mut server_state = create_empty_server_state();
+        server_state
+            .map_instances_mut()
+            .entry("fovmove".to_string())
+            .or_default()
+            .push(instance.clone());
+        // When
+        context.character_service.load_units_in_fov(
+            &server_state,
+            &mut observer,
+            &instance.view(),
+            &fov_grid_for(&server_state, &instance.view(), Some(&instance)),
+        );
+        // Then
+        context
+            .test_context
+            .increment_latch()
+            .wait_expected_count_with_timeout(1, Duration::from_millis(500));
+        let notifications = context.test_context.received_notification();
+        let notifications = notifications.lock().unwrap();
+        assert_eq!(notifications.len(), 1);
+        let Notification::Char(notification) = &notifications[0] else {
+            panic!("expected a character notification");
+        };
+        let mut expected = PacketZcNotifyMove::new();
+        expected.set_gid(82322);
+        expected.move_data = expected_move_data;
+        expected.fill_raw();
+        let expected_prefix = &expected.raw[..12];
+        assert!(
+            notification.serialized_packet().windows(12).any(|window| window == expected_prefix),
+            "ZC_NOTIFY_MOVE with the next step move data not found"
+        );
     }
 
     fn only_stand_entry_sent(context: &super::CharacterServiceTestContext) -> PacketZcNotifyStandEntry {
