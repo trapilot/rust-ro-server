@@ -3291,6 +3291,28 @@ mod skill_use_tests {
     }
 
     #[test]
+    fn cost_skill_waits_for_db_gate_then_costs_once() {
+        let world = world(&[], Some((11, 10)));
+        let id = payer(&world, MAMMONITE, 5, 1000);
+        let job = world.ctx.server.state_mut().open_db_gate(id);
+
+        let waiting = cast_at(&world, id, MAMMONITE.id(), 5, MOB_ID, T0);
+
+        assert!(waiting.is_none());
+        assert_eq!(fired(&world), 0);
+        assert!(mob_damages(&world).is_empty());
+        assert_eq!(sp_of(&world, id), SP_BEFORE);
+        assert!(world.ctx.server.state_mut().finish_db_job(id, job));
+
+        let paid = use_at(&world, id, T0 + 40);
+        let again = use_at(&world, id, T0 + 80);
+
+        assert_eq!(paid.expect("cost after the gate opened").zeny_delta, Some(-500));
+        assert!(again.is_none());
+        assert_eq!(mob_damages(&world).len(), 1);
+    }
+
+    #[test]
     fn skill_without_cost_ignores_db_gate() {
         let world = world(&[], Some((11, 10)));
         let id = caster(&world, 11);
