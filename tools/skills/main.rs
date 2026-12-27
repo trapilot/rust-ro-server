@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::fs::File;
 use std::io::Write;
@@ -986,16 +986,7 @@ fn generate_inflict_status(job_skills_file: &mut File, skill_config: &SkillConfi
         } else {
             // We need to group per effect, because skills like meteor assault can cause
             // multiple effect
-            let mut map: HashMap<String, Vec<BonusPerLevel>> = HashMap::new();
-            for bonus in change_to_inflict_status_effects {
-                match bonus.value.0 {
-                    BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) => {
-                        map.entry(format!("{:?}", effect)).or_insert_with(Vec::new).push(bonus.clone());
-                    }
-                    _ => {}
-                }
-            }
-            let change_to_inflict_status_effects_grouped: Vec<Vec<BonusPerLevel>> = map.into_values().collect::<Vec<Vec<BonusPerLevel>>>();
+            let change_to_inflict_status_effects_grouped = group_inflict_status_by_effect(change_to_inflict_status_effects);
             job_skills_file
                 .write_all(
                     format!(
@@ -1746,4 +1737,77 @@ fn is_interactive(skill_config: &SkillConfig) -> bool {
     skill_config
         .skill_type()
         .map_or(false, |skill_type| matches!(skill_type, SkillType::Interactive))
+}
+
+fn group_inflict_status_by_effect<'a>(bonuses: impl Iterator<Item = &'a BonusPerLevel>) -> Vec<Vec<BonusPerLevel>> {
+    let mut groups: Vec<(String, Vec<BonusPerLevel>)> = Vec::new();
+    for bonus in bonuses {
+        if let BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) = bonus.value.0 {
+            let key = format!("{:?}", effect);
+            match groups.iter_mut().find(|(existing, _)| *existing == key) {
+                Some((_, group)) => group.push(bonus.clone()),
+                None => groups.push((key, vec![bonus.clone()])),
+            }
+        }
+    }
+    groups.into_iter().map(|(_, group)| group).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use configuration::bonus_type_wrapper::BonusTypeWrapper;
+    use configuration::configuration::BonusPerLevel;
+    use models::enums::bonus::BonusType;
+    use models::enums::status::StatusEffect;
+
+    use super::group_inflict_status_by_effect;
+
+    fn inflict(effect: StatusEffect, level: u8) -> BonusPerLevel {
+        BonusPerLevel {
+            value: BonusTypeWrapper(BonusType::ChanceToInflictStatusOnAttackPercentage(effect, 10.0)),
+            level: Some(level),
+        }
+    }
+
+    fn effect_of(bonus: &BonusPerLevel) -> StatusEffect {
+        match bonus.value.0 {
+            BonusType::ChanceToInflictStatusOnAttackPercentage(effect, _) => effect,
+            _ => panic!("not an inflict bonus"),
+        }
+    }
+
+    #[test]
+    fn group_inflict_status_keeps_first_appearance_order() {
+        let bonuses = vec![
+            inflict(StatusEffect::Blind, 1),
+            inflict(StatusEffect::Bleeding, 1),
+            inflict(StatusEffect::Blind, 2),
+            inflict(StatusEffect::Stun, 1),
+        ];
+
+        let groups = group_inflict_status_by_effect(bonuses.iter());
+
+        let shape: Vec<(StatusEffect, usize)> = groups.iter().map(|group| (effect_of(&group[0]), group.len())).collect();
+        assert_eq!(
+            shape,
+            vec![(StatusEffect::Blind, 2), (StatusEffect::Bleeding, 1), (StatusEffect::Stun, 1)]
+        );
+    }
+
+    #[test]
+    fn group_inflict_status_empty() {
+        let bonuses: Vec<BonusPerLevel> = vec![];
+
+        assert!(group_inflict_status_by_effect(bonuses.iter()).is_empty());
+    }
+
+    #[test]
+    fn group_inflict_status_single_effect() {
+        let bonuses: Vec<BonusPerLevel> = (1..=5).map(|level| inflict(StatusEffect::Stun, level)).collect();
+
+        let groups = group_inflict_status_by_effect(bonuses.iter());
+
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].len(), 5);
+    }
 }
