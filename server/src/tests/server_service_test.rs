@@ -3439,6 +3439,7 @@ mod skill_use_tests {
     fn no_skill_has_effect_without_its_item_and_zeny_cost() {
         let pricing_world = world(&[], None);
         let pricing_char = caster(&pricing_world, 12);
+        with(&pricing_world, pricing_char, |c| c.status.zeny = 1_000_000);
         let probe: Vec<NormalInventoryItem> = known_item_ids()
             .into_iter()
             .map(|(item_id, name_english)| NormalInventoryItem {
