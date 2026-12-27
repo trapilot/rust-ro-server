@@ -315,7 +315,7 @@ impl MapInstanceService {
                 continue;
             }
             debug!("Killing mob {}", id);
-            mob.status.set_hp(0);
+            mob.set_hp(0);
             mob.add_attack(char_id, 9999);
             Self::add_to_delayed_tick(
                 map_instance_tasks_queue.as_ref(),

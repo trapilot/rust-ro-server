@@ -84,7 +84,7 @@ mod tests {
         let mut map_instance_state = create_empty_map_instance_state();
         let mob_item_id = 82322;
         let mut mob = create_mob(mob_item_id, "PORING");
-        mob.status.set_hp(0);
+        mob.status_mut().set_hp(0);
         map_instance_state.insert_item(MapItem::new(mob_item_id, mob.mob_id, MapItemType::Mob));
         map_instance_state.mobs_mut().insert(mob_item_id, mob);
         // When
@@ -344,8 +344,8 @@ mod tests {
         let mut map_instance_state = create_empty_map_instance_state();
         let mob_item_id = 82322;
         let mut mob = create_mob(mob_item_id, "PORING");
-        mob.status.set_max_hp(1000);
-        mob.status.set_hp(1000);
+        mob.status_mut().set_max_hp(1000);
+        mob.status_mut().set_hp(1000);
         let expected_mob = mob.clone();
         if !present {
             mob.set_to_remove();
@@ -377,8 +377,8 @@ mod tests {
     fn mob_status_packet_from_mob() {
         let _context = before_each();
         let mut mob = create_mob(82322, "PORING");
-        mob.status.set_hp(1234);
-        mob.status.set_max_hp(5000);
+        mob.status_mut().set_hp(1234);
+        mob.status_mut().set_max_hp(5000);
 
         let packet = mob_status_packet(&mob, 12);
 
@@ -639,8 +639,8 @@ mod mob_status_request_tests {
     fn state_with_mob(hp: u32, max_hp: u32, present: bool) -> MapInstanceState {
         let mut state = create_empty_map_instance_state();
         let mut mob = create_mob(MOB_GID, "PORING");
-        mob.status.set_max_hp(max_hp);
-        mob.status.set_hp(hp);
+        mob.status_mut().set_max_hp(max_hp);
+        mob.status_mut().set_hp(hp);
         if !present {
             mob.set_to_remove();
         }

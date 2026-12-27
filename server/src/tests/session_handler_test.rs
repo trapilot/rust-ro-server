@@ -378,7 +378,7 @@ fn cz_req_disconnect_is_handled_and_acked() {
 fn reqname_reply_is_zc_ack_reqnameall() {
     let server = server();
     let mob = create_mob(MOB_ID, "PORING");
-    let mob_name = mob.name_english.clone();
+    let mob_name = mob.name_english.to_string();
     let instance = create_named_map_instance(
         MOB_MAP,
         server.test_context.client_notification_sender(),

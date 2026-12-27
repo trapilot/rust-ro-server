@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use models::item::DroppedItem;
+use movement::Movement;
 use movement::position::Position;
 
 use crate::server::model::events::client_notification::Notification;
@@ -113,6 +114,81 @@ mod view_content {
     }
 }
 
+mod arc_sharing {
+    use super::*;
+
+    const ATTACKER: u32 = 150000;
+
+    #[test]
+    fn to_view_shares_mob_status_and_name() {
+        crate::tests::common::before_all();
+        let mut state = create_empty_map_instance_state();
+        state.insert_mob(create_mob(PRESENT_MOB, "PORING"));
+
+        let first = state.to_view();
+        let second = state.to_view();
+
+        let (first_mob, second_mob) = (first.get_mob(PRESENT_MOB).unwrap(), second.get_mob(PRESENT_MOB).unwrap());
+        let live_mob = state.get_mob(PRESENT_MOB).unwrap();
+        assert!(Arc::ptr_eq(&first_mob.status, &second_mob.status));
+        assert!(Arc::ptr_eq(&first_mob.name_english, &second_mob.name_english));
+        assert!(Arc::ptr_eq(&first_mob.status, &live_mob.status));
+        assert!(Arc::ptr_eq(&first_mob.name_english, &live_mob.name_english));
+    }
+
+    #[test]
+    fn mob_hp_change_after_publish_keeps_old_view() {
+        crate::tests::common::before_all();
+        let mut state = create_empty_map_instance_state();
+        state.insert_mob(create_mob(PRESENT_MOB, "PORING"));
+        let first = state.to_view();
+        let hp_before = first.get_mob(PRESENT_MOB).unwrap().status.hp();
+
+        state.mobs_mut().get_mut(&PRESENT_MOB).unwrap().add_attack(ATTACKER, 10);
+        let second = state.to_view();
+
+        let (first_mob, second_mob) = (first.get_mob(PRESENT_MOB).unwrap(), second.get_mob(PRESENT_MOB).unwrap());
+        assert_eq!(first_mob.status.hp(), hp_before);
+        assert_eq!(second_mob.status.hp(), hp_before - 10);
+        assert!(!Arc::ptr_eq(&first_mob.status, &second_mob.status));
+    }
+
+    #[test]
+    fn only_changed_mob_status_is_copied() {
+        crate::tests::common::before_all();
+        let mut state = create_empty_map_instance_state();
+        state.insert_mob(create_mob(PRESENT_MOB, "PORING"));
+        state.insert_mob(create_mob(PRESENT_MOB + 1, "PORING"));
+        let first = state.to_view();
+
+        state.mobs_mut().get_mut(&PRESENT_MOB).unwrap().add_attack(ATTACKER, 10);
+        let second = state.to_view();
+
+        let status_of = |view: &crate::server::state::map_instance_view::MapInstanceView, id| view.get_mob(id).unwrap().status.clone();
+        assert!(Arc::ptr_eq(
+            &status_of(&first, PRESENT_MOB + 1),
+            &status_of(&second, PRESENT_MOB + 1)
+        ));
+        assert!(!Arc::ptr_eq(&status_of(&first, PRESENT_MOB), &status_of(&second, PRESENT_MOB)));
+    }
+
+    #[test]
+    fn mob_view_next_step_is_first_movement() {
+        crate::tests::common::before_all();
+        let mut moving = create_mob(PRESENT_MOB, "PORING");
+        moving.movements = vec![Movement::new(91, 90, 0), Movement::new(92, 90, 0)];
+        let idle = create_mob(PRESENT_MOB + 1, "PORING");
+
+        let moving_view = MobView::from(&moving);
+        let idle_view = MobView::from(&idle);
+
+        assert_eq!(moving_view.next_step, Some(Position { x: 91, y: 90, dir: 0 }));
+        assert!(moving_view.is_moving());
+        assert_eq!(idle_view.next_step, None);
+        assert!(!idle_view.is_moving());
+    }
+}
+
 mod server_state_readers {
     use super::*;
 
@@ -163,7 +239,7 @@ mod server_state_readers {
         crate::tests::common::before_all();
         let (server_state, instance) = server_state_with_published_mob();
         let map_name = MAP.to_string();
-        let expected_name = create_mob(PRESENT_MOB, "PORING").name_english;
+        let expected_name = create_mob(PRESENT_MOB, "PORING").name_english.to_string();
         let expected_hp = create_mob(PRESENT_MOB, "PORING").status.hp();
 
         assert_eq!(server_state.map_item_name(&mob_item(), &map_name, 0), Some(expected_name));
