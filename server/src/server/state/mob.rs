@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use models::status::StatusSnapshot;
@@ -85,10 +86,10 @@ impl Clone for MobTiming {
 pub struct Mob {
     pub id: u32,
     pub name: String,
-    pub name_english: String,
+    pub name_english: Arc<str>,
     pub mob_id: i16,
     pub spawn_id: u32,
-    pub status: StatusSnapshot,
+    pub status: Arc<StatusSnapshot>,
     #[set]
     pub x: u16,
     #[set]
@@ -166,9 +167,9 @@ impl Mob {
             y,
             mob_id,
             spawn_id,
-            status,
+            status: Arc::new(status),
             name,
-            name_english,
+            name_english: Arc::from(name_english),
             map_view: vec![],
             is_view_char: false,
             movements: vec![],
@@ -235,8 +236,12 @@ impl Mob {
         self.status.hp() == 0
     }
 
+    pub fn status_mut(&mut self) -> &mut StatusSnapshot {
+        Arc::make_mut(&mut self.status)
+    }
+
     pub fn set_hp(&mut self, hp: u32) {
-        self.status.set_hp(hp);
+        self.status_mut().set_hp(hp);
     }
 
     pub fn hp(&self) -> u32 {

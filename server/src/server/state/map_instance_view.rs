@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use models::item::DroppedItem;
 use models::status::StatusSnapshot;
-use movement::Movement;
 use movement::path::manhattan_distance;
 use movement::position::Position;
 
@@ -14,11 +14,11 @@ use crate::util::hasher::NoopHasherU32;
 pub struct MobView {
     pub id: u32,
     pub mob_id: i16,
-    pub name_english: String,
+    pub name_english: Arc<str>,
     pub x: u16,
     pub y: u16,
-    pub status: StatusSnapshot,
-    pub movements: Vec<Movement>,
+    pub status: Arc<StatusSnapshot>,
+    pub next_step: Option<Position>,
 }
 
 impl MobView {
@@ -39,7 +39,7 @@ impl MobView {
     }
 
     pub fn is_moving(&self) -> bool {
-        !self.movements.is_empty()
+        self.next_step.is_some()
     }
 }
 
@@ -48,11 +48,11 @@ impl From<&Mob> for MobView {
         Self {
             id: mob.id,
             mob_id: mob.mob_id,
-            name_english: mob.name_english.clone(),
+            name_english: Arc::from(&*mob.name_english),
             x: mob.x,
             y: mob.y,
-            status: mob.status.clone(),
-            movements: mob.movements.clone(),
+            status: Arc::new(StatusSnapshot::clone(&mob.status)),
+            next_step: None,
         }
     }
 }

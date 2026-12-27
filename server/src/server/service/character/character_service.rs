@@ -1435,10 +1435,10 @@ impl CharacterService {
                         packet_zc_notify_standentry.set_max_hp(mob.status.max_hp());
                         packet_zc_notify_standentry.fill_raw();
                         packets.extend(packet_zc_notify_standentry.raw);
-                        if mob.is_moving() {
+                        if let Some(next_step) = mob.next_step {
                             let mut packet_zc_notify_move = PacketZcNotifyMove::new();
                             packet_zc_notify_move.set_gid(mob.id);
-                            packet_zc_notify_move.move_data = mob.position().to_move_data(mob.movements.first().unwrap().position());
+                            packet_zc_notify_move.move_data = mob.position().to_move_data(&next_step);
                             // packet_zc_notify_move.move_data =
                             // mob_movement.from.to_move_data(&mob_movement.to);
                             packet_zc_notify_move.set_move_start_time(get_tick_client());
@@ -1449,7 +1449,7 @@ impl CharacterService {
                                     "A moving mob appeared! {} moving from {} to {}.",
                                     mob.id,
                                     mob.position(),
-                                    mob.movements.first().unwrap().position()
+                                    next_step
                                 );
                             }
                             packets.extend(packet_zc_notify_move.raw);

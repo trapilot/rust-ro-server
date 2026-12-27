@@ -163,7 +163,7 @@ mod server_state_readers {
         crate::tests::common::before_all();
         let (server_state, instance) = server_state_with_published_mob();
         let map_name = MAP.to_string();
-        let expected_name = create_mob(PRESENT_MOB, "PORING").name_english;
+        let expected_name = create_mob(PRESENT_MOB, "PORING").name_english.to_string();
         let expected_hp = create_mob(PRESENT_MOB, "PORING").status.hp();
 
         assert_eq!(server_state.map_item_name(&mob_item(), &map_name, 0), Some(expected_name));

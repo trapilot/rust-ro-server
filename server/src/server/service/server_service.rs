@@ -905,7 +905,7 @@ impl ServerService {
                     targets.push(GroundSkillTarget {
                         mob_id: item.id(),
                         mob_class: item.client_item_class() as i32,
-                        status: mob.status.clone(),
+                        status: StatusSnapshot::clone(&mob.status),
                     });
                 }
             });
