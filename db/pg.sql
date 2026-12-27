@@ -2258,10 +2258,10 @@ CREATE TABLE ragnarok.skill_homunculus (
 ALTER TABLE ragnarok.skill_homunculus OWNER TO ragnarok;
 
 --
--- Name: skillcooldown; Type: TABLE; Schema: ragnarok; Owner: ragnarok
+-- Name: skill_cooldown; Type: TABLE; Schema: ragnarok; Owner: ragnarok
 --
 
-CREATE TABLE ragnarok.skillcooldown (
+CREATE TABLE ragnarok.skill_cooldown (
     account_id INTEGER NOT NULL,
     char_id INTEGER NOT NULL,
     skill integer DEFAULT 0 NOT NULL,
@@ -2269,7 +2269,7 @@ CREATE TABLE ragnarok.skillcooldown (
 );
 
 
-ALTER TABLE ragnarok.skillcooldown OWNER TO ragnarok;
+ALTER TABLE ragnarok.skill_cooldown OWNER TO ragnarok;
 
 --
 -- Name: storage; Type: TABLE; Schema: ragnarok; Owner: ragnarok
@@ -16013,10 +16013,10 @@ COPY ragnarok.skill_homunculus (homun_id, id, lv) FROM stdin;
 
 
 --
--- Data for Name: skillcooldown; Type: TABLE DATA; Schema: ragnarok; Owner: ragnarok
+-- Data for Name: skill_cooldown; Type: TABLE DATA; Schema: ragnarok; Owner: ragnarok
 --
 
-COPY ragnarok.skillcooldown (account_id, char_id, skill, tick) FROM stdin;
+COPY ragnarok.skill_cooldown (account_id, char_id, skill, tick) FROM stdin;
 \.
 
 
@@ -16696,10 +16696,10 @@ ALTER TABLE ONLY ragnarok.skill_homunculus
 
 
 --
--- Name: skillcooldown idx_22453_primary; Type: CONSTRAINT; Schema: ragnarok; Owner: ragnarok
+-- Name: skill_cooldown idx_22453_primary; Type: CONSTRAINT; Schema: ragnarok; Owner: ragnarok
 --
 
-ALTER TABLE ONLY ragnarok.skillcooldown
+ALTER TABLE ONLY ragnarok.skill_cooldown
     ADD CONSTRAINT idx_22453_primary PRIMARY KEY (char_id, skill);
 
 

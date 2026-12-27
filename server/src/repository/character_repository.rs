@@ -82,7 +82,7 @@ impl CharacterRepository for PgRepository {
             "inventory",
             "cart_inventory",
             "skill",
-            "skillcooldown",
+            "skill_cooldown",
             "hotkey",
             "char_camera",
             "char_reg_num",
