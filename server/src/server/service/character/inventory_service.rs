@@ -18,6 +18,7 @@ use rand::RngCore;
 use crate::Server;
 use crate::repository::InventoryRepository;
 use crate::repository::model::item_model::{AddedItems, InventoryItemModel, ItemModel};
+use crate::server::model::action::SkillCost;
 use crate::server::model::db_job::{AddItemsOrigin, DbJobError, PendingAddItems, PendingRemoveItems, PendingSlotCard, RemoveItemsOrigin};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::GameEvent::CharacterUpdateWeight;
@@ -215,7 +216,7 @@ impl InventoryService {
                 items.push((item, *remove_item));
             }
         }
-        let sell_zeny = if remove_items.sell {
+        let zeny_delta = if remove_items.sell {
             let Some(total) = Self::sell_total(character, &items) else {
                 warn!("Rejected sell of char {}: zeny total out of bounds", character.char_id);
                 self.send_sell_result(character.char_id, 1);
@@ -229,9 +230,13 @@ impl InventoryService {
             remove_items,
             removals,
             items,
-            sell_zeny,
+            zeny_delta,
             origin,
         })
+    }
+
+    pub fn prepare_skill_cost(&self, _character: &Character, _cost: SkillCost) -> Option<PendingRemoveItems> {
+        None
     }
 
     pub fn apply_removed_items(

@@ -43,6 +43,7 @@ pub struct MockedRepository {
     pub inventory_delay_millis: u64,
     pub panic_inventory_add: bool,
     pub inventory_add_calls: AtomicUsize,
+    pub inventory_remove_calls: AtomicUsize,
     pub slot_card_calls: AtomicUsize,
     pub game_thread_calls: Mutex<Vec<&'static str>>,
     pub stored_inventory: Vec<InventoryItemModel>,
@@ -268,11 +269,20 @@ impl InventoryRepository for MockedRepository {
         &self,
         _char_id: i32,
         _removals: &[(i32, i16)],
-        sell_zeny: Option<i32>,
+        zeny_delta: Option<i32>,
     ) -> Result<Option<i32>, Error> {
         self.record_call("character_inventory_update_remove");
+        self.inventory_remove_calls.fetch_add(1, Ordering::SeqCst);
         self.inventory_delay().await;
-        Ok(sell_zeny.map(|zeny| self.stored_zeny.fetch_add(zeny, Ordering::SeqCst) + zeny))
+        match zeny_delta {
+            Some(zeny) => {
+                if (self.stored_zeny.load(Ordering::SeqCst) as i64 + zeny as i64) < 0 {
+                    return Err(Error::RowNotFound);
+                }
+                Ok(Some(self.stored_zeny.fetch_add(zeny, Ordering::SeqCst) + zeny))
+            }
+            None => Ok(None),
+        }
     }
 
     async fn character_slot_card(

@@ -73,7 +73,7 @@ pub fn remove_items_now(
         .block_on(
             service
                 .repository()
-                .character_inventory_update_remove(character.char_id as i32, &pending.removals, pending.sell_zeny),
+                .character_inventory_update_remove(character.char_id as i32, &pending.removals, pending.zeny_delta),
         )
         .map_err(DbJobError::from);
     service.apply_removed_items(character, pending, result)

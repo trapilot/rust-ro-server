@@ -92,7 +92,7 @@ impl InventoryRepository for PgRepository {
         &self,
         char_id: i32,
         removals: &[(i32, i16)],
-        sell_zeny: Option<i32>,
+        zeny_delta: Option<i32>,
     ) -> Result<Option<i32>, Error> {
         let row_ids: Vec<i32> = removals.iter().map(|(row_id, _)| *row_id).collect();
         let removed: Vec<i16> = removals.iter().map(|(_, amount)| *amount).collect();
@@ -127,12 +127,12 @@ impl InventoryRepository for PgRepository {
             tx.rollback().await?;
             return Err(PersistenceError::new(format!("Rollbacking remove: rows of char {char_id} do not match the removal")).into());
         }
-        let zeny = match sell_zeny {
-            Some(sell_zeny) => {
+        let zeny = match zeny_delta {
+            Some(zeny_delta) => {
                 let row = tx
                     .fetch_one(
                         sqlx::query("UPDATE char SET zeny = zeny + $1 WHERE char_id = $2 RETURNING zeny")
-                            .bind(sell_zeny)
+                            .bind(zeny_delta)
                             .bind(char_id),
                     )
                     .await?;

@@ -925,13 +925,20 @@ mod db_jobs {
             started.elapsed()
         }
 
-        fn settle(&self, mut done: impl FnMut(&Fixture) -> bool) {
+        fn settle(&self, done: impl FnMut(&Fixture) -> bool) {
+            assert!(self.try_settle(done), "db job outcome was not applied in time");
+        }
+
+        fn try_settle(&self, mut done: impl FnMut(&Fixture) -> bool) -> bool {
             let deadline = Instant::now() + SETTLE_LIMIT;
             while !done(self) {
-                assert!(Instant::now() < deadline, "db job outcome was not applied in time");
+                if Instant::now() >= deadline {
+                    return false;
+                }
                 self.step();
                 thread::sleep(Duration::from_millis(5));
             }
+            true
         }
 
         fn inventory_count(&self, char_id: u32) -> usize {
@@ -1686,5 +1693,128 @@ mod db_jobs {
 
         assert_eq!(fixture.item_amount(CHAR_ID, index), Some(967));
         assert_eq!(fixture.server.server.game_thread_panics(), 0);
+    }
+
+    fn skill_caster(char_id: u32, skill: SkillEnum, zeny: u32) -> Character {
+        let mut character = player(char_id);
+        character.status.hp = 100;
+        character.status.sp = 1000;
+        character.status.zeny = zeny;
+        character
+            .status
+            .known_skills
+            .push(models::status::KnownSkill { value: skill, level: 1 });
+        character
+    }
+
+    fn use_skill_event(char_id: u32, skill: SkillEnum) -> GameEvent {
+        GameEvent::CharacterUseSkill(crate::server::model::events::game_event::CharacterUseSkill {
+            char_id,
+            target_id: char_id,
+            skill_id: skill.id(),
+            skill_level: 1,
+            requested_at: 0,
+        })
+    }
+
+    impl Fixture {
+        fn remove_calls(&self) -> usize {
+            self.server.repository.inventory_remove_calls.load(Ordering::SeqCst)
+        }
+
+        fn has_skill_bonus(&self, char_id: u32) -> bool {
+            self.on_character(char_id, |character| !character.status.temporary_bonuses.is_empty())
+        }
+
+        fn zeny_of(&self, char_id: u32) -> u32 {
+            self.on_character(char_id, |character| character.get_zeny())
+        }
+
+        fn skill_failures(&self, char_id: u32) -> Vec<u8> {
+            thread::sleep(Duration::from_millis(60));
+            let notifications = self.server.test_context.received_notification();
+            let guard = notifications.lock().unwrap();
+            guard
+                .iter()
+                .filter(|notification| matches!(notification, Notification::Char(n) if n.char_id() == char_id))
+                .flat_map(crate::tests::action_harness::split_packets)
+                .filter_map(|packet| {
+                    packet
+                        .as_any()
+                        .downcast_ref::<packets::packets::PacketZcAckToUseSkill>()
+                        .map(|failure| failure.cause)
+                })
+                .collect()
+        }
+
+        fn zeny_packets(&self, char_id: u32) -> usize {
+            thread::sleep(Duration::from_millis(60));
+            let notifications = self.server.test_context.received_notification();
+            let guard = notifications.lock().unwrap();
+            guard
+                .iter()
+                .filter(|notification| matches!(notification, Notification::Char(n) if n.char_id() == char_id))
+                .flat_map(crate::tests::action_harness::split_packets)
+                .filter(|packet| packet.as_any().downcast_ref::<packets::packets::PacketZcLongParChange>().is_some())
+                .count()
+        }
+    }
+
+    #[test]
+    fn edp_takes_one_poison_bottle() {
+        let fixture = fixture(slow_inventory(50));
+        let mut character = skill_caster(CHAR_ID, SkillEnum::AscEdp, 0);
+        let index = add_items_in_inventory(&mut character, "Poison_Bottle", 2);
+        fixture.join(character);
+        fixture.queue(use_skill_event(CHAR_ID, SkillEnum::AscEdp));
+
+        fixture.step();
+        fixture.try_settle(|fixture| fixture.remove_calls() == 1 && !fixture.gate_holds(CHAR_ID));
+        assert_eq!(fixture.remove_calls(), 1);
+        fixture.step();
+
+        assert_eq!(fixture.item_amount(CHAR_ID, index), Some(1));
+        assert!(fixture.has_skill_bonus(CHAR_ID));
+    }
+
+    #[test]
+    fn overthrust_max_takes_zeny_in_db_and_memory() {
+        let fixture = fixture(MockedRepository {
+            inventory_delay_millis: 50,
+            stored_zeny: AtomicI32::new(5000),
+            ..Default::default()
+        });
+        fixture.join(skill_caster(CHAR_ID, SkillEnum::WsOverthrustmax, 5000));
+        fixture.queue(use_skill_event(CHAR_ID, SkillEnum::WsOverthrustmax));
+
+        fixture.step();
+        fixture.try_settle(|fixture| fixture.remove_calls() == 1 && !fixture.gate_holds(CHAR_ID));
+        assert_eq!(fixture.remove_calls(), 1);
+        fixture.step();
+
+        let stored = fixture.server.repository.stored_zeny.load(Ordering::SeqCst);
+        assert_eq!(stored, 2000);
+        assert_eq!(fixture.zeny_of(CHAR_ID), stored as u32);
+        assert!(fixture.has_skill_bonus(CHAR_ID));
+    }
+
+    #[test]
+    fn skill_cost_refused_by_db_changes_nothing() {
+        let fixture = fixture(MockedRepository {
+            inventory_delay_millis: 50,
+            stored_zeny: AtomicI32::new(1000),
+            ..Default::default()
+        });
+        fixture.join(skill_caster(CHAR_ID, SkillEnum::WsOverthrustmax, 5000));
+        fixture.queue(use_skill_event(CHAR_ID, SkillEnum::WsOverthrustmax));
+
+        fixture.step();
+        fixture.try_settle(|fixture| fixture.remove_calls() == 1 && !fixture.gate_holds(CHAR_ID));
+        assert_eq!(fixture.remove_calls(), 1);
+        fixture.step();
+
+        assert_eq!(fixture.zeny_of(CHAR_ID), 5000);
+        assert_eq!(fixture.zeny_packets(CHAR_ID), 0);
+        assert_eq!(fixture.server.repository.stored_zeny.load(Ordering::SeqCst), 1000);
     }
 }

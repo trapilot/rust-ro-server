@@ -51,7 +51,7 @@ pub async fn execute(repository: &dyn Repository, job: DbJob) -> DbJobOutcome {
         }
         DbJob::RemoveItems(pending) => {
             let result = repository
-                .character_inventory_update_remove(pending.remove_items.char_id as i32, &pending.removals, pending.sell_zeny)
+                .character_inventory_update_remove(pending.remove_items.char_id as i32, &pending.removals, pending.zeny_delta)
                 .await
                 .map_err(DbJobError::from);
             DbJobOutcome::RemoveItems { pending, result }

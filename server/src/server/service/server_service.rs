@@ -22,7 +22,7 @@ use crate::repository::model::item_model::InventoryItemModel;
 use crate::server::boot::map_loader::MapLoader;
 use crate::server::map_instance_loop::MapInstanceLoop;
 use crate::server::model::action::{Damage, GroundSkillTarget, PendingSkill};
-use crate::server::model::db_job::{AddItemsOrigin, DbJobOutcome, PendingAddItems, RemoveItemsOrigin};
+use crate::server::model::db_job::{AddItemsOrigin, DbJobOutcome, PendingAddItems, PendingRemoveItems, RemoveItemsOrigin};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::game_event::{
     CharacterAddItems, CharacterApplyTemporaryBonuses, CharacterChangeMap, CharacterHeal, CharacterMovement, CharacterRemoveFromMap,
@@ -398,42 +398,43 @@ impl ServerService {
         self.status_service.to_snapshot(status)
     }
 
+    #[must_use]
     pub fn character_start_use_skill(
         &self,
         server_state: &ServerState,
         character: &mut Character,
         character_use_skill: CharacterUseSkill,
         tick: u128,
-    ) {
+    ) -> Option<PendingRemoveItems> {
         if character.is_using_skill() {
-            return;
+            return None;
         }
         let Ok(skill_enum) = SkillEnum::try_from_value(character_use_skill.skill_id) else {
-            return;
+            return None;
         };
         if matches!(character.action, CharacterAction::Sitting | CharacterAction::Dead) {
-            return;
+            return None;
         }
         let Some(skill) = skills::skill_enums::to_object(skill_enum, character_use_skill.skill_level) else {
-            return;
+            return None;
         };
         if skill.target_type() == SkillTargetType::Ground {
             debug!("Ground skill {:?} requested through a target packet, ignored", skill_enum);
-            return;
+            return None;
         }
         let target_id = Self::effective_target_id(character, skill.as_ref(), character_use_skill.target_id);
         let Some(target) = Self::get_target(server_state, character, Some(target_id)) else {
-            return;
+            return None;
         };
         let target_snapshot = &target;
         if let Err(cause) = Self::validate_skill_target(skill.as_ref(), target_snapshot) {
             self.skill_service.send_skill_fail_packet(character, cause);
-            return;
+            return None;
         }
         let source_status = self.get_status_snapshot(&character.status, tick);
         if character_use_skill.skill_level > Self::usable_skill_level(character, &source_status, skill_enum) {
             self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
-            return;
+            return None;
         }
         let target_is_character = matches!(target_snapshot.map_item().object_type(), MapItemType::Character);
         let heal_target_accepted = self
@@ -441,7 +442,7 @@ impl ServerService {
             .is_some_and(|target_status| SkillService::heal_target_accepted(skill.as_ref(), target_is_character, &target_status));
         if !heal_target_accepted {
             self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
-            return;
+            return None;
         }
         if character.is_attacking() {
             character.clear_attack();
@@ -475,7 +476,7 @@ impl ServerService {
                         purpose: ChasePurpose::Skill,
                     },
                 }));
-            return;
+            return None;
         }
 
         if character.is_moving() {
@@ -491,8 +492,9 @@ impl ServerService {
             tick,
         );
         if skill_use_response.is_valid() && skill_use_response.has_no_delay() {
-            self.character_use_skill(server_state, tick, character);
+            return self.character_use_skill(server_state, tick, character);
         }
+        None
     }
 
     fn effective_target_id(character: &Character, skill: &dyn skills::Skill, requested_target_id: u32) -> u32 {
@@ -513,43 +515,44 @@ impl ServerService {
         Ok(())
     }
 
+    #[must_use]
     pub fn character_start_use_skill_to_ground(
         &self,
         server_state: &ServerState,
         character: &mut Character,
         event: CharacterUseSkillToGround,
         tick: u128,
-    ) {
+    ) -> Option<PendingRemoveItems> {
         if character.is_using_skill() || matches!(character.action, CharacterAction::Sitting | CharacterAction::Dead) {
-            return;
+            return None;
         }
         let Ok(skill_enum) = SkillEnum::try_from_value(event.skill_id) else {
-            return;
+            return None;
         };
         let Some(skill) = skills::skill_enums::to_object(skill_enum, event.skill_level) else {
-            return;
+            return None;
         };
         if skill.target_type() != SkillTargetType::Ground {
             debug!(
                 "Skill {:?} requested through a ground packet is not a ground skill, ignored",
                 skill_enum
             );
-            return;
+            return None;
         }
         let supported = skill.as_offensive_skill().is_some_and(|offensive| {
             offensive.splash_radius().is_some() && (offensive.dmg_atk().is_some() || offensive.dmg_matk().is_some())
         });
         if !supported {
             self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
-            return;
+            return None;
         }
         let source_status = self.get_status_snapshot(&character.status, tick);
         if event.skill_level > Self::usable_skill_level(character, &source_status, skill_enum) {
             self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
-            return;
+            return None;
         }
         let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) else {
-            return;
+            return None;
         };
         if !Map::is_walkable_cell(
             map_instance.cells(),
@@ -558,7 +561,7 @@ impl ServerService {
             event.x,
             event.y,
         ) {
-            return;
+            return None;
         }
         if character.is_attacking() {
             character.clear_attack();
@@ -585,7 +588,7 @@ impl ServerService {
                         purpose: ChasePurpose::Skill,
                     },
                 }));
-            return;
+            return None;
         }
 
         if character.is_moving() {
@@ -601,46 +604,48 @@ impl ServerService {
             tick,
         );
         if skill_use_response.is_valid() && skill_use_response.has_no_delay() {
-            self.character_use_skill(server_state, tick, character);
+            return self.character_use_skill(server_state, tick, character);
         }
+        None
     }
 
-    pub fn character_pending_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character) {
+    #[must_use]
+    pub fn character_pending_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character) -> Option<PendingRemoveItems> {
         if !character.has_pending_skill() {
-            return;
+            return None;
         }
         let pending = *character.pending_skill();
         if let Some((x, y)) = pending.ground {
             self.character_pending_ground_skill(server_state, tick, character, pending, x, y);
-            return;
+            return None;
         }
         let target = Self::get_target(server_state, character, Some(pending.target_id));
         if target.is_none() {
             character.clear_pending_skill();
-            return;
+            return None;
         }
         let target_snapshot = target.as_ref().unwrap();
 
         let Ok(skill_enum) = SkillEnum::try_from_value(pending.skill_id) else {
             character.clear_pending_skill();
-            return;
+            return None;
         };
         let skill = skills::skill_enums::to_object(skill_enum, pending.skill_level);
         if skill.is_none() {
             character.clear_pending_skill();
-            return;
+            return None;
         }
         let skill = skill.unwrap();
         if let Err(cause) = Self::validate_skill_target(skill.as_ref(), target_snapshot) {
             character.clear_pending_skill();
             self.skill_service.send_skill_fail_packet(character, cause);
-            return;
+            return None;
         }
         let source_status = self.get_status_snapshot(&character.status, tick);
         if pending.skill_level > Self::usable_skill_level(character, &source_status, skill_enum) {
             character.clear_pending_skill();
             self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
-            return;
+            return None;
         }
         let effective_range = SkillService::effective_skill_range(character, skill.as_ref());
 
@@ -668,7 +673,7 @@ impl ServerService {
                 tick,
             );
             if skill_use_response.is_valid() && skill_use_response.has_no_delay() {
-                self.character_use_skill(server_state, tick, character);
+                return self.character_use_skill(server_state, tick, character);
             }
         } else if !character.is_moving() {
             self.movement_task_queue
@@ -684,19 +689,19 @@ impl ServerService {
                     },
                 }));
         }
+        None
     }
 
-    pub fn character_use_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character) {
+    #[must_use]
+    pub fn character_use_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character) -> Option<PendingRemoveItems> {
         if !character.is_using_skill() {
-            return;
+            return None;
         }
         if character.skill_in_use().ground.is_some() {
-            self.character_use_ground_skill(server_state, tick, character);
-            return;
+            return self.character_use_ground_skill(server_state, tick, character);
         }
         if let Some((radius, skip_center)) = Self::self_area_of(character) {
-            self.character_use_self_area_skill(server_state, tick, character, radius, skip_center);
-            return;
+            return self.character_use_self_area_skill(server_state, tick, character, radius, skip_center);
         }
         if character.skill_has_been_used() {
             self.skill_service.after_skill_used(character, tick);
@@ -745,7 +750,7 @@ impl ServerService {
                 if !skill_use_response.bonuses_to_target.is_empty() {
                     let target_is_character = target.is_some_and(|target| matches!(target.map_item.object_type(), MapItemType::Character));
                     if !target_is_character {
-                        return;
+                        return None;
                     }
                     if skill_use_response.target_id == character.char_id {
                         character.status.temporary_bonuses.merge(skill_use_response.bonuses_to_target);
@@ -762,8 +767,10 @@ impl ServerService {
                 }
             }
         }
+        None
     }
 
+    #[must_use]
     fn character_pending_ground_skill(
         &self,
         server_state: &ServerState,
@@ -772,20 +779,20 @@ impl ServerService {
         pending: PendingSkill,
         x: u16,
         y: u16,
-    ) {
+    ) -> Option<PendingRemoveItems> {
         let Ok(skill_enum) = SkillEnum::try_from_value(pending.skill_id) else {
             character.clear_pending_skill();
-            return;
+            return None;
         };
         let Some(skill) = skills::skill_enums::to_object(skill_enum, pending.skill_level) else {
             character.clear_pending_skill();
-            return;
+            return None;
         };
         let source_status = self.get_status_snapshot(&character.status, tick);
         if pending.skill_level > Self::usable_skill_level(character, &source_status, skill_enum) {
             character.clear_pending_skill();
             self.skill_service.send_skill_fail_packet(character, UseSkillFailure::Level);
-            return;
+            return None;
         }
         let effective_range = SkillService::effective_skill_range(character, skill.as_ref());
         let is_in_range = in_attack_range(
@@ -804,7 +811,7 @@ impl ServerService {
                 self.skill_service
                     .start_use_ground_skill(character, &source_status, pending.skill_id, pending.skill_level, x, y, tick);
             if skill_use_response.is_valid() && skill_use_response.has_no_delay() {
-                self.character_use_skill(server_state, tick, character);
+                return self.character_use_skill(server_state, tick, character);
             }
         } else if !character.is_moving() {
             self.movement_task_queue
@@ -820,18 +827,20 @@ impl ServerService {
                     },
                 }));
         }
+        None
     }
 
-    fn character_use_ground_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character) {
+    #[must_use]
+    fn character_use_ground_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character) -> Option<PendingRemoveItems> {
         if character.skill_has_been_used() {
             self.skill_service.after_skill_used(character, tick);
-            return;
+            return None;
         }
         if !self.skill_service.is_cast_finished(character, tick) {
-            return;
+            return None;
         }
         let Some((x, y)) = character.skill_in_use().ground else {
-            return;
+            return None;
         };
         let radius = character
             .skill_in_use()
@@ -845,7 +854,7 @@ impl ServerService {
             skip_center: false,
             header: AreaHeader::Ground { x, y },
         };
-        self.character_use_area_skill(server_state, tick, character, area);
+        self.character_use_area_skill(server_state, tick, character, area)
     }
 
     fn self_area_of(character: &Character) -> Option<(u8, bool)> {
@@ -859,6 +868,7 @@ impl ServerService {
         }
     }
 
+    #[must_use]
     fn character_use_self_area_skill(
         &self,
         server_state: &ServerState,
@@ -866,13 +876,13 @@ impl ServerService {
         character: &mut Character,
         radius: u8,
         skip_center: bool,
-    ) {
+    ) -> Option<PendingRemoveItems> {
         if character.skill_has_been_used() {
             self.skill_service.after_skill_used(character, tick);
-            return;
+            return None;
         }
         if !self.skill_service.is_cast_finished(character, tick) {
-            return;
+            return None;
         }
         let area = AreaCast {
             center: (character.x, character.y),
@@ -880,13 +890,20 @@ impl ServerService {
             skip_center,
             header: AreaHeader::SelfCast,
         };
-        self.character_use_area_skill(server_state, tick, character, area);
+        self.character_use_area_skill(server_state, tick, character, area)
     }
 
-    fn character_use_area_skill(&self, server_state: &ServerState, tick: u128, character: &mut Character, area: AreaCast) {
+    #[must_use]
+    fn character_use_area_skill(
+        &self,
+        server_state: &ServerState,
+        tick: u128,
+        character: &mut Character,
+        area: AreaCast,
+    ) -> Option<PendingRemoveItems> {
         let Some(map_instance) = server_state.get_map_instance(character.current_map_name(), character.current_map_instance()) else {
             character.clear_skill_in_use();
-            return;
+            return None;
         };
         let view = map_instance.view();
         let mut targets: Vec<GroundSkillTarget> = vec![];
@@ -915,7 +932,7 @@ impl ServerService {
             .skill_service
             .do_use_area_skill(character, &source_status, &area, &targets, tick)
         else {
-            return;
+            return None;
         };
         if used.sp_cost > 0 || used.hp_cost > 0 {
             let hp = character.status.hp().saturating_sub(used.hp_cost);
@@ -925,6 +942,7 @@ impl ServerService {
         for damage in used.damages {
             self.apply_damage(MapItemType::Mob, &map_instance, damage);
         }
+        None
     }
 
     fn usable_skill_level(character: &Character, source_status: &StatusSnapshot, skill: SkillEnum) -> u8 {

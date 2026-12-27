@@ -17,7 +17,7 @@ use packets::packets::{
 use skills::{OffensiveSkill, Skill};
 
 use crate::packets::packets::Packet;
-use crate::server::model::action::{Damage, GroundSkillTarget, GroundSkillUsed, SkillCasted, SkillUsed};
+use crate::server::model::action::{Damage, GroundSkillTarget, GroundSkillUsed, SkillCasted, SkillCost, SkillUsed};
 use crate::server::model::events::client_notification::{AreaNotification, AreaNotificationRangeType, CharNotification, Notification};
 use crate::server::model::events::persistence_event::PersistenceEvent;
 use crate::server::model::map_item::{MapItemSnapshot, MapItemType};
@@ -310,6 +310,22 @@ impl SkillService {
         true
     }
 
+    pub(crate) fn consumable_cost(
+        _character: &Character,
+        _skill: &dyn Skill,
+        _source_status: &StatusSnapshot,
+    ) -> Result<SkillCost, UseSkillFailure> {
+        Ok(SkillCost::default())
+    }
+
+    pub(crate) fn has_consumable_cost(_skill: &dyn Skill, _source_status: &StatusSnapshot) -> bool {
+        false
+    }
+
+    pub(crate) fn aggregate_required(_required: &[NormalInventoryItem]) -> Option<Vec<(i32, i16)>> {
+        None
+    }
+
     fn send_cast_ack(&self, character: &Character, target_id: u32, x: i16, y: i16, skill: &dyn Skill) {
         let mut packet_zc_useskill_ack2 = PacketZcUseSkillAck::new();
         packet_zc_useskill_ack2.set_target_id(target_id);
@@ -442,6 +458,14 @@ impl SkillService {
             return None;
         };
         let (sp_cost, hp_cost) = (*sp_cost, *hp_cost);
+        let cost = match Self::consumable_cost(character, skill.as_ref(), source_status) {
+            Ok(cost) => cost,
+            Err(cause) => {
+                character.clear_skill_in_use();
+                self.send_skill_fail_packet(character, cause);
+                return None;
+            }
+        };
         let skill = &character.skill_in_use().skill;
         let mut skill_type = skill.skill_type();
         let mut heal_to_target: u32 = 0;
@@ -560,6 +584,7 @@ impl SkillService {
             damage_motion: target_damage_motion,
             sp_cost,
             hp_cost,
+            cost,
             heal_to_target,
         })
     }
@@ -640,6 +665,15 @@ impl SkillService {
             return None;
         };
         let (sp_cost, hp_cost) = (*sp_cost, *hp_cost);
+        let cost = match Self::consumable_cost(character, skill.as_ref(), source_status) {
+            Ok(cost) => cost,
+            Err(cause) => {
+                character.clear_skill_in_use();
+                self.send_skill_fail_packet(character, cause);
+                return None;
+            }
+        };
+        let skill = &character.skill_in_use().skill;
         let Some(offensive) = skill.as_offensive_skill() else {
             character.clear_skill_in_use();
             return None;
@@ -703,7 +737,12 @@ impl SkillService {
         character.update_skill_used_at_tick(tick);
         self.send_post_delay(character);
 
-        Some(GroundSkillUsed { sp_cost, hp_cost, damages })
+        Some(GroundSkillUsed {
+            sp_cost,
+            hp_cost,
+            cost,
+            damages,
+        })
     }
 
     pub fn after_skill_used(&self, character: &mut Character, tick: u128) {
