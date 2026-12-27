@@ -697,6 +697,9 @@ impl ServerService {
         if !character.is_using_skill() {
             return None;
         }
+        if self.waits_for_db_gate(server_state, tick, character) {
+            return None;
+        }
         if character.skill_in_use().ground.is_some() {
             return self.character_use_ground_skill(server_state, tick, character);
         }
@@ -770,6 +773,15 @@ impl ServerService {
             }
         }
         pending_cost
+    }
+
+    fn waits_for_db_gate(&self, server_state: &ServerState, tick: u128, character: &Character) -> bool {
+        !character.skill_has_been_used()
+            && server_state.db_gate_holds(character.char_id)
+            && SkillService::has_consumable_cost(
+                character.skill_in_use().skill.as_ref(),
+                &self.get_status_snapshot(&character.status, tick),
+            )
     }
 
     #[must_use]
