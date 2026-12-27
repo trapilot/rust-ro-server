@@ -118,37 +118,37 @@ impl SkillBase for DanceLessons {
         if self.level == 4 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_passive_skill(BonusType::MasteryDamageUsingWeaponType(Whip, 12), StatusBonusFlag::Default.as_flag(), 323),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(-96), StatusBonusFlag::Default.as_flag(), 323),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(160), StatusBonusFlag::Default.as_flag(), 323),]);
         }
         if self.level == 5 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_passive_skill(BonusType::MasteryDamageUsingWeaponType(Whip, 15), StatusBonusFlag::Default.as_flag(), 323),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(-56), StatusBonusFlag::Default.as_flag(), 323),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(200), StatusBonusFlag::Default.as_flag(), 323),]);
         }
         if self.level == 6 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_passive_skill(BonusType::MasteryDamageUsingWeaponType(Whip, 18), StatusBonusFlag::Default.as_flag(), 323),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(-16), StatusBonusFlag::Default.as_flag(), 323),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(240), StatusBonusFlag::Default.as_flag(), 323),]);
         }
         if self.level == 7 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_passive_skill(BonusType::MasteryDamageUsingWeaponType(Whip, 21), StatusBonusFlag::Default.as_flag(), 323),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(24), StatusBonusFlag::Default.as_flag(), 323),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(280), StatusBonusFlag::Default.as_flag(), 323),]);
         }
         if self.level == 8 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_passive_skill(BonusType::MasteryDamageUsingWeaponType(Whip, 24), StatusBonusFlag::Default.as_flag(), 323),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(64), StatusBonusFlag::Default.as_flag(), 323),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(320), StatusBonusFlag::Default.as_flag(), 323),]);
         }
         if self.level == 9 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_passive_skill(BonusType::MasteryDamageUsingWeaponType(Whip, 27), StatusBonusFlag::Default.as_flag(), 323),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(104), StatusBonusFlag::Default.as_flag(), 323),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(360), StatusBonusFlag::Default.as_flag(), 323),]);
         }
         if self.level == 10 {
             return TemporaryStatusBonuses::new(vec![
                 TemporaryStatusBonus::with_passive_skill(BonusType::MasteryDamageUsingWeaponType(Whip, 30), StatusBonusFlag::Default.as_flag(), 323),
-                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(-112), StatusBonusFlag::Default.as_flag(), 323),]);
+                TemporaryStatusBonus::with_passive_skill(BonusType::SpeedPercentage(400), StatusBonusFlag::Default.as_flag(), 323),]);
         }
         TemporaryStatusBonuses::default()
     }

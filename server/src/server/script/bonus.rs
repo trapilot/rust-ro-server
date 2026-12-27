@@ -13,6 +13,7 @@ use rathena_script_lang_interpreter::lang::compiler::CompilationDetail;
 use rathena_script_lang_interpreter::lang::thread::Thread;
 use rathena_script_lang_interpreter::lang::value::{Native, Value};
 use rathena_script_lang_interpreter::lang::vm::NativeMethodHandler;
+use tracing::error;
 
 use crate::server::script::constant::load_constant;
 
@@ -67,6 +68,13 @@ impl BonusScriptHandler {
     pub fn new() -> Self {
         Self {
             bonuses: Default::default(),
+        }
+    }
+
+    fn push_i16(&self, bonus: &str, value: i32, build: fn(i16) -> BonusType) {
+        match i16::try_from(value) {
+            Ok(value) => bonus!(self, build(value)),
+            Err(_) => error!("item script bonus {bonus} value {value} out of range"),
         }
     }
 
@@ -133,7 +141,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::Agi(value as i8));
                 }
                 "badditemhealrate" => {
-                    bonus!(self, BonusType::HpRegenFromItemPercentage(value as i8));
+                    self.push_i16(&bonus, value, BonusType::HpRegenFromItemPercentage);
                 }
                 "ballstats" => {
                     bonus!(self, BonusType::AllStats(value as i8));
@@ -148,7 +156,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::ElementWeapon(Element::from_value(value as usize)));
                 }
                 "batkrate" => {
-                    bonus!(self, BonusType::AtkPercentage(value as i8));
+                    self.push_i16(&bonus, value, BonusType::AtkPercentage);
                 }
                 "bbaseatk" => {
                     bonus!(self, BonusType::Atk(value as i16));
@@ -178,7 +186,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::Def(value as i16));
                 }
                 "bdef2rate" => {
-                    bonus!(self, BonusType::VitDefPercentage(value as i8));
+                    self.push_i16(&bonus, value, BonusType::VitDefPercentage);
                 }
                 "bdefele" => {
                     bonus!(self, BonusType::ElementDefense(Element::from_value(value as usize)));
@@ -299,7 +307,7 @@ impl BonusScriptHandler {
                     bonus!(self, BonusType::PhysicalAttackReflectChancePercentage(value as i8));
                 }
                 "bspeedaddrate" | "bspeedrate" => {
-                    bonus!(self, BonusType::SpeedPercentage(value as i8));
+                    self.push_i16(&bonus, value, BonusType::SpeedPercentage);
                 }
                 "bsplashrange" => {
                     bonus!(self, BonusType::SplashRadius(value as i8));
@@ -615,6 +623,7 @@ mod tests {
     use models::enums::bonus::BonusType;
     use models::enums::element::Element;
     use rathena_script_lang_interpreter::lang::compiler::Compiler;
+    use rathena_script_lang_interpreter::lang::value::Value;
     use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 
     use crate::server::script::bonus::BonusScriptHandler;
@@ -704,5 +713,25 @@ mod tests {
             script_handler.bonuses.read().unwrap()[0],
             BonusType::ElementWeapon(Element::Water)
         ))
+    }
+
+    fn bonus_params(name: &str, value: i32) -> Vec<Value> {
+        vec![Value::new_string(name.to_string()), Value::new_number(value)]
+    }
+
+    #[test]
+    fn script_atk_rate_widened_and_checked() {
+        let handler = BonusScriptHandler {
+            bonuses: RwLock::new(vec![]),
+        };
+
+        handler.handle_bonus(bonus_params("bAtkRate", 200));
+        assert_eq!(
+            handler.drain().iter().map(BonusType::serialize_to_sc_data).collect::<Vec<_>>(),
+            vec![(29, 200, 0)]
+        );
+
+        handler.handle_bonus(bonus_params("bAtkRate", 40000));
+        assert!(handler.drain().is_empty());
     }
 }
