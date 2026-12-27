@@ -1832,6 +1832,31 @@ mod db_jobs {
     }
 
     #[test]
+    fn edp_then_drop_same_tick_does_not_dupe() {
+        let fixture = fixture(slow_inventory(100));
+        let mut character = skill_caster(CHAR_ID, SkillEnum::AscEdp, 0);
+        let index = add_items_in_inventory(&mut character, "Poison_Bottle", 1);
+        fixture.join(character);
+        fixture.queue(use_skill_event(CHAR_ID, SkillEnum::AscEdp));
+        fixture.queue(drop_event(CHAR_ID, index, 1));
+
+        fixture.step();
+        let mut map_events = vec![];
+        fixture.settle(|fixture| {
+            map_events.extend(fixture.drain_map_events());
+            fixture.remove_calls() >= 1 && !fixture.gate_holds(CHAR_ID)
+        });
+        fixture.step();
+        fixture.step();
+        map_events.extend(fixture.drain_map_events());
+
+        assert_eq!(fixture.item_amount(CHAR_ID, index), None);
+        assert!(map_events.iter().all(|event| !matches!(event, MapEvent::CharDropItems(_))));
+        assert_eq!(fixture.remove_calls(), 1);
+        assert!(fixture.has_skill_bonus(CHAR_ID));
+    }
+
+    #[test]
     fn skill_cost_refused_by_db_changes_nothing() {
         let fixture = fixture(MockedRepository {
             inventory_delay_millis: 50,
