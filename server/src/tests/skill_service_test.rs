@@ -108,7 +108,6 @@ mod cost_tests {
     use models::item::NormalInventoryItem;
 
     use crate::server::service::skill_service::SkillService;
-    use crate::server::service::status_service::StatusService;
     use crate::tests::common::character_helper::{add_items_in_inventory, create_character};
 
     fn required(item_id: i32, amount: i16) -> NormalInventoryItem {
@@ -126,12 +125,12 @@ mod cost_tests {
         let overflowing = vec![required(717, i16::MAX), required(717, 1)];
         assert_eq!(SkillService::aggregate_required(&overflowing), None);
 
-        crate::tests::common::before_all();
+        let context = super::before_each();
         let mut character = create_character();
         let fire = add_items_in_inventory(&mut character, "Fire_Bottle", 2);
         let acid = add_items_in_inventory(&mut character, "Acid_Bottle", 2);
         let skill = skills::skill_enums::to_object(SkillEnum::CrAciddemonstration, 1).unwrap();
-        let snapshot = StatusService::instance().to_snapshot(&character.status);
+        let snapshot = context.status_service.to_snapshot(&character.status);
 
         let mut cost = SkillService::consumable_cost(&character, skill.as_ref(), &snapshot).expect("both bottles are in the bag");
 
@@ -143,7 +142,7 @@ mod cost_tests {
 
         let mut missing_type = create_character();
         add_items_in_inventory(&mut missing_type, "Fire_Bottle", 2);
-        let snapshot = StatusService::instance().to_snapshot(&missing_type.status);
+        let snapshot = context.status_service.to_snapshot(&missing_type.status);
         assert_eq!(
             SkillService::consumable_cost(&missing_type, skill.as_ref(), &snapshot).err(),
             Some(UseSkillFailure::NeedItem)
