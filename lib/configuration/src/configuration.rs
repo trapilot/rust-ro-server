@@ -938,7 +938,7 @@ pub struct InternalSkillSkipItemCost {
 
 #[derive(Deserialize, Default, Debug, SettersAll, Clone)]
 struct InternalJobsSkillTreeConfig {
-    jobs_tree: HashMap<String, InternalSkillsTreeConfig>,
+    jobs_tree: BTreeMap<String, InternalSkillsTreeConfig>,
 }
 
 #[derive(Deserialize, Default, Debug, SettersAll, Clone)]
@@ -965,7 +965,7 @@ pub struct SkillTreeRequirement {
 pub struct JobSkillTree {
     name: String,
     tree: Vec<SkillInTree>,
-    parent_skills: HashMap<String, Vec<SkillInTree>>,
+    parent_skills: BTreeMap<String, Vec<SkillInTree>>,
 }
 
 impl Config {
