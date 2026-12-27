@@ -69,7 +69,7 @@ pub enum EffectId {
     Hiding,
     /// `EF_PATTACK`
     #[value_string = "EF_PATTACK"]
-    Pattack,
+    PAttack,
     /// `EF_DETOXICATION`
     #[value_string = "EF_DETOXICATION"]
     Detoxication,
@@ -471,7 +471,7 @@ pub enum EffectId {
     Concentration,
     /// `EF_REFINEOK`
     #[value_string = "EF_REFINEOK"]
-    Refineok,
+    RefineOk,
     /// `EF_REFINEFAIL`
     #[value_string = "EF_REFINEFAIL"]
     RefineFail,
@@ -480,10 +480,10 @@ pub enum EffectId {
     JobChange,
     /// `EF_LVUP`
     #[value_string = "EF_LVUP"]
-    Lvup,
+    LvUp,
     /// `EF_JOBLVUP`
     #[value_string = "EF_JOBLVUP"]
-    Joblvup,
+    JobLvUp,
     /// `EF_TOPRANK`
     #[value_string = "EF_TOPRANK"]
     TopRank,
@@ -1020,7 +1020,7 @@ pub enum EffectId {
     Guard,
     /// `EF_JOBLVUP50`
     #[value_string = "EF_JOBLVUP50"]
-    Joblvup50,
+    JobLvUp50,
     /// `EF_ANGEL2`
     #[value_string = "EF_ANGEL2"]
     Angel2,
@@ -1116,7 +1116,7 @@ pub enum EffectId {
     RedBody,
     /// `EF_LKCONCENTRATION`
     #[value_string = "EF_LKCONCENTRATION"]
-    Lkconcentration,
+    LkConcentration,
     /// `EF_BOTTOM_GOSPEL`
     #[value_string = "EF_BOTTOM_GOSPEL"]
     BottomGospel,
@@ -1212,7 +1212,7 @@ pub enum EffectId {
     Bash3d4,
     /// `EF_NAPALMVALCAN`
     #[value_string = "EF_NAPALMVALCAN"]
-    Napalmvalcan,
+    NapalmValcan,
     /// `EF_PORTAL5`
     #[value_string = "EF_PORTAL5"]
     Portal5,
@@ -1377,7 +1377,7 @@ pub enum EffectId {
     GumGangNpc,
     /// `EF_AGIUP`
     #[value_string = "EF_AGIUP"]
-    Agiup,
+    AgiUp,
     /// `EF_JUMPKICK`
     #[value_string = "EF_JUMPKICK"]
     JumpKick,
@@ -1533,7 +1533,7 @@ pub enum EffectId {
     Mapae,
     /// `EF_ITEMPOKJUK`
     #[value_string = "EF_ITEMPOKJUK"]
-    Itempokjuk,
+    ItemPokjuk,
     /// `EF_05VAL`
     #[value_string = "EF_05VAL"]
     Ef05Val,
@@ -2235,7 +2235,7 @@ pub enum EffectId {
     JobLevelUp,
     /// `EF_NPCDEAD`
     #[value_string = "EF_NPCDEAD"]
-    Npcdead,
+    NpcDead,
     /// `EF_CLAW_ATK`
     #[value_string = "EF_CLAW_ATK"]
     ClawAtk,
@@ -2427,19 +2427,19 @@ pub enum EffectId {
     Typing,
     /// `EF_SMATK1`
     #[value_string = "EF_SMATK1"]
-    Smatk1,
+    SmAtk1,
     /// `EF_SMATK2`
     #[value_string = "EF_SMATK2"]
-    Smatk2,
+    SmAtk2,
     /// `EF_SMATK3`
     #[value_string = "EF_SMATK3"]
-    Smatk3,
+    SmAtk3,
     /// `EF_SMATK4`
     #[value_string = "EF_SMATK4"]
-    Smatk4,
+    SmAtk4,
     /// `EF_SMDEF`
     #[value_string = "EF_SMDEF"]
-    Smdef,
+    SmDef,
     /// `EF_MGATTACK1`
     #[value_string = "EF_MGATTACK1"]
     MgAttack1,
@@ -2460,22 +2460,22 @@ pub enum EffectId {
     AlAttack4,
     /// `EF_ALDEF2`
     #[value_string = "EF_ALDEF2"]
-    Aldef2,
+    AlDef2,
     /// `EF_ALDEF3`
     #[value_string = "EF_ALDEF3"]
-    Aldef3,
+    AlDef3,
     /// `EF_MGDEF1`
     #[value_string = "EF_MGDEF1"]
-    Mgdef1,
+    MgDef1,
     /// `EF_MGDEF2`
     #[value_string = "EF_MGDEF2"]
-    Mgdef2,
+    MgDef2,
     /// `EF_MGDEF3`
     #[value_string = "EF_MGDEF3"]
-    Mgdef3,
+    MgDef3,
     /// `EF_MGDEF4`
     #[value_string = "EF_MGDEF4"]
-    Mgdef4,
+    MgDef4,
     /// `EF_DEVIL_RED`
     #[value_string = "EF_DEVIL_RED"]
     DevilRed,
@@ -2517,7 +2517,7 @@ impl EffectId {
             SkillEnum::AcConcentration => EffectId::SpearStabSelf,
             SkillEnum::AcDouble => EffectId::Bash,
             SkillEnum::TfSteal => EffectId::Steal,
-            SkillEnum::TfPoison => EffectId::Pattack,
+            SkillEnum::TfPoison => EffectId::PAttack,
             SkillEnum::TfDetoxify => EffectId::PoisonAttack,
             SkillEnum::KnPierce => EffectId::ShockWave,
             SkillEnum::KnBrandishspear => EffectId::Mvp,
@@ -2570,7 +2570,7 @@ impl EffectId {
             SkillEnum::AsCloaking => EffectId::WaterBall2,
             SkillEnum::AsSonicblow => EffectId::Revive,
             SkillEnum::AsGrimtooth => EffectId::Cloaking,
-            SkillEnum::AsEnchantpoison => EffectId::Pattack,
+            SkillEnum::AsEnchantpoison => EffectId::PAttack,
             SkillEnum::AsPoisonreact => EffectId::Grimtooth,
             SkillEnum::AsVenomdust => EffectId::SonicBlow,
             SkillEnum::AsSplasher => EffectId::PoisonReact,
@@ -2688,14 +2688,14 @@ impl EffectId {
             SkillEnum::CgArrowvulcan => EffectId::Meltdown,
             SkillEnum::CgMoonlit => EffectId::CartBoost,
             SkillEnum::CgMarionette => EffectId::RejectSword,
-            SkillEnum::LkSpiralpierce => EffectId::Joblvup50,
+            SkillEnum::LkSpiralpierce => EffectId::JobLvUp50,
             SkillEnum::LkHeadcrush => EffectId::PinkBody,
             SkillEnum::LkJointbeat => EffectId::Level995,
             SkillEnum::HwNapalmvulcan => EffectId::Level996,
             SkillEnum::ChSoulcollect => EffectId::Bash3d3,
             SkillEnum::PfMindbreaker => EffectId::Bash3d4,
             SkillEnum::PfMemorize => EffectId::PierceBody,
-            SkillEnum::PfSpiderweb => EffectId::Napalmvalcan,
+            SkillEnum::PfSpiderweb => EffectId::NapalmValcan,
             SkillEnum::AscMeteorassault => EffectId::SoulBurn,
             SkillEnum::WeBaby => EffectId::BottomFogWall,
             SkillEnum::TkRun => EffectId::Assumptio2,
