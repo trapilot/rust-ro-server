@@ -136,6 +136,23 @@ mod arc_sharing {
     }
 
     #[test]
+    fn to_view_shares_mob_status_and_name() {
+        crate::tests::common::before_all();
+        let mut state = create_empty_map_instance_state();
+        state.insert_mob(create_mob(PRESENT_MOB, "PORING"));
+
+        let first = state.to_view();
+        let second = state.to_view();
+
+        let (first_mob, second_mob) = (first.get_mob(PRESENT_MOB).unwrap(), second.get_mob(PRESENT_MOB).unwrap());
+        let live_mob = state.get_mob(PRESENT_MOB).unwrap();
+        assert!(Arc::ptr_eq(&first_mob.status, &second_mob.status));
+        assert!(Arc::ptr_eq(&first_mob.name_english, &second_mob.name_english));
+        assert!(Arc::ptr_eq(&first_mob.status, &live_mob.status));
+        assert!(Arc::ptr_eq(&first_mob.name_english, &live_mob.name_english));
+    }
+
+    #[test]
     fn mob_view_next_step_is_first_movement() {
         crate::tests::common::before_all();
         let mut moving = create_mob(PRESENT_MOB, "PORING");
