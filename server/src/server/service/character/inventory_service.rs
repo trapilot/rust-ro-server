@@ -272,7 +272,10 @@ impl InventoryService {
             Ok(zeny) if zeny > 0 => Some(-zeny),
             Ok(_) => None,
             Err(_) => {
-                error!("Rejected skill cost of char {}: zeny {} out of bounds", character.char_id, cost.zeny);
+                error!(
+                    "Rejected skill cost of char {}: zeny {} out of bounds",
+                    character.char_id, cost.zeny
+                );
                 return None;
             }
         };

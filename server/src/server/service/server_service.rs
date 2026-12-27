@@ -725,7 +725,9 @@ impl ServerService {
                     let sp = character.status.sp().saturating_sub(skill_use_response.sp_cost);
                     self.character_service.update_hp_sp(character, hp, sp);
                 }
-                pending_cost = self.inventory_service.prepare_skill_cost(character, skill_use_response.cost.clone());
+                pending_cost = self
+                    .inventory_service
+                    .prepare_skill_cost(character, skill_use_response.cost.clone());
                 if skill_use_response.heal_to_target > 0 {
                     if skill_use_response.target_id == character.char_id {
                         let max_hp = self.get_status_snapshot(&character.status, tick).max_hp();

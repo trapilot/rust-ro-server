@@ -3441,7 +3441,11 @@ mod skill_use_tests {
         let pricing_char = caster(&pricing_world, 12);
         let probe: Vec<NormalInventoryItem> = known_item_ids()
             .into_iter()
-            .map(|(item_id, name_english)| NormalInventoryItem { item_id, amount: 100, name_english })
+            .map(|(item_id, name_english)| NormalInventoryItem {
+                item_id,
+                amount: 100,
+                name_english,
+            })
             .collect();
         let mut offenders = vec![];
         let mut panicked = vec![];
@@ -3461,7 +3465,9 @@ mod skill_use_tests {
             let levels: Vec<u8> = if priced.items.is_empty() && priced.zeny == 0 && !(2..=10).any(has_cost) {
                 vec![1]
             } else {
-                (1..=10).filter(|level| skills::skill_enums::to_object(skill, *level).is_some()).collect()
+                (1..=10)
+                    .filter(|level| skills::skill_enums::to_object(skill, *level).is_some())
+                    .collect()
             };
             for level in levels {
                 for on_self in [false, true] {
