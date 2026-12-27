@@ -859,4 +859,27 @@ mod tests {
             None
         );
     }
+
+    #[test]
+    fn sc_data_round_trip_widened_bonus() {
+        let restored = BonusType::deserialize_from_sc_data(29, 300, 0).unwrap();
+
+        assert_eq!(restored.serialize_to_sc_data(), (29, 300, 0));
+    }
+
+    #[test]
+    fn sc_data_out_of_range_or_unknown_enum_is_none() {
+        assert!(BonusType::deserialize_from_sc_data(1, 1000, 0).is_none());
+        assert!(BonusType::deserialize_from_sc_data(31, 99, 0).is_none());
+    }
+
+    #[test]
+    fn atk_percentage_stack_above_i8() {
+        let bonuses = vec![BonusType::AtkPercentage(100), BonusType::AtkPercentage(100)];
+
+        let merged = BonusType::merge_enums(&bonuses);
+
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].serialize_to_sc_data(), (29, 200, 0));
+    }
 }

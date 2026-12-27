@@ -808,3 +808,67 @@ impl BonusTypeWrapperVisitor {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use models::enums::bonus::BonusType;
+
+    use super::BonusTypeWrapper;
+    use crate::configuration::Config;
+
+    fn parse(json: &str) -> Result<BonusType, String> {
+        serde_json::from_str::<BonusTypeWrapper>(json)
+            .map(|wrapper| wrapper.0)
+            .map_err(|e| e.to_string())
+    }
+
+    fn sc_data(json: &str) -> (i32, i32, i32) {
+        parse(json).unwrap().serialize_to_sc_data()
+    }
+
+    #[test]
+    fn bonus_atk_percentage_above_i8_keeps_value() {
+        assert_eq!(sc_data(r#"{"bonus":"AtkPercentage","value":150}"#), (29, 150, 0));
+    }
+
+    #[test]
+    fn widened_bonuses_keep_value() {
+        assert_eq!(sc_data(r#"{"bonus":"SpeedPercentage","value":200}"#), (109, 200, 0));
+        assert_eq!(sc_data(r#"{"bonus":"HpRegenFromItemPercentage","value":200}"#), (41, 200, 0));
+        assert_eq!(sc_data(r#"{"bonus":"SpRegenFromItemPercentage","value":200}"#), (42, 200, 0));
+        assert_eq!(sc_data(r#"{"bonus":"VitDefPercentage","value":150}"#), (23, 150, 0));
+        let mastery = parse(r#"{"bonus":"MasteryDamageUsingWeaponType","value":"Dagger","value2":175}"#).unwrap();
+        assert_eq!(mastery.serialize_to_sc_data().2, 175);
+    }
+
+    #[test]
+    fn out_of_range_bonus_value_is_error() {
+        let error = parse(r#"{"bonus":"Str","value":300}"#).expect_err("300 does not fit Str");
+        assert!(error.contains("Str") && error.contains("300"), "error was: {error}");
+    }
+
+    #[test]
+    fn missing_bonus_value_is_error() {
+        let error = parse(r#"{"bonus":"Str"}"#).expect_err("Str without value");
+        assert!(error.contains("Str") && error.contains("value"), "error was: {error}");
+    }
+
+    #[test]
+    fn unknown_element_value_is_error() {
+        let error = parse(r#"{"bonus":"ElementWeapon","value":99}"#).expect_err("element 99 does not exist");
+        assert!(error.contains("ElementWeapon"), "error was: {error}");
+    }
+
+    #[test]
+    fn skill_json_bonuses_load_without_truncation() {
+        let skills = Config::load_skills_config("../..").unwrap();
+
+        let edp = skills.values().find(|skill| skill.name == "ASC_EDP").unwrap();
+        let edp_level_5 = edp
+            .bonus_to_self()
+            .iter()
+            .find(|bonus| bonus.level == Some(5) && matches!(bonus.value.0, BonusType::AtkPercentage(_)))
+            .unwrap();
+        assert_eq!(edp_level_5.value.0.serialize_to_sc_data(), (29, 300, 0));
+    }
+}

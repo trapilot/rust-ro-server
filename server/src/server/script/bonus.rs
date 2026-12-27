@@ -615,6 +615,7 @@ mod tests {
     use models::enums::bonus::BonusType;
     use models::enums::element::Element;
     use rathena_script_lang_interpreter::lang::compiler::Compiler;
+    use rathena_script_lang_interpreter::lang::value::Value;
     use rathena_script_lang_interpreter::lang::vm::{DebugFlag, Vm};
 
     use crate::server::script::bonus::BonusScriptHandler;
@@ -704,5 +705,25 @@ mod tests {
             script_handler.bonuses.read().unwrap()[0],
             BonusType::ElementWeapon(Element::Water)
         ))
+    }
+
+    fn bonus_params(name: &str, value: i32) -> Vec<Value> {
+        vec![Value::new_string(name.to_string()), Value::new_number(value)]
+    }
+
+    #[test]
+    fn script_atk_rate_widened_and_checked() {
+        let handler = BonusScriptHandler {
+            bonuses: RwLock::new(vec![]),
+        };
+
+        handler.handle_bonus(bonus_params("bAtkRate", 200));
+        assert_eq!(
+            handler.drain().iter().map(BonusType::serialize_to_sc_data).collect::<Vec<_>>(),
+            vec![(29, 200, 0)]
+        );
+
+        handler.handle_bonus(bonus_params("bAtkRate", 40000));
+        assert!(handler.drain().is_empty());
     }
 }
