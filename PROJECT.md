@@ -88,7 +88,6 @@ name: RO Sentinel
 role: principal-engineer
 avatar: sentinel
 description: Kỹ sư trưởng MMO, netcode, anti-cheat và hiệu năng trên rust-ro-server & rust-ro-client.
-runtime: claude-code
 harness: claude
 model: claude-opus-4-6
 thinking: xhigh
@@ -115,7 +114,6 @@ name: RO Architect
 role: tech-lead
 avatar: architect
 description: Tech lead điều phối kiến trúc, phân luồng task, chống va chạm file, thiết kế game/protocol và kiểm duyệt G8.
-runtime: claude-code
 harness: claude
 model: claude-opus-4-6
 thinking: medium
@@ -142,7 +140,6 @@ name: RO Coder
 role: worker
 avatar: coder
 description: Kỹ sư triển khai TDD trên rust-ro-server và rust-ro-client theo đặc tả của RO Architect hoặc RO Sentinel.
-runtime: claude-code
 harness: claude
 model: claude-sonnet-4-6
 thinking: medium
