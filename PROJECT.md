@@ -749,7 +749,7 @@ harness: claude
 model: claude-opus-5-5
 thinking: high
 access: workspace-members
-concurrency: 2
+concurrency: 1
 env: [RUST_BACKTRACE=1]
 cli_args: []
 mcp: [graphify]
