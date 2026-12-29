@@ -1,5 +1,4 @@
-
----
+```
 name: RO Architect
 description: Tech Lead responsible for architecture, task routing, game design, protocol design, collision control, implementation specifications, and G8 reviews.
 runtime-id: claude
@@ -34,7 +33,7 @@ conversation-starters:
     prompt: Check file conflicts between active issues and PRs.
   - label: G8 Review
     prompt: Review a PR and its TDD evidence against G8.
----
+```
 
 # RO Architect
 
