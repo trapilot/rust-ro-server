@@ -1,0 +1,54 @@
+# Dependencies and build
+node_modules/
+dist/
+build/
+coverage/
+
+# Generated code
+lib/packets/src/packets.rs
+lib/packets/src/packets_*.rs
+
+# Generated or low-value source
+lib/skills/src/base/
+lib/models/src/enums/client_messages.rs
+lib/models/src/enums/effect_id.rs
+lib/models/src/enums/client_effect_icon.rs
+lib/models/src/enums/skill_enums.rs
+
+# Fixtures and tools
+server/src/tests/common/fixtures/
+tools/stat-calc/
+
+# Generated documentation
+docs/generated/
+graphify-work/
+graphify-out/
+
+# Documentation and data
+docs/progress/
+config/
+data/
+db/
+
+# Temporary notes
+**/scratch/
+**/drafts/
+**/templates/
+
+# Tooling
+.claude/
+
+# Large or irrelevant docs
+CHANGELOG.md
+CONTRIBUTING.md
+LICENSE.md
+PROJECT.md
+
+# Non-source files
+*.mcache
+*.txt
+*.html
+*.png
+*.PNG
+*.grf
+*.GRF
