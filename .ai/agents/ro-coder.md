@@ -19,21 +19,16 @@ runtime-config:
     - ro-ask-policy
 model: claude-sonnet-5-5
 thinking-level: medium
-service-tier: _default
 custom-args: []
 mcp-config:
   servers:
     - graphify
-visibility: workspace
-status: online
 max-concurrent-tasks: 1
 conversation-starters:
   - label: Implement Issue
     prompt: Implement an issue according to its approved specification and TDD requirements.
   - label: Fix Bug
     prompt: Fix a bug based on its proven root cause and add regression tests.
-  - label: Packet Implementation
-    prompt: Implement packet version 20120307 and the required contract tests.
   - label: Prepare G8
     prompt: Complete the test matrix and TDD evidence for G8.
 ---

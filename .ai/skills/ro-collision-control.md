@@ -1,8 +1,6 @@
 ---
 name: ro-collision-control
 description: Detect and prevent merge conflicts between parallel agent tasks on the RO repos - collision check before dispatch, rebase routing after a merge, and freeing tasks that are stuck or wait for each other. Use as RO Architect when dispatching work or when the merge-watch autopilot runs.
-visibility: workspace
-visible-to:
 config:
   scope: workspace
   tags:

@@ -1,8 +1,6 @@
 ---
 name: ro-packet-change
 description: Add or change a network packet across rust-ro-server and rust-ro-client (packets_db, code generation, server handler, client network). Use for any task that touches the wire protocol.
-visibility: workspace
-visible-to:
 config:
   scope: workspace
   tags:

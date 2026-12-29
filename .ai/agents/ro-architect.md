@@ -19,13 +19,10 @@ runtime-config:
     - ro-preRE-research
 model: claude-opus-5-5
 thinking-level: high
-service-tier: _default
 custom-args: []
 mcp-config:
   servers:
     - graphify
-visibility: workspace
-status: online
 max-concurrent-tasks: 1
 conversation-starters:
   - label: Issue Triage

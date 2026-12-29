@@ -1,8 +1,6 @@
 ---
 name: ro-ask-policy
 description: Full-autonomy policy for every RO agent - the owner never decides or answers, so decide everything yourself, keep work in few large tasks to save tokens, deliver to merge without a human, and report through issue comments (forwarded to Telegram). Use in every run on the RO project, before posting anything addressed to a human and before creating sub-issues or subagents.
-visibility: workspace
-visible-to:
 config:
   scope: workspace
   tags:

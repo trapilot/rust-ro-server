@@ -1,8 +1,6 @@
 ---
 name: ro-tdd
 description: The single TDD and quality policy for every RO agent - risk tiers, test-first with a batched Red and grouped Green cycles (separate cycles for critical invariants), test ownership, quality gates G1-G8, test integrity, flaky tests, and the TDD evidence block for the PR. Use on every task that changes behavior, tests, packets or data in rust-ro-server or rust-ro-client.
-visibility: workspace
-visible-to:
 config:
   scope: workspace
   tags:
