@@ -23,7 +23,7 @@ custom-args: []
 mcp-config:
   servers:
     - graphify
-visibility: workspace-members
+visibility: workspace
 status: active
 max-concurrent-tasks: 1
 conversation-starters:
