@@ -18,6 +18,7 @@ runtime-config:
     - ro-preRE-research
 model: claude-opus-5-5
 thinking-level: high
+default-assignee: true
 custom-args: []
 mcp-config:
   servers:

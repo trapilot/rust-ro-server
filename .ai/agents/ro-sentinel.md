@@ -18,6 +18,7 @@ runtime-config:
     - ro-ask-policy
 model: claude-opus-5-5
 thinking-level: xhigh
+default-assignee: false
 custom-args: []
 mcp-config:
   servers:
