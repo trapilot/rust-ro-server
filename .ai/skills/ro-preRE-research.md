@@ -3,7 +3,6 @@ name: ro-preRE-research
 description: Research Ragnarok Online pre-renewal mechanics (formulas, skills, mobs, items, packets) from rAthena and approved sources. Use when a task needs original RO behavior as reference before changing or converting it.
 visibility: workspace
 visible-to:
-  - workspace-members
 config:
   scope: workspace
   tags:

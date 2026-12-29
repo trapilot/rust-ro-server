@@ -3,7 +3,6 @@ name: ro-workspace-setup
 description: Check out and build the RO server and client repos together in a worktree run. Use at the start of every coding run on rust-ro-server or rust-ro-client, before reading or editing code.
 visibility: workspace
 visible-to:
-  - workspace-members
 config:
   scope: workspace
   tags:

@@ -3,7 +3,6 @@ name: ro-server-conventions
 description: Architecture rules and how-tos for rust-ro-server (game loop, services, packets handlers, bitflags, tests). Use whenever you change code under rust-ro-server/server or rust-ro-server/lib.
 visibility: workspace
 visible-to:
-  - workspace-members
 config:
   scope: workspace
   tags:

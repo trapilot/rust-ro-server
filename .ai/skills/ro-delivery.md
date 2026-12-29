@@ -3,7 +3,6 @@ name: ro-delivery
 description: How to finish a Multica run on the RO repos - branches, commits, checks, pull requests, and the issue report. Use before you push or report back on any rust-ro-server or rust-ro-client task.
 visibility: workspace
 visible-to:
-  - workspace-members
 config:
   scope: workspace
   tags:

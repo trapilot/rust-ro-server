@@ -3,7 +3,6 @@ name: ro-client-conventions
 description: Architecture rules for rust-ro-client (crate boundaries, GameEvent flow, UI windows, renderer). Use whenever you change code under rust-ro-client.
 visibility: workspace
 visible-to:
-  - workspace-members
 config:
   scope: workspace
   tags:
