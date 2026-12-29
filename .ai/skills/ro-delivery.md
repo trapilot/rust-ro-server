@@ -10,7 +10,7 @@ config:
     - gate-g8
 ---
 
-Quy trình bàn giao PR và cổng kiểm duyệt G8: đảm bảo đầy đủ bằng chứng TDD, liên kết chéo PR khi đụng cả hai repo, báo cáo rõ ràng và chuyển trạng thái đúng quy trình.
+PR Handover Process and G8 Review Gate: Ensure complete TDD evidence, cross-link PRs when changes affect both repositories, provide clear reports, and follow the correct status transition workflow.
 
 ## Before pushing
 
@@ -38,8 +38,7 @@ Once, at the final checkpoint (skill ro-tdd section 3, step 5); not after every 
 - PR body starts with `Closes <ISSUE-KEY>` so Multica links the PR to the issue. Then Problem, Change,
   the `## TDD evidence` block from skill ro-tdd section 9 (exact commands and real results, what was
   NOT verified, e.g. visual rendering), linked PRs in the other repo and merge order.
-- Never merge (only RO Architect merges, through `ro-merge`). Never force-push a branch you did not create. Test integrity rules are in skill
-  ro-tdd (never disable, skip, weaken or delete a test to get green).
+- Never merge (only RO Architect merges, through `hub-workspace merge`). Never force-push a branch you did not create. Test integrity rules are in skill `ro-tdd` (never disable, skip, weaken or delete a test to get green).
 
 ## 4. Rebase and conflicts
 
@@ -65,7 +64,7 @@ First move the issue to In Review and make it urgent, so the review run is queue
 `multica issue status <KEY> in_review` and `multica issue update <KEY> --priority urgent`.
 Then write the final comment in Vietnamese. Lead with the result and the PR link(s), then a short
 summary of the TDD evidence (Red/Green commits, suites run, what was not run and why), then open
-the "Giả định" list and "Sẵn sàng G8" with the mention link `[@RO Architect](mention://agent/90d88194-dac9-4f90-a752-9a54cdc51dd6)` (plain "@RO Architect" text
+the "Giả định" list and "Sẵn sàng G8" with the mention link `[@RO Architect](mention://agent/<agent-id>)` (plain "@RO Architect" text
 wakes nobody, and the review never starts).
 No questions to the owner: if a technical blocker stops you, report it, @mention the agent who can
 clear it, and set a wakeup (skill ro-ask-policy).

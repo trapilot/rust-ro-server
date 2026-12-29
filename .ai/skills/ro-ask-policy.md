@@ -53,7 +53,7 @@ than a few large ones.
   open (agents/ro-architect.md step 4), because a fix and a feature running together collide.
 - **One PR per sub-issue per repo**; follow-up fixes go into the same PR branch.
 - **Claude subagents inside a run:** do the work yourself by default. Spawn a subagent only for a
-  large, self-contained chunk (e.g. checkout + first build in ro-workspace-setup), and then give it
+  large, self-contained chunk (e.g. checkout), and then give it
   **one big task with a complete brief**: never several small subagents, never one per file or step.
 - Read only what the task needs; do not re-read files or re-run builds you already have results for.
 

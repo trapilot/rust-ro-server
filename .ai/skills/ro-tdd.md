@@ -112,7 +112,7 @@ test name, level (unit / integration / stress) and an `invariant` mark for T1-C/
 | G5 Checkpoint | implementer | full suites once at the end (plus stress for T1-C/T2); client build too when server `lib/packets`, `lib/models` or `lib/movement` changed |
 | G6 Engineering | implementer | `cargo fmt`, build, no new warnings in touched files, no secrets, assets or `config.json` |
 | G7 Self-check | implementer | section 7 checklist run and reported in the evidence block. T2 adds RO Architect's independent verification: re-run the invariant and stress tests at the PR head (one build) and review the full diff for races, ownership and ordering |
-| G8 Acceptance | RO Architect | every issue has the evidence block, every spec scenario maps to a test, the self-check is reported, then RO Architect posts `RO-ARCHITECT: APPROVE <head sha>` on the PR, the criteria are covered, risks listed. Then `ro-merge` merges if the owner enabled auto-merge; otherwise the human merges |
+| G8 Acceptance | RO Architect | every issue has the evidence block, every spec scenario maps to a test, the self-check is reported, then RO Architect posts `RO-ARCHITECT: APPROVE <head sha>` on the PR, the criteria are covered, risks listed. Then `hub-workspace merge` merges if the owner enabled auto-merge; otherwise the human merges |
 
 - T0 skips G3. Docs-only work skips G3 to G5.
 - G8 reads the saved evidence; it does not rebuild or re-run Red, except the T2 verification above.

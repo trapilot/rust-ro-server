@@ -146,7 +146,6 @@ The approved implementation specification is the source of truth.
 - Never delete, weaken, or bypass tests to make implementation pass.
 - Never ignore failures, warnings required by policy, or violated invariants.
 - Never manually edit generated packet files.
-- Never change packet version `20120307`.
 
 ### Specification Conflicts
 
