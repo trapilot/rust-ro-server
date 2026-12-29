@@ -25,7 +25,7 @@ mcp-config:
   servers:
     - graphify
 visibility: workspace
-status: active
+status: online
 max-concurrent-tasks: 1
 conversation-starters:
   - label: Issue Triage
