@@ -19,7 +19,7 @@ runtime-config:
     - ro-ask-policy
 model: claude-sonnet-5-5
 thinking-level: medium
-service-tier: default
+service-tier: _default
 custom-args: []
 mcp-config:
   servers:
