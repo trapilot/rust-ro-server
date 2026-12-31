@@ -10,6 +10,7 @@ use rathena_script_lang_interpreter::lang::chunk::ClassFile;
 use rathena_script_lang_interpreter::lang::chunk::OpCode::{CallNative, LoadConstant, LoadGlobal, LoadValue};
 use rathena_script_lang_interpreter::lang::compiler::Compiler;
 use rathena_script_lang_interpreter::lang::vm::Vm;
+use rathena_script_lang_interpreter::lang::thread::ThreadConstant;
 use tokio::runtime::Runtime;
 
 use crate::repository::ItemRepository;
@@ -84,7 +85,7 @@ impl ItemService {
                         self.item_script_vm.clone(),
                         script,
                         Box::new(PlayerScriptHandler::instance()),
-                        vec![0, character.char_id, character.account_id],
+                        vec![ThreadConstant::Number(0), ThreadConstant::Number(character.char_id), ThreadConstant::Number(character.account_id)],
                     );
                     let mut packet_zc_use_item_ack = PacketZcUseItemAck::new();
                     packet_zc_use_item_ack.set_aid(character_user_item.char_id);
