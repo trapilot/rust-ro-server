@@ -980,7 +980,7 @@ mod tests {
                 if weapon.card0() > 0 {
                     let card = GlobalConfigService::instance().get_item(weapon.card0() as i32);
                     let mut bonuses = vec![];
-                    status_service.collect_bonuses(&result.status, &mut bonuses, item);
+                    status_service.collect_bonuses(&result.status, &mut bonuses, item, Some(*weapon));
                     bonuses_desc.push(format!(
                         "{}<ul>{}</ul>",
                         item.name_aegis.clone(),
@@ -991,7 +991,7 @@ mod tests {
                             .join("")
                     ));
                     let mut bonuses = vec![];
-                    status_service.collect_bonuses(&result.status, &mut bonuses, card);
+                    status_service.collect_bonuses(&result.status, &mut bonuses, card, Some(*weapon));
                     bonuses_desc.push(format!(
                         "{}<ul>{}</ul>",
                         card.name_aegis.clone(),
@@ -1003,7 +1003,7 @@ mod tests {
                     ));
                 } else {
                     let mut bonuses = vec![];
-                    status_service.collect_bonuses(&result.status, &mut bonuses, item);
+                    status_service.collect_bonuses(&result.status, &mut bonuses, item, Some(*weapon));
                     bonuses_desc.push(format!(
                         "{}<ul>{}</ul>",
                         item.name_aegis.clone(),
@@ -1026,7 +1026,7 @@ mod tests {
                 if equipment.card0() > 0 {
                     let card = GlobalConfigService::instance().get_item(equipment.card0() as i32);
                     let mut bonuses = vec![];
-                    status_service.collect_bonuses(&result.status, &mut bonuses, item);
+                    status_service.collect_bonuses(&result.status, &mut bonuses, item, Some(*equipment));
                     bonuses_desc.push(format!(
                         "{}<ul>{}</ul>",
                         item.name_aegis.clone(),
@@ -1037,7 +1037,7 @@ mod tests {
                             .join("")
                     ));
                     let mut bonuses = vec![];
-                    status_service.collect_bonuses(&result.status, &mut bonuses, card);
+                    status_service.collect_bonuses(&result.status, &mut bonuses, card, Some(*equipment));
                     bonuses_desc.push(format!(
                         "{}<ul>{}</ul>",
                         card.name_aegis.clone(),
@@ -1049,7 +1049,7 @@ mod tests {
                     ));
                 } else {
                     let mut bonuses = vec![];
-                    status_service.collect_bonuses(&result.status, &mut bonuses, item);
+                    status_service.collect_bonuses(&result.status, &mut bonuses, item, Some(*equipment));
                     bonuses_desc.push(format!(
                         "{}<ul>{}</ul>",
                         item.name_aegis.clone(),

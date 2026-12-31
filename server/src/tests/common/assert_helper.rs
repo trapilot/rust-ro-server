@@ -2,6 +2,8 @@
 
 use std::fmt::Debug;
 use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use packets::framing::{FrameLen, frame_len};
 use packets::packets::Packet;
@@ -305,14 +307,30 @@ pub fn has_sent_persistence_event(persistence_events: &Vec<PersistenceEvent>, pe
     res
 }
 
+// Events are recorded by background threads, they may not be visible yet when the test asserts
+pub fn wait_until(condition: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(1);
+    while !condition() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
 #[macro_export]
 macro_rules! assert_sent_packet_in_current_packetver {
-    ($context:expr, $expectation:expr $(,)?) => {
+    ($context:expr, $expectation:expr $(,)?) => {{
+        let expectation = $expectation;
+        $crate::tests::common::assert_helper::wait_until(|| {
+            $crate::tests::common::assert_helper::get_sent_notification(
+                $context.test_context.received_notification().lock().unwrap().as_ref(),
+                &expectation,
+            )
+            .is_some()
+        });
         assert!(has_sent_notification(
             $context.test_context.received_notification().lock().unwrap().as_ref(),
-            $expectation
+            expectation
         ));
-    };
+    }};
 }
 #[macro_export]
 macro_rules! assert_not_sent_packet_in_current_packetver {
@@ -325,12 +343,21 @@ macro_rules! assert_not_sent_packet_in_current_packetver {
 }
 #[macro_export]
 macro_rules! assert_sent_persistence_event {
-    ($context:expr, $expectation:expr $(,)?) => {
+    ($context:expr, $expectation:expr $(,)?) => {{
+        let expectation = $expectation;
+        $crate::tests::common::assert_helper::wait_until(|| {
+            $context
+                .test_context
+                .received_persistence_events()
+                .lock()
+                .unwrap()
+                .contains(&expectation)
+        });
         assert!(has_sent_persistence_event(
             $context.test_context.received_persistence_events().lock().unwrap().as_ref(),
-            $expectation
+            expectation
         ));
-    };
+    }};
 }
 
 fn contains_packet(expectation: &NotificationExpectation, bytes: &Vec<u8>) -> bool {

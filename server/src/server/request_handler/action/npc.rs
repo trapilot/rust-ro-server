@@ -6,8 +6,8 @@ use packets::packets::{
     PacketCzAckSelectDealType, PacketCzChooseMenu, PacketCzContactNpc, PacketCzInputEditDlg, PacketCzInputEditDlgStr,
     PacketCzPcPurchaseItemList, PacketCzPcSellItemList,
 };
-use rathena_script_lang_interpreter::lang::vm::Vm;
 use rathena_script_lang_interpreter::lang::thread::ThreadConstant;
+use rathena_script_lang_interpreter::lang::vm::Vm;
 use tokio::sync::mpsc;
 
 use crate::server::Server;
