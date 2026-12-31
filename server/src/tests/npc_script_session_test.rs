@@ -9,6 +9,7 @@ mod tests {
     use packets::packets::{Packet, PacketZcMenuList, PacketZcOpenEditDlg, PacketZcSayDialog, PacketZcWaitDialog};
     use rathena_script_lang_interpreter::lang::compiler::{Compiler, DebugFlag};
     use rathena_script_lang_interpreter::lang::vm::Vm;
+    use rathena_script_lang_interpreter::lang::thread::ThreadConstant;
     use tokio::sync::mpsc as tokio_mpsc;
 
     use crate::server::model::session::Session;
@@ -54,7 +55,7 @@ mod tests {
                 GlobalConfigService::instance(),
                 timeout,
             );
-            let _ = Vm::repl(test_script_vm(), &class, Box::new(&handler), vec![1, CHAR_ID, ACCOUNT_ID]);
+            let _ = Vm::repl(test_script_vm(), &class, Box::new(&handler), vec![ThreadConstant::Number(1), ThreadConstant::Number(CHAR_ID), ThreadConstant::Number(ACCOUNT_ID)]);
         })
     }
 

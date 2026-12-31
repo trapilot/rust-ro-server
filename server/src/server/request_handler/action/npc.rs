@@ -6,6 +6,7 @@ use packets::packets::{
     PacketCzAckSelectDealType, PacketCzChooseMenu, PacketCzContactNpc, PacketCzInputEditDlg, PacketCzInputEditDlgStr,
     PacketCzPcPurchaseItemList, PacketCzPcSellItemList,
 };
+use rathena_script_lang_interpreter::lang::thread::ThreadConstant;
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use tokio::sync::mpsc;
 
@@ -58,9 +59,9 @@ pub fn handle_contact_npc(server: Arc<Server>, context: Request) {
     let client_notification_channel = context.client_notification_channel();
     spawn_script(&session, move |rx| {
         let mut thread_constants = vec![];
-        thread_constants.insert(VM_THREAD_CONSTANT_INDEX_NPC_ID, npc_id);
-        thread_constants.insert(VM_THREAD_CONSTANT_INDEX_CHAR_ID, char_id);
-        thread_constants.insert(VM_THREAD_CONSTANT_INDEX_ACCOUNT_ID, account_id);
+        thread_constants.insert(VM_THREAD_CONSTANT_INDEX_NPC_ID, ThreadConstant::Number(npc_id));
+        thread_constants.insert(VM_THREAD_CONSTANT_INDEX_CHAR_ID, ThreadConstant::Number(char_id));
+        thread_constants.insert(VM_THREAD_CONSTANT_INDEX_ACCOUNT_ID, ThreadConstant::Number(account_id));
         let handler = PlayerInteractionScriptHandler::new(
             client_notification_channel,
             server.clone(),
