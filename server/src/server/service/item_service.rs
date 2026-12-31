@@ -9,7 +9,7 @@ use models::status_bonus::{BonusCondition, ConditionalBonus};
 use packets::packets::{Packet, PacketZcUseItemAck};
 use rathena_script_lang_interpreter::lang::chunk::{Chunk, ClassFile};
 use rathena_script_lang_interpreter::lang::chunk::OpCode::{CallNative, LoadConstant, LoadGlobal, LoadValue};
-use rathena_script_lang_interpreter::lang::compiler::{Compiler, DebugFlag};
+use rathena_script_lang_interpreter::lang::compiler::Compiler;
 use rathena_script_lang_interpreter::lang::vm::Vm;
 use rathena_script_lang_interpreter::lang::thread::ThreadConstant;
 use tokio::runtime::Runtime;
