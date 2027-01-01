@@ -98,8 +98,8 @@ test name, level (unit / integration / stress) and an `invariant` mark for T1-C/
 | Visual output | none: no GPU on the runtime | listed under "Not verified" | human owner |
 
 - Anyone may add tests to another agent's suite inside their own PR.
-- Nobody weakens another agent's test to fix a failure. If you think it is wrong, @mention its owner
-  or RO Architect with the reason and stop that part.
+- Nobody weakens another agent's test to fix a failure. If you think it is wrong, stop that part
+  and hand the issue to its owner or RO Architect with the reason (skill ro-ask-policy section 7).
 
 ## 5. Quality gates
 

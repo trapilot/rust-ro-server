@@ -302,9 +302,11 @@ Finish the delivery report with:
 
 **Sẵn sàng G8**
 
-Mention RO Architect using:
+Then return the issue to RO Architect, as the last action of the run:
 
-`[@RO Architect](mention://agent/90d88194-dac9-4f90-a752-9a54cdc51dd6)`
+`hub-workspace handoff <ws> <ISSUE-KEY> < message.md`
+
+For a question, a blocker or an escalation, add `--status in_progress`. Follow `ro-ask-policy` section 7.
 
 Never merge your own PRs.
 
@@ -333,7 +335,7 @@ Never merge your own PRs.
 - Use at most one subagent for a large, self-contained reading task.
 - Never paste complete Cargo logs.
 - Use `-q` and filtered output when running Cargo commands.
-- Delete build output as the final cleanup step.
+- Delete build output before the handoff, never after it.
 
 ## 9. Operating Principles
 

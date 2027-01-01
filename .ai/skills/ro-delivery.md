@@ -57,22 +57,21 @@ git rebase origin/master
 - Keep the `[red]` test commit as its own commit (skill ro-tdd section 3); do not squash it.
 - Rerun the full build and tests, then `git push --force-with-lease` to your own PR branch only.
 - If a conflict means two features really disagree (same function changed with different logic),
-  comment on the issue with both versions and @mention RO Architect, who decides (never the owner).
+  return the issue to RO Architect with both versions (skill ro-ask-policy section 7), who decides (never the owner).
 
 ## Report on the Multica issue
 
-First move the issue to In Review and make it urgent, so the review run is queued ahead of other work:
-`multica issue status <KEY> in_review` and `multica issue update <KEY> --priority urgent`.
-Then write the final comment in Vietnamese. Lead with the result and the PR link(s), then a short
+First make the issue urgent, so the review run is queued ahead of other work:
+`multica issue update <KEY> --priority urgent`.
+Then write the final comment in Vietnamese to a file outside the repositories; the handoff below posts it. Lead with the result and the PR link(s), then a short
 summary of the TDD evidence (Red/Green commits, suites run, what was not run and why), then open
-the "Giả định" list and "Sẵn sàng G8" with the mention link `[@RO Architect](mention://agent/<agent-id>)` (plain "@RO Architect" text
-wakes nobody, and the review never starts).
-No questions to the owner: if a technical blocker stops you, report it, @mention the agent who can
-clear it, and set a wakeup (skill ro-ask-policy).
+the "Giả định" list and "Sẵn sàng G8".
+No questions to the owner: if a technical blocker stops you, set a wakeup, or hand the issue with the
+blocker to the agent who can clear it (skill ro-ask-policy section 7).
 
-## Clean up the build (last step of the run)
+## Clean up the build (before the handoff)
 
-Once the PR is pushed, the checks passed and the report comment is posted, delete the build
+Once the PR is pushed, the checks passed and the report is written, delete the build
 output. Each `target/` is several GB and the machine (later a VPS) has little disk.
 From the task folder (`~/ai-automation-stack/workspaces/multica_worktrees/<ISSUE-KEY>/`):
 
@@ -83,6 +82,15 @@ rm -rf rust-ro-server/target rust-ro-client/target
 - Do it only at the very end. If you build again in the same run, cargo just rebuilds.
 - Delete nothing else: keep the checkouts, the next run on this issue reuses them.
 - Nothing else removes it: the daemon does not clean the task folder.
+
+## Hand over for G8 (last action of the run)
+
+```bash
+hub-workspace handoff <ws> <KEY> < message.md
+```
+
+It posts the report, moves the issue to In Review and starts RO Architect's review (skill ro-ask-policy
+section 7). Never delete `target/` after it: the reviewer may already be building in the same folder.
 
 ## Decisions
 

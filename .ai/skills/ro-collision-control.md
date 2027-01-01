@@ -43,8 +43,8 @@ Conflicts appear only at merge time, when two PRs touch the same lines.
 2. For each PR that is CONFLICTING or BEHIND:
    - Find its Multica issue: the `Closes <KEY>` line in the body, or the branch/title.
    - Find the owning agent: the agent that opened the PR (the branch is the issue key; see the issue's runs or the PR comments).
-   - Comment on that issue, mentioning the agent with the exact markdown from `multica agent list` (`[@RO Coder](mention://agent/<agent-id>)`): "PR #<n> bị conflict/behind sau khi merge #<m>. Rebase lên master theo `ro-delivery` mục 4."
-   - Do not mention the same agent twice for the same PR within 2 hours.
+   - Hand that issue to the agent with `hub-workspace handoff <ws> <KEY> --to "RO Coder"` (skill ro-ask-policy section 7) and this message: "PR #<n> bị conflict/behind sau khi merge #<m>. Rebase lên master theo `ro-delivery` mục 4."
+   - Do not hand over the same PR twice within 2 hours.
 3. Wake up issues that were waiting on the merged PR and dispatch them.
 4. Run the "Stuck check" below.
 5. If nothing needs action, finish silently (no comment).

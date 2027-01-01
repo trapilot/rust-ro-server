@@ -20,8 +20,8 @@ merged PR (or a clear failure report) on its own.
 - For every choice, take the option you would have recommended, do it, and record it under a
   "Giả định" heading in the PR body and in your final issue comment, one line each:
   what you chose, why, how to change it later.
-- If you need another agent's call (design, protocol, a failing gate), @mention that agent on the
-  issue; agents answer each other, never the owner.
+- If you need another agent's call (design, protocol, a failing gate), hand the issue to that agent
+  with the exact question (section 7); agents answer each other, never the owner.
 
 ## 2. Hard choices: take the safe default yourself
 
@@ -59,7 +59,7 @@ than a few large ones.
 
 ## 4. Deliver to merge without a human
 
-Open the PR yourself (skill ro-delivery), @mention RO Architect, who checks gate G8 and merges through `ro-merge`
+Open the PR yourself (skill ro-delivery) and hand the issue to RO Architect (section 7), who checks gate G8 and merges through `hub-workspace merge`
 (auto-merge is on). Conflicts, failing checks and re-reviews are handled agent-to-agent with
 wakeups. The owner only sees the reports.
 
@@ -76,3 +76,24 @@ No questions, no options to pick.
 - Never ask the owner anything, and never wait for the owner.
 - Never ask for credentials or tokens in a comment.
 - Never sit idle: an issue that cannot continue now must have a wakeup on it.
+
+## 7. Hand over to another agent
+
+An agent name in a comment, with or without `@`, starts nobody. Hand over only with this command, as the
+**last action of the run**, because the next agent starts in the same task folder:
+
+```bash
+hub-workspace handoff <ws> <KEY> --to "RO Coder" < message.md        # give work to a named agent
+hub-workspace handoff <ws> <KEY> < message.md                        # return finished work to the agent that assigned it
+hub-workspace handoff <ws> <KEY> --status in_progress < message.md   # return findings, a question or a blocker
+```
+
+- It posts the message as the issue comment, sets the status and assigns the issue, so do not comment, change
+  the status or assign by hand as well. The status is `in_progress` with `--to` and `in_review` without it,
+  unless `--status` says otherwise.
+- A return goes to the default assignee (RO Architect) when a person assigned the issue.
+- Write `message.md` in Vietnamese, outside the repositories. A `mention://agent/` link in it is refused.
+- Handing over an issue other than the one of this run (merge-watch) may happen at any point of the run.
+- It does not change the priority: set that first (section 3).
+- If it says the message is already posted, do not run it again. On any other error, report the error on the
+  issue and stop.
