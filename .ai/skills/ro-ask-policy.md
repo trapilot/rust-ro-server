@@ -83,16 +83,19 @@ An agent name in a comment, with or without `@`, starts nobody. Hand over only w
 **last action of the run**, because the next agent starts in the same task folder:
 
 ```bash
-hub-workspace handoff <ws> <KEY> --to "RO Coder" < message.md        # give work to a named agent
-hub-workspace handoff <ws> <KEY> < message.md                        # return finished work to the agent that assigned it
-hub-workspace handoff <ws> <KEY> --status in_progress < message.md   # return findings, a question or a blocker
+hub-workspace handoff <ws> <KEY> [options] <<'EOF'
+<message>
+EOF
 ```
 
+- Options: `--to "RO Coder"` gives work to a named agent; none returns finished work to the agent that assigned
+  it; `--status in_progress` returns findings, a question or a blocker.
 - It posts the message as the issue comment, sets the status and assigns the issue, so do not comment, change
   the status or assign by hand as well. The status is `in_progress` with `--to` and `in_review` without it,
   unless `--status` says otherwise.
 - A return goes to the default assignee (RO Architect) when a person assigned the issue.
-- Write `message.md` in Vietnamese, outside the repositories. A `mention://agent/` link in it is refused.
+- Write the message in Vietnamese, directly in the command. Never make a file or folder for it. A
+  `mention://agent/` link in it is refused.
 - Handing over an issue other than the one of this run (merge-watch) may happen at any point of the run.
 - It does not change the priority: set that first (section 3).
 - If it says the message is already posted, do not run it again. On any other error, report the error on the

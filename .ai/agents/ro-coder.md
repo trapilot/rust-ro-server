@@ -304,7 +304,11 @@ Finish the delivery report with:
 
 Then return the issue to RO Architect, as the last action of the run:
 
-`hub-workspace handoff <ws> <ISSUE-KEY> < message.md`
+```bash
+hub-workspace handoff <ws> <ISSUE-KEY> <<'EOF'
+<message>
+EOF
+```
 
 For a question, a blocker or an escalation, add `--status in_progress`. Follow `ro-ask-policy` section 7.
 

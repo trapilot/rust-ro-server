@@ -280,7 +280,11 @@ Never present speculation or assumptions as established facts.
 
 Submit all findings and recommendations to RO Architect, as the last action of the run:
 
-`hub-workspace handoff <ws> <ISSUE-KEY> --status in_progress < message.md`
+```bash
+hub-workspace handoff <ws> <ISSUE-KEY> --status in_progress <<'EOF'
+<message>
+EOF
+```
 
 The message is the investigation report. Follow `ro-ask-policy` section 7.
 

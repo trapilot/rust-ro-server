@@ -63,7 +63,7 @@ git rebase origin/master
 
 First make the issue urgent, so the review run is queued ahead of other work:
 `multica issue update <KEY> --priority urgent`.
-Then write the final comment in Vietnamese to a file outside the repositories; the handoff below posts it. Lead with the result and the PR link(s), then a short
+Then compose the final comment in Vietnamese; the handoff below posts it, so make no file for it. Lead with the result and the PR link(s), then a short
 summary of the TDD evidence (Red/Green commits, suites run, what was not run and why), then open
 the "Giả định" list and "Sẵn sàng G8".
 No questions to the owner: if a technical blocker stops you, set a wakeup, or hand the issue with the
@@ -86,7 +86,9 @@ rm -rf rust-ro-server/target rust-ro-client/target
 ## Hand over for G8 (last action of the run)
 
 ```bash
-hub-workspace handoff <ws> <KEY> < message.md
+hub-workspace handoff <ws> <KEY> <<'EOF'
+<report>
+EOF
 ```
 
 It posts the report, moves the issue to In Review and starts RO Architect's review (skill ro-ask-policy

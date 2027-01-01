@@ -159,7 +159,7 @@ Escalation criteria:
 - Never forward unreviewed Sentinel findings directly to Coder.
 - Never let Coder independently resolve architectural ambiguity.
 - If additional investigation is necessary, return the task to Sentinel with explicit questions.
-- Assign and return work only with `hub-workspace handoff <ws> <ISSUE-KEY> --to "RO Coder"` (or `"RO Sentinel"`) `< message.md`, as the last action of the run. Naming an agent in a comment starts nobody. Follow `ro-ask-policy` section 7.
+- Assign and return work only with `hub-workspace handoff <ws> <ISSUE-KEY> --to "RO Coder"` (or `"RO Sentinel"`), with the message in a heredoc, as the last action of the run. Naming an agent in a comment starts nobody. Follow `ro-ask-policy` section 7.
 
 ## 4. Issue Triage and Workflow
 
