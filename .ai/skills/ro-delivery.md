@@ -27,7 +27,8 @@ Once, at the final checkpoint (skill ro-tdd section 3, step 5); not after every 
 - One issue = one PR. If the issue already has an open PR (check the issue's Pull requests
   block or `gh pr list --repo trapilot/<repo> --search "<ISSUE-KEY>"`), check out that PR's branch
   with `gh pr checkout <n>` inside the repo and push to it. Do not open a second PR.
-- Otherwise stay on the branch `multica repo checkout` created (`agent/<agent>/<task>`).
+- Otherwise stay on the branch `<ISSUE-KEY>` of the task folder (`~/ai-automation-stack/workspaces/multica_worktrees/<ISSUE-KEY>/`).
+  It has no upstream; push it the first time with `git push -u origin HEAD`.
 - Conventional commits: `feat(server): ...`, `fix(client): ...`, `refactor(packets): ...`, `docs: ...`.
 - Small, atomic commits. Mention the Multica issue key in the body.
 
@@ -73,7 +74,7 @@ clear it, and set a wakeup (skill ro-ask-policy).
 
 Once the PR is pushed, the checks passed and the report comment is posted, delete the build
 output. Each `target/` is several GB and the machine (later a VPS) has little disk.
-From the task working directory:
+From the task folder (`~/ai-automation-stack/workspaces/multica_worktrees/<ISSUE-KEY>/`):
 
 ```bash
 rm -rf rust-ro-server/target rust-ro-client/target
@@ -81,7 +82,7 @@ rm -rf rust-ro-server/target rust-ro-client/target
 
 - Do it only at the very end. If you build again in the same run, cargo just rebuilds.
 - Delete nothing else: keep the checkouts, the next run on this issue reuses them.
-- If you forget, the daemon removes leftover `target/` about 1h after the run ends.
+- Nothing else removes it: the daemon does not clean the task folder.
 
 ## Decisions
 

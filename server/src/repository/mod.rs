@@ -4,6 +4,7 @@ mod hotkey_repository;
 pub mod inventory_repository;
 pub mod item_repository;
 pub mod login_repository;
+pub mod migration;
 pub mod mob_repository;
 pub mod model;
 pub mod persistence_error;
@@ -87,7 +88,10 @@ impl PgRepository {
     }
 
     fn connect_options(configuration: &DatabaseConfig) -> Result<(PgConnectOptions, PgConnectOptions), Error> {
-        let shared = Self::connection_url(configuration)?.parse::<PgConnectOptions>()?;
+        // Queries omit the schema, and the default search_path only finds it when the user is named `ragnarok`.
+        let shared = Self::connection_url(configuration)?
+            .parse::<PgConnectOptions>()?
+            .options([("search_path", "ragnarok,public")]);
         let game = Self::game_connect_options(shared.clone(), configuration.game_statement_timeout_ms);
         Ok((shared, game))
     }

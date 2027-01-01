@@ -90,34 +90,10 @@ pub async fn before_all() -> Arc<Server> {
                 .with_volume((
                     env::current_dir()
                         .unwrap()
-                        .join(file_paths::at_str("..", file_paths::db::ALTER_ITEMDB_SCRIPT))
+                        .join(file_paths::at_str("..", file_paths::db::MIGRATIONS_DIR))
                         .to_str()
                         .unwrap(),
-                    "/db/alter_itemdb_add_script_compilation_result_column.sql",
-                ))
-                .with_volume((
-                    env::current_dir()
-                        .unwrap()
-                        .join(file_paths::at_str("..", "db/add_char_camera.sql"))
-                        .to_str()
-                        .unwrap(),
-                    "/db/add_char_camera.sql",
-                ))
-                .with_volume((
-                    env::current_dir()
-                        .unwrap()
-                        .join(file_paths::at_str("..", "db/add_char_temporary_bonus_table.sql"))
-                        .to_str()
-                        .unwrap(),
-                    "/db/add_char_temporary_bonus_table.sql",
-                ))
-                .with_volume((
-                    env::current_dir()
-                        .unwrap()
-                        .join(file_paths::at_str("..", "db/alter_login_user_pass_length.sql"))
-                        .to_str()
-                        .unwrap(),
-                    "/db/alter_login_user_pass_length.sql",
+                    "/db/migrations",
                 ))
                 .with_volume((
                     env::current_dir()

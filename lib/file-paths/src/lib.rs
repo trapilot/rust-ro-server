@@ -77,7 +77,7 @@ pub mod map {
 pub mod db {
     crate::paths! {
         PG_SCHEMA = "db/pg.sql";
-        ALTER_ITEMDB_SCRIPT = "db/alter_itemdb_add_script_compilation_result_column.sql";
+        MIGRATIONS_DIR = "db/migrations";
         TEST_ACCOUNT = "db/test_account.sql";
         DOCKER_CREATE_ROLE = "docker/volumes/create_role.sql";
         DOCKER_INIT = "docker/volumes/init.sh";
@@ -178,7 +178,7 @@ mod tests {
             script::NPC_DIR,
             map::CACHE_DIR,
             db::PG_SCHEMA,
-            db::ALTER_ITEMDB_SCRIPT,
+            db::MIGRATIONS_DIR,
             db::TEST_ACCOUNT,
             db::DOCKER_CREATE_ROLE,
             db::DOCKER_INIT,

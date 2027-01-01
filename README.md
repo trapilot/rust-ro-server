@@ -87,6 +87,10 @@ The entire database structure was based on **rAthena** but instead of using MySQ
 The choice to use Postgresql instead of MySQL was mainly motivated because I know better how to operate Postgresql than MySQL, and know better how Postgresql (mvcc) works internally.
 In addition past years Postgresql gained more traction than MySQL and its open source model 
 
+On every start the server creates the database if it is missing and applies the new files of `db/migrations/`, in file name order, once each. On a database without the `ragnarok` schema it first loads `db/pg.sql`, and loads `db/test_account.sql` (account `admin/qwertz`, not suitable for a public server) last. The configured user needs `CREATEDB` and `CREATEROLE` (or superuser) to set up an empty PostgreSQL server; the manual steps below are therefore optional.
+
+Schema changes go in a new `db/migrations/NNNN_name.sql` file. Migrations must be idempotent.
+
 #### 5.2.1 Setup Database - Using Docker
 
 If you already have **Docker** installed in your machine, we prepared a **docker-compose.yml** with all configs ready for your ragnarok server.
@@ -125,7 +129,7 @@ After that, exit pgsql and import our `/rust-ro/db/pg.sql` via cli with:
 
 ### 5.3 Running the Server
 
-After we have everyting set-up (binaries and database), we should run server binary to turn on **rust-ro**.
+After we have everyting set-up (binaries and database), we should run server binary to turn on **rust-ro**. Database migrations run automatically at startup; the server exits if one fails.
 
 To run the `server` binary, you will need a `ENV` variable called `DATABASE_PASSWORD` together with your command:
 

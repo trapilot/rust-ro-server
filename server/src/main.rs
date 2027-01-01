@@ -80,6 +80,10 @@ pub async fn main() {
     }
     let runtime = Arc::new(Runtime::new().unwrap());
     let database = &configs().database;
+    if let Err(e) = crate::repository::migration::migrate(database, "").await {
+        error!("Database migration failed: {e}");
+        std::process::exit(1);
+    }
     let repository: PgRepository = match PgRepository::new_pg(database, runtime.clone()).await {
         Ok(repository) => repository,
         Err(e) => {

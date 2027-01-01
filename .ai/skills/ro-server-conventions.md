@@ -53,6 +53,6 @@ first variant `#[mask_value = 1]`. Never write raw hex for flags; combine with
 - Reuse before creating. No new file unless you can say why an existing one cannot be extended.
 - Comments only explain *why*, never *what* (`.claude/rules/comments.md`). Do not delete old comments.
 - Configuration entries go in `lib/configuration`; game data lives in `config/*.json`.
-- DB schema lives in `db/*.sql`; add a new migration-style `.sql` file, never edit `pg.sql` history silently.
+- DB schema lives in `db/`; add an idempotent `db/migrations/NNNN_name.sql` file (applied at server start), never edit `pg.sql` history silently.
 - Pre-renewal (pre-re) mechanics only, unless the spec says otherwise.
 - Tests: every service change gets a unit test (`--features unit_tests`); the full rules are in skill `ro-tdd`.

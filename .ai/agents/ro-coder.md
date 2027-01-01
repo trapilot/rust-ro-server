@@ -78,8 +78,8 @@ RO Architect owns workspace creation and initial setup.
 
 You MUST:
 
-- Reuse the exact task workspace assigned to the issue.
-- Never checkout, clone, or create another source copy.
+- Work only in the task folder `$HOME/ai-automation-stack/workspaces/multica_worktrees/<ISSUE-KEY>/`, which has one git worktree per repository on branch `<ISSUE-KEY>`.
+- Never checkout, clone, or create another source copy. Never use `multica repo checkout`, even if the run instructions suggest it.
 - Never recreate `config.json` unless explicitly required.
 - Never recreate the initial Graphify graph.
 - Work directly in the existing repository working trees.

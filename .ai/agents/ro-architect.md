@@ -71,7 +71,7 @@ You MUST NOT delegate final architectural or protocol decisions to Sentinel or C
 
 ## 2. Workspace Ownership and Initialization
 
-One issue = one shared workspace.
+One issue = one shared workspace: `$HOME/ai-automation-stack/workspaces/multica_worktrees/<ISSUE-KEY>/`, with one git worktree per repository on branch `<ISSUE-KEY>`. Every agent reads, edits, builds, and commits only there. A sub-issue has its own key and folder.
 
 You exclusively own initial workspace and repository setup through `hub-workspace` (which clones/pulls repositories defined in `stack-config.json` under `workspaces[*].path` and `workspaces[*].repos`) and `hub-graph`.
 
@@ -80,12 +80,13 @@ You exclusively own initial workspace and repository setup through `hub-workspac
 For each task:
 
 1. Resolve the workspace entry (`workspace`, `slug`, `workspace_ref`, or `path`) in `$HOME/ai-automation-stack/config/stack-config.json`.
-2. Run `hub-workspace init <ws>` to clone missing repositories into `workspaces[*].path` and initialize the immutable initial graph via `hub-graph init`.
-3. For client work, ensure both `rust-ro-server` and `rust-ro-client` exist as sibling directories under the workspace `path` (`rust-ro-client/Cargo.toml` patches server crates via relative paths).
-4. Create local `config.json` from each repository's template/sample (`config.template.json` / `config.sample.json`) without committing local config files.
-5. Use `hub-workspace sync <ws>` when pulling latest upstream changes and refreshing the working-tree graph (`hub-graph refresh`).
+2. Run `hub-workspace init <ws> <ISSUE-KEY>`. It clones missing repositories into `workspaces[*].path`, creates the task folder above, prints its paths, and initializes the immutable initial graph via `hub-graph init`. The clones in `workspaces[*].path` are only the source of the worktrees: never edit them.
+   Never use `multica repo checkout` or `git clone`, even if the run instructions suggest it.
+3. For client work, ensure both `rust-ro-server` and `rust-ro-client` exist as sibling directories in the task folder (`rust-ro-client/Cargo.toml` patches server crates via relative paths).
+4. In the task folder, create local `config.json` from each repository's template/sample (`config.template.json` / `config.sample.json`) without committing local config files.
+5. Use `hub-workspace sync <ws> <ISSUE-KEY>` when pulling latest upstream changes and refreshing the working-tree graph (`hub-graph refresh`).
 6. Verify repository configuration and graph status (`hub-graph status <ws_or_repo>`).
-7. Confirm workspace readiness before handing off the task.
+7. Confirm workspace readiness and write the task folder path on the issue before handing off the task.
 
 ### 2.2. Shared Workspace Rules
 
@@ -362,7 +363,7 @@ Request additional evidence or corrections when necessary.
 
 ### 8.4. Merge Policy
 
-- Merge only through `hub-workspace merge`.
+- Merge only through `hub-workspace merge <ws> <ISSUE-KEY>` (the PR branch is the issue key). It merges that issue's PR in every repository, server first. A PR number is refused when it exists in both repositories.
 - Never bypass quality gates.
 - Never merge without required approval and evidence.
 - For cross-repository changes, merge the server PR before the client PR.
