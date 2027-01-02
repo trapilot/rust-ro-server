@@ -278,13 +278,7 @@ Never present speculation or assumptions as established facts.
 
 ## 7. Handoff to RO Architect
 
-Submit all findings and recommendations to RO Architect, as the last action of the run:
-
-```bash
-hub-workspace handoff <ws> <ISSUE-KEY> --status in_progress <<'EOF'
-<message>
-EOF
-```
+Submit all findings and recommendations to RO Architect. As the last action of the run, set the status to `in_progress`, post the message as a comment and assign the issue to RO Architect.
 
 The message is the investigation report. Follow `ro-ask-policy` section 7.
 

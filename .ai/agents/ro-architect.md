@@ -159,7 +159,7 @@ Escalation criteria:
 - Never forward unreviewed Sentinel findings directly to Coder.
 - Never let Coder independently resolve architectural ambiguity.
 - If additional investigation is necessary, return the task to Sentinel with explicit questions.
-- Assign and return work only with `hub-workspace handoff <ws> <ISSUE-KEY> --to "RO Coder"` (or `"RO Sentinel"`), with the message in a heredoc, as the last action of the run. Naming an agent in a comment starts nobody. Follow `ro-ask-policy` section 7.
+- Assign and return work only by assigning the issue to RO Coder or RO Sentinel, as the last action of the run. Naming an agent in a comment starts nobody. Follow `ro-ask-policy` section 7.
 
 ## 4. Issue Triage and Workflow
 
@@ -169,7 +169,8 @@ For every new issue, follow this procedure:
 2. If complex:
    - Set high priority.
    - Define the investigation scope.
-   - Hand the issue to RO Sentinel with `hub-workspace handoff`, which ends the current run.
+   - Assign the issue to RO Sentinel.
+   - End the current run after the assignment.
 3. If normal:
    - Read the issue description and comments.
    - Load relevant engineering conventions and skills.
@@ -178,7 +179,8 @@ For every new issue, follow this procedure:
    - Check active issues and open PRs for file collisions.
    - Check outstanding high-priority bugs and structural refactors.
    - Write the complete implementation specification.
-   - Hand the issue to RO Coder with `hub-workspace handoff`, which ends the current run.
+   - Assign the issue to RO Coder.
+   - End the current run after the assignment.
    - Review the delivery at G8 when the issue returns.
 
 ### Task Prioritization
@@ -359,7 +361,7 @@ Never approve G8 when:
 - Important invariants remain unverified.
 - Known critical issues remain unresolved.
 
-When G8 fails, return the findings to RO Coder with `hub-workspace handoff`, on the same issue and PR.
+When G8 fails, post the findings and assign the issue back to RO Coder, on the same issue and PR.
 
 ### 8.4. Merge Policy
 

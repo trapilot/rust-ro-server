@@ -44,10 +44,9 @@ than a few large ones.
   spec. Never split one agent's work into several sub-issues. If a single agent can do the whole
   task, assign the parent to that agent directly instead of creating sub-issues.
 - **Priority follows the lane**, on every issue and sub-issue you create or hand off: RO Sentinel's
-  work (bugs, refactors, audits) is `high`, RO Architect's work (features, data) is `medium`. Pass
-  `--priority` on `multica issue create`, or `multica issue update <KEY> --priority <p>` when you
-  route or hand off an existing issue. Never leave it unset; never lower an `urgent`.
-  **In review = `urgent`**, any lane: an issue moved to In Review gets `--priority urgent` so its G8
+  work (bugs, refactors, audits) is `high`, RO Architect's work (features, data) is `medium`. Set
+  it when you create the issue, and when you route or hand off an existing one. Never leave it unset; never lower an `urgent`.
+  **In review = `urgent`**, any lane: an issue moved to In Review gets priority `urgent` so its G8
   review and merge run before queued work and the task ends fast (skill ro-delivery).
   High work goes first: RO Architect holds feature hand-offs to RO Coder while any high issue is
   open (agents/ro-architect.md step 4), because a fix and a feature running together collide.
@@ -79,24 +78,19 @@ No questions, no options to pick.
 
 ## 7. Hand over to another agent
 
-An agent name in a comment, with or without `@`, starts nobody. Hand over only with this command, as the
-**last action of the run**, because the next agent starts in the same task folder:
+The assignee is always the agent working on the issue now, also when it only tests or reviews, so the issue shows who
+is running.
 
-```bash
-hub-workspace handoff <ws> <KEY> [options] <<'EOF'
-<message>
-EOF
-```
-
-- Options: `--to "RO Coder"` gives work to a named agent; none returns finished work to the agent that assigned
-  it; `--status in_progress` returns findings, a question or a blocker.
-- It posts the message as the issue comment, sets the status and assigns the issue, so do not comment, change
-  the status or assign by hand as well. The status is `in_progress` with `--to` and `in_review` without it,
-  unless `--status` says otherwise.
-- A return goes to the default assignee (RO Architect) when a person assigned the issue.
-- Write the message in Vietnamese, directly in the command. Never make a file or folder for it. A
-  `mention://agent/` link in it is refused.
+- If the issue of your run is assigned to someone else, assign it to yourself before you start.
+- As the **last action of the run**: set the status (`in_review` for finished work, `in_progress` for new work, findings,
+  a question or a blocker), post the message as a comment, then assign the issue to the next agent. The assignment
+  starts its run in the same task folder.
+- Finished work, findings and questions go back to RO Architect.
+- An agent name in a comment, with or without `@`, starts nobody, and a mention link besides the assignment would start
+  a second run.
+- Assigning the current assignee again starts nothing: if the issue is already assigned to that agent and no run of it
+  is active, unassign it first.
+- If the assignment fails or starts no run, and no active run of that agent covers it, report that on the issue and stop.
+- Write the message in Vietnamese. Never make a file or folder for it.
 - Handing over an issue other than the one of this run (merge-watch) may happen at any point of the run.
-- It does not change the priority: set that first (section 3).
-- If it says the message is already posted, do not run it again. On any other error, report the error on the
-  issue and stop.
+- Assigning does not change the priority: set that first (section 3).

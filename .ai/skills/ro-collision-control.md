@@ -24,10 +24,8 @@ Conflicts appear only at merge time, when two PRs touch the same lines.
 ## Before dispatch
 
 1. Write the expected file list on the issue.
-2. Collect what is in flight:
+2. Collect what is in flight: the issues in progress and in review, and the open PRs:
    ```bash
-   multica issue list --status in_progress --output json
-   multica issue list --status in_review --output json
    gh pr list --repo trapilot/rust-ro-server --state open --json number,title,headRefName,files
    gh pr list --repo trapilot/rust-ro-client --state open --json number,title,headRefName,files
    ```
@@ -43,7 +41,7 @@ Conflicts appear only at merge time, when two PRs touch the same lines.
 2. For each PR that is CONFLICTING or BEHIND:
    - Find its Multica issue: the `Closes <KEY>` line in the body, or the branch/title.
    - Find the owning agent: the agent that opened the PR (the branch is the issue key; see the issue's runs or the PR comments).
-   - Hand that issue to the agent with `hub-workspace handoff <ws> <KEY> --to "RO Coder"` (skill ro-ask-policy section 7) and this message: "PR #<n> bị conflict/behind sau khi merge #<m>. Rebase lên master theo `ro-delivery` mục 4."
+   - Set that issue to `in_progress`, comment "PR #<n> bị conflict/behind sau khi merge #<m>. Rebase lên master theo `ro-delivery` mục 4." and assign it to that agent (skill ro-ask-policy section 7).
    - Do not hand over the same PR twice within 2 hours.
 3. Wake up issues that were waiting on the merged PR and dispatch them.
 4. Run the "Stuck check" below.
@@ -53,7 +51,7 @@ Conflicts appear only at merge time, when two PRs touch the same lines.
 
 Run it after every merge, and before you make any issue wait.
 
-1. **Merged but not done.** For each issue in review, list its PRs (`Closes <KEY>`) in both repos with `gh pr list --repo trapilot/<repo> --state all --limit 100 --json number,state,title,body`. At least one merged and none open: run `hub-workspace merge <merged pr> --issue <KEY>`. On a merged PR it only moves the issue to done. A parent in review whose sub-issues are all done or cancelled, with no open PR of its own: `multica issue status <KEY> done`.
+1. **Merged but not done.** For each issue in review, list its PRs (`Closes <KEY>`) in both repos with `gh pr list --repo trapilot/<repo> --state all --limit 100 --json number,state,title,body`. At least one merged and none open: run `hub-workspace merge <merged pr> --issue <KEY>`. On a merged PR it only moves the issue to done. A parent in review whose sub-issues are all done or cancelled, with no open PR of its own: set it to done.
 2. **Waiting for each other.** Run `hub-workspace waits <issue>`: it follows every wakeup, blocked-by and sub-issue link and prints each `LOOP`. Do not work the chain out by hand. (The bridge also breaks a loop that stays quiet for 10 minutes; when its comment says your issue goes first, hand it over at once.) Break a loop now: pick one issue to go first (server PR before client PR, then an approved PR, then the lowest issue number), comment "Đi trước: gỡ chờ vòng <KEY> ↔ <KEY>", and let it rebase and merge. The others go one at a time in the same order, each rebasing after the merge before it.
 3. **Waiting for nothing.** The issue it waits for is done or cancelled, or the PR is merged or closed: resume the waiting issue now.
 

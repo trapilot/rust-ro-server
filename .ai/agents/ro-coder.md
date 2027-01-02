@@ -302,15 +302,7 @@ Finish the delivery report with:
 
 **Sẵn sàng G8**
 
-Then return the issue to RO Architect, as the last action of the run:
-
-```bash
-hub-workspace handoff <ws> <ISSUE-KEY> <<'EOF'
-<message>
-EOF
-```
-
-For a question, a blocker or an escalation, add `--status in_progress`. Follow `ro-ask-policy` section 7.
+Then, as the last action of the run, set the status to `in_review` (`in_progress` for a question, a blocker or an escalation), post the report as a comment and assign the issue to RO Architect. Follow `ro-ask-policy` section 7.
 
 Never merge your own PRs.
 

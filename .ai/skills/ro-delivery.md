@@ -61,9 +61,8 @@ git rebase origin/master
 
 ## Report on the Multica issue
 
-First make the issue urgent, so the review run is queued ahead of other work:
-`multica issue update <KEY> --priority urgent`.
-Then compose the final comment in Vietnamese; the handoff below posts it, so make no file for it. Lead with the result and the PR link(s), then a short
+First make the issue urgent, so the review run is queued ahead of other work.
+Then compose the final comment in Vietnamese; the hand-over below posts it, so make no file for it. Lead with the result and the PR link(s), then a short
 summary of the TDD evidence (Red/Green commits, suites run, what was not run and why), then open
 the "Giả định" list and "Sẵn sàng G8".
 No questions to the owner: if a technical blocker stops you, set a wakeup, or hand the issue with the
@@ -85,14 +84,10 @@ rm -rf rust-ro-server/target rust-ro-client/target
 
 ## Hand over for G8 (last action of the run)
 
-```bash
-hub-workspace handoff <ws> <KEY> <<'EOF'
-<report>
-EOF
-```
+Set the status to `in_review`, post the report as a comment, then assign the issue to RO Architect.
 
-It posts the report, moves the issue to In Review and starts RO Architect's review (skill ro-ask-policy
-section 7). Never delete `target/` after it: the reviewer may already be building in the same folder.
+The assignment starts RO Architect's review (skill ro-ask-policy section 7). Never delete `target/` after it: the
+reviewer may already be building in the same folder.
 
 ## Decisions
 
@@ -101,7 +96,5 @@ Follow skill `ro-ask-policy`: never ask the owner; take the safe default yoursel
 
 ## Keep the PR mergeable without a human
 
-Right after opening the PR, schedule your own rebase:
-```bash
-multica issue wakeup create <ISSUE> --until-pr conflicts --instruction "PR bị conflict với master. Rebase theo ro-delivery mục 4, chạy lại test, push."
-```
+Right after opening the PR, schedule your own rebase: create a wakeup on the issue that fires when the PR has conflicts,
+with the instruction "PR bị conflict với master. Rebase theo ro-delivery mục 4, chạy lại test, push."
